@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { sampledFrames, exitBlend } from '../scroll-studio.js';
+import { sampledFrames, exitBlend, fieldPixelRatio } from '../scroll-studio.js';
 const frames = new Set();
 for (let i=0; i<=1500; i++) {
     const {left,right,blend}=sampledFrames(3*i/1500);
@@ -23,3 +23,11 @@ for (const height of [650,900]) {
     assert.equal(exitBlend(height*.72,height),1);
     assert.ok(Math.abs(exitBlend(height*.36,height)-.5)<1e-6);
 }
+
+for(const [width,height,budget] of [[390,844,480000],[1440,900,1650000],[3840,2160,1650000]]){
+    const ratio=fieldPixelRatio(width,height,3,true);
+    assert.ok(width*height*ratio**2<=budget+1);
+    assert.ok(fieldPixelRatio(width,height,3,false)<=1);
+}
+assert.equal(fieldPixelRatio(640,360,1,true),1);
+console.log('PASS: reversible exit blend and bounded phone, desktop and fallback resolution.');

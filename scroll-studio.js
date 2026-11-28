@@ -1,4 +1,5 @@
-import {createField} from './studio-field.js?v=mesh2';
+import {createField} from './studio-field.js?v=mesh3';
+import {createTourScore} from './studio-sound.js?v=mesh3';
 const clamp = (x,min,max) => Math.max(min,Math.min(max,x));
 const sheetFrames=12, lastFrame=143;
 
@@ -6,6 +7,12 @@ const sheetFrames=12, lastFrame=143;
 export function exitBlend(distance, height) {
     const fraction = clamp(distance / Math.max(1, height * .72), 0, 1);
     return fraction * fraction * (3 - 2 * fraction);
+}
+
+// Cap backing pixels as well as device density on large and high-DPI screens.
+export function fieldPixelRatio(width,height,density,webgl) {
+    const pixelBudget=width<760?480000:1650000;
+    return Math.min(density,webgl?1.5:1,Math.sqrt(pixelBudget/(width*height)));
 }
 
 // Pairs straddling a sheet boundary use the same interpolation as adjacent frames on one sheet.
@@ -19,7 +26,7 @@ function framePlayer(canvas,refresh) {
     if(!ctx) return null;
     const cache=new Map();
     function sheet(format,index) {
-        const url='/assets/field/'+format+'-'+index+'.webp';
+        const url='/assets/field/'+format+'-'+index+'.webp?v=mesh3';
         if(!cache.has(url)) {
             const image=new Image();
             image.onload=refresh;image.src=url;cache.set(url,image);
@@ -55,7 +62,7 @@ export function initScrollStudio() {
     const motion=matchMedia('(prefers-reduced-motion: reduce)');
     let canvas,draw,live=false,visible=false,pending=0,previous=0,elapsed=0,progress=0,target=0,dirty=true,hasDrawn=false;
     let x=0,y=0,px=0,py=0,webgl=false,top=0,travel=1,active=-1;
-    let height=1, blend=0, appliedBlend=-1, starfieldPaused;
+    let height=1, pixelRatio=1, blend=0, appliedBlend=-1, starfieldPaused;
     function syncStarfield() {
         const pause = live && visible && blend === 0;
         if (pause === starfieldPaused) return;
@@ -63,18 +70,26 @@ export function initScrollStudio() {
         document.dispatchEvent(new CustomEvent('tourvisibility', {detail:pause}));
     }
     const audioButton=controls.querySelector('.mesh-audio');
-    let audio;
-    function silence(){if(audio){audio.close().catch(()=>{});audio=null;}audioButton.setAttribute('aria-pressed','false');}
+    const Audio=window.AudioContext || window.webkitAudioContext;
+    if(!Audio)audioButton.hidden=true;
+    let score=null;
+    function silence(){
+        score?.close();
+        score=null;
+        audioButton.setAttribute('aria-pressed','false');
+    }
     audioButton.onclick=async()=>{
-        if(audio)return silence();
-        const Audio=window.AudioContext || window.webkitAudioContext;
-        if(!Audio)return;
-        const context=new Audio();audio=context;
+        if(score)return silence();
+        let playback;
         try {
-            const volume=context.createGain();volume.gain.value=.024;volume.connect(context.destination);
-            for(const hz of [98,146.83,196.3]){const osc=context.createOscillator();osc.frequency.value=hz;osc.connect(volume);osc.start();}
-            await context.resume(); if(audio===context)audioButton.setAttribute('aria-pressed','true');
-        } catch {silence();}
+            const context=new Audio({latencyHint:'playback'});
+            playback=createTourScore(context);score=playback;
+            await context.resume();
+            if(score!==playback)return;
+            playback.setDeparture(blend);
+            playback.setChapter(Math.round(progress));
+            audioButton.setAttribute('aria-pressed','true');
+        } catch {if(score===playback)silence();}
     };
     function schedule(){if(live && visible && !document.hidden && !pending)pending=requestAnimationFrame(tick);}
     function refresh(){dirty=true;schedule();}
@@ -95,12 +110,15 @@ export function initScrollStudio() {
         schedule();
     }
     function resize(){
-        if(!live)return;
+        if(!live || !canvas)return;
         const width=stage.clientWidth;
         height=stage.clientHeight;
         if(!width || !height)return;
-        const ratio=Math.min(devicePixelRatio||1,webgl?1.5:1);
-        canvas.width=Math.round(width*ratio);canvas.height=Math.round(height*ratio);
+        pixelRatio=fieldPixelRatio(width,height,devicePixelRatio||1,webgl);
+        const scaledWidth=Math.round(width*pixelRatio), scaledHeight=Math.round(height*pixelRatio);
+        if(canvas.width!==scaledWidth || canvas.height!==scaledHeight){
+            canvas.width=scaledWidth;canvas.height=scaledHeight;
+        }
         top=tour.getBoundingClientRect().top+scrollY;
         travel=Math.max(1,tour.offsetHeight-height*1.72);scroll();refresh();
     }
@@ -116,15 +134,17 @@ export function initScrollStudio() {
         if(blendChanged){
             stage.style.setProperty('--field-opacity', String(1-blend));
             stage.classList.toggle('field-cleared', blend>.57);
+            score?.setDeparture(blend);
             appliedBlend=blend;
         }
-        if(blend<1 && (webgl || dirty || blendChanged || before!==progress))draw?.(progress,elapsed,px,py,canvas.width/stage.clientWidth,blend);
+        if(blend<1 && (webgl || dirty || blendChanged || before!==progress))draw?.(progress,elapsed,px,py,pixelRatio,blend);
         dirty=false;
         if(before!==progress || !hasDrawn) {
             const chapter=Math.round(progress);
+            if(Math.abs(progress-chapter)<.25)score?.setChapter(chapter);
             scenes.forEach((scene,i)=>{
                 const distance=i-progress;
-                const fade=clamp((.63-Math.abs(distance))/.4,0,1);
+                const fade=clamp((.49-Math.abs(distance))/.27,0,1);
                 scene.style.opacity=fade*fade*(3-2*fade);
                 scene.style.transform='translate3d(0,'+(distance*8)+'vh,0) scale('+(1-distance*.13)+')';
                 if(chapter!==active || !hasDrawn){scene.inert=i!==chapter;buttons[i].setAttribute('aria-current',String(i===chapter));}
@@ -137,7 +157,7 @@ export function initScrollStudio() {
         live=!motion.matches && innerHeight>=440;
         tour.classList.toggle('is-live',live);controls.hidden=!live;
         if(live){
-            if(!canvas)makeRenderer(true);
+            if(visible && !canvas)makeRenderer(true);
             hasDrawn=false;resize();progress=target;schedule();
         }else{
             silence();cancelAnimationFrame(pending);pending=0;previous=0;
@@ -151,11 +171,15 @@ export function initScrollStudio() {
     stage.addEventListener('pointerleave',()=>{x=y=0;});
     new IntersectionObserver(([entry])=>{
         visible=entry.isIntersecting;previous=0;
-        if(visible){resize();progress=target;hasDrawn=false;schedule();}
+        if(visible && live){
+            if(!canvas)makeRenderer(true);
+            resize();progress=target;hasDrawn=false;schedule();
+        }
         else{silence();cancelAnimationFrame(pending);pending=0;}
         syncStarfield();
     }).observe(stage);
     new ResizeObserver(resize).observe(stage);
+    window.addEventListener('pagehide',silence);
     window.addEventListener('scroll',scroll,{passive:true});
     matchMedia('(min-height:440px)').addEventListener('change',configure);
     document.addEventListener('visibilitychange',()=>{previous=0;if(document.hidden)silence();else refresh();});

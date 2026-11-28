@@ -1916,7 +1916,7 @@ body:is([data-route="home"], [data-route="contact"]) .diagnostic-dock { display:
 /* Full-viewport studio tour. The document remains the scroll container. */
 .mesh-tour { color:#eaf1e7; background:#080b0d; position:relative; isolation:isolate; }
 .mesh-stage { position:relative; isolation:isolate; overflow:clip; }
-.mesh-surface { position:absolute; inset:0; z-index:-1; background:#080b0d url('/assets/field/poster.webp') center/cover; }
+.mesh-surface { position:absolute; inset:0; z-index:-1; background:#080b0d url('/assets/field/poster.webp?v=mesh3') center/cover; }
 .mesh-surface canvas { display:block; width:100%; height:100%; }
 .mesh-scene { min-height:78svh; display:grid; align-content:center; justify-items:center; text-align:center; padding:8rem var(--gap) 6rem; }
 .mesh-scene h1,.mesh-scene h2 { color:#e1e9e4; font:470 clamp(3.2rem,9vw,10rem)/.94 var(--f-logic); letter-spacing:-.073em; margin:0; }
@@ -1957,7 +1957,7 @@ body:is([data-route="home"], [data-route="contact"]) .diagnostic-dock { display:
     .is-live .mesh-opening h1 span:last-child { bottom:17%; }
     .is-live .mesh-beat h2 { font-size:clamp(2.8rem,11vw,5rem); }
     .mesh-controls:not([hidden]) { gap:.4rem; font-size:.65rem; }
-    .mesh-index button { width:23px; }
+    .mesh-index button { width:30px; }
 }
 @media(max-height:550px) and (min-width:761px) {
     .is-live .mesh-opening h1 span { font-size:14svh; }
@@ -1968,8 +1968,8 @@ body:is([data-route="home"], [data-route="contact"]) .diagnostic-dock { display:
     .mesh-opening p { margin:1.5rem 0; }
 }
 
-.mesh-controls .mesh-audio { min-height:44px; }
-.mesh-audio::before { content:'◌'; margin-right:.4rem; }
-.mesh-audio[aria-pressed=true]::before { content:'●'; color:#d8ef9c; }
+.mesh-controls .mesh-audio:not([hidden]) { display:inline-flex; align-items:center; gap:.35em; min-height:44px; min-width:44px; }
+.mesh-audio[aria-pressed=false] .sound-playing,
+.mesh-audio[aria-pressed=true] .sound-muted { display:none; }
 .mesh-index { margin-left:auto; margin-right:auto; }
-@media(max-width:550px) { .mesh-index { gap:0; } .mesh-index button { width:21px; } }
+@media(max-width:550px) { .mesh-index { gap:0; } .mesh-index button { width:clamp(24px,7vw,32px); } }

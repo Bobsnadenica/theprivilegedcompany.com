@@ -26,34 +26,59 @@ void main(){
     float y=-1.9+w*(.5+valley*.86)+valley*.85;
     bool exhibit=surface<.5 && seed>.65;
     vec3 point=vec3(x,y,z);
-    float first=smoothstep(.22,.88,progress);
+    float first=smoothstep(.08,.47,progress);
     float second=smoothstep(1.17,1.88,progress);
     float third=smoothstep(2.18,2.9,progress);
-    float a=uv.x*6.2831853;
-    float ring=floor(uv.y*18.)/17.;
-    // The interface is a stack of glass panes traced along their perimeters.
-    float edge=uv.x*4., side=floor(edge), t=fract(edge);
-    vec2 border=side<1.?vec2(t*2.-1.,1.):side<2.?vec2(1.,1.-2.*t):side<3.?vec2(1.-2.*t,-1.):vec2(-1.,2.*t-1.);
-    float stack=floor(uv.y*5.)/4.-.5;
-    vec3 panes=vec3(border.x*2.3+stack*.85,border.y*1.25+stack*.68,6.6+stack*2.+border.x*.8);
-    // Multiple input lanes braid into one output stream.
-    float lane=floor(uv.y*12.)/11.-.5;
-    vec3 flow=vec3((uv.x-.5)*7.,.76*sin(a*1.4+lane*2.5+time*.35)+lane*(1.7-uv.x),6.4+.88*cos(a*1.4+lane*2.5+time*.35));
-    // Two families of great circles meet in the final conversation.
-    float lat=(ring-.5)*3.14159, spin=time*.13+progress*.55;
-    vec3 globe=vec3(1.63*cos(lat)*cos(a+spin),1.63*sin(lat),1.63*cos(lat)*sin(a+spin));
-    if(seed>.84)globe=globe.yzx;
-    globe.z+=6.2;
-    if(exhibit)point=mix(point,mix(mix(panes,flow,second),globe,third),first);
-    else if(surface<.5 && seed<.14)point.y+=seed*42.;
-    // Release each strand of the conversation globe along a shallow outward spiral.
-    // Seeded offsets make every particle retrace its path when scroll reverses.
-    if(exhibit && departure>0.){
-        float release=smoothstep(seed*.24,.78+seed*.22,departure);
-        float angle=a+release*(.52+seed*.68);
-        point.xy+=vec2(cos(angle),sin(angle))*(1.4+seed*2.3)*release;
-        point.z-=release*(.8+seed*1.7);
-    }
+    if(exhibit){
+        float a=uv.x*6.2831853;
+        float edge=uv.x*4., side=floor(edge), t=fract(edge);
+        vec2 border=side<1.?vec2(t*2.-1.,1.):side<2.?vec2(1.,1.-2.*t):side<3.?vec2(1.-2.*t,-1.):vec2(-1.,2.*t-1.);
+        float stack=floor(uv.y*5.)/4.-.5;
+        vec3 panes=vec3(border.x*2.3+stack*.85,border.y*1.25+stack*.68,6.6+stack*2.+border.x*.8);
+        vec3 form=panes;
+        if(progress<1.){
+            // Contours of one folded drawing fan out into flat interface layers.
+            float line=floor(uv.y*27.)/26.-.5;
+            float sheet=uv.x*2.-1.;
+            vec3 fold=vec3(sheet*2.65,line*2.2+(.56-abs(sheet))*.97,6.5+abs(sheet)*1.15+line*.9);
+            form=mix(fold,panes,smoothstep(.57,.94,progress));
+        }else if(progress<2.){
+            // Parallel circuit traces make two 45-degree turns before becoming signal waves.
+            float lane=floor(uv.y*14.)/13.-.5;
+            float signal=(uv.x-.5)*6.8;
+            float elbow=clamp(signal+1.65+lane*.85,0.,1.4)-clamp(signal-.58+lane*.85,0.,1.4);
+            vec3 circuit=vec3(signal,elbow-.69+lane*1.45,6.6+lane*.8);
+            form=mix(panes,circuit,smoothstep(1.06,1.43,progress));
+        }
+        if(progress>1.52){
+            float lane=floor(uv.y*12.)/11.-.5;
+            float phase=a*1.4+lane*2.5+time*.35;
+            vec3 flow=vec3((uv.x-.5)*7.,.76*sin(phase)+lane*(1.7-uv.x),6.4+.88*cos(phase));
+            form=mix(form,flow,smoothstep(1.52,1.95,progress));
+        }
+        if(progress>2.06){
+            // Two inclined families of orbits resolve into meridians on the shared globe.
+            float band=fract(uv.y*2.)-.5;
+            float radius=1.75+band*.28;
+            float tilt=uv.y<.5?.66:-.66;
+            vec3 orbit=vec3(radius*cos(a),radius*sin(a)*.42,radius*sin(a)*.91);
+            orbit.xy=mat2(cos(tilt),sin(tilt),-sin(tilt),cos(tilt))*orbit.xy;
+            orbit.z+=6.2;
+            form=mix(form,orbit,smoothstep(2.06,2.44,progress));
+            float lat=(floor(uv.y*18.)/17.-.5)*3.14159, spin=time*.13+progress*.55;
+            vec3 globe=vec3(1.63*cos(lat)*cos(a+spin),1.63*sin(lat),1.63*cos(lat)*sin(a+spin));
+            if(seed>.84)globe=globe.yzx;
+            globe.z+=6.2;
+            form=mix(form,globe,smoothstep(2.58,2.96,progress));
+        }
+        point=mix(point,form,first);
+        if(departure>0.){
+            float release=smoothstep(seed*.24,.78+seed*.22,departure);
+            float angle=a+release*(.52+seed*.68);
+            point.xy+=vec2(cos(angle),sin(angle))*(1.4+seed*2.3)*release;
+            point.z-=release*(.8+seed*1.7);
+        }
+    }else if(surface<.5 && seed<.14)point.y+=seed*42.;
     point.x+=.27*sin(travel*.16)+pointer.x*.22;
     point.y+=pointer.y*.11;
     float lens=1.8;
@@ -105,8 +130,12 @@ export function createField(canvas, compact=false) {
     }
     // The terrain samples a continuous height field as the camera advances.
     const indices=[];
-    for(let y=0;y<rows-1;y++)for(let x=0;x<cols-1;x++){
-        const i=y*cols+x;indices.push(i,i+cols,i+1,i+1,i+cols,i+cols+1);
+    // The low-frequency landscape needs fewer triangles than the particle sculptures need points.
+    const stride=3;
+    for(let y=0;y<rows-1;y+=stride)for(let x=0;x<cols-1;x+=stride){
+        const nextX=Math.min(x+stride,cols-1), nextRow=Math.min(y+stride,rows-1)*cols;
+        const left=y*cols+x, right=y*cols+nextX;
+        indices.push(left,nextRow+x,right,right,nextRow+x,nextRow+nextX);
     }
     gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER,grid,gl.STATIC_DRAW);
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint16Array(indices),gl.STATIC_DRAW);
@@ -114,12 +143,15 @@ export function createField(canvas, compact=false) {
     gl.enableVertexAttribArray(coord);gl.vertexAttribPointer(coord,2,gl.FLOAT,false,0,0);
     const scene=gl.getUniformLocation(program,'scene'),pointer=gl.getUniformLocation(program,'pointer'),surface=gl.getUniformLocation(program,'surface');
     const departure=gl.getUniformLocation(program,'departure');
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE,gl.ONE);
+    gl.clearColor(.022,.030,.038,1);
     return (progress,time,x=0,y=0,dpr=1,blend=0)=>{
         gl.uniform1f(departure,blend);
         gl.viewport(0,0,canvas.width,canvas.height);
-        gl.clearColor(.022,.030,.038,1);gl.clear(gl.COLOR_BUFFER_BIT);
+        gl.clear(gl.COLOR_BUFFER_BIT);
         gl.uniform4f(scene,progress,time,canvas.width/canvas.height,dpr);gl.uniform2f(pointer,x,y);
-        gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);gl.uniform1f(surface,1);
+        gl.uniform1f(surface,1);
         gl.drawElements(gl.TRIANGLES,indices.length,gl.UNSIGNED_SHORT,0);
         gl.uniform1f(surface,0);gl.drawArrays(gl.POINTS,0,cols*rows);
     };
