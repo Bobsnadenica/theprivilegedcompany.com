@@ -1,4 +1,4 @@
-import {createField} from './studio-field.js?v=mesh3';
+import {createField} from './studio-field.js?v=continuity1';
 import {createTourScore} from './studio-sound.js?v=mesh3';
 const clamp = (x,min,max) => Math.max(min,Math.min(max,x));
 const sheetFrames=12, lastFrame=143;
@@ -26,7 +26,7 @@ function framePlayer(canvas,refresh) {
     if(!ctx) return null;
     const cache=new Map();
     function sheet(format,index) {
-        const url='/assets/field/'+format+'-'+index+'.webp?v=mesh3';
+        const url='/assets/field/'+format+'-'+index+'.webp?v=continuity1';
         if(!cache.has(url)) {
             const image=new Image();
             image.onload=refresh;image.src=url;cache.set(url,image);
@@ -62,7 +62,7 @@ export function initScrollStudio() {
     const motion=matchMedia('(prefers-reduced-motion: reduce)');
     let canvas,draw,live=false,visible=false,pending=0,previous=0,elapsed=0,progress=0,target=0,dirty=true,hasDrawn=false;
     let x=0,y=0,px=0,py=0,webgl=false,top=0,travel=1,active=-1;
-    let height=1, pixelRatio=1, blend=0, appliedBlend=-1, starfieldPaused;
+    let height=1, pixelRatio=1, targetBlend=0, blend=0, appliedBlend=-1, starfieldPaused;
     function syncStarfield() {
         const pause = live && visible && blend === 0;
         if (pause === starfieldPaused) return;
@@ -105,8 +105,7 @@ export function initScrollStudio() {
     function scroll(){
         const distance=scrollY-top;
         target=clamp(distance/travel,0,1)*3;
-        blend=exitBlend(distance-travel,height);
-        syncStarfield();
+        targetBlend=exitBlend(distance-travel,height);
         schedule();
     }
     function resize(){
@@ -127,6 +126,9 @@ export function initScrollStudio() {
         const dt=previous?clamp((now-previous)/1000,0,.08):1/60;
         previous=now;elapsed+=dt;
         const before=progress;
+        blend+=(targetBlend-blend)*(1-Math.exp(-dt*15));
+        if(Math.abs(blend-targetBlend)<.0005)blend=targetBlend;
+        syncStarfield();
         progress+= (target-progress)*(1-Math.exp(-dt*15));
         if(Math.abs(target-progress)<.0005)progress=target;
         px+=(x-px)*(1-Math.exp(-dt*7));py+=(y-py)*(1-Math.exp(-dt*7));
@@ -151,14 +153,14 @@ export function initScrollStudio() {
             });
             active=chapter;hasDrawn=true;
         }
-        if((webgl && blend<1) || progress!==target)schedule();
+        if((webgl && blend<1) || progress!==target || blend!==targetBlend)schedule();
     }
     function configure(){
         live=!motion.matches && innerHeight>=440;
         tour.classList.toggle('is-live',live);controls.hidden=!live;
         if(live){
             if(visible && !canvas)makeRenderer(true);
-            hasDrawn=false;resize();progress=target;schedule();
+            hasDrawn=false;resize();progress=target;blend=targetBlend;schedule();
         }else{
             silence();cancelAnimationFrame(pending);pending=0;previous=0;
             scenes.forEach(s=>{s.inert=false;s.style.removeProperty('opacity');s.style.removeProperty('transform');});
@@ -173,7 +175,7 @@ export function initScrollStudio() {
         visible=entry.isIntersecting;previous=0;
         if(visible && live){
             if(!canvas)makeRenderer(true);
-            resize();progress=target;hasDrawn=false;schedule();
+            resize();progress=target;blend=targetBlend;hasDrawn=false;schedule();
         }
         else{silence();cancelAnimationFrame(pending);pending=0;}
         syncStarfield();

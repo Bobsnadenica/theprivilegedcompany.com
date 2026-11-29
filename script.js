@@ -407,6 +407,9 @@ const router = async () => {
             const html = await response.text();
             if (navigation !== navigationId) return;
             dynamicView.innerHTML = html;
+            if (key === 'who-are-we' && dynamicView.querySelector?.('orbital-scene')) {
+                import('./orbital-scene.js?v=1').catch(() => { /* The still image works independently. */ });
+            }
         } catch (error) {
             if (navigation !== navigationId) return;
             console.error('Portal Error:', error);
@@ -1861,7 +1864,7 @@ document.addEventListener('DOMContentLoaded', () => {
     import('./hero-sculpture.js?v=20261008h')
         .then(({ initHeroSculpture, initServiceLight }) => { connectSculpture?.(initHeroSculpture()); initServiceLight(); })
         .catch(() => { /* Keep the static sculpture if enhancement is unavailable. */ });
-    import('./scroll-studio.js?v=mesh3')
+    import('./scroll-studio.js?v=continuity1')
         .then(({ initScrollStudio }) => initScrollStudio())
         .catch(() => { /* The static rings and all content remain available. */ });
     initCursor();

@@ -1916,7 +1916,7 @@ body:is([data-route="home"], [data-route="contact"]) .diagnostic-dock { display:
 /* Full-viewport studio tour. The document remains the scroll container. */
 .mesh-tour { color:#eaf1e7; background:#080b0d; position:relative; isolation:isolate; }
 .mesh-stage { position:relative; isolation:isolate; overflow:clip; }
-.mesh-surface { position:absolute; inset:0; z-index:-1; background:#080b0d url('/assets/field/poster.webp?v=mesh3') center/cover; }
+.mesh-surface { position:absolute; inset:0; z-index:-1; background:#080b0d url('/assets/field/poster.webp?v=continuity1') center/cover; }
 .mesh-surface canvas { display:block; width:100%; height:100%; }
 .mesh-scene { min-height:78svh; display:grid; align-content:center; justify-items:center; text-align:center; padding:8rem var(--gap) 6rem; }
 .mesh-scene h1,.mesh-scene h2 { color:#e1e9e4; font:470 clamp(3.2rem,9vw,10rem)/.94 var(--f-logic); letter-spacing:-.073em; margin:0; }

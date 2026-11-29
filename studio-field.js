@@ -18,63 +18,65 @@ void main(){
     float progress=scene.x, time=scene.y;
     float seed=hash(uv);
     float travel=progress*15.+time*.18;
-    float z=1.05+(surface>.5 ? uv.y*34. : mod(uv.y*34.-travel,34.));
+    bool exhibit=surface<.5 && seed>.65;
+    float z=1.05+(surface>.5 || exhibit ? uv.y*34. : mod(uv.y*34.-travel,34.));
     float x=(uv.x-.5)*39.;
     vec2 location=vec2(x,z+travel);
     float w=wave(location,time);
     float valley=smoothstep(1.,9.,abs(x));
     float y=-1.9+w*(.5+valley*.86)+valley*.85;
-    bool exhibit=surface<.5 && seed>.65;
     vec3 point=vec3(x,y,z);
     float first=smoothstep(.08,.47,progress);
     float second=smoothstep(1.17,1.88,progress);
     float third=smoothstep(2.18,2.9,progress);
     if(exhibit){
         float a=uv.x*6.2831853;
-        float edge=uv.x*4., side=floor(edge), t=fract(edge);
-        vec2 border=side<1.?vec2(t*2.-1.,1.):side<2.?vec2(1.,1.-2.*t):side<3.?vec2(1.-2.*t,-1.):vec2(-1.,2.*t-1.);
+        // Trace the upper and lower halves in the same left-to-right order as the signal path.
+        float u=uv.x, side=fract(uv.y*5.)<.5?-1.:1.;
+        vec2 border=vec2(clamp((u-.12)/.76,0.,1.)*2.-1.,
+                         side*clamp(min(u,1.-u)/.12,0.,1.));
         float stack=floor(uv.y*5.)/4.-.5;
         vec3 panes=vec3(border.x*2.3+stack*.85,border.y*1.25+stack*.68,6.6+stack*2.+border.x*.8);
         vec3 form=panes;
         if(progress<1.){
-            // Contours of one folded drawing fan out into flat interface layers.
-            float line=floor(uv.y*27.)/26.-.5;
-            float sheet=uv.x*2.-1.;
-            vec3 fold=vec3(sheet*2.65,line*2.2+(.56-abs(sheet))*.97,6.5+abs(sheet)*1.15+line*.9);
-            form=mix(fold,panes,smoothstep(.57,.94,progress));
+            // Fold lines straighten into the frames of the interface.
+            float fold=1.-smoothstep(.52,.98,progress);
+            float line=floor(uv.y*25.)/24.-.5;
+            vec3 crease=vec3((u-.5)*5.3,line*2.2+(.56-abs(2.*u-1.))*.97,6.5+abs(2.*u-1.)*1.15+line*.9);
+            form=mix(panes,crease,fold);
         }else if(progress<2.){
-            // Parallel circuit traces make two 45-degree turns before becoming signal waves.
-            float lane=floor(uv.y*14.)/13.-.5;
-            float signal=(uv.x-.5)*6.8;
+            float lane=floor(uv.y*12.)/11.-.5;
+            float signal=(u-.5)*6.8;
             float elbow=clamp(signal+1.65+lane*.85,0.,1.4)-clamp(signal-.58+lane*.85,0.,1.4);
             vec3 circuit=vec3(signal,elbow-.69+lane*1.45,6.6+lane*.8);
-            form=mix(panes,circuit,smoothstep(1.06,1.43,progress));
+            form=mix(panes,circuit,smoothstep(1.02,1.49,progress));
         }
-        if(progress>1.52){
-            float lane=floor(uv.y*12.)/11.-.5;
-            float phase=a*1.4+lane*2.5+time*.35;
-            vec3 flow=vec3((uv.x-.5)*7.,.76*sin(phase)+lane*(1.7-uv.x),6.4+.88*cos(phase));
-            form=mix(form,flow,smoothstep(1.52,1.95,progress));
+        if(progress>1.5){
+            // Many inputs, one output: lane spacing and phase both converge downstream.
+            float lane=(floor(uv.y*12.)/11.-.5)*(1.-smoothstep(.45,1.,u));
+            float phase=a*1.15+lane*2.8+time*.26;
+            vec3 flow=vec3((u-.5)*6.8,.76*sin(phase)+lane*1.65,6.4+.88*cos(phase));
+            form=mix(form,flow,smoothstep(1.5,1.98,progress));
         }
-        if(progress>2.06){
-            // Two inclined families of orbits resolve into meridians on the shared globe.
-            float band=fract(uv.y*2.)-.5;
-            float radius=1.75+band*.28;
-            float tilt=uv.y<.5?.66:-.66;
-            vec3 orbit=vec3(radius*cos(a),radius*sin(a)*.42,radius*sin(a)*.91);
-            orbit.xy=mat2(cos(tilt),sin(tilt),-sin(tilt),cos(tilt))*orbit.xy;
-            orbit.z+=6.2;
-            form=mix(form,orbit,smoothstep(2.06,2.44,progress));
-            float lat=(floor(uv.y*18.)/17.-.5)*3.14159, spin=time*.13+progress*.55;
-            vec3 globe=vec3(1.63*cos(lat)*cos(a+spin),1.63*sin(lat),1.63*cos(lat)*sin(a+spin));
-            if(seed>.84)globe=globe.yzx;
-            globe.z+=6.2;
-            form=mix(form,globe,smoothstep(2.58,2.96,progress));
+        if(progress>2.02){
+            // Each participant keeps one family of rings. The orbits open on their own axes.
+            float family=step(.5,uv.y), band=fract(uv.y*2.);
+            float spread=smoothstep(2.53,2.99,progress);
+            float latitude=(floor(band*15.)/14.-.5)*3.14159;
+            float radius=mix(1.75+(band-.5)*.28,1.63*cos(latitude),spread);
+            float pitch=mix(1.14,1.5708,spread);
+            vec3 ring=vec3(radius*cos(a),radius*sin(a)*cos(pitch)+1.63*sin(latitude)*spread,radius*sin(a)*sin(pitch));
+            float tilt=mix(mix(.66,-.66,family),family*1.5708,spread);
+            ring.xy=mat2(cos(tilt),sin(tilt),-sin(tilt),cos(tilt))*ring.xy;
+            float yaw=spread*(.48+.32*sin(time*.18));
+            ring.xz=mat2(cos(yaw),sin(yaw),-sin(yaw),cos(yaw))*ring.xz;
+            ring.z+=6.2;
+            form=mix(form,ring,smoothstep(2.02,2.49,progress));
         }
         point=mix(point,form,first);
         if(departure>0.){
             float release=smoothstep(seed*.24,.78+seed*.22,departure);
-            float angle=a+release*(.52+seed*.68);
+            float angle=atan(point.y,point.x+.0001)+release*(.52+seed*.68);
             point.xy+=vec2(cos(angle),sin(angle))*(1.4+seed*2.3)*release;
             point.z-=release*(.8+seed*1.7);
         }

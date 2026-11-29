@@ -39,8 +39,11 @@
             </div>
         </div>
 
-        <div class="info-block reveal-mask">
-            <span class="idx">04</span>
+        <div class="orbital-invitation">
+            <orbital-scene aria-hidden="true">
+                <img src="/assets/about/orbital-dawn.webp" width="640" height="384" loading="lazy" decoding="async" alt="">
+                <video muted playsinline preload="none" disablepictureinpicture data-src="/assets/about/orbital-dawn.mp4"></video>
+            </orbital-scene>
             <div class="info-text">
                 <h2>The 1+AI Model</h2>
                 <p>Our model combines a lead architect with AI-assisted development tools. You work directly with the person responsible for technical decisions and delivery, with AI supporting the work.</p>
@@ -55,4 +58,34 @@
     .pedigree-list li { font-size: 1rem; color: var(--c-fg); padding: 1rem 0; border-bottom: 1px solid var(--c-dim); }
     .pedigree-list li::before { content: '→ '; color: var(--c-accent); margin-right: 1rem; }
     .quiet-signal { color: var(--c-fg) !important; }
+
+    .orbital-invitation {
+        grid-column: 1 / -1;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
+        align-items: center;
+        position: relative;
+        overflow: hidden;
+        isolation: isolate;
+        margin-top: clamp(1rem, 4vw, 3rem);
+        border-radius: var(--radius-surface);
+        background: #090c10;
+        text-align: left;
+    }
+    orbital-scene { display: block; grid-area: 1 / 2; position: relative; width: 100%; height: 100%; min-height: clamp(19rem, 38vw, 30rem); }
+    orbital-scene :is(img, video) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+    orbital-scene video { opacity: 0; }
+    orbital-scene[data-ready] video { opacity: 1; }
+    orbital-scene::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, #090c10, transparent 22%); }
+    #dynamic-view .orbital-invitation .info-text { grid-area: 1 / 1; padding: clamp(1.5rem, 4vw, 3.5rem); padding-right: 0; }
+    #dynamic-view .orbital-invitation .info-text h2 { color: #f3f0e7; }
+    #dynamic-view .orbital-invitation .info-text p { color: #d5d5d1; }
+    .orbital-invitation .btn-hud { color: #f0d292; border-color: #8c734a; }
+    .orbital-invitation .btn-hud:is(:hover, :focus-visible) { background: #f0d292; color: #15100b; }
+    @media (max-width: 700px) {
+        .orbital-invitation { grid-template-columns: 1fr; }
+        orbital-scene { grid-area: 1 / 1; aspect-ratio: 1.65; min-height: 0; }
+        orbital-scene::after { background: linear-gradient(0deg, #090c10, transparent 24%); }
+        #dynamic-view .orbital-invitation .info-text { grid-area: 2 / 1; padding: .25rem 1.5rem 2rem; }
+    }
 </style>
