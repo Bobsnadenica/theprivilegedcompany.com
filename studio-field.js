@@ -1,9 +1,16 @@
 // One immutable grid, projected in the vertex shader. The same camera also renders the fallback frames.
+// Each chapter interval has exactly two endpoints. Ease both speed and acceleration to zero there.
+export function chapterBlend(progress, start) {
+    const t = Math.max(0, Math.min(1, progress - start));
+    return t * t * t * (10 + t * (-15 + 6 * t));
+}
+
 const vertex = `
 precision highp float;
 attribute vec2 uv;
 uniform vec4 scene; // chapter position, clock, aspect ratio, pixel ratio
 uniform vec2 pointer;
+uniform vec3 morph;
 uniform float departure;
 uniform mediump float surface;
 varying mediump vec3 tint;
@@ -26,9 +33,7 @@ void main(){
     float valley=smoothstep(1.,9.,abs(x));
     float y=-1.9+w*(.5+valley*.86)+valley*.85;
     vec3 point=vec3(x,y,z);
-    float first=smoothstep(.08,.47,progress);
-    float second=smoothstep(1.17,1.88,progress);
-    float third=smoothstep(2.18,2.9,progress);
+    float first=morph.x, second=morph.y, third=morph.z;
     if(exhibit){
         float a=uv.x*6.2831853;
         // Trace the upper and lower halves in the same left-to-right order as the signal path.
@@ -38,40 +43,27 @@ void main(){
         float stack=floor(uv.y*5.)/4.-.5;
         vec3 panes=vec3(border.x*2.3+stack*.85,border.y*1.25+stack*.68,6.6+stack*2.+border.x*.8);
         vec3 form=panes;
-        if(progress<1.){
-            // Fold lines straighten into the frames of the interface.
-            float fold=1.-smoothstep(.52,.98,progress);
-            float line=floor(uv.y*25.)/24.-.5;
-            vec3 crease=vec3((u-.5)*5.3,line*2.2+(.56-abs(2.*u-1.))*.97,6.5+abs(2.*u-1.)*1.15+line*.9);
-            form=mix(panes,crease,fold);
-        }else if(progress<2.){
-            float lane=floor(uv.y*12.)/11.-.5;
-            float signal=(u-.5)*6.8;
-            float elbow=clamp(signal+1.65+lane*.85,0.,1.4)-clamp(signal-.58+lane*.85,0.,1.4);
-            vec3 circuit=vec3(signal,elbow-.69+lane*1.45,6.6+lane*.8);
-            form=mix(panes,circuit,smoothstep(1.02,1.49,progress));
-        }
-        if(progress>1.5){
-            // Many inputs, one output: lane spacing and phase both converge downstream.
+        if(second>0.){
+            // Keep each panel edge ordered left to right as its particles bend into the wave.
             float lane=(floor(uv.y*12.)/11.-.5)*(1.-smoothstep(.45,1.,u));
             float phase=a*1.15+lane*2.8+time*.26;
             vec3 flow=vec3((u-.5)*6.8,.76*sin(phase)+lane*1.65,6.4+.88*cos(phase));
-            form=mix(form,flow,smoothstep(1.5,1.98,progress));
+            form=mix(panes,flow,second);
         }
-        if(progress>2.02){
-            // Each participant keeps one family of rings. The orbits open on their own axes.
-            float family=step(.5,uv.y), band=fract(uv.y*2.);
-            float spread=smoothstep(2.53,2.99,progress);
-            float latitude=(floor(band*15.)/14.-.5)*3.14159;
-            float radius=mix(1.75+(band-.5)*.28,1.63*cos(latitude),spread);
-            float pitch=mix(1.14,1.5708,spread);
-            vec3 ring=vec3(radius*cos(a),radius*sin(a)*cos(pitch)+1.63*sin(latitude)*spread,radius*sin(a)*sin(pitch));
-            float tilt=mix(mix(.66,-.66,family),family*1.5708,spread);
-            ring.xy=mat2(cos(tilt),sin(tilt),-sin(tilt),cos(tilt))*ring.xy;
-            float yaw=spread*(.48+.32*sin(time*.18));
-            ring.xz=mat2(cos(yaw),sin(yaw),-sin(yaw),cos(yaw))*ring.xz;
-            ring.z+=6.2;
-            form=mix(form,ring,smoothstep(2.02,2.49,progress));
+        if(third>0.){
+            // Map each strand to a semicircle. Both hemispheres start at the same end of the wave.
+            float row=uv.y*15.;
+            float arc=floor(fract(row)*4.);
+            float latitude=(floor(row)/14.-.5)*3.14159;
+            float longitude=(u-.5)*3.14159;
+            float hemisphere=mod(arc,2.)<1.?-1.:1.;
+            float radius=1.63*cos(latitude);
+            vec3 globe=vec3(radius*sin(longitude),1.63*sin(latitude),hemisphere*radius*cos(longitude));
+            if(arc>=2.)globe.xy=vec2(-globe.y,globe.x);
+            float yaw=.48+.32*sin(time*.18);
+            globe.xz=mat2(cos(yaw),sin(yaw),-sin(yaw),cos(yaw))*globe.xz;
+            globe.z+=6.2;
+            form=mix(form,globe,third);
         }
         point=mix(point,form,first);
         if(departure>0.){
@@ -145,11 +137,13 @@ export function createField(canvas, compact=false) {
     gl.enableVertexAttribArray(coord);gl.vertexAttribPointer(coord,2,gl.FLOAT,false,0,0);
     const scene=gl.getUniformLocation(program,'scene'),pointer=gl.getUniformLocation(program,'pointer'),surface=gl.getUniformLocation(program,'surface');
     const departure=gl.getUniformLocation(program,'departure');
+    const morph=gl.getUniformLocation(program,'morph');
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE,gl.ONE);
     gl.clearColor(.022,.030,.038,1);
     return (progress,time,x=0,y=0,dpr=1,blend=0)=>{
         gl.uniform1f(departure,blend);
+        gl.uniform3f(morph,chapterBlend(progress,0),chapterBlend(progress,1),chapterBlend(progress,2));
         gl.viewport(0,0,canvas.width,canvas.height);
         gl.clear(gl.COLOR_BUFFER_BIT);
         gl.uniform4f(scene,progress,time,canvas.width/canvas.height,dpr);gl.uniform2f(pointer,x,y);

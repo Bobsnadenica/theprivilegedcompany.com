@@ -1,4 +1,4 @@
-import {createField} from './studio-field.js?v=continuity1';
+import {createField} from './studio-field.js?v=direct1';
 import {createTourScore} from './studio-sound.js?v=mesh3';
 const clamp = (x,min,max) => Math.max(min,Math.min(max,x));
 const sheetFrames=12, lastFrame=143;
@@ -26,7 +26,7 @@ function framePlayer(canvas,refresh) {
     if(!ctx) return null;
     const cache=new Map();
     function sheet(format,index) {
-        const url='/assets/field/'+format+'-'+index+'.webp?v=continuity1';
+        const url='/assets/field/'+format+'-'+index+'.webp?v=direct1';
         if(!cache.has(url)) {
             const image=new Image();
             image.onload=refresh;image.src=url;cache.set(url,image);
