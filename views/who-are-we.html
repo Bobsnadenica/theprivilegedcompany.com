@@ -39,15 +39,19 @@
             </div>
         </div>
 
-        <div class="orbital-invitation">
-            <orbital-scene aria-hidden="true">
-                <img src="/assets/about/orbital-dawn.webp" width="640" height="384" loading="lazy" decoding="async" alt="">
-                <video muted playsinline preload="none" disablepictureinpicture data-src="/assets/about/orbital-dawn.mp4"></video>
-            </orbital-scene>
-            <div class="info-text">
-                <h2>The 1+AI Model</h2>
-                <p>Our model combines a lead architect with AI-assisted development tools. You work directly with the person responsible for technical decisions and delivery, with AI supporting the work.</p>
-                <a class="btn-hud" href="/contact?service=1%3A1%20Tech%20Consultations" data-link>Request a 1:1</a>
+        <div class="orbital-passage">
+            <div class="orbital-invitation">
+                <orbital-scene aria-hidden="true">
+                    <div class="orbital-frame">
+                        <img src="/assets/about/orbital-dawn.webp?v=2" width="960" height="576" loading="lazy" decoding="async" alt="">
+                        <video muted playsinline preload="none" disablepictureinpicture data-src="/assets/about/orbital-dawn.mp4?v=2"></video>
+                    </div>
+                </orbital-scene>
+                <div class="info-text">
+                    <h2>The 1+AI Model</h2>
+                    <p>Our model combines a lead architect with AI-assisted development tools. You work directly with the person responsible for technical decisions and delivery, with AI supporting the work.</p>
+                    <a class="btn-hud" href="/contact?service=1%3A1%20Tech%20Consultations" data-link>Request a 1:1</a>
+                </div>
             </div>
         </div>
     </div>
@@ -59,20 +63,22 @@
     .pedigree-list li::before { content: '→ '; color: var(--c-accent); margin-right: 1rem; }
     .quiet-signal { color: var(--c-fg) !important; }
 
+    .orbital-passage { grid-column: 1 / -1; margin-top: clamp(1rem, 4vw, 3rem); }
+    .orbital-passage[data-pin]::after { content: ''; display: block; height: clamp(160px, 42svh, 440px); }
+    .orbital-passage[data-pin] .orbital-invitation { position: sticky; top: var(--orbital-top); }
     .orbital-invitation {
-        grid-column: 1 / -1;
         display: grid;
         grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
         align-items: center;
         position: relative;
         overflow: hidden;
         isolation: isolate;
-        margin-top: clamp(1rem, 4vw, 3rem);
         border-radius: var(--radius-surface);
         background: #090c10;
         text-align: left;
     }
-    orbital-scene { display: block; grid-area: 1 / 2; position: relative; width: 100%; height: 100%; min-height: clamp(19rem, 38vw, 30rem); }
+    orbital-scene { display: block; grid-area: 1 / 2; position: relative; width: 100%; height: 100%; min-height: clamp(19rem, 38vw, 30rem); overflow: hidden; }
+    .orbital-frame { position: absolute; inset: 0; transform-origin: 50% 34%; }
     orbital-scene :is(img, video) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
     orbital-scene video { opacity: 0; }
     orbital-scene[data-ready] video { opacity: 1; }
