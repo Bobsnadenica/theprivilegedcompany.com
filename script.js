@@ -407,8 +407,8 @@ const router = async () => {
             const html = await response.text();
             if (navigation !== navigationId) return;
             dynamicView.innerHTML = html;
-            if (key === 'who-are-we' && dynamicView.querySelector?.('orbital-scene')) {
-                import('./orbital-scene.js?v=2').catch(() => { /* The still image works independently. */ });
+            if (key === 'who-are-we' && dynamicView.querySelector?.('processor-scene')) {
+                import('./processor-scene.js').catch(() => { /* The still image works independently. */ });
             }
         } catch (error) {
             if (navigation !== navigationId) return;
