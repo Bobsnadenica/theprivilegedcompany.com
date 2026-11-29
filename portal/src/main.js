@@ -1,17 +1,11 @@
-import './styles.css';
 import { createLifeUI } from './life.js';
 import { createBulgariaUI } from './bulgaria.js';
 import { createTimeToUI } from './timeto.js';
 import { createBudgetUI } from './budget.js';
 import { createBudgetRepository } from './budget-repository.js';
 import { createAwsResourcesUI } from './aws-resources.js';
-import {
-  signIn,
-  completeNewPassword,
-  getSession,
-  signOut,
-  idToken,
-} from './cognito.js';
+import { signOut, idToken } from './cognito.js';
+import { show, setError } from './auth-view.js';
 import {
   initStorage,
   resetStorage,
@@ -31,14 +25,6 @@ import {
 
 const $ = (id) => document.getElementById(id);
 
-const views = {
-  login: $('login-view'),
-  newpass: $('newpass-view'),
-  workspace: $('workspace-view'),
-};
-
-// The pending user during a FORCE_CHANGE_PASSWORD challenge.
-let challenge = null;
 let sessionEpoch = 0;
 let authenticated = false;
 const budget = createBudgetUI(() => createBudgetRepository(createBudgetStorage()));
@@ -65,36 +51,6 @@ document.querySelectorAll('[data-panel]').forEach(button => button.addEventListe
   else { startedTrackers.add(tracker); tracker.start(); }
 }));
 
-function show(name) {
-  document.querySelector('.shell').classList.toggle('authenticated', name === 'workspace');
-  Object.entries(views).forEach(([key, el]) => {
-    el.hidden = key !== name;
-  });
-}
-
-function setError(el, msg) {
-  el.textContent = msg || '';
-  el.hidden = !msg;
-}
-
-// --- show/hide password toggles --------------------------------------------
-const EYE_ICON =
-  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/><circle cx="12" cy="12" r="3"/></svg>';
-const EYE_OFF_ICON =
-  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>';
-
-document.querySelectorAll('.pw-toggle').forEach((btn) => {
-  const input = btn.parentElement.querySelector('input');
-  btn.innerHTML = EYE_ICON;
-  btn.addEventListener('click', () => {
-    const reveal = input.type === 'password';
-    input.type = reveal ? 'text' : 'password';
-    btn.innerHTML = reveal ? EYE_OFF_ICON : EYE_ICON;
-    btn.setAttribute('aria-label', reveal ? 'Hide password' : 'Show password');
-    input.focus();
-  });
-});
-
 function fmtBytes(n) {
   if (n == null) return '';
   const units = ['B', 'KB', 'MB', 'GB', 'TB'];
@@ -113,7 +69,7 @@ function fmtDate(d) {
 }
 
 // --- enter the authenticated app -------------------------------------------
-async function enterApp(session, email) {
+export async function enterApp(session, email) {
   await initStorage(idToken(session));
   $('user-email').textContent = email || '';
   authenticated = true;
@@ -308,69 +264,6 @@ async function refreshInbox() {
 
 $('inbox-refresh')?.addEventListener('click', refreshInbox);
 
-// --- login ------------------------------------------------------------------
-$('login-form').addEventListener('submit', async (e) => {
-  e.preventDefault();
-  setError($('login-error'), '');
-  const btn = $('login-btn');
-  btn.disabled = true;
-  const email = $('email').value.trim();
-  try {
-    const res = await signIn(email, $('password').value);
-    if (res.status === 'NEW_PASSWORD_REQUIRED') {
-      challenge = { user: res.user, attrs: res.userAttributes, email };
-      show('newpass');
-    } else {
-      await enterApp(res.session, email);
-    }
-  } catch (err) {
-    setError($('login-error'), err.message || String(err));
-  } finally {
-    btn.disabled = false;
-  }
-});
-
-// Mirrors the Cognito password policy in backend/cognito.tf so the user gets a
-// friendly message instead of a raw InvalidPasswordException.
-function passwordIssues(pw) {
-  const rules = [
-    [pw.length >= 8, 'at least 8 characters'],
-    [/[a-z]/.test(pw), 'a lowercase letter'],
-    [/[A-Z]/.test(pw), 'an uppercase letter'],
-    [/[0-9]/.test(pw), 'a number'],
-    [/[^A-Za-z0-9]/.test(pw), 'a symbol'],
-  ];
-  return rules.filter(([ok]) => !ok).map(([, label]) => label);
-}
-
-// --- first-login: set a permanent password ----------------------------------
-$('newpass-form').addEventListener('submit', async (e) => {
-  e.preventDefault();
-  setError($('newpass-error'), '');
-  const pw = $('new-password').value;
-  const confirmPw = $('new-password-confirm').value;
-  if (pw !== confirmPw) {
-    setError($('newpass-error'), 'Passwords do not match.');
-    return;
-  }
-  const missing = passwordIssues(pw);
-  if (missing.length) {
-    setError($('newpass-error'), `Password needs ${missing.join(', ')}.`);
-    return;
-  }
-  const btn = $('newpass-btn');
-  btn.disabled = true;
-  try {
-    const res = await completeNewPassword(challenge.user, pw, challenge.attrs);
-    await enterApp(res.session, challenge.email);
-    challenge = null;
-  } catch (err) {
-    setError($('newpass-error'), err.message || String(err));
-  } finally {
-    btn.disabled = false;
-  }
-});
-
 // --- upload -----------------------------------------------------------------
 async function handleFiles(fileList) {
   const generation = sessionEpoch;
@@ -445,27 +338,3 @@ $('logout-btn').addEventListener('click', () => {
   show('login');
   $('password').value = '';
 });
-
-// --- boot -------------------------------------------------------------------
-(async function boot() {
-  if (!window.__PORTAL_CONFIG__ || !window.__PORTAL_CONFIG__.userPoolId) {
-    setError(
-      $('login-error'),
-      'The portal is not configured yet. Please contact the site administrator.'
-    );
-    show('login');
-    return;
-  }
-  try {
-    const existing = await getSession();
-    if (existing) {
-      const email =
-        existing.session.getIdToken().decodePayload().email || '';
-      await enterApp(existing.session, email);
-      return;
-    }
-  } catch {
-    /* fall through to login */
-  }
-  show('login');
-})();

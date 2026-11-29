@@ -889,3 +889,8 @@ input[type='number'], input[type='search'] { background: var(--surface-2); borde
  #bg-map-picks .discovery-card { flex:0 0 78%; }.map-discover-heading h3 { font-size:1.35rem; }
  #bg-map-picks .discovery-content { min-height:150px; padding:16px; }#bg-map-picks .discovery-name { font-size:1.3rem; }#bg-map-picks .card-photo-credit { font-size:.6rem; }
 }
+
+#boot-status a { color: var(--accent); }
+@media (max-width: 680px) {
+  #login-view input, #newpass-view input { font-size: 16px; }
+}

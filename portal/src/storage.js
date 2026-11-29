@@ -39,9 +39,18 @@ export async function initStorage(idTokenJwt) {
   const identityClient = new CognitoIdentityClient({ region: cfg.region });
 
   // GetId gives us the identity id needed to fetch temporary credentials.
-  const { IdentityId } = await identityClient.send(
-    new GetIdCommand({ IdentityPoolId: cfg.identityPoolId, Logins: logins })
-  );
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 15000);
+  let identity;
+  try {
+    identity = await identityClient.send(
+      new GetIdCommand({ IdentityPoolId: cfg.identityPoolId, Logins: logins }),
+      { abortSignal: controller.signal }
+    );
+  } finally {
+    clearTimeout(timeout);
+  }
+  const { IdentityId } = identity;
 
   // Credential provider: the SDK re-invokes this when the creds expire (within
   // the session lifetime); getSession refreshes the ID token when needed.

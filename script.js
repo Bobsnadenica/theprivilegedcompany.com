@@ -247,6 +247,9 @@ const applyTranslations = (root = document) => {
             ? 'https://www.facebook.com/profile.php?id=61594916066192'
             : 'https://www.facebook.com/profile.php?id=61594741023963';
     });
+    document.querySelectorAll('a[href^="/portal/"]').forEach(link => {
+        link.href = '/portal/?lang=' + currentLanguage;
+    });
     document.querySelectorAll('[data-soroya-link]').forEach(link => {
         link.href = `/dev/soroya/${currentLanguage === 'bg' ? 'index-bg.html' : 'index.html'}`;
     });
@@ -1795,10 +1798,20 @@ document.addEventListener('DOMContentLoaded', () => {
     });
     new QuantumWeb('bg-canvas');
     const connectSculpture = initHomeIntent();
-    // Decorative enhancement is isolated from navigation and the enquiry form.
-    import('./hero-sculpture.js?v=knot1')
-        .then(({ initHeroSculpture, initServiceLight }) => { connectSculpture?.(initHeroSculpture()); initServiceLight(); })
-        .catch(() => { /* Keep the static sculpture if enhancement is unavailable. */ });
+    const sculpture = document.getElementById('hero-sculpture');
+    if (sculpture && window.IntersectionObserver) {
+        const observer = new IntersectionObserver(([entry]) => {
+            if (!entry.isIntersecting) return;
+            observer.disconnect();
+            import('./hero-sculpture.js?v=knot1')
+                .then(({ initHeroSculpture, initServiceLight }) => {
+                    connectSculpture?.(initHeroSculpture());
+                    initServiceLight();
+                })
+                .catch(() => { /* The static sculpture stays visible. */ });
+        }, { rootMargin: '400px 0px' });
+        observer.observe(sculpture);
+    }
     import('./scroll-studio.js?v=direct1')
         .then(({ initScrollStudio }) => initScrollStudio())
         .catch(() => { /* The static rings and all content remain available. */ });
