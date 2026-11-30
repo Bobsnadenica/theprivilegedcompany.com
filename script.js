@@ -2,7 +2,7 @@
  * ThePrivilegedCompany Monolith Engine [Final Boss Tier]
  * Senior Engineering Standard.
  */
-import { languageMeta, translations } from './translations.js?v=tour-controls1';
+import { languageMeta, translations } from './translations.js?v=enquiries1';
 
 const routes = {
     '': {
@@ -76,7 +76,7 @@ const transitionMask = document.getElementById('transition-mask');
 const cursor = document.getElementById('cursor');
 const follower = document.getElementById('cursor-follower');
 const siteOrigin = 'https://www.theprivilegedcompany.com';
-const assetVersion = '20261008h';
+const assetVersion = 'enquiries1';
 
 const getCampaignAttribution = search => {
     const params = new URLSearchParams(search);
@@ -522,6 +522,15 @@ const initContactForm = () => {
     if (!form || !status) return;
 
     const submitButton = form.querySelector('button[type="submit"]');
+    const emailButton = document.getElementById('prepare-email');
+    const fields = document.getElementById('enquiry-fields');
+    let request = null;
+    let sending = false;
+    const announce = message => {
+        status.dataset.i18nSource = message;
+        status.textContent = t(message);
+        status.classList.add('is-visible');
+    };
     const selectedService = getSelectedServiceName();
     let selectedTopic = selectedService === '1:1 Tech Consultations' ? getConsultationTopic(window.location.search) : null;
     if (selectedService && serviceContext && serviceValue && serviceInput) {
@@ -552,9 +561,11 @@ const initContactForm = () => {
         status.classList.remove('is-visible');
     });
 
-    form.addEventListener('submit', event => {
+    form.addEventListener('submit', async event => {
         event.preventDefault();
 
+        if (sending) return;
+        delete status.dataset.i18nSource;
         if (!form.checkValidity()) {
             form.reportValidity();
             return;
@@ -583,6 +594,38 @@ const initContactForm = () => {
         }
 
         if (data.get('_honey')) return;
+
+        if (event.submitter !== emailButton) {
+            const brief = { name, email, phone, requestType, serviceName, timeline, budget, details,
+                topic: selectedTopic?.label || '', page: '/contact' };
+            const fingerprint = JSON.stringify(brief);
+            const received = 'Enquiry received. Our team will reply by email.';
+            if (request?.fingerprint === fingerprint && request.received) {
+                announce(received);
+                return;
+            }
+            sending = true;
+            fields.disabled = true;
+            draftTools.hidden = true;
+            announce('Sending your enquiry…');
+            try {
+                if (request?.fingerprint !== fingerprint) {
+                    request = { fingerprint, id: crypto.randomUUID(), received: false,
+                        brief: { ...brief, submittedAt: new Date().toISOString() } };
+                }
+                const { putBriefInInbox } = await import('./contact-inbox.js?v=1');
+                await putBriefInInbox(request.id, request.brief);
+                request.received = true;
+                announce(received);
+            } catch {
+                announce('Delivery could not be confirmed. Try again or choose email instead.');
+            } finally {
+                sending = false;
+                fields.disabled = false;
+                status.focus();
+            }
+            return;
+        }
 
         const subjectText = (serviceName
             ? `${t('Inquiry about')}: ${t(serviceName)} - ${name}`
@@ -615,7 +658,9 @@ const initContactForm = () => {
         // A separate native link keeps opening the mail app a direct visitor action.
         draftLink.focus();
     });
-    form.addEventListener('input', () => {
+    form.addEventListener('input', event => {
+        if (sending || (event?.target === form && request?.received && draftTools.hidden)) return;
+        delete status.dataset.i18nSource;
         draftTools.hidden = true;
         status.textContent = '';
         status.classList.remove('is-visible');
@@ -645,6 +690,7 @@ const initContactForm = () => {
     });
     addressButton.disabled = false;
     if (submitButton) submitButton.disabled = false;
+    if (emailButton) emailButton.disabled = false;
 };
 
 /**

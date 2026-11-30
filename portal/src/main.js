@@ -43,6 +43,7 @@ function selectPanel(id) {
 document.querySelectorAll('[data-panel]').forEach(button => button.addEventListener('click', () => {
   selectPanel(button.dataset.panel);
   if(button.dataset.panel==='bulgaria-panel'&&matchMedia('(max-width:680px)').matches)requestAnimationFrame(()=>$('bulgaria-panel').scrollIntoView({block:'start',behavior:'instant'}));
+  if (button.dataset.panel === 'inbox-view') refreshInbox();
   const tracker = trackers[button.dataset.panel];
   if (!authenticated || !tracker) return;
   if (startedTrackers.has(tracker)) {
@@ -154,8 +155,25 @@ function inboxField(label, value) {
   return row;
 }
 
+let inboxAccess;
+let inboxRead = 0;
+let inboxTimer;
+function scheduleInboxRefresh() {
+  clearTimeout(inboxTimer);
+  if (authenticated && !document.hidden && inboxAccess !== false) {
+    inboxTimer = setTimeout(refreshInbox, 120000);
+  }
+}
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && authenticated && inboxAccess !== false) refreshInbox();
+  else clearTimeout(inboxTimer);
+});
+
 async function refreshInbox() {
+  if (!authenticated) return;
+  const read = ++inboxRead;
   const generation = sessionEpoch;
+  const current = () => authenticated && generation === sessionEpoch && read === inboxRead;
   const section = $('inbox-view');
   if (!section) return;
   const list = $('inbox-list');
@@ -165,41 +183,69 @@ async function refreshInbox() {
   let items;
   try {
     items = await listInbox();
-  } catch {
-    if (!authenticated || generation !== sessionEpoch) return;
-    $('inbox-tab').hidden = true;
-    $('aws-tab').hidden = true;
-    section.hidden = true;
+  } catch (error) {
+    if (!current()) return;
+    if (error.name === 'AccessDenied' || error.$metadata?.httpStatusCode === 403) {
+      inboxAccess = false;
+      $('inbox-tab').hidden = true;
+      $('aws-tab').hidden = true;
+      if (!section.hidden) selectPanel('files-view');
+      list.replaceChildren();
+    } else {
+      setError($('inbox-error'), 'Could not refresh enquiries. Try Refresh again.');
+    }
+    scheduleInboxRefresh();
     return;
   }
 
-  if (!authenticated || generation !== sessionEpoch) return;
+  if (!current()) return;
+  inboxAccess = true;
+  scheduleInboxRefresh();
+  setError($('inbox-error'), '');
   $('inbox-tab').hidden = false;
   $('aws-tab').hidden = false;
-  list.innerHTML = '';
-  $('notification-badge').hidden = items.length === 0;
-  $('inbox-tab').setAttribute('aria-label', items.length ? `Notifications, ${items.length} unread` : 'Notifications');
-  badge.hidden = items.length === 0;
-  badge.textContent = items.length ? String(items.length) : '';
-  empty.hidden = items.length > 0;
+  const count = items.length;
+  const dot = $('notification-badge');
+  dot.hidden = count === 0;
+  dot.textContent = count > 99 ? '99+' : String(count);
+  $('inbox-tab').setAttribute('aria-label', count ? `Notifications, ${count} pending` : 'Notifications');
+  badge.hidden = count === 0;
+  badge.textContent = count ? String(count) : '';
+  empty.hidden = count > 0;
+  if (section.hidden) return;
 
-  for (const it of items.slice(0, 50)) {
+  const visible = items.slice(0, 50);
+  const rows = new Map(Array.from(list.children, node => [node.dataset.key, node]));
+  for (const [index, it] of visible.entries()) {
+    if (!current() || section.hidden) return;
+    const cached = rows.get(it.key);
+    if (cached && cached.dataset.etag === (it.etag || '')) {
+      rows.delete(it.key);
+      if (list.children[index] !== cached) list.insertBefore(cached, list.children[index] || null);
+      continue;
+    }
     let brief = {};
+    let readError = '';
     try {
+      if (it.size > 256 * 1024) throw new Error('Oversize enquiry');
       brief = await readInbox(it.key);
+      if (!brief || typeof brief !== 'object') throw new Error('Invalid enquiry');
     } catch {
       brief = {};
+      readError = 'Enquiry details could not be loaded. Try Refresh again.';
     }
 
-    if (!authenticated || generation !== sessionEpoch) return;
+    if (!current() || section.hidden) return;
     const li = document.createElement('li');
     li.className = 'inbox-row';
+    li.dataset.key = it.key;
+    if (!readError) li.dataset.etag = it.etag || '';
 
     const head = document.createElement('div');
     head.className = 'inbox-head';
     const who = document.createElement('span');
     who.className = 'inbox-who';
-    who.textContent = brief.name || 'Anonymous';
+    who.textContent = readError || brief.name || 'Enquiry';
     const when = document.createElement('span');
     when.className = 'inbox-when';
     when.textContent = fmtDate(brief.submittedAt || it.lastModified);
@@ -216,6 +262,7 @@ async function refreshInbox() {
     [
       ['Email', brief.email],
       ['Phone', brief.phone],
+      ['Focus', brief.topic],
       ['Budget', brief.budget],
       ['Timeline', brief.timeline],
       ['Message', brief.details],
@@ -227,11 +274,11 @@ async function refreshInbox() {
 
     const actions = document.createElement('div');
     actions.className = 'inbox-actions';
-    if (brief.email) {
+    if (typeof brief.email === 'string' && /^[^\s@?,;]+@[^\s@?,;]+$/.test(brief.email)) {
       const reply = document.createElement('a');
       reply.className = 'btn-ghost';
       reply.textContent = 'Reply';
-      reply.href = `mailto:${brief.email}?subject=${encodeURIComponent(
+      reply.href = `mailto:${encodeURIComponent(brief.email)}?subject=${encodeURIComponent(
         'Re: your inquiry — ThePrivilegedCompany'
       )}`;
       actions.append(reply);
@@ -243,23 +290,21 @@ async function refreshInbox() {
       done.disabled = true;
       try {
         await archiveInbox(it.key);
-        li.remove();
-        const remaining = list.querySelectorAll('.inbox-row').length;
-        $('notification-badge').hidden = remaining === 0;
-        $('inbox-tab').setAttribute('aria-label', remaining ? `Notifications, ${remaining} unread` : 'Notifications');
-        badge.hidden = remaining === 0;
-        badge.textContent = remaining ? String(remaining) : '';
-        empty.hidden = remaining > 0;
+        if (generation !== sessionEpoch || !authenticated) return;
+        await refreshInbox();
       } catch (err) {
-        setError($('files-error'), err.message || String(err));
+        if (generation !== sessionEpoch || !authenticated) return;
+        setError($('inbox-error'), err.message || String(err));
         done.disabled = false;
       }
     });
     actions.append(done);
 
     li.append(head, sub, details, actions);
-    list.append(li);
+    if (cached) { cached.remove(); rows.delete(it.key); }
+    list.insertBefore(li, list.children[index] || null);
   }
+  for (const stale of rows.values()) stale.remove();
 }
 
 $('inbox-refresh')?.addEventListener('click', refreshInbox);
@@ -322,6 +367,8 @@ $('logout-btn').addEventListener('click', () => {
   if ((budget.hasUnsaved() || timeto.hasUnsaved() || life.hasUnsaved() || bulgaria.hasUnsaved()) && !confirm('This entry has not been saved. Sign out and discard it?')) return;
   sessionEpoch++;
   authenticated = false;
+  clearTimeout(inboxTimer);
+  inboxAccess = undefined;
   budget.stop();
   timeto.stop();
   bulgaria.stop();

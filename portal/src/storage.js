@@ -143,12 +143,19 @@ const INBOX_NEW = 'inbox/new/';
 const INBOX_DONE = 'inbox/done/';
 
 export async function listInbox() {
-  const out = await s3.send(
-    new ListObjectsV2Command({ Bucket: cfg.bucket, Prefix: INBOX_NEW })
-  );
-  return (out.Contents || [])
+  const client = s3;
+  const objects = [];
+  let token;
+  do {
+    const page = await client.send(new ListObjectsV2Command({
+      Bucket: cfg.bucket, Prefix: INBOX_NEW, ContinuationToken: token,
+    }));
+    objects.push(...(page.Contents || []));
+    token = page.NextContinuationToken;
+  } while (token);
+  return objects
     .filter((o) => o.Key !== INBOX_NEW && o.Key.endsWith('.json'))
-    .map((o) => ({ key: o.Key, size: o.Size, lastModified: o.LastModified }))
+    .map((o) => ({ key: o.Key, size: o.Size, lastModified: o.LastModified, etag: o.ETag }))
     .sort((a, b) => (b.lastModified || 0) - (a.lastModified || 0));
 }
 
@@ -162,15 +169,16 @@ export async function readInbox(key) {
 // "Mark done": copy the brief to inbox/done/ (kept for your records) and remove
 // it from inbox/new/ so it drops out of the notifications list.
 export async function archiveInbox(key) {
+  const client = s3;
   const dest = INBOX_DONE + key.slice(INBOX_NEW.length);
-  await s3.send(
+  await client.send(
     new CopyObjectCommand({
       Bucket: cfg.bucket,
       CopySource: `${cfg.bucket}/${key}`,
       Key: dest,
     })
   );
-  await s3.send(new DeleteObjectCommand({ Bucket: cfg.bucket, Key: key }));
+  await client.send(new DeleteObjectCommand({ Bucket: cfg.bucket, Key: key }));
 }
 
 // --- Budget ledger: same IAM-protected user space, hidden from file browsing.

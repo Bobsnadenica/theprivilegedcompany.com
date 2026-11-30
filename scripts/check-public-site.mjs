@@ -182,7 +182,7 @@ const bgText = vm.runInNewContext(translationSource.replace(/export const /g, 'c
 const serviceRequestTypes = vm.runInNewContext(source.slice(source.indexOf('const serviceRequestTypes ='), source.indexOf('const knownServiceNames =')) + '; serviceRequestTypes;');
 const intentSource = source.slice(source.indexOf('const consultationTopics ='), source.indexOf('const getCurrentRoute ='));
 const { consultationTopics, getConsultationTopic } = vm.runInNewContext(intentSource + '; ({ consultationTopics, getConsultationTopic });', { URLSearchParams });
-const formHarness = (campaignAttribution = null, language = 'en', clipboardBlocked = false, selectedService = '', topicSearch = '') => {
+const formHarness = (campaignAttribution = null, language = 'en', clipboardBlocked = false, selectedService = '', topicSearch = '', deliver = () => assert.fail('Unexpected inbox write')) => {
     let copyHandler, addressHandler, focused, copied, selected = false;
     const handlers = {};
     const button = { disabled: true };
@@ -199,7 +199,9 @@ const formHarness = (campaignAttribution = null, language = 'en', clipboardBlock
         addEventListener: (event, callback) => { handlers[event] = callback; }, querySelector: () => button,
         reset() { assert.fail('Never discard an unsent enquiry'); }
     };
-    const status = { textContent: '', classList: { add() {}, remove() {} } };
+    const emailButton = {};
+    const fields = { disabled: false };
+    const status = { focus() { focused = 'status'; }, dataset: {}, textContent: '', classList: { add() {}, remove() {} } };
     const draftTools = { hidden: true };
     const draftText = { value: '', focus() { focused = 'draft'; }, select() { selected = true; } };
     const draftLink = { href: '', focus() { focused = 'email-link'; } };
@@ -208,19 +210,20 @@ const formHarness = (campaignAttribution = null, language = 'en', clipboardBlock
     const addressValue = { value: 'contactus@theprivilegedcompany.com', hidden: true, focus() { focused = 'email-address'; }, select() {}, setSelectionRange(start, end) { this.selection = [start, end]; } };
     const addressStatus = { textContent: '' };
     const location = { pathname: '/contact', search: topicSearch || '?fbclid=private-click-id&email=private@example.test', href: '' };
-    vm.runInNewContext(formSource + '; initContactForm();', {
-        document: { getElementById: id => ({ 'contact-form': form, 'contact-service-context': serviceContext, 'contact-service-value': serviceValue, 'contact-service-name': serviceInput, 'contact-topic-context': topicContext, 'contact-topic-value': topicValue, 'contact-form-status': status, 'contact-draft-tools': draftTools, 'contact-draft-text': draftText, 'contact-email-draft': draftLink, 'contact-copy': copyButton, 'contact-copy-address': addressButton, 'contact-address-value': addressValue, 'contact-address-status': addressStatus }[id] || null) },
+    vm.runInNewContext(formSource.replace("import('./contact-inbox.js?v=1')", 'loadInbox()') + '; initContactForm();', {
+        crypto, loadInbox: async () => ({ putBriefInInbox: deliver }),
+        document: { getElementById: id => ({ 'contact-form': form, 'prepare-email': emailButton, 'enquiry-fields': fields, 'contact-service-context': serviceContext, 'contact-service-value': serviceValue, 'contact-service-name': serviceInput, 'contact-topic-context': topicContext, 'contact-topic-value': topicValue, 'contact-form-status': status, 'contact-draft-tools': draftTools, 'contact-draft-text': draftText, 'contact-email-draft': draftLink, 'contact-copy': copyButton, 'contact-copy-address': addressButton, 'contact-address-value': addressValue, 'contact-address-status': addressStatus }[id] || null) },
         getSelectedServiceName: () => selectedService, getConsultationTopic, serviceRequestTypes, FormData: class { get(key) { return data.get(key); } },
         t: text => language === 'bg' ? (bgText[text] || text) : text,
         campaignAttribution, window: { location },
         navigator: { clipboard: { async writeText(value) { if (clipboardBlocked) throw new Error('blocked'); copied = value; } } },
-        fetch() { assert.fail('The contact form must not send network requests'); }
+        fetch() { assert.fail('Preparing an email must not send network requests'); }
     });
     assert.equal(button.disabled, false);
     assert.equal(addressButton.disabled, false);
-    return { data, status, button, location, draftTools, draftText, draftLink, addressValue, addressStatus, serviceContext, topicContext, topicValue,
+    return { send: () => handlers.submit({ preventDefault() {} }), fields, data, status, button, location, draftTools, draftText, draftLink, addressValue, addressStatus, serviceContext, topicContext, topicValue,
         changeRequest(value) { data.set('requestType', value); handlers.change({ target: { name: 'requestType', value } }); },
-        submit: () => handlers.submit({ preventDefault() {} }), edit: () => handlers.input(), copy: () => copyHandler(), copyAddress: () => addressHandler(),
+        submit: () => handlers.submit({ submitter: emailButton, preventDefault() {} }), edit: () => handlers.input(), copy: () => copyHandler(), copyAddress: () => addressHandler(),
         get focused() { return focused; }, get copied() { return copied; }, get selected() { return selected; } };
 };
 const invalid = formHarness();
@@ -263,7 +266,28 @@ assert.deepEqual(longDraft.addressValue.selection, [0, 'contactus@theprivilegedc
 assert.match(longDraft.addressStatus.textContent, /Копирайте/);
 const honeypot = formHarness(); honeypot.data.set('_honey', 'spam'); honeypot.submit();
 assert.equal(honeypot.location.href, ''); assert.equal(honeypot.draftTools.hidden, true);
-assert.doesNotMatch(source, /putBriefInInbox|fetchGuestCredentials|amazonaws\.com|AWS4-HMAC/);
+const writes = [];
+let finish;
+const direct = formHarness(null, 'en', false, '', '', (id, brief) => {
+    writes.push({ id, brief });
+    if (writes.length === 1) throw new Error('Connection lost');
+    return new Promise(resolve => { finish = resolve; });
+});
+await direct.send();
+assert.match(direct.status.textContent, /could not be confirmed/);
+const pendingDelivery = direct.send();
+await direct.send();
+assert.ok(direct.fields.disabled);
+finish();
+await pendingDelivery;
+await direct.send();
+assert.equal(writes.length, 2, 'Concurrent clicks and confirmed retries do not repeat delivery');
+assert.equal(writes[0].id, writes[1].id, 'An uncertain retry uses the same object key');
+assert.equal(writes[0].brief, writes[1].brief);
+assert.equal(writes[0].brief.details, 'Test brief');
+assert.match(direct.status.textContent, /Enquiry received/);
+assert.equal(direct.focused, 'status');
+assert.equal(direct.fields.disabled, false);
 for (const language of ['en', 'bg']) {
     const consultation = formHarness(null, language, false, '1:1 Tech Consultations');
     assert.equal(consultation.data.get('requestType'), '1:1 consultation');

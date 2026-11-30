@@ -284,7 +284,7 @@ Open `http://localhost:5173/`. The public website has no package installation or
 
 **The root `run.sh` is a Git publishing shortcut:** it stages everything, commits, and pushes. It does not start a development server.
 
-The basic Python server serves existing route directories but does not reproduce GitHub Pages' custom 404 fallback. The public contact form prepares an email draft locally; sending it requires the visitor's email client. It does not submit to an AWS inbox.
+The basic Python server serves existing route directories but does not reproduce GitHub Pages' custom 404 fallback. Use a mocked inbox for local form checks. The email alternative can be tested without an AWS connection.
 
 ## Repository map
 
@@ -331,16 +331,15 @@ Features include a canvas background, animated text/cursor interactions, a servi
 
 ## Contact briefs and client portal
 
-The public form prepares a `mailto:` draft addressed to `contactus@theprivilegedcompany.com`.
-The visitor sends it from their email app. There are no public form network submissions,
-and the private portal is not involved in new enquiries. Legacy inbox data and AWS
-permissions remain in place; this release did not mutate that infrastructure.
+**Send enquiry** writes one JSON request to the existing private S3 inbox using a write-only Cognito guest role. The form loads the delivery module only on submission. An unconfirmed retry from the same form uses the same conditional object key. **Use email instead** prepares a local draft to `contactus@theprivilegedcompany.com`. The visitor sends that draft from their email app.
+
+The portal checks for new enquiries on login, when returning to the tab, and every two minutes while an authorized admin has the portal visible. Opening the bell displays the latest 50 pending enquiries. Marking one done updates the pending count.
 
 The portal authenticates through a Cognito User Pool, including first-login password changes, then obtains temporary credentials through an Identity Pool. Its AWS SDK is bundled locally. IAM scopes personal files to `users/<email>/`; inbox permissions are gated by the configured admin email principal tag. Admins read new briefs and archive them by copying to `inbox/done/` and deleting the original.
 
 Files is the portal's default screen after login and session restoration. Budget opens from its header icon: income/expenses, custom categories, monthly or all-time totals, separate category pie charts, editing/deletion and CSV export. EUR, USD, GBP and BGN remain separate. The private ledger lives at `users/<email>/.budget/ledger-v1.json`, with conditional writes to protect concurrent device edits. Saving requires connectivity; failed saves retain the current form. See the [portal guide](portal/README.md) for storage behavior and validation limits.
 
-The Terraform defaults use `eu-west-1` and `theprivilegedcompany-bucket`. `portal/config.js` is generated from Terraform and contains public client identifiers. Public contact code no longer includes Cognito credentials or S3 upload logic.
+The Terraform defaults use `eu-west-1` and `theprivilegedcompany-bucket`. `portal/config.js` is generated from Terraform and contains public client identifiers. The delivery module uses that configuration to obtain short-lived guest credentials.
 
 For portal work:
 

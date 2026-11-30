@@ -12,6 +12,17 @@ export const languageMeta = {
 export const translations = {
     "bg": {
         "text": {
+            "Tell us what you need": "Свържете се с нас",
+            "Send an enquiry": "Изпратете запитване",
+            "Send enquiry": "Изпрати запитването",
+            "Enquiry details": "Данни за запитването",
+            "Use email instead": "Изпрати чрез имейл",
+            "Send your details to our private team inbox. We’ll reply by email.": "Запитването ви ще постъпи в служебната ни поща в портала. Ще ви отговорим по имейл.",
+            "Enquiry received. Our team will reply by email.": "Получихме запитването ви. Ще ви отговорим по имейл.",
+            "Sending your enquiry…": "Изпращаме запитването ви…",
+            "Delivery could not be confirmed. Try again or choose email instead.": "Не успяхме да потвърдим получаването. Опитайте отново или изпратете запитването чрез имейл.",
+            "The website sets no tracking or advertising cookies and loads no third-party analytics. When you choose Send enquiry, we store your submitted details in a private inbox for our team to review and reply by email. You can also prepare an email draft and send it yourself. To request deletion, email contactus@theprivilegedcompany.com.": "Сайтът не използва рекламни или проследяващи бисквитки и не зарежда външни инструменти за анализ. Когато изберете „Изпрати запитването“, данните ви се запазват в служебната ни поща в портала, за да ги прегледаме и да ви отговорим по имейл. Можете също да подготвите чернова и да я изпратите сами. За изтриване на данните пишете на contactus@theprivilegedcompany.com.",
+            "This site uses no tracking cookies or third-party analytics. Select Send enquiry to send your request to our private team inbox. We reply to the email address you enter. You can also use your own email app. See our Privacy page for details.": "Сайтът не използва проследяващи бисквитки или външни инструменти за анализ. Изберете „Изпрати запитването“, за да изпратите съобщението до екипа ни. Ще ви отговорим на посочения имейл адрес. Можете да използвате и своята имейл програма. Вижте страницата за поверителност.",
             "Sound": "Звук",
             "Introduction": "Въведение",
             "Explore the studio": "Разгледайте студиото",

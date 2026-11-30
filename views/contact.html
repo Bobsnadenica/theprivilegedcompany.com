@@ -1,13 +1,14 @@
 <section class="monolith-view contact-view">
     <header class="view-header reveal-mask">
         <span class="label">Get in touch</span>
-        <h1 class="display-huge" data-scramble>Let’s take the next step.</h1>
+        <h1 class="display-huge">Send an enquiry</h1>
         <p class="view-lead">Request a 1:1 or tell us about your project. We agree the scope, price and a suitable time by email.</p>
     </header>
     <div class="contact-layout">
         <div class="contact-shell reveal-mask">
         <p class="contact-form-kicker">A few details are enough to start.</p>
         <form class="contact-form" id="contact-form" method="post">
+            <fieldset id="enquiry-fields" aria-label="Enquiry details">
             <input type="text" name="_honey" class="contact-honey" tabindex="-1" autocomplete="off" aria-hidden="true">
             <div class="contact-service-context" id="contact-service-context" hidden>
                 <span>Selected service</span>
@@ -85,12 +86,12 @@
             </details>
 
             <div class="contact-actions">
-                <button class="btn-hud contact-submit" type="submit" disabled>Prepare email</button>
-                <div class="contact-secondary">
-                    <span>This prepares a draft. Send it from your email app to request your session or quote.</span>
-                </div>
+                <button class="btn-hud contact-submit" type="submit" disabled>Send enquiry</button>
+                <button class="btn-hud" id="prepare-email" type="submit" disabled>Use email instead</button>
             </div>
-            <p class="contact-form-status" id="contact-form-status" aria-live="polite"></p>
+            <p class="contact-secondary">Send your details to our private team inbox. We’ll reply by email.</p>
+            </fieldset>
+            <p class="contact-form-status" id="contact-form-status" role="status" aria-live="polite" aria-atomic="true" tabindex="-1"></p>
             <div id="contact-draft-tools" hidden>
                 <label>
                     <span>Prepared enquiry</span>
@@ -143,7 +144,8 @@
     .contact-shell { margin: 0; padding: clamp(1.35rem, 3vw, 2.25rem); border: 1px solid rgba(var(--c-accent-rgb), 0.24); border-radius: var(--radius-surface); background: var(--c-surface); box-shadow: 0 24px 70px rgba(0, 0, 0, 0.2); }
     .contact-shell.reveal-mask { overflow: visible; }
     .contact-form-kicker { margin-bottom: 1.35rem; color: var(--c-fg); font-family: var(--f-display); font-size: clamp(1.35rem, 2.5vw, 1.75rem); font-weight: 700; }
-    .contact-form { display: grid; gap: 1.25rem; text-align: left; }
+    .contact-form, #enquiry-fields { display: grid; gap: 1.25rem; text-align: left; }
+    #enquiry-fields { min-width:0; margin:0; padding:0; border:0; }
     .contact-honey { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
     .field-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem; }
     .contact-options { border-top: 1px solid var(--border-soft); padding-top: 1rem; }
@@ -158,8 +160,8 @@
     .contact-topic-context span { display: inline; margin: 0; color: inherit; font: inherit; letter-spacing: normal; text-transform: none; }
     .contact-topic-context b { color: var(--c-fg); font-weight: 500; }
     .contact-form label { display: grid; gap: 0.6rem; }
-    .contact-form label span { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; color: var(--c-accent); font-size: 0.75rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; }
-    .contact-form label small { flex-shrink: 0; color: var(--c-muted); font-size: 0.65rem; font-weight: 600; letter-spacing: 0.08em; }
+    .contact-form label span { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; color: var(--c-accent); font-size: .95rem; font-weight: 650; }
+    .contact-form label small { flex-shrink: 0; color: var(--c-muted); font-size: .8rem; font-weight: 500; }
     .contact-form input,
     .contact-form select,
     .contact-form textarea { width: 100%; border: 1px solid rgba(var(--c-accent-rgb), 0.28); border-radius: var(--radius-control); background: rgba(var(--c-bg-rgb), 0.76); color: var(--c-fg); font: inherit; font-size: 0.96rem; padding: 0.95rem 1rem; outline: 2px solid transparent; transition: border-color 0.25s, box-shadow 0.25s, background 0.25s; }
@@ -175,7 +177,7 @@
     .contact-form button { cursor: pointer; font: inherit; text-transform: uppercase; letter-spacing: 0.08em; }
     .contact-submit { min-width: 10rem; border-color: var(--c-accent); background: var(--c-accent); color: var(--c-on-accent); font-weight: 800 !important; }
     .contact-submit:not(:disabled):hover { background: var(--c-accent-strong); border-color: var(--c-accent-strong); }
-    .contact-secondary { display: grid; gap: 0.3rem; color: var(--c-muted); font-size: 0.78rem; text-align: left; max-width: 26rem; }
+    .contact-secondary { display: grid; gap: 0.3rem; color: var(--c-muted); font-size: .95rem; line-height: 1.5; text-align: left; }
     .contact-email { color: var(--c-muted); font-size: 0.9rem; text-decoration: none; }
     .contact-email:hover { color: var(--c-accent); }
     .contact-direct { display: grid; justify-items: start; gap: .8rem; margin-top: 2rem; }
@@ -186,7 +188,7 @@
     .contact-draft-help { margin-top: 1rem; }
     .contact-email-fallback:not([hidden]) { display: flex; justify-content: center; margin-top: 0.75rem; }
     .contact-email-fallback[hidden] { display: none; }
-    .contact-form-status { min-height: 1.5rem; color: var(--c-accent-strong); font-size: 0.85rem; text-align: center; opacity: 0; transition: opacity 0.25s; }
+    .contact-form-status { min-height: 1.5rem; color: var(--c-accent-strong); font-size: 1rem; line-height: 1.5; text-align: left; opacity: 0; transition: opacity 0.25s; }
     .contact-form-status.is-visible { opacity: 1; }
 
     @media (max-width: 900px) {
@@ -205,7 +207,7 @@
         .contact-shell { padding: 1rem; }
         .field-grid { grid-template-columns: 1fr; }
         .contact-form { gap: 1rem; }
-        .contact-form label span { gap: 0.5rem; font-size: 0.72rem; letter-spacing: 0.12em; }
+        .contact-form label span { gap: 0.5rem; }
         .contact-form input,
         .contact-form select,
         .contact-form textarea { min-height: 3.1rem; padding: 0.85rem 0.9rem; font-size: 1rem; }
