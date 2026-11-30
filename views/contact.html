@@ -17,14 +17,18 @@
                 <input type="hidden" name="serviceName" id="contact-service-name">
             </div>
 
+            <label>
+                <span>Name <small>Required</small></span>
+                <input name="name" type="text" maxlength="120" autocomplete="name" required placeholder="Your name">
+            </label>
             <div class="field-grid">
-                <label>
-                    <span>Name <small>Required</small></span>
-                    <input name="name" type="text" maxlength="120" autocomplete="name" required placeholder="Your name">
-                </label>
                 <label>
                     <span>Email <small>Required</small></span>
                     <input name="email" type="email" maxlength="254" autocomplete="email" required placeholder="you@example.com">
+                </label>
+                <label>
+                    <span>Phone Number <small>Optional</small></span>
+                    <input name="phone" type="tel" maxlength="80" autocomplete="tel">
                 </label>
             </div>
 
@@ -78,10 +82,6 @@
                         <option value="Exploring options">Exploring options</option>
                     </select>
                 </label>
-                <label>
-                    <span>Phone Number <small>Optional</small></span>
-                    <input name="phone" type="tel" maxlength="80" autocomplete="tel" placeholder="+1 555 0100">
-                </label>
                 </div>
             </details>
 
@@ -89,7 +89,7 @@
                 <button class="btn-hud contact-submit" type="submit" disabled>Send enquiry</button>
                 <button class="btn-hud" id="prepare-email" type="submit" disabled>Use email instead</button>
             </div>
-            <p class="contact-secondary">Send your details to our private team inbox. We’ll reply by email.</p>
+            <p class="contact-secondary">We’ll reply by email. Add a phone number if you’re happy for us to call.</p>
             </fieldset>
             <p class="contact-form-status" id="contact-form-status" role="status" aria-live="polite" aria-atomic="true" tabindex="-1"></p>
             <div id="contact-draft-tools" hidden>

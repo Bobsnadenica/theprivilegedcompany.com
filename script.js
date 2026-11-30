@@ -2,7 +2,7 @@
  * ThePrivilegedCompany Monolith Engine [Final Boss Tier]
  * Senior Engineering Standard.
  */
-import { languageMeta, translations } from './translations.js?v=enquiries1';
+import { languageMeta, translations } from './translations.js?v=phone1';
 
 const routes = {
     '': {
@@ -76,7 +76,7 @@ const transitionMask = document.getElementById('transition-mask');
 const cursor = document.getElementById('cursor');
 const follower = document.getElementById('cursor-follower');
 const siteOrigin = 'https://www.theprivilegedcompany.com';
-const assetVersion = 'enquiries1';
+const assetVersion = 'phone1';
 
 const getCampaignAttribution = search => {
     const params = new URLSearchParams(search);
@@ -599,7 +599,9 @@ const initContactForm = () => {
             const brief = { name, email, phone, requestType, serviceName, timeline, budget, details,
                 topic: selectedTopic?.label || '', page: '/contact' };
             const fingerprint = JSON.stringify(brief);
-            const received = 'Enquiry received. Our team will reply by email.';
+            const received = phone
+                ? 'Enquiry received. Our team will contact you by email or phone.'
+                : 'Enquiry received. Our team will reply by email.';
             if (request?.fingerprint === fingerprint && request.received) {
                 announce(received);
                 return;
