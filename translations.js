@@ -24,8 +24,6 @@ export const translations = {
             "Connect the steps between your tools. Follow one input through to a useful result.": "Свързваме стъпките между вашите инструменти. Проследете как от една заявка се стига до готов резултат.",
             "One to one": "Индивидуално",
             "Bring your idea or technical question to a certified senior cloud architect.": "Обсъдете идеята или техническия си въпрос със сертифициран старши архитект на облачни решения.",
-            "Scroll to explore": "Разгледайте с превъртане",
-            "Skip to consultations": "Към консултациите",
 
             "Reception": "Приемане",
             "One question enters.": "Всичко започва с въпрос.",

@@ -168,7 +168,6 @@ export function initScrollStudio() {
         syncStarfield();
     }
     buttons.forEach((button,i)=>button.addEventListener('click',()=>window.scrollTo({top:top+travel*i/3,behavior:'smooth'})));
-    controls.querySelector('.mesh-skip').onclick=()=>{silence();const planner=document.getElementById('session-planner');planner.focus({preventScroll:true});planner.scrollIntoView({behavior:motion.matches?'instant':'smooth'});};
     stage.addEventListener('pointermove',e=>{if(e.pointerType==='mouse'){x=e.clientX/innerWidth-.5;y=e.clientY/innerHeight-.5;}},{passive:true});
     stage.addEventListener('pointerleave',()=>{x=y=0;});
     new IntersectionObserver(([entry])=>{

@@ -2,7 +2,7 @@
  * ThePrivilegedCompany Monolith Engine [Final Boss Tier]
  * Senior Engineering Standard.
  */
-import { languageMeta, translations } from './translations.js?v=mesh1';
+import { languageMeta, translations } from './translations.js?v=tour-controls1';
 
 const routes = {
     '': {
@@ -1812,7 +1812,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }, { rootMargin: '400px 0px' });
         observer.observe(sculpture);
     }
-    import('./scroll-studio.js?v=direct1')
+    import('./scroll-studio.js?v=tour-controls1')
         .then(({ initScrollStudio }) => initScrollStudio())
         .catch(() => { /* The static rings and all content remain available. */ });
     initCursor();
