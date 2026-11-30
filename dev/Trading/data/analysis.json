@@ -1,8 +1,8 @@
 {
   "schema_version": 2,
   "methodology_version": "trend-momentum-macd-v2",
-  "generated_at": "2026-11-29T03:06:29+00:00",
-  "latest_price_date": "2026-11-29",
+  "generated_at": "2026-11-30T03:33:23+00:00",
+  "latest_price_date": "2026-11-30",
   "source": "Yahoo Finance via yfinance",
   "universe_selection": "dynamic_market_cap",
   "universe_note": "Bitcoin, Ethereum, and the 20 largest eligible NYSE listings by current screener market capitalization.",
@@ -11,7 +11,7 @@
     "asset_count": 22,
     "expected_asset_count": 22,
     "minimum_history_points": 500,
-    "maximum_price_age_days": 2,
+    "maximum_price_age_days": 3,
     "missing_assets": []
   },
   "assets": [
@@ -25,31 +25,31 @@
       "sector": "Digital asset",
       "market_cap": null,
       "currency": "USD",
-      "price": 59329.0586,
-      "change": -537.3125,
-      "change_pct": -0.8975,
-      "price_as_of": "2026-11-29",
+      "price": 60312.9609,
+      "change": 991.5391,
+      "change_pct": 1.6715,
+      "price_as_of": "2026-11-30",
       "price_age_days": 0,
       "history_points": 730,
       "metrics": {
-        "rsi14": 26.0242,
-        "sma20": 64382.7018,
-        "sma50": 73778.0023,
-        "sma200": 71705.1861,
-        "return_5d": -3.0745,
-        "return_1m": -21.6753,
-        "return_1y": -13.6549,
-        "volatility_20d": 36.4292,
-        "distance_sma200": -17.2597,
-        "distance_year_high": -31.493,
+        "rsi14": 30.7123,
+        "sma20": 63636.8105,
+        "sma50": 73325.8642,
+        "sma200": 71610.3271,
+        "return_5d": 0.946,
+        "return_1m": -19.1349,
+        "return_1y": -11.1021,
+        "volatility_20d": 37.0865,
+        "distance_sma200": -15.7762,
+        "distance_year_high": -30.3569,
         "max_drawdown_1y": -32.1051,
-        "macd_line": -4324.8528,
-        "macd_signal": -4426.9278,
-        "macd_histogram": 102.0751,
-        "macd_histogram_pct": 0.172,
-        "bollinger_upper": 74755.6139,
-        "bollinger_lower": 54009.7896,
-        "bollinger_percent_b": 25.6402
+        "macd_line": -4118.978,
+        "macd_signal": -4365.4354,
+        "macd_histogram": 246.4573,
+        "macd_histogram_pct": 0.4086,
+        "bollinger_upper": 72867.0241,
+        "bollinger_lower": 54406.597,
+        "bollinger_percent_b": 31.9947
       },
       "indicators": {
         "trend_regime": "MIXED",
@@ -59,12 +59,12 @@
       },
       "signals": {
         "one_day": {
-          "label": "SELL",
-          "score": -3,
+          "label": "HOLD",
+          "score": -1,
           "max_score": 5,
-          "alignment": -0.6,
-          "strength": 77,
-          "summary": "price is below its 20-day average; five-session momentum is -3.1%."
+          "alignment": -0.2,
+          "strength": 59,
+          "summary": "price is below its 20-day average; RSI 30.7 shows weak momentum."
         },
         "one_month": {
           "label": "SELL",
@@ -80,7 +80,7 @@
           "max_score": 5,
           "alignment": -0.4,
           "strength": 68,
-          "summary": "price is below its 200-day average; one-year return is -13.7%."
+          "summary": "price is below its 200-day average; one-year return is -11.1%."
         }
       }
     },
@@ -94,31 +94,31 @@
       "sector": "Digital asset",
       "market_cap": null,
       "currency": "USD",
-      "price": 1645.5699,
-      "change": -15.5133,
-      "change_pct": -0.9339,
-      "price_as_of": "2026-11-29",
+      "price": 1669.42,
+      "change": 23.4291,
+      "change_pct": 1.4234,
+      "price_as_of": "2026-11-30",
       "price_age_days": 0,
       "history_points": 730,
       "metrics": {
-        "rsi14": 27.3163,
-        "sma20": 1802.6594,
-        "sma50": 2134.1615,
-        "sma200": 2103.0907,
-        "return_5d": -3.7032,
-        "return_1m": -26.416,
-        "return_1y": -20.76,
-        "volatility_20d": 48.5876,
-        "distance_sma200": -21.7547,
-        "distance_year_high": -40.7315,
+        "rsi14": 30.4423,
+        "sma20": 1779.5766,
+        "sma50": 2117.4778,
+        "sma200": 2100.1521,
+        "return_5d": -0.4932,
+        "return_1m": -21.2902,
+        "return_1y": -18.6858,
+        "volatility_20d": 49.1034,
+        "distance_sma200": -20.5096,
+        "distance_year_high": -39.8725,
         "max_drawdown_1y": -41.6729,
-        "macd_line": -146.3138,
-        "macd_signal": -152.6032,
-        "macd_histogram": 6.2894,
-        "macd_histogram_pct": 0.3822,
-        "bollinger_upper": 2102.833,
-        "bollinger_lower": 1502.4859,
-        "bollinger_percent_b": 23.8336
+        "macd_line": -140.1217,
+        "macd_signal": -150.1015,
+        "macd_histogram": 9.9799,
+        "macd_histogram_pct": 0.5978,
+        "bollinger_upper": 2043.9059,
+        "bollinger_lower": 1515.2473,
+        "bollinger_percent_b": 29.163
       },
       "indicators": {
         "trend_regime": "MIXED",
@@ -129,11 +129,11 @@
       "signals": {
         "one_day": {
           "label": "SELL",
-          "score": -3,
+          "score": -2,
           "max_score": 5,
-          "alignment": -0.6,
-          "strength": 77,
-          "summary": "price is below its 20-day average; five-session momentum is -3.7%."
+          "alignment": -0.4,
+          "strength": 68,
+          "summary": "price is below its 20-day average; RSI 30.4 shows weak momentum."
         },
         "one_month": {
           "label": "SELL",
@@ -149,7 +149,7 @@
           "max_score": 5,
           "alignment": -0.6,
           "strength": 77,
-          "summary": "price is below its 200-day average; one-year return is -20.8%."
+          "summary": "price is below its 200-day average; one-year return is -18.7%."
         }
       }
     },
@@ -167,7 +167,7 @@
       "change": 11.0,
       "change_pct": 3.2132,
       "price_as_of": "2026-11-27",
-      "price_age_days": 2,
+      "price_age_days": 3,
       "history_points": 500,
       "metrics": {
         "rsi14": 42.1657,
@@ -236,7 +236,7 @@
       "change": 0.16,
       "change_pct": 0.0115,
       "price_as_of": "2026-11-27",
-      "price_age_days": 2,
+      "price_age_days": 3,
       "history_points": 500,
       "metrics": {
         "rsi14": 56.367,
@@ -245,7 +245,7 @@
         "sma200": 1122.2101,
         "return_5d": 3.0538,
         "return_1m": 8.21,
-        "return_1y": 26.2054,
+        "return_1y": 26.2055,
         "volatility_20d": 30.4027,
         "distance_sma200": 24.0748,
         "distance_year_high": -3.5414,
@@ -305,7 +305,7 @@
       "change": 1.47,
       "change_pct": 0.2537,
       "price_as_of": "2026-11-27",
-      "price_age_days": 2,
+      "price_age_days": 3,
       "history_points": 500,
       "metrics": {
         "rsi14": 63.6377,
@@ -374,7 +374,7 @@
       "change": 6.22,
       "change_pct": 1.9638,
       "price_as_of": "2026-11-27",
-      "price_age_days": 2,
+      "price_age_days": 3,
       "history_points": 500,
       "metrics": {
         "rsi14": 43.3521,
@@ -443,7 +443,7 @@
       "change": 5.17,
       "change_pct": 1.2182,
       "price_as_of": "2026-11-27",
-      "price_age_days": 2,
+      "price_age_days": 3,
       "history_points": 500,
       "metrics": {
         "rsi14": 62.0321,
@@ -512,7 +512,7 @@
       "change": 1.57,
       "change_pct": 0.5731,
       "price_as_of": "2026-11-27",
-      "price_age_days": 2,
+      "price_age_days": 3,
       "history_points": 500,
       "metrics": {
         "rsi14": 54.1247,
@@ -581,7 +581,7 @@
       "change": 2.1,
       "change_pct": 1.3284,
       "price_as_of": "2026-11-27",
-      "price_age_days": 2,
+      "price_age_days": 3,
       "history_points": 500,
       "metrics": {
         "rsi14": 40.5387,
@@ -650,7 +650,7 @@
       "change": 6.9901,
       "change_pct": 1.0591,
       "price_as_of": "2026-11-27",
-      "price_age_days": 2,
+      "price_age_days": 3,
       "history_points": 500,
       "metrics": {
         "rsi14": 62.8944,
@@ -719,7 +719,7 @@
       "change": -2.6,
       "change_pct": -0.8829,
       "price_as_of": "2026-11-27",
-      "price_age_days": 2,
+      "price_age_days": 3,
       "history_points": 500,
       "metrics": {
         "rsi14": 53.8022,
@@ -788,7 +788,7 @@
       "change": -0.19,
       "change_pct": -0.1947,
       "price_as_of": "2026-11-27",
-      "price_age_days": 2,
+      "price_age_days": 3,
       "history_points": 500,
       "metrics": {
         "rsi14": 57.9361,
@@ -857,7 +857,7 @@
       "change": 1.5,
       "change_pct": 0.7111,
       "price_as_of": "2026-11-27",
-      "price_age_days": 2,
+      "price_age_days": 3,
       "history_points": 500,
       "metrics": {
         "rsi14": 48.7972,
@@ -926,7 +926,7 @@
       "change": -0.37,
       "change_pct": -0.2136,
       "price_as_of": "2026-11-27",
-      "price_age_days": 2,
+      "price_age_days": 3,
       "history_points": 500,
       "metrics": {
         "rsi14": 66.2853,
@@ -995,7 +995,7 @@
       "change": 0.89,
       "change_pct": 0.2464,
       "price_as_of": "2026-11-27",
-      "price_age_days": 2,
+      "price_age_days": 3,
       "history_points": 500,
       "metrics": {
         "rsi14": 68.9191,
@@ -1064,7 +1064,7 @@
       "change": 1.03,
       "change_pct": 0.7342,
       "price_as_of": "2026-11-27",
-      "price_age_days": 2,
+      "price_age_days": 3,
       "history_points": 500,
       "metrics": {
         "rsi14": 47.7066,
@@ -1133,7 +1133,7 @@
       "change": 0.53,
       "change_pct": 1.0919,
       "price_as_of": "2026-11-27",
-      "price_age_days": 2,
+      "price_age_days": 3,
       "history_points": 500,
       "metrics": {
         "rsi14": 42.9794,
@@ -1202,7 +1202,7 @@
       "change": 6.96,
       "change_pct": 2.1957,
       "price_as_of": "2026-11-27",
-      "price_age_days": 2,
+      "price_age_days": 3,
       "history_points": 500,
       "metrics": {
         "rsi14": 52.6368,
@@ -1271,7 +1271,7 @@
       "change": 3.25,
       "change_pct": 3.1286,
       "price_as_of": "2026-11-27",
-      "price_age_days": 2,
+      "price_age_days": 3,
       "history_points": 500,
       "metrics": {
         "rsi14": 40.6276,
@@ -1340,7 +1340,7 @@
       "change": 5.22,
       "change_pct": 1.5078,
       "price_as_of": "2026-11-27",
-      "price_age_days": 2,
+      "price_age_days": 3,
       "history_points": 500,
       "metrics": {
         "rsi14": 37.7417,
@@ -1353,7 +1353,7 @@
         "volatility_20d": 49.3979,
         "distance_sma200": -4.3289,
         "distance_year_high": -18.9701,
-        "max_drawdown_1y": -26.7295,
+        "max_drawdown_1y": -26.7294,
         "macd_line": -14.8858,
         "macd_signal": -9.3725,
         "macd_histogram": -5.5133,
@@ -1409,7 +1409,7 @@
       "change": 3.48,
       "change_pct": 1.888,
       "price_as_of": "2026-11-27",
-      "price_age_days": 2,
+      "price_age_days": 3,
       "history_points": 500,
       "metrics": {
         "rsi14": 41.2485,
@@ -1478,7 +1478,7 @@
       "change": -1.21,
       "change_pct": -0.7792,
       "price_as_of": "2026-11-27",
-      "price_age_days": 2,
+      "price_age_days": 3,
       "history_points": 500,
       "metrics": {
         "rsi14": 46.8772,
