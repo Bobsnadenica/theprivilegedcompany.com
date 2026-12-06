@@ -87,6 +87,15 @@ function prefix() {
   return `users/${userEmail}/`;
 }
 
+// New uploads have independent addresses. Older flat keys still work.
+const uploadFolder = /^uploads\/[0-9a-f-]{36}\//;
+function fileName(key, owner) {
+  if (!key.startsWith(owner)) return '';
+  const name = key.slice(owner.length).replace(uploadFolder, '');
+  if (name.includes('/') || name.includes('\\') || name === '.' || name === '..') return '';
+  return name;
+}
+
 export async function listFiles() {
   const client = s3;
   const userPrefix = prefix();
@@ -98,14 +107,16 @@ export async function listFiles() {
     token = out.IsTruncated ? out.NextContinuationToken : undefined;
   } while (token);
   return objects.filter(o => o.Key !== userPrefix && !o.Key.startsWith(`${userPrefix}.budget/`) && !o.Key.startsWith(`${userPrefix}.timeto/`) && !o.Key.startsWith(`${userPrefix}.bulgaria/`) && !o.Key.startsWith(`${userPrefix}.life/`) && !o.Key.startsWith(`${userPrefix}.nestquest/`))
-    .map(o => ({ key: o.Key, name: o.Key.slice(userPrefix.length), size: o.Size, lastModified: o.LastModified }))
+    .map(o => ({ key: o.Key, name: fileName(o.Key, userPrefix) || o.Key.slice(userPrefix.length), size: o.Size, lastModified: o.LastModified }))
     .sort((a, b) => (b.lastModified || 0) - (a.lastModified || 0));
 }
 
 export async function uploadFile(file) {
   if (file.name.includes('/') || file.name.includes('\\')) throw new Error('File names cannot contain path separators.');
   const client = s3;
-  const key = `${prefix()}${file.name}`;
+  if (!file.name || file.name === '.' || file.name === '..') throw new Error('Invalid file name.');
+  const key = `${prefix()}uploads/${crypto.randomUUID()}/${file.name}`;
+
   // Read the file into a byte array. Passing a File/Blob directly makes the
   // SDK's checksum middleware call body.getReader() (browser Blobs have no
   // getReader), which throws before the request is sent. A Uint8Array is
@@ -116,6 +127,7 @@ export async function uploadFile(file) {
       Bucket: cfg.bucket,
       Key: key,
       Body: body,
+      IfNoneMatch: '*',
       ContentType: file.type || 'application/octet-stream',
     })
   );
@@ -129,6 +141,27 @@ export async function downloadUrl(key) {
     new GetObjectCommand({ Bucket: cfg.bucket, Key: key }),
     { expiresIn: 300 }
   );
+}
+
+export async function shareFile(key) {
+  const client = s3;
+  if (!client || !userEmail || !fileName(key, prefix())) {
+    throw new Error('Only files in your own uploads can be shared.');
+  }
+  // Use fresh credentials, and sign with the same credentials used to calculate expiry.
+  const credentials = await getPortalCredentials();
+  if (s3 !== client) throw new Error('Please sign in again.');
+  const signingDate = new Date(Math.floor(Date.now() / 1000) * 1000);
+  const expiresIn = Math.min(3600, Math.floor((credentials.expiration - signingDate) / 1000));
+  if (!(expiresIn > 0)) throw new Error('Please sign in again.');
+  const signer = new S3Client({ region: cfg.region, credentials });
+  const url = await getSignedUrl(signer, new GetObjectCommand({
+    Bucket: cfg.bucket, Key: key,
+    ResponseContentDisposition: 'attachment',
+    ResponseContentType: 'application/octet-stream',
+    ResponseCacheControl: 'private, no-store',
+  }), { expiresIn, signingDate });
+  return { url, expiresAt: new Date(signingDate.getTime() + expiresIn * 1000) };
 }
 
 export async function deleteFile(key) {

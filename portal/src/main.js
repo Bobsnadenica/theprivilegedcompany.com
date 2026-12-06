@@ -17,6 +17,7 @@ import {
   listFiles,
   uploadFile,
   downloadUrl,
+  shareFile,
   deleteFile,
   listInbox,
   readInbox,
@@ -81,14 +82,60 @@ export async function enterApp(session, email) {
   await Promise.all([refreshList(), refreshInbox()]);
 }
 
+async function openShare(file) {
+  const dialog = $('file-share').content.firstElementChild.cloneNode(true);
+  const copy = dialog.querySelector('.btn-primary');
+  const field = dialog.querySelector('input');
+  const expiry = dialog.querySelector('.share-expiry');
+  const status = dialog.querySelector('.share-status');
+  dialog.querySelector('.share-name').textContent = file.name;
+  dialog.querySelector('.btn-ghost').onclick = () => dialog.close();
+  let timer;
+  dialog.onclose = () => { clearTimeout(timer); dialog.remove(); };
+  $('files-view').append(dialog);
+  dialog.showModal();
+  try {
+    const { url, expiresAt } = await shareFile(file.key);
+    if (!dialog.open) return;
+    const expire = () => {
+      copy.disabled = true;
+      field.value = '';
+      field.hidden = true;
+      status.textContent = '';
+      expiry.textContent = 'Link expired. Close this window and choose Share again.';
+    };
+    expiry.textContent = `Expires ${expiresAt.toLocaleString()} (your local time).`;
+    timer = setTimeout(expire, expiresAt - Date.now());
+    field.value = url;
+    field.hidden = false;
+    field.onclick = () => field.select();
+    copy.disabled = false;
+    copy.onclick = async () => {
+      if (Date.now() >= expiresAt) return expire();
+      try {
+        await navigator.clipboard.writeText(url);
+        status.textContent = 'Link copied.';
+      } catch {
+        field.focus();
+        field.select();
+        status.textContent = 'Copy the selected link manually.';
+      }
+    };
+  } catch {
+    expiry.textContent = 'Could not create a link. Check your connection and session, then try again.';
+  }
+}
+
+let listRequest = 0;
 async function refreshList() {
+  const request = ++listRequest;
   const generation = sessionEpoch;
   setError($('files-error'), '');
   const list = $('file-list');
   list.innerHTML = '';
   try {
     const files = await listFiles();
-    if (!authenticated || generation !== sessionEpoch) return;
+    if (request !== listRequest || !authenticated || generation !== sessionEpoch) return;
     $('files-empty').hidden = files.length > 0;
     for (const f of files) {
       const li = document.createElement('li');
@@ -131,11 +178,17 @@ async function refreshList() {
         }
       });
 
-      actions.append(dl, del);
+      const share = document.createElement('button');
+      share.className = 'btn-ghost';
+      share.textContent = 'Share';
+      share.setAttribute('aria-label', `Share ${f.name}`);
+      share.addEventListener('click', () => openShare(f));
+      actions.append(dl, share, del);
       li.append(meta, actions);
       list.append(li);
     }
   } catch (err) {
+    if (request !== listRequest || generation !== sessionEpoch) return;
     setError($('files-error'), err.message || String(err));
   }
 }
@@ -316,6 +369,7 @@ async function handleFiles(fileList) {
   if (!files.length) return;
   setError($('files-error'), '');
   const status = $('upload-status');
+  const failed = [];
   for (const file of files) {
     if (!authenticated || generation !== sessionEpoch) return;
     status.textContent = `Uploading ${file.name}…`;
@@ -323,12 +377,11 @@ async function handleFiles(fileList) {
       await uploadFile(file);
     } catch (err) {
       if (!authenticated || generation !== sessionEpoch) return;
-      console.error('[portal] upload failed', err);
-      setError($('files-error'), `Upload failed for ${file.name}: ${err.message || err}`);
+      failed.push(file.name);
     }
   }
   if (!authenticated || generation !== sessionEpoch) return;
-  status.textContent = '';
+  status.textContent = failed.length ? `Could not upload: ${failed.join(', ')}. Please try again.` : '';
   $('file-input').value = '';
   await refreshList();
 }
@@ -375,12 +428,15 @@ $('logout-btn').addEventListener('click', () => {
   life.stop();
   awsResources.stop();
   startedTrackers.clear();
+  document.querySelector('.share-dialog[open]')?.close();
   resetStorage();
   signOut();
   $('inbox-tab').hidden = true;
   $('aws-tab').hidden = true;
   $('inbox-list').replaceChildren();
   $('file-list').replaceChildren();
+  $('upload-status').textContent = '';
+  $('file-input').value = '';
   $('user-email').textContent = '';
   show('login');
   $('password').value = '';

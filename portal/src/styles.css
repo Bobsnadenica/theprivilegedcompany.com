@@ -370,6 +370,23 @@ input:focus {
   flex-shrink: 0;
 }
 
+#file-list .file-actions { flex-wrap: wrap; }
+#file-list .file-meta { max-width: 100%; }
+.share-dialog {
+  width: min(450px, calc(100% - 28px));
+  color: var(--text);
+  border-color: var(--accent-dim);
+  line-height: 1.55;
+}
+.share-dialog::backdrop { background: #080808cb; }
+.share-dialog h2 { margin: 0; font: 500 1.7rem 'Fraunces', serif; }
+.share-dialog .share-name { color: var(--accent); overflow-wrap: anywhere; font-weight: 600; }
+.share-dialog input { font-size: 16px; }
+.share-actions { display: flex; gap: 12px; margin-top: 20px; }
+.share-actions .btn-primary { margin: 0; flex: 1; }
+.share-status { color: var(--accent); margin-bottom: 0; }
+.share-status:empty { margin: 0; }
+
 /* Contact-form notifications */
 .badge {
   display: inline-flex;
