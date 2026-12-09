@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 300" fill="none">
+ <defs>
+  <pattern id="grid" width="80" height="48" patternUnits="userSpaceOnUse"><path d="M0 0 80 48M80 0 0 48" stroke="#ad8051" stroke-opacity=".28"/></pattern>
+  <linearGradient id="pin" x2=".8" y2="1"><stop stop-color="#ffe4a5"/><stop offset="1" stop-color="#ef870c"/></linearGradient>
+  <radialGradient id="glow"><stop stop-color="#f9960c" stop-opacity=".28"/><stop offset="1" stop-color="#f9960c" stop-opacity="0"/></radialGradient>
+  <path id="roads" d="m-20 132 154 92 156-94 77 47 140-84M-12 267l217-130 110 67 174 103M45 46l120 72 114-68 210 126M167 303l209-125"/>
+  <g id="house" stroke="#ebb974" stroke-linejoin="round"><path fill="#64432b" d="m0 0 32 19v27L0 27Z"/><path fill="#281e17" d="m32 19 18-21 18 0v27L32 46Z"/><path fill="#b6732c" d="m-4 0 22-24 34 21-20 24Z"/><path d="m32 21 20-24 19 2M42 40V24l9-5v16M7 12l8 5v8l-8-5z"/></g>
+ </defs>
+ <ellipse cx="240" cy="158" rx="240" ry="140" fill="url(#glow)"/>
+ <path d="M0 150 240 6l240 144-240 144Z" fill="url(#grid)"/>
+ <use href="#roads" stroke="#e0aa63" stroke-opacity=".5" stroke-width="9"/><use href="#roads" stroke="#2b2117" stroke-width="7"/>
+ <g stroke="#ffba52"><ellipse cx="240" cy="160" rx="126" ry="63" stroke-dasharray="3 6"/><ellipse cx="240" cy="160" rx="73" ry="36" opacity=".6"/><ellipse cx="240" cy="160" rx="25" ry="11" fill="#ffb135" fill-opacity=".26"/></g>
+ <use href="#house" x="85" y="107"/><use href="#house" x="332" y="121"/><use href="#house" x="250" y="218"/>
+ <path d="M240 160c-11-18-56-65-56-99a56 56 0 1 1 112 0c0 34-45 81-56 99Z" fill="url(#pin)" stroke="#ffdb8d" stroke-width="2"/>
+ <circle cx="240" cy="61" r="31" fill="#20150c"/><path d="m220 63 20-17 20 17m-33-4v16h26V59" stroke="#ffbe57" stroke-width="4" stroke-linejoin="round"/>
+</svg>
