@@ -6,3 +6,7 @@ nav a { border-bottom: 1px solid #694b2b }
 .action { background: #385f50; border-radius: .75rem }
 aside a,li a { overflow-wrap: anywhere }
 figure img { max-height: 520px; object-fit: contain }
+#merchant { margin-top: 1rem; scroll-margin-top: 1rem }
+#merchant nav { padding-bottom: 0 }
+.back { display: inline-flex; align-items: center; min-height: 44px; margin-top: .8rem; font-size: .9rem }
+@media print { .back { display: none } }
