@@ -1,0 +1,8 @@
+nav a { border-bottom: 1px solid #694b2b }
+.screen { background: #edf4ef; color: #1d342d; padding: clamp(1.2rem,3vw,2rem) }
+.screen b { font-weight: 650; font-size: 1.24rem }
+.field { background: white; border-color: #bccdc4 }
+.field span { color: #455951 }
+.action { background: #385f50; border-radius: .75rem }
+aside a,li a { overflow-wrap: anywhere }
+figure img { max-height: 520px; object-fit: contain }
