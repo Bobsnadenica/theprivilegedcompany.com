@@ -5,7 +5,8 @@ import { personalities, voice } from './personalities.mjs';
 import { words } from './copy.mjs';
 import { validCode } from './rooms.mjs';
 const people = Array.from({ length: 16 }, (_, i) => ({ name: 'Friend ' + i }));
-const table = () => new Game(people, 0);
+const table = (defender = 'bodyguard') =>
+  new Game(people, 0, { protectors: ['guard', defender], voting: 'fool', killer: 'killer' });
 const as = (g, r) => g.players.find((p) => p.role === r);
 const move = (g, p, kind, data = {}) => g.act(p.id, { turn: g.turn, kind, ...data }, 0);
 const select = (g, p, target) => move(g, p, 'pick', { target: target.id });
@@ -21,15 +22,26 @@ test('one to sixteen humans, unique seat IDs, fifteen roles and exactly three si
       people.slice(0, n).map((p) => p.name),
     );
     assert(g.players.every((p, id) => p.id === id && p.bot === !g.humanSeats.includes(id)));
-    assert.deepEqual(g.players.map((p) => p.role).sort(), [...roles].sort());
+    assert.deepEqual(g.players.map((p) => p.role).sort(), [...g.roster].sort());
+    assert.equal(new Set(g.roster).size, 15);
+    assert(g.roster.every((r) => roles.includes(r)));
+    for (const role of ['oracle', 'wolfseer', 'bell', 'medium', 'aura', 'tracker', 'loud'])
+      assert(g.roster.includes(role));
+    for (const [pool, n] of [
+      [['guard', 'briar', 'bodyguard'], 2],
+      [['fool', 'headhunter'], 1],
+      [['killer', 'arsonist'], 1],
+    ]) {
+      assert.equal(g.roster.filter((r) => pool.includes(r)).length, n);
+    }
     assert.deepEqual(
       ['village', 'pack', 'solo'].map((t) => g.players.filter((p) => p.side === t).length),
-      [11, 4, 1],
+      [10, 4, 2],
     );
   }
   assert.throws(() => new Game([]));
   assert.throws(() => new Game([...people, {}]));
-  assert.equal(new Set(roles).size, 15);
+  assert.equal(new Set(roles).size, 18);
 });
 test('private actions, role briefs, old turns, known allies and pack-only messages', () => {
   const g = table(),
@@ -56,28 +68,25 @@ test('private actions, role briefs, old turns, known allies and pack-only messag
   assert(!move(g, guard, 'say', { text: 'eliminated' }));
   assert.equal(g.view(oracle.id).players[guard.id].role, 'guard');
 });
-test('the Doctor can protect the same seat twice and blocks both hunting and theft', () => {
+test('the Doctor can protect the same seat twice and blocks both wolf and solo attacks', () => {
   const g = table(),
     target = as(g, 'oracle'),
     guard = as(g, 'guard'),
     wolf = as(g, 'wolf'),
-    thief = as(g, 'thief'),
+    killer = as(g, 'killer'),
     sheriff = as(g, 'tracker');
   for (let i = 0; i < 2; i++) {
-    for (const p of [guard, wolf, thief, sheriff]) assert(select(g, p, target));
+    for (const p of [guard, wolf, killer, sheriff]) assert(select(g, p, target));
     g.advance();
     assert(target.alive);
-    assert.equal(g.marks.length, 0);
+    assert(g.logs.some((e) => e.type === 'quiet'));
     assert.equal(sheriff.info[i].type, 'noLead');
     g.advance();
     g.advance();
   }
-  assert(select(g, thief, target));
+  assert(select(g, killer, target));
   g.advance();
-  assert.deepEqual(g.marks, [target.id]);
-  g.advance();
-  g.advance();
-  assert(!select(g, thief, target));
+  assert(!target.alive);
 });
 test('the Sheriff watching a victim privately learns a pair including the attacker', () => {
   const g = table(),
@@ -120,7 +129,7 @@ test('the Bodyguard absorbs one hit and dies in place of a protected player on t
 });
 test('an injured Tough Guy learns the attacker, casts a decisive vote and then dies', () => {
   for (const prey of ['briar', 'oracle']) {
-    const g = table(),
+    const g = table('briar'),
       tough = as(g, 'briar'),
       target = as(g, 'oracle'),
       wolf = as(g, 'wolf');
@@ -203,16 +212,14 @@ test('abstentions and ties spare everyone, seven votes suffice with fifteen aliv
 test('multiple teams reaching a victory threshold', () => {
   const g = table();
   for (const p of g.players) p.alive = p.side !== 'village' || p.role === 'twin';
-  assert.equal(g.outcome(), 'pack');
-  g.marks = [1, 2, 3, 4, 5, 6];
-  assert.equal(g.outcome(), 'solo');
-  as(g, 'thief').alive = false;
+  assert.equal(g.outcome(), null);
+  as(g, 'killer').alive = false;
   assert.equal(g.outcome(), 'pack');
   for (const p of g.players) p.alive = p.side === 'village';
   assert.equal(g.outcome(), 'village');
 });
 test('a guest cannot advance alone, vote as a bot or submit an out-of-range target', () => {
-  const g = new Game(people.slice(0, 2), 0);
+  const g = new Game(people.slice(0, 2), 0, { killer: 'arsonist', voting: 'fool' });
   const [host, guest] = g.humanSeats.map((id) => g.players[id]);
   assert(
     !move(
@@ -226,7 +233,7 @@ test('a guest cannot advance alone, vote as a bot or submit an out-of-range targ
   assert.equal(g.turn, 1);
   assert(move(g, host, 'ready'));
   assert.equal(g.turn, 2);
-  const survivor = g.living.find((p) => !p.bot);
+  const survivor = g.living.find((p) => !p.bot && !p.revealed);
   assert(!move(g, survivor, 'claim', { role: 'invented' }));
   assert(move(g, survivor, 'claim', { role: 'bell' }));
   assert(!move(g, survivor, 'claim', { role: 'wolf' }));
@@ -317,7 +324,7 @@ test('bot-only continuations always terminate and reveal the deck', () => {
       g.tick(g.ends - 6500);
       g.tick(g.ends);
     }
-    assert(['solo', 'pack', 'village', 'draw'].includes(g.winner));
+    assert(['fool', 'headhunter', 'arsonist', 'killer', 'pack', 'village', 'draw'].includes(g.winner));
     assert.equal(g.phase, 'end');
     assert.equal(g.view(spectator).players.filter((p) => p.role).length, 16);
   }

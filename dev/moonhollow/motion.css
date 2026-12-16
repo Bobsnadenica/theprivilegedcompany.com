@@ -1,0 +1,451 @@
+/* Tapping the scene dismisses it without selecting a player underneath. */
+.mh-cue {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  z-index: 4;
+  overflow: hidden;
+  --light: #ffe8ad;
+  --haze: #7657af;
+  --ease: cubic-bezier(0.16, 0.88, 0.26, 1);
+}
+.mh-cue[data-phase='day'] {
+  --haze: #e98168;
+  --light: #ffde9a;
+}
+.mh-cue[data-phase='vote'] {
+  --haze: #b94d82;
+  --light: #ffcca3;
+}
+.mh-scenery {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse at 50% 50%, #181739 12%, #211844cf 46%, transparent 85%),
+    linear-gradient(#10132b 8%, #393063 42%, var(--haze) 90%, #1a1740);
+}
+.mh-sky,
+.mh-valley {
+  position: absolute;
+  left: 50%;
+  translate: -50% 0;
+  width: 100%;
+}
+.mh-sky {
+  top: 0;
+  min-width: 720px;
+  max-height: 80%;
+  animation: mh-sky 3s ease-out both;
+}
+.mh-valley {
+  bottom: -1px;
+  height: min(58svh, 32vw + 10svh);
+}
+.mh-hills {
+  animation: mh-parallax 3.2s ease-out both;
+}
+.mh-roofs {
+  animation: mh-near 3.2s ease-out both;
+}
+.mh-cue .mh-dismiss {
+  pointer-events: auto;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  width: fit-content;
+  max-width: 96vw;
+  gap: clamp(5px, 1.3svh, 12px);
+  padding: 8px;
+  border: 0;
+  line-height: 1.15;
+  text-shadow: 0 2px 6px #15102a;
+  animation: mh-title 460ms var(--ease) both;
+}
+.mh-cue .mh-dismiss,
+.mh-cue .mh-dismiss:hover:enabled {
+  background: none;
+  box-shadow: none;
+  transform: none;
+}
+.mh-dismiss strong {
+  font: 650 clamp(2.1rem, 6vw, 4.1rem) / 1.07 var(--serif);
+  text-wrap: balance;
+  color: #fff3d4;
+}
+.mh-label {
+  display: flex;
+  align-items: center;
+  gap: 0.8em;
+  color: var(--light);
+  font-size: clamp(0.72rem, 1.3vw, 0.88rem);
+  font-weight: 850;
+  text-transform: uppercase;
+  letter-spacing: 0.16em;
+}
+.mh-label:before,
+.mh-label:after {
+  content: '';
+  width: clamp(36px, 7vw, 86px);
+  height: 7px;
+  background: currentColor;
+  clip-path: polygon(0 50%, 85% 40%, 93% 0, 100% 50%, 93% 100%, 85% 60%);
+  transform-origin: right;
+  animation: mh-line 0.5s var(--ease) 0.1s both;
+}
+.mh-label:after {
+  scale: -1 1;
+}
+.mh-detail {
+  font-size: clamp(0.96rem, 2vw, 1.18rem);
+  max-width: 32ch;
+  line-height: 1.45;
+  text-wrap: balance;
+  animation: mh-title 480ms var(--ease) 80ms both;
+}
+.mh-art {
+  width: clamp(74px, min(26svh, 38vw), 205px);
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  position: relative;
+  margin-bottom: 5px;
+}
+.mh-art:before {
+  content: '';
+  position: absolute;
+  inset: -25%;
+  border-radius: 50%;
+  background: radial-gradient(var(--haze), transparent 68%);
+  animation: mh-glow 0.85s ease-out both;
+}
+.mh-art > svg {
+  position: relative;
+  width: 100%;
+  overflow: visible;
+}
+.mh-orb {
+  animation: mh-orbit 1.3s var(--ease) both;
+}
+.mh-rays {
+  transform-origin: center;
+  animation: mh-turn 1.62s ease-out both;
+}
+.mh-cloud {
+  animation: mh-cloud 1.58s ease-in-out both;
+}
+.mh-cloud:last-child {
+  animation-direction: reverse;
+}
+.mh-ballot {
+  transform-origin: 50% 58%;
+  animation: mh-cast 1.26s both;
+}
+.mh-check {
+  stroke-dasharray: 48;
+  animation: mh-mark 0.28s ease-out 0.23s both;
+}
+.mh-medal {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: clamp(82px, min(21svh, 30vw), 168px);
+  aspect-ratio: 1;
+  color: var(--team);
+  border-radius: 50%;
+  background: linear-gradient(150deg, #453a72, #151331 80%);
+  box-shadow:
+    inset 0 0 0 2px currentColor,
+    inset 0 0 0 6px #13142b,
+    0 6px 26px #0f112e90;
+}
+.mh-medal:before,
+.mh-medal:after {
+  content: '';
+  position: absolute;
+  inset: -6%;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  opacity: 0.75;
+  clip-path: polygon(0 0, 46% 0, 46% 100%, 0 100%, 0 0, 54% 0, 100% 0, 100% 100%, 54% 100%, 54% 0);
+  animation: mh-turn 2.5s var(--ease) both;
+}
+.mh-medal:after {
+  clip-path: none;
+  inset: -9%;
+  border-style: dotted;
+  opacity: 0.4;
+  animation-direction: reverse;
+}
+.mh-medal > .emblem {
+  width: 53%;
+  height: 53%;
+  position: absolute;
+  animation: mh-lift 0.6s var(--ease) both;
+}
+.mh-medal .avatar {
+  position: absolute;
+  bottom: 1%;
+  width: 102%;
+}
+.mh-roster {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  margin-top: clamp(12px, 3.8svh, 42px);
+  gap: clamp(8px, 2.1vw, 36px);
+  max-width: 90vw;
+}
+.mh-player {
+  display: grid;
+  justify-items: center;
+  gap: 0.35rem;
+  animation: mh-title 0.56s var(--ease) var(--delay) both;
+  font-size: clamp(1rem, 2.7vw, 1.45rem);
+  max-width: 44vw;
+  overflow-wrap: anywhere;
+}
+.mh-player .mh-medal {
+  margin-bottom: 0.8em;
+}
+.mh-player b {
+  color: #fff9ed;
+}
+.mh-player small {
+  color: #b9fae2;
+}
+.mh-role {
+  display: flex;
+  align-items: center;
+  gap: 0.3em;
+  color: var(--team);
+  font-size: clamp(0.84rem, 1.8vw, 1.13rem);
+}
+.mh-depart .avatar {
+  animation: mh-release 1s calc(0.48s + var(--delay)) both;
+}
+.mh-depart > .emblem {
+  animation-delay: calc(1.05s + var(--delay));
+}
+.mh-rise .avatar {
+  animation: mh-lift 0.85s var(--ease) both;
+}
+.mh-sparks,
+.mh-sparks i {
+  position: absolute;
+  display: grid;
+  place-items: center;
+}
+.mh-sparks i {
+  color: var(--team);
+  font: 1rem/1 sans-serif;
+  animation: mh-spirit 0.96s ease-out calc(0.65s + var(--delay) + var(--wait)) both;
+}
+/* Multiple simultaneous eliminations fit in a single tableau. */
+.mh-roster[data-size='5'] {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: max(4px, 1svh) 2vw;
+}
+.mh-roster[data-size='5'] .mh-player {
+  font-size: clamp(0.78rem, 2.4svh, 1.1rem);
+  gap: 0.12em;
+}
+.mh-roster[data-size='5'] .mh-role {
+  font-size: 0.92em;
+}
+@media (max-width: 640px) {
+  .mh-roster:not([data-size='1']) .mh-player {
+    width: 41vw;
+    font-size: 0.94rem;
+  }
+  .mh-roster:not([data-size='1']) .mh-role {
+    font-size: 0.82rem;
+  }
+  .mh-roster:is([data-size='3'], [data-size='4']) .mh-medal {
+    width: min(14svh, 92px);
+  }
+}
+@media (max-height: 510px) {
+  .mh-art {
+    width: 22svh;
+  }
+  .mh-medal {
+    width: min(25svh, 20vw);
+  }
+  .mh-dismiss strong {
+    font-size: clamp(1.45rem, 8svh, 2.6rem);
+  }
+  .mh-roster .mh-player {
+    font-size: 0.9rem;
+    max-width: 20vw;
+  }
+  .mh-roster .mh-role {
+    font-size: 0.76rem;
+  }
+  .mh-roster[data-size='5'] {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+@keyframes mh-sky {
+  from {
+    opacity: 0.25;
+    transform: translateY(12px) scale(0.93);
+  }
+  to {
+    opacity: 0.92;
+    transform: translateY(-15px) scale(1.05);
+  }
+}
+@keyframes mh-parallax {
+  from {
+    transform: translateY(32px);
+  }
+  to {
+    transform: translateY(-6px);
+  }
+}
+@keyframes mh-near {
+  from {
+    transform: translateY(60px);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+@keyframes mh-title {
+  from {
+    opacity: 0;
+    transform: translateY(15px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes mh-line {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: none;
+  }
+}
+@keyframes mh-glow {
+  from {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+  to {
+    opacity: 0.6;
+    transform: none;
+  }
+}
+@keyframes mh-orbit {
+  from {
+    transform: translate(-14px, 60px);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+@keyframes mh-turn {
+  from {
+    transform: rotate(-60deg);
+  }
+  to {
+    transform: rotate(12deg);
+  }
+}
+@keyframes mh-cloud {
+  from {
+    transform: translateX(-22px);
+    opacity: 0;
+  }
+  40%,
+  75% {
+    opacity: 0.8;
+  }
+  to {
+    transform: translateX(26px);
+    opacity: 0;
+  }
+}
+@keyframes mh-cast {
+  0% {
+    transform: translateY(-32px) rotate(9deg);
+  }
+  28%,
+  53% {
+    transform: translateY(0);
+  }
+  90%,
+  100% {
+    transform: translateY(51px);
+  }
+}
+@keyframes mh-mark {
+  from {
+    stroke-dashoffset: 48;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes mh-lift {
+  from {
+    opacity: 0;
+    transform: scale(0.62) translateY(28px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes mh-release {
+  0% {
+    opacity: 1;
+    transform: none;
+  }
+  18% {
+    opacity: 1;
+    transform: scale(0.93);
+    filter: brightness(1.9) saturate(0.35);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-35%) scale(0.75);
+    filter: brightness(1.35) saturate(0);
+  }
+}
+@keyframes mh-spirit {
+  0% {
+    opacity: 0;
+    transform: scale(0.2);
+  }
+  26% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--dx), var(--dy)) scale(0.6);
+  }
+}
+
+@media (max-width: 640px) {
+  .mh-valley {
+    height: min(35svh, 44vw);
+  }
+  .mh-sky {
+    min-width: 520px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mh-cue {
+    display: none;
+  }
+}

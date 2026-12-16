@@ -1,25 +1,28 @@
 // The host owns the deck, private clues and bot decisions. Only view() goes over the wire.
-import { personalities } from './personalities.mjs?v=3';
-export const roles = [
-  'oracle',
-  'aura',
-  'guard',
-  'tracker',
-  'bodyguard',
-  'twin',
-  'twin',
-  'bell',
-  'medium',
-  'briar',
-  'loud',
-  'alpha',
-  'wolf',
-  'wolfseer',
-  'junior',
-  'thief',
-];
+import { personalities } from './personalities.mjs?v=4';
+const villagers = ['oracle', 'aura', 'tracker', 'twin', 'twin', 'bell', 'medium', 'loud'];
+const protectors = ['guard', 'bodyguard', 'briar'];
+const pack = ['alpha', 'wolf', 'wolfseer', 'junior'];
+const voters = ['fool', 'headhunter'];
+const killers = ['killer', 'arsonist'];
+export const roles = [...new Set(villagers), ...protectors, ...pack, ...voters, ...killers];
 export const team = (role) =>
-  ['wolf', 'alpha', 'junior', 'wolfseer'].includes(role) ? 'pack' : role === 'thief' ? 'solo' : 'village';
+  pack.includes(role) ? 'pack' : voters.includes(role) || killers.includes(role) ? 'solo' : 'village';
+function roster({
+  protectors: guards = shuffled(protectors).slice(0, 2),
+  voting = pick(voters),
+  killer = pick(killers),
+}) {
+  if (
+    guards.length !== 2 ||
+    new Set(guards).size !== 2 ||
+    !guards.every((r) => protectors.includes(r)) ||
+    !voters.includes(voting) ||
+    !killers.includes(killer)
+  )
+    throw Error('Invalid role setup');
+  return [...villagers, ...guards, ...pack, voting, killer];
+}
 export const phases = { night: 40, day: 60, vote: 25 };
 const investigator = (p) => ['oracle', 'aura'].includes(p.role) || (p.role === 'wolfseer' && !p.resigned);
 const hunter = (p) => p.side === 'pack' && !investigator(p);
@@ -27,7 +30,7 @@ const personality = (p) => personalities[p.persona] || personalities[0];
 export const voteWeight = (role, phase, revealed) =>
   (phase === 'night' && role === 'alpha') || (phase === 'vote' && role === 'bell' && revealed) ? 2 : 1;
 const aura = (p) =>
-  ['alpha', 'medium', 'thief'].includes(p.role) ? 'unknown' : p.side === 'pack' ? 'evil' : 'good';
+  ['alpha', 'medium'].includes(p.role) || p.side === 'solo' ? 'unknown' : p.side === 'pack' ? 'evil' : 'good';
 const chatText = (value) =>
   value
     .replace(/[\u0000-\u001f\u202a-\u202e\u2066-\u2069]/g, ' ')
@@ -68,14 +71,15 @@ export function tally(ballots, priority) {
   return top.length === 1 ? top[0] : top.includes(priority) ? priority : null;
 }
 export class Game {
-  constructor(humans, now = Date.now()) {
+  constructor(humans, now = Date.now(), options = {}) {
     if (!humans.length || humans.length > 16) throw Error('Invalid party');
-    const deck = shuffled(roles);
+    this.roster = roster(options);
+    const deck = shuffled(this.roster);
     const cast = shuffled(personalities.map((_, i) => i));
-    this.humanSeats = shuffled(roles.map((_, i) => i)).slice(0, humans.length);
+    this.humanSeats = shuffled(deck.map((_, i) => i)).slice(0, humans.length);
     const names = new Set(humans.map((h) => profile(h).name.toLowerCase()));
     const occupied = new Set(humans.map((h) => profile(h).mask));
-    const styles = shuffled(roles.map((_, i) => i).filter((i) => !occupied.has(i)));
+    const styles = shuffled(deck.map((_, i) => i).filter((i) => !occupied.has(i)));
     this.players = Array.from({ length: 16 }, (_, id) => {
       const human = this.humanSeats.indexOf(id);
       const bot = human < 0,
@@ -112,7 +116,7 @@ export class Game {
         tag: null,
         injured: false,
         resigned: false,
-        bluff: pick(['loud', 'tracker', 'briar', 'guard', 'bodyguard', 'twin']),
+        bluff: pick(['loud', 'tracker', ...protectors.filter((r) => deck.includes(r)), 'twin']),
         last: null,
         info: [],
         asked: -1,
@@ -125,7 +129,19 @@ export class Game {
     this.round = 1;
     this.marks = [];
     this.winner = null;
+    this.contractor = this.players.find((p) => p.role === 'headhunter');
+    if (this.contractor) this.contractor.contract = this.nextContract();
     this.enter('night', now);
+  }
+  nextContract() {
+    return pick(this.living.filter((p) => p.side === 'village' && p.role !== 'bell'))?.id ?? null;
+  }
+  updateContract() {
+    const hh = this.contractor;
+    if (!hh?.alive || hh.contract === null || this.players[hh.contract].alive) return;
+    hh.contract = this.phase === 'night' && this.round === 1 ? this.nextContract() : null;
+    hh.allied = hh.contract === null;
+    this.log(hh.allied ? 'allied' : 'contract', { target: hh.contract }, hh.id);
   }
   replaceGuest(id) {
     const p = this.players[id];
@@ -168,6 +184,10 @@ export class Game {
       p.ready = false;
       p.checked = false;
       p.choice = null;
+      if (p.role === 'arsonist') {
+        p.dousing = [];
+        p.igniting = false;
+      }
       p.asked = -1;
       p.accused = false;
       p.declared = false;
@@ -186,6 +206,8 @@ export class Game {
       if (this.round === 1) {
         for (const p of this.players.filter((p) => !p.bot))
           this.log('brief', { role: p.role, side: p.side }, p.id);
+        const hh = this.contractor;
+        if (hh) this.log('contract', { target: hh.contract }, hh.id);
       }
     }
   }
@@ -198,7 +220,11 @@ export class Game {
         if (p === q) return false;
         if (this.phase !== 'night') return true;
         if (p.side === 'pack') return q.side !== 'pack';
-        if (p.role === 'thief') return !this.marks.includes(q.id);
+        if (p.role === 'killer') return true;
+        if (p.role === 'arsonist')
+          return (
+            !p.igniting && !this.marks.includes(q.id) && (p.dousing.length < 2 || p.dousing.includes(q.id))
+          );
         if (p.role === 'briar' && p.injured) return false;
         return ['oracle', 'aura', 'tracker', 'guard', 'briar', 'bodyguard', 'loud'].includes(p.role);
       })
@@ -230,7 +256,7 @@ export class Game {
           hunter(ally) &&
           ally.choice !== null &&
           ally.choice !== q.id &&
-          ['guard', 'medium', 'oracle', 'thief'].includes(q.role) &&
+          ['guard', 'medium', 'oracle'].includes(q.role) &&
           q.id !== this.repulsed
         ) {
           ally.choice = q.id;
@@ -265,17 +291,26 @@ export class Game {
       round: this.round,
       turn: this.turn,
       winner: this.winner,
+      won:
+        !!this.winner &&
+        (this.winner === me.side ||
+          this.winner === me.role ||
+          (!!me.allied && (this.winner === 'pack' || killers.includes(this.winner)))),
+      roster: this.roster,
       settling: this.settling,
       required: Math.max(1, Math.floor(this.living.length / 2)),
       remaining: this.ends - Date.now(),
       targets: this.targets(me),
       choice: me.choice,
       ready: me.ready,
-      marks: this.marks.length,
       declared: me.declared,
       accused: me.accused,
       asked: me.asked,
-      marked: me.role === 'thief' ? this.marks : [],
+      marked: me.role === 'arsonist' ? this.marks.filter((id) => this.players[id].alive) : [],
+      dousing: me.dousing || [],
+      igniting: !!me.igniting,
+      contract: me.contract ?? null,
+      allied: !!me.allied,
       spent: me.spent,
       checked: me.checked,
       resigned: me.resigned,
@@ -323,7 +358,7 @@ export class Game {
     }
     p.claims = role;
     const available =
-      roles.filter((r) => r === role).length -
+      this.roster.filter((r) => r === role).length -
       this.players.filter((q) => (!q.alive || q.revealed) && q.role === role).length;
     if (this.living.filter((q) => q.claims === role).length > available) {
       for (const q of this.living.filter((q) => q.claims === role)) this.doubt(q.id, 2);
@@ -375,7 +410,17 @@ export class Game {
       return true;
     }
     if (!p.alive) return false;
-    if (this.phase === 'night' && msg.kind === 'inspect') return this.inspect(p);
+    if (
+      this.phase === 'night' &&
+      msg.kind === 'ignite' &&
+      p.role === 'arsonist' &&
+      this.marks.some((id) => this.players[id].alive)
+    ) {
+      p.igniting = !p.igniting;
+      p.dousing = [];
+      p.ready = false;
+      return true;
+    }
     if (
       this.phase === 'night' &&
       msg.kind === 'resign' &&
@@ -399,8 +444,15 @@ export class Game {
       return true;
     }
     if (msg.kind === 'pick' && this.phase !== 'day' && this.targets(p).includes(msg.target)) {
-      p.choice = p.choice === msg.target ? null : msg.target;
       p.ready = false;
+      if (this.phase === 'night' && p.role === 'arsonist') {
+        p.dousing = p.dousing.includes(msg.target)
+          ? p.dousing.filter((id) => id !== msg.target)
+          : [...p.dousing, msg.target];
+        return true;
+      }
+      p.choice = p.choice === msg.target ? null : msg.target;
+      if (this.phase === 'night' && investigator(p)) return this.inspect(p);
       return true;
     }
     if (msg.kind === 'say' && typeof msg.text === 'string') {
@@ -425,7 +477,7 @@ export class Game {
     }
     if (this.phase !== 'day') return false;
     if (msg.kind === 'reveal') return this.revealMayor(p);
-    if (msg.kind === 'claim' && roles.includes(msg.role) && !p.declared && !p.revealed) {
+    if (msg.kind === 'claim' && this.roster.includes(msg.role) && !p.declared && !p.revealed) {
       if (p.claims === msg.role) {
         this.log('repeat', { by: p.id, role: p.claims });
         p.declared = true;
@@ -460,6 +512,7 @@ export class Game {
   // Bots use their own observations, public accusations and their known allies.
   choose(p, ids) {
     const mind = personality(p);
+    if (this.phase !== 'night' && p.role === 'headhunter' && ids.includes(p.contract)) return p.contract;
     let max = -Infinity,
       result = null;
     const living = this.living;
@@ -468,8 +521,10 @@ export class Game {
       let score = Math.random() * (2.2 + mind.caution);
       const known = p.info.find((e) => e.type === 'read' && e.target === id);
       const impression = p.info.find((e) => e.type === 'aura' && e.target === id);
+      const observed = q.revealed ? q.role : known?.role;
       if (this.phase === 'night') {
         if (hunter(p)) {
+          if (killers.includes(observed)) continue;
           if (living.some((w) => hunter(w) && w.choice === id)) score += 1.2 + 2.6 * mind.conformity;
           // An exposed Seer often attracts protection. Scout for the Doctor and the
           // solo rival instead of repeatedly hitting the same protected seat.
@@ -477,7 +532,6 @@ export class Game {
             oracle: 3,
             medium: 4,
             guard: 6,
-            thief: 6,
             bodyguard: 2,
             aura: 2,
             tracker: 1,
@@ -497,8 +551,11 @@ export class Game {
           score += { oracle: 8, aura: 5, bell: 4, guard: 4, tracker: 2 }[q.role] || 0;
         } else if (p.role === 'loud') {
           score += Math.min(3, p.suspicion[id]) - (q.revealed ? 10 : 0);
-        } else if (p.role === 'thief') {
-          if (['oracle', 'guard', 'aura'].includes(q.claims)) score -= 2;
+        } else if (killers.includes(p.role)) {
+          if (q.revealed) score += 1.4;
+          if (['oracle', 'aura', 'medium'].includes(q.claims)) score += 1.2;
+          if (id === p.last) score -= 2;
+          if (p.role === 'arsonist') score -= Math.max(0, p.suspicion[id]) * 0.25;
         } else {
           if (['oracle', 'aura'].includes(q.claims)) score += 2.4;
           if (q.revealed) score += 1.5;
@@ -506,14 +563,24 @@ export class Game {
           if (p.last === id) score -= mind.curiosity;
         }
       } else {
-        if (p.side === 'village' && (q.revealed || known?.side === 'village' || impression?.aura === 'good'))
+        if (observed === 'fool') continue;
+        if (
+          p.side === 'village' &&
+          ((observed && team(observed) === 'village') || impression?.aura === 'good')
+        )
           continue;
         if ((p.side === 'pack' && q.side === 'pack') || (p.role === 'twin' && q.role === 'twin')) continue;
-        if (p.side === 'village' && (known || impression?.aura === 'evil')) return id;
+        if (
+          p.side === 'village' &&
+          (team(observed) === 'pack' || killers.includes(observed) || impression?.aura === 'evil')
+        )
+          return id;
         score += p.suspicion[id];
+        if (p.role === 'fool' && this.phase === 'vote') score -= 2 * p.suspicion[id];
+        if (p.allied && q.revealed && team(q.role) === 'village') score += 3;
         if (p.side === 'pack') {
           if (known?.role === 'oracle' || q.claims === 'oracle') score += 1.6;
-          if (known?.role === 'thief' && this.marks.length >= 3) score += 4;
+          if (killers.includes(observed)) score += 6;
           if (q.revealed) score -= 2;
         }
         if (this.phase === 'vote') {
@@ -544,7 +611,12 @@ export class Game {
       .map(([id]) => id);
     for (const p of voters) {
       const mind = personality(p);
-      if (leaders.includes(p.choice) || Math.random() > 0.45 + mind.conformity * 0.55) continue;
+      if (
+        p.contract === p.choice ||
+        leaders.includes(p.choice) ||
+        Math.random() > 0.45 + mind.conformity * 0.55
+      )
+        continue;
       if (
         p.side === 'village' &&
         p.info.some((e) => e.target === p.choice && (e.type === 'read' || e.aura === 'evil'))
@@ -562,8 +634,26 @@ export class Game {
     const target = this.choose(p, this.targets(p));
     if (target === null) return;
     const info = p.info.at(-1);
-    if (p.side === 'pack' && this.marks.length >= 3) {
-      const rival = p.info.find((e) => e.role === 'thief' && this.players[e.target].alive);
+    if (p.role === 'fool') {
+      // Draw a counterclaim, without telling the room why.
+      const rival = this.living.find((q) => q !== p && q.claims && q.claims !== 'twin');
+      if (!p.revealed && !p.claims) this.claim(p, rival?.claims || 'oracle');
+      this.log('accuse', { by: p.id, target });
+
+      return;
+    }
+    if (p.role === 'headhunter' && p.contract !== null) {
+      if (!p.claims && !p.revealed && Math.random() < 0.12) {
+        this.claim(p, 'oracle');
+        this.report(p, target, 'pack');
+      } else {
+        this.log('accuse', { by: p.id, target });
+        this.doubt(target, 0.6);
+      }
+      return;
+    }
+    if (p.side === 'pack') {
+      const rival = p.info.find((e) => killers.includes(e.role) && this.players[e.target].alive);
       if (rival && !this.reports.some((r) => r.target === rival.target && r.side === 'solo')) {
         this.log('accuse', { by: p.id, target: rival.target });
         this.doubt(rival.target, 1.1);
@@ -571,6 +661,11 @@ export class Game {
       }
     }
     if (p.side === 'village' && info && info.round === this.round && this.players[info.target].alive) {
+      if (info.type === 'read' && info.role === 'fool') {
+        this.log('foolWarning', { by: p.id, target: info.target });
+        this.doubt(info.target, -3);
+        return;
+      }
       if (info.type === 'read' && (info.side !== 'village' || p.suspicion[info.target] >= 2)) {
         this.claim(p, p.role);
         this.report(p, info.target, info.side);
@@ -636,9 +731,10 @@ export class Game {
     }
     if (this.phase === 'night' && now >= this.talkAt && this.talkers.length) {
       const wolf = this.talkers.pop();
+      if (wolf.checked) return false;
       wolf.choice = this.choose(wolf, this.targets(wolf));
       if (investigator(wolf)) this.inspect(wolf);
-      else this.log('hunt', { by: wolf.id, target: wolf.choice }, 'pack');
+      else if (wolf.choice !== null) this.log('hunt', { by: wolf.id, target: wolf.choice }, 'pack');
       this.talkAt = now + 3500;
       return true;
     }
@@ -673,40 +769,51 @@ export class Game {
       .map((role) => wolves.find((w) => w.role === role && w.choice === prey))
       .find(Boolean);
     const target = this.players[prey];
-    const thief = picks('thief')[0];
+    const assassin = picks('killer')[0];
+    const fire = living.find((p) => p.role === 'arsonist');
     const medium = picks('medium')[0];
     for (const p of picks('loud')) p.tag = p.choice;
-    const before = living.length;
-    let victim = null;
-    if (target && !protectedIds.includes(prey)) {
-      const tough = living.find((p) => p.role === 'briar' && (p === target || p.choice === prey));
-      const body = living.find((p) => p.role === 'bodyguard' && (p === target || p.choice === prey));
-      if (tough) {
+    const casualties = new Map();
+    const eliminate = (victim, by) => {
+      if (!victim.alive) return;
+      casualties.set(victim.id, by);
+      this.remove(victim);
+    };
+    // Both sides commit before resolution. A player can only be eliminated once.
+    const strike = (victim, by) => {
+      if (!victim?.alive || protectedIds.includes(victim.id)) return;
+      if (by.side === 'pack' && killers.includes(victim.role)) return;
+      const shields = living.filter((p) => p.alive && (p === victim || p.choice === victim.id));
+      const tough = shields.find((p) => p.role === 'briar');
+      const body = shields.find((p) => p.role === 'bodyguard');
+      if (tough && !tough.injured) {
         tough.injured = true;
-        this.clue(tough, { type: 'read', target: attacker.id, side: 'pack', role: attacker.role });
-        this.clue(attacker, { type: 'read', target: tough.id, side: 'village', role: tough.role });
+        this.clue(tough, { type: 'read', target: by.id, side: by.side, role: by.role });
+        this.clue(by, { type: 'read', target: tough.id, side: 'village', role: tough.role });
         this.log('injured', {}, tough.id);
       } else if (body && !body.spent) {
         body.spent = true;
         this.log('saved', {}, body.id);
-      } else {
-        victim = body || target;
-        this.remove(victim);
-      }
-    }
+      } else eliminate(body || victim, by);
+    };
+    strike(target, attacker);
     this.repulsed = target?.alive ? prey : null;
-    if (this.living.length === before) this.log('quiet');
+    if (assassin) strike(this.players[assassin.choice], assassin);
+    if (fire?.igniting) {
+      for (const id of this.marks) eliminate(this.players[id], fire);
+      this.marks = [];
+    } else if (fire?.alive) {
+      this.marks.push(...fire.dousing);
+    }
+    if (!casualties.size) this.log('quiet');
     for (const p of picks('tracker')) {
-      if (victim && p.choice === victim.id) {
-        const other = pick(this.living.filter((a) => a !== attacker && a !== p));
-        const suspects = shuffled(other ? [other.id, attacker.id] : [attacker.id]);
-        this.clue(p, { type: 'suspects', target: victim.id, suspects });
+      const by = casualties.get(p.choice);
+      if (by) {
+        const other = pick(this.living.filter((a) => a !== by && a !== p));
+        const suspects = shuffled(other ? [other.id, by.id] : [by.id]);
+        this.clue(p, { type: 'suspects', target: p.choice, suspects });
         for (const id of suspects) p.suspicion[id] += 2;
       } else this.clue(p, { type: 'noLead', target: p.choice });
-    }
-    if (thief?.alive && this.players[thief.choice].alive && !protectedIds.includes(thief.choice)) {
-      this.marks.push(thief.choice);
-      this.log('stolen', { count: this.marks.length });
     }
     if (medium?.alive && !medium.spent) {
       const restored = this.players[medium.choice];
@@ -775,10 +882,16 @@ export class Game {
   outcome() {
     const living = this.living,
       wolves = living.filter((p) => p.side === 'pack').length;
-    const thief = living.some((p) => p.role === 'thief');
-    if (thief && (this.marks.length >= 6 || (!wolves && living.length <= 2))) return 'solo';
-    if (!wolves && !thief) return 'village';
-    if (wolves * 2 >= living.length) return 'pack';
+    if (this.phase === 'vote' && this.lastVote) {
+      const out = this.players[this.lastVote.out];
+      if (out.role === 'fool') return 'fool';
+      if (this.contractor?.alive && this.contractor.contract === out.id) return 'headhunter';
+    }
+    if (!living.length) return 'draw';
+    const killer = living.find((p) => killers.includes(p.role));
+    if (killer && living.length <= 2) return killer.role;
+    if (!killer && !wolves) return 'village';
+    if (!killer && wolves * 2 >= living.length) return 'pack';
     if (this.round >= 10 && this.phase === 'vote') return 'draw';
     return null;
   }
@@ -789,11 +902,12 @@ export class Game {
       for (const p of this.talkers) {
         const clue = p.info.at(-1);
         if (
-          p.side === 'village' &&
-          clue?.round === this.round &&
-          ((clue.type === 'read' && clue.side !== 'village') ||
-            clue.aura === 'evil' ||
-            clue.type === 'suspects')
+          (voters.includes(p.role) && Math.random() < 0.45) ||
+          (p.side === 'village' &&
+            clue?.round === this.round &&
+            ((clue.type === 'read' && clue.side !== 'village') ||
+              clue.aura === 'evil' ||
+              clue.type === 'suspects'))
         )
           this.speak(p, now);
       }
@@ -802,18 +916,41 @@ export class Game {
     }
     if (this.phase === 'night') {
       // Resolve scouts before any remaining pack ballots, even on an early skip.
-      for (const p of this.living.filter(investigator)) {
-        if (p.bot && p.choice === null) p.choice = this.choose(p, this.targets(p));
+      for (const p of this.living.filter((p) => p.bot && investigator(p) && !p.checked)) {
+        p.choice = this.choose(p, this.targets(p));
         this.inspect(p);
       }
-      for (const p of this.living.filter((p) => p.bot && p.choice === null && !p.checked))
-        p.choice = this.choose(p, this.targets(p));
+      for (const p of this.living.filter((p) => p.bot && p.choice === null && !p.checked)) {
+        if (p.role !== 'arsonist') {
+          p.choice = this.choose(p, this.targets(p));
+          continue;
+        }
+        const count = this.marks.filter((id) => this.players[id].alive).length;
+        if (
+          !p.dousing.length &&
+          count &&
+          (count >= 3 ||
+            this.living.length <= count + 2 ||
+            (count >= 2 && p.suspicion[p.id] > 1.5) ||
+            this.round === 10)
+        )
+          p.igniting = true;
+        while (!p.igniting && p.dousing.length < 2) {
+          const next = this.choose(
+            p,
+            this.targets(p).filter((id) => !p.dousing.includes(id)),
+          );
+          if (next === null) break;
+          p.dousing.push(next);
+        }
+      }
       this.night();
     } else {
       this.finalizeVotes();
       this.vote();
     }
     this.winner = this.outcome();
+    if (this.winner !== 'headhunter') this.updateContract();
     if (this.winner) {
       this.enter('end', now);
       return;

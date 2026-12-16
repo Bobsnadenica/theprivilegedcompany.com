@@ -1,8 +1,8 @@
-import { Game, profile, roles } from './game.mjs?v=3';
+import { Game, profile, roles } from './game.mjs?v=4';
 
 const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 export const validCode = (code) => /^[A-HJ-NP-Z2-9]{7}$/.test(code);
-const roomId = (code) => 'moonhollow-v3-' + code;
+const roomId = (code) => 'moonhollow-v4-' + code;
 const code = () => Array.from(crypto.getRandomValues(new Uint8Array(7)), (v) => alphabet[v % 32]).join('');
 let library;
 function loadPeer() {
@@ -197,13 +197,20 @@ export class Room {
 function validView(v) {
   if (!v || !Number.isInteger(v.id) || v.id < 0 || v.id > 15) return false;
   if (v.phase === 'lobby') return Array.isArray(v.people) && v.people.length <= 16 && v.people[v.id];
-  if (!Number.isInteger(v.round) || !Number.isInteger(v.marks) || !Number.isFinite(v.remaining)) return false;
+  if (
+    !Number.isInteger(v.round) ||
+    !Array.isArray(v.roster) ||
+    v.roster.length !== 16 ||
+    !v.roster.every((r) => roles.includes(r)) ||
+    !Number.isFinite(v.remaining)
+  )
+    return false;
   return (
     ['night', 'day', 'vote', 'end'].includes(v.phase) &&
     Array.isArray(v.players) &&
     v.players.length === 16 &&
     v.players.every((p, i) => p?.id === i && (p.role === null || roles.includes(p.role))) &&
     roles.includes(v.players[v.id].role) &&
-    ['logs', 'targets', 'marked', 'info'].every((k) => Array.isArray(v[k]))
+    ['logs', 'targets', 'marked', 'dousing', 'info'].every((k) => Array.isArray(v[k]))
   );
 }

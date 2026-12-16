@@ -5,8 +5,9 @@ import { words } from './copy.mjs';
 
 const table = () =>
   new Game(
-    roles.map((_, i) => ({ name: 'Guest ' + i })),
+    Array.from({ length: 16 }, (_, i) => ({ name: 'Guest ' + i })),
     0,
+    { protectors: ['guard', 'bodyguard'], killer: 'killer', voting: 'fool' },
   );
 const as = (g, r) => g.players.find((p) => p.role === r);
 const act = (g, p, kind, extra = {}) => g.act(p.id, { turn: g.turn, kind, ...extra }, 0);
@@ -22,7 +23,7 @@ test('scouting is a single private pack check and cannot cast a hunt ballot', ()
   assert(select(g, scout, target));
   assert.equal(g.view(wolf.id).players[scout.id].vote, null);
   assert(!act(g, as(g, 'tracker'), 'inspect'));
-  assert(act(g, scout, 'inspect'));
+  assert(scout.checked);
   assert(!select(g, scout, town));
   assert(!act(g, scout, 'resign'));
   assert(!act(g, scout, 'inspect'));
@@ -53,7 +54,6 @@ test('Wolf Seer can permanently trade checks for a hunt and auto-joins as the la
       for (const p of g.players) if (p.side === 'pack' && p !== scout) g.remove(p);
       g.enter('night', 0);
     } else {
-      select(g, scout, victim);
       assert(act(g, scout, 'resign'));
       assert.equal(scout.choice, null);
     }
@@ -71,7 +71,8 @@ test('Seer sees a role, Aura Seer sees only alignment and neither sees pack vote
   for (const [role, aura] of [
     ['wolf', 'evil'],
     ['alpha', 'unknown'],
-    ['thief', 'unknown'],
+    ['killer', 'unknown'],
+    ['fool', 'unknown'],
     ['medium', 'unknown'],
     ['guard', 'good'],
   ]) {
@@ -81,7 +82,8 @@ test('Seer sees a role, Aura Seer sees only alignment and neither sees pack vote
       target = as(g, role);
     for (const p of [seer, reader]) {
       assert(select(g, p, target));
-      assert(act(g, p, 'inspect'));
+      assert(p.checked);
+      assert.equal(g.phase, 'night');
     }
     assert.equal(g.view(seer.id).players[target.id].role, role);
     assert.equal(g.view(reader.id).players[target.id].role, null);
@@ -155,13 +157,14 @@ test('early vote finish shows a stable public board before resolving', () => {
   assert(!select(g, human, target));
   assert(!g.tick(g.ends - 1));
   assert(g.tick(g.ends));
-  assert.equal(g.phase, 'night');
+  assert(['night', 'end'].includes(g.phase));
+  if (g.phase === 'end') assert(['fool', 'headhunter'].includes(g.winner));
   assert(g.view(human.id).players.every((p) => p.vote === null));
 });
 test('every role has distinct English and Bulgarian labels and instructions', () => {
   for (const bg of [false, true]) {
     const t = words(bg);
-    assert.equal(new Set(roles.map(t.role)).size, 15);
+    assert.equal(new Set(roles.map(t.role)).size, roles.length);
     for (const role of roles) {
       assert(t.role(role) !== '?');
       assert(t.book[role][1].length > 15);
@@ -179,7 +182,7 @@ test('a late Wolf Seer check can redirect bot hunts without changing a human vot
   select(g, alpha, other);
   hunter.bot = true;
   select(g, scout, doctor);
-  assert(act(g, scout, 'inspect'));
+  assert(scout.checked);
   assert.equal(hunter.choice, doctor.id);
   assert.equal(alpha.choice, other.id);
   assert.equal(g.view(doctor.id).players[hunter.id].vote, null);
