@@ -122,9 +122,6 @@ button:active:not(:disabled) {
 body:not([data-scene='home']) #land:after {
   background-color: #080c24a6;
 }
-:is([data-scene='day'], [data-scene='vote']) #land > svg {
-  filter: hue-rotate(43deg) brightness(1.7) saturate(0.9);
-}
 .stars,
 .firefly {
   animation: glow 4s ease-in-out infinite alternate;
@@ -263,7 +260,7 @@ h1 {
 .portrait {
   position: relative;
   display: block;
-  width: clamp(190px, 17vw, 282px);
+  width: clamp(158px, min(18vw, 26svh), 282px);
   isolation: isolate;
 }
 .portrait:before,
@@ -280,7 +277,7 @@ h1 {
   left: -6%;
   right: -6%;
   bottom: -1%;
-  height: 16%;
+  height: 12%;
   background: radial-gradient(ellipse, #15142e 15%, #352750 62%, #9f849e);
   border: 2px solid #bca3d8;
   box-shadow:
@@ -302,7 +299,7 @@ h1 {
 }
 .eyes {
   animation: blink 5.2s linear infinite;
-  transform-origin: 0 94px;
+  transform-origin: 0 99px;
 }
 @keyframes breathe {
   50% {
@@ -389,17 +386,13 @@ h1 {
   color: var(--gold);
 }
 dialog,
-.panel,
-.game {
+.panel {
   background: linear-gradient(150deg, #2c2850f7, #151631fa 83%);
   box-shadow:
     0 20px 70px #08071866,
     inset 0 1px #ffffff12;
   border: 1px solid var(--edge);
   border-radius: 26px;
-}
-dialog,
-.panel {
   width: min(490px, 94vw);
   padding: clamp(21px, 4vw, 34px);
   color: var(--ink);
@@ -408,8 +401,7 @@ dialog,
   scrollbar-width: thin;
 }
 dialog[open],
-.panel,
-.game {
+.panel {
   animation: appear 0.25s ease-out;
 }
 dialog::backdrop {
@@ -565,228 +557,6 @@ fieldset i {
   font-size: 0.87rem;
   padding: 6px;
 }
-.game {
-  width: min(1120px, 100%);
-  padding: 20px;
-  min-width: 0;
-  --tile: clamp(88px, 14svh, 148px);
-}
-.phase,
-.loghead,
-#identity,
-#actions {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-}
-.phase {
-  margin: 0 0 14px;
-  padding-bottom: 14px;
-  border-bottom: 1px solid var(--edge);
-}
-.phase h2 {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  color: var(--gold);
-  font-size: 1.65rem;
-}
-.phase span {
-  margin-left: auto;
-  color: var(--faint);
-  font-size: 0.94rem;
-}
-#clock {
-  font-variant-numeric: tabular-nums;
-  font-size: 1.2rem;
-  min-width: 3.3em;
-  text-align: right;
-}
-.urgent {
-  color: #ff997e;
-}
-.table {
-  display: grid;
-  grid-template-columns: minmax(0, 1.94fr) minmax(273px, 1fr);
-  gap: 20px;
-}
-#identity {
-  min-height: 46px;
-  color: #e3ddf3;
-  line-height: 1.3;
-  font-size: 0.91rem;
-  margin-bottom: 12px;
-}
-#identity .role {
-  font-size: 0.89rem;
-  padding: 0.5rem 0.75rem;
-  color: #ffe29b;
-  flex-shrink: 0;
-  max-width: 52%;
-}
-#board {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 7px;
-}
-.seat {
-  height: var(--tile);
-  position: relative;
-  flex-direction: column;
-  gap: 0;
-  min-width: 0;
-  padding: 6px 3px;
-  line-height: 1.3;
-  background: radial-gradient(ellipse at 50% 42%, #464374, #242445);
-  border-radius: 15px;
-  overflow: hidden;
-}
-.seat b,
-.seat small {
-  display: block;
-  max-width: 100%;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.seat b {
-  font-size: 0.9rem;
-}
-.seat small {
-  font-weight: 550;
-  color: #d9d4ef;
-  font-size: 0.74rem;
-}
-.seat i,
-.seat em {
-  position: absolute;
-  top: 6px;
-  font-size: 0.71rem;
-  font-style: normal;
-  z-index: 1;
-}
-.seat i {
-  left: 8px;
-  color: #e1dbf1;
-}
-.seat em:not(:empty) {
-  right: 5px;
-  border-radius: 50%;
-  background: #ffcf80;
-  color: #181936;
-  min-width: 20px;
-  line-height: 20px;
-}
-.seat .avatar {
-  height: calc(100% - 35px);
-  width: auto;
-  max-width: 80%;
-  margin: 1px 0;
-}
-.seat.mine {
-  border-color: #bca2ff;
-  background: radial-gradient(ellipse, #614489, #39285b);
-}
-.seat.chosen,
-.seat.chosen:hover:enabled {
-  border-color: var(--gold);
-  box-shadow: inset 0 0 0 2px var(--gold);
-  background: #534263;
-}
-.seat.gone {
-  background: #14162d;
-}
-.gone svg {
-  filter: grayscale(1);
-  opacity: 0.38;
-}
-.gone b {
-  text-decoration: line-through;
-}
-#actions {
-  justify-content: end;
-  margin-top: 12px;
-  gap: 8px;
-  min-height: 48px;
-  flex-wrap: wrap;
-}
-#actions span {
-  margin-right: auto;
-  font-size: 0.9rem;
-}
-#actions button {
-  font-size: 0.89rem;
-}
-aside {
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-  min-height: 0;
-  background: #11112bc4;
-  border-radius: 16px;
-  padding: 0 14px;
-  min-width: 0;
-  border: 1px solid #c9c1fe1f;
-}
-.loghead {
-  justify-content: space-between;
-  font-size: 0.95rem;
-  font-weight: 750;
-  padding: 4px 0;
-  border-bottom: 1px solid var(--edge);
-}
-.loghead button {
-  font-size: 0.82rem;
-  color: #ffdc93;
-  padding: 0;
-}
-#log {
-  flex: 1;
-  height: 0;
-  min-height: 0;
-  overflow: auto;
-  scrollbar-width: thin;
-  overflow-wrap: anywhere;
-  font-size: 0.9rem;
-}
-#log > div {
-  padding: 9px 0;
-  white-space: pre-wrap;
-}
-#log b {
-  display: block;
-  font-size: 0.78rem;
-  color: #d0bffb;
-}
-.event {
-  color: var(--gold);
-  font-size: 0.85rem;
-}
-#chat {
-  display: flex;
-  gap: 6px;
-  margin: 8px 0 12px;
-}
-#chat button {
-  padding: 8px 10px;
-}
-@media (min-width: 761px) and (max-height: 850px) {
-  body:not([data-scene='home']) #bar {
-    padding-block: 7px;
-  }
-  body:not([data-scene='home']) #stage {
-    padding-bottom: 10px;
-    min-height: calc(100svh - 58px);
-  }
-  .game {
-    padding: 13px;
-    --tile: clamp(83px, calc((100svh - 296px) / 4), 140px);
-  }
-  .phase {
-    margin-bottom: 7px;
-    padding-bottom: 9px;
-  }
-}
 @media (max-width: 760px) {
   #bar {
     padding: 10px 14px;
@@ -822,7 +592,7 @@ aside {
     gap: 14px;
   }
   .portrait {
-    width: clamp(112px, 21svh, 188px);
+    width: clamp(105px, 18svh, 175px);
   }
   .nametag {
     padding: 6px 15px;
@@ -836,84 +606,6 @@ aside {
     font-size: 1rem;
     padding: 14px 20px;
     border-radius: 16px;
-  }
-  .game {
-    padding: 6px;
-    border-radius: 18px;
-    --tile: clamp(63px, 8.3svh, 86px);
-    display: flex;
-    flex-direction: column;
-  }
-  .table {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    flex: 1;
-  }
-  aside {
-    flex: 1 0 auto;
-    height: auto;
-    padding: 0 10px;
-  }
-  #identity {
-    gap: 7px;
-    font-size: 0.79rem;
-    margin-bottom: 7px;
-  }
-  #identity .role {
-    font-size: 0.78rem;
-    padding: 6px;
-  }
-  #board {
-    gap: 4px;
-  }
-  .game .seat {
-    min-height: var(--tile);
-    padding: 3px 2px;
-    border-radius: 11px;
-  }
-  .seat b {
-    font-size: 0.76rem;
-  }
-  .seat small {
-    font-size: 0.64rem;
-  }
-  .seat i {
-    font-size: 0.61rem;
-    left: 4px;
-    top: 4px;
-  }
-  .seat .avatar {
-    height: calc(100% - 30px);
-  }
-  .phase {
-    gap: 5px;
-    flex-wrap: wrap;
-    margin-bottom: 5px;
-    padding-bottom: 5px;
-  }
-  .phase h2 {
-    font-size: 1.12rem;
-    gap: 5px;
-  }
-  .phase span {
-    font-size: 0.68rem;
-  }
-  #clock {
-    font-size: 0.92rem;
-    min-width: auto;
-  }
-  #actions {
-    margin-top: 5px;
-    min-height: 0;
-    gap: 4px;
-  }
-  #actions button {
-    padding: 6px clamp(4px, 1.3vw, 9px);
-    font-size: 0.79rem;
-  }
-  #actions span {
-    font-size: 0.8rem;
   }
   #joinForm {
     grid-template-columns: 1fr;
@@ -940,17 +632,7 @@ aside {
     gap: 8px;
   }
   .portrait {
-    width: 17svh;
-  }
-  /* Short screens still show the role glyph beside each known name.
-     Keep the text accessible without squeezing the portraits. */
-  [data-scene='day'] .game {
-    --tile: 52px;
-  }
-  [data-scene='day'] .seat small {
-    position: absolute;
-    clip-path: inset(50%);
-    white-space: nowrap;
+    width: 15svh;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -961,88 +643,6 @@ aside {
     transition: none !important;
   }
 }
-#log .brief {
-  color: #f3eafa;
-  padding: 12px;
-  background: #d9b6ff0b;
-  border-left: 2px solid #ac8dd2;
-  border-radius: 4px;
-  line-height: 1.55;
-}
-#log .brief::first-line {
-  color: var(--gold);
-  font-weight: 800;
-  line-height: 2;
-}
-@media (max-width: 760px) {
-  #bar {
-    padding-block: 7px;
-  }
-  body:not([data-scene='home']) #stage {
-    padding-bottom: 8px;
-    align-content: start;
-  }
-  body:has(.game) #bar {
-    padding: 2px 8px;
-  }
-  body:has(.game) #stage {
-    padding-inline: 6px;
-    padding-bottom: max(6px, env(safe-area-inset-bottom));
-    min-height: calc(100dvh - 48px);
-    align-content: stretch;
-  }
-  .phase span {
-    white-space: nowrap;
-  }
-}
-@media (min-width: 761px) {
-  aside {
-    contain: size;
-    height: auto;
-    align-self: stretch;
-  }
-}
-#log:focus-visible {
-  outline: 2px solid var(--gold);
-  outline-offset: 2px;
-}
-#log .private {
-  padding-left: 9px;
-  border-left: 2px solid #8bcfc5;
-  color: #b1efe1;
-}
-#log .event {
-  white-space: pre-wrap;
-}
-[data-scene='end'] .phase h2 {
-  color: #ffe0a2;
-}
-[data-scene='end'] #identity {
-  color: var(--ink);
-}
-@media (max-width: 405px) {
-  .phase h2 {
-    font-size: 1rem;
-  }
-  .seat .avatar {
-    max-width: 70%;
-  }
-  .seat i {
-    top: 2px;
-    left: 2px;
-    font-size: 0.57rem;
-    padding: 1px 2px;
-    background: #1a1b3bcc;
-    border-radius: 4px;
-  }
-  .seat em:not(:empty) {
-    top: 2px;
-    right: 2px;
-    min-width: 16px;
-    line-height: 16px;
-  }
-}
-
 /* Character studio */
 #avatarForm {
   display: grid;
@@ -1087,12 +687,7 @@ aside {
   position: sticky;
   bottom: 0;
 }
-.eyes {
-  transform-origin: 0 99px;
-}
-.seat .eyes {
-  animation: none;
-}
+
 [data-team='village'],
 .role.village {
   --team: #88f5db;
@@ -1105,158 +700,7 @@ aside {
 .role.solo {
   --team: #ffdb90;
 }
-.seat.known small {
-  color: var(--team);
-  font-weight: 850;
-  white-space: normal;
-  line-height: 1.04;
-  overflow: visible;
-}
-.seat.known small:before {
-  content: '✓ ';
-  font-weight: 900;
-}
-.seat.known:not(.chosen) {
-  background: radial-gradient(ellipse at 50% 1%, #564c83, #1d1b3b 80%);
-  box-shadow: inset 0 -2px var(--team);
-}
-.seat.mine:not(.chosen) {
-  background: radial-gradient(ellipse at 50% 10%, #955cb4, #362258 80%);
-}
-.seat.gone.known {
-  background: #15152c;
-  box-shadow: none;
-}
-.seat .avatar {
-  height: calc(100% - 30px);
-  flex-shrink: 1;
-  min-height: 0;
-}
-.seat small {
-  flex-shrink: 0;
-}
-.seat b {
-  flex-shrink: 0;
-  margin-bottom: 1px;
-}
-#identity .role {
-  text-align: left;
-  background: #181834;
-  color: var(--team);
-  padding: 6px 12px;
-  gap: 9px;
-}
-#identity .role small {
-  display: block;
-  color: #ded6f7;
-  font-size: 0.73rem;
-  font-weight: 650;
-}
-#identity .role b {
-  font-size: 1.04rem;
-  line-height: 1.1;
-}
-#identity .emblem {
-  width: 27px;
-  height: 27px;
-}
-.known-line {
-  margin: 0.3em 0;
-}
-#log .private {
-  font-weight: 750;
-}
-.game {
-  background-image: linear-gradient(150deg, #39305c66, #10132c55);
-  background-color: #191931f2;
-}
-
-#land:before {
-  content: '';
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  z-index: 1;
-  background: linear-gradient(0deg, #ff9a4f55, transparent);
-  opacity: 0;
-  transition: opacity 1.35s;
-}
-[data-scene='day'] #land:before {
-  opacity: 1;
-}
-[data-scene='day'] .game {
-  background-color: #352740f5;
-  border-color: #ffc1a069;
-}
-[data-scene='day'] #land > svg {
-  filter: brightness(1.42) sepia(0.34);
-}
-[data-scene='day'] #land:after {
-  background-color: #dc83631f;
-}
-[data-scene='vote'] #land:after {
-  background-color: #8f38543d;
-}
-[data-scene='vote'] .game {
-  background-color: #281f40f5;
-}
-[data-scene='vote'] .seat:has(em:not(:empty)):not(.gone) {
-  border-color: var(--gold);
-}
 @media (max-width: 760px) {
-  #identity .role {
-    padding: 5px 7px;
-    gap: 5px;
-    max-width: 53%;
-  }
-  #identity .role small {
-    font-size: 0.62rem;
-  }
-  #identity .role b {
-    font-size: 0.85rem;
-  }
-  #identity .emblem {
-    width: 20px;
-    height: 20px;
-  }
-  .seat .avatar {
-    height: calc(100% - 24px);
-    max-width: 86%;
-  }
-  .seat.known small {
-    overflow-wrap: anywhere;
-    max-width: 100%;
-  }
-  .seat.known small:before {
-    content: '';
-  }
-  .game .seat.known i:after {
-    content: none;
-  }
-  .game .seat i {
-    left: 1px;
-    top: 2px;
-    font-size: 0.64rem;
-  }
-  /* Seat number and tally share the left edge, clear of the held sign. */
-  .game .seat-figure:has(.vote-sign) {
-    --sign-width: clamp(22px, min(49cqw, 83cqh), 33px);
-    margin-left: 15px;
-    width: calc(100% - 15px);
-  }
-  .game .seat:has(.vote-sign) em:not(:empty) {
-    top: 19px;
-    right: auto;
-    left: 3px;
-  }
-  [data-scene='vote'] .game,
-  [data-scene='night'] .game,
-  [data-scene='end'] .game {
-    --tile: clamp(73px, 8.8svh, 90px);
-  }
-  .seat.known small {
-    font-size: clamp(0.61rem, 2.55vw, 0.73rem);
-  }
   #avatarForm {
     grid-template-columns: 76px minmax(0, 1fr);
   }
@@ -1268,10 +712,8 @@ aside {
     height: 17px;
   }
 }
-
 /* Round cues and private channels */
 #log .emblem,
-.known-line .emblem,
 .rules .emblem,
 #modalTitle .emblem {
   width: 1.16em;
@@ -1302,30 +744,12 @@ aside {
   border-color: #ffbaaf;
   background-color: #381f3c;
 }
-#actions .counting {
-  color: var(--gold);
-  font-weight: 750;
-  margin: auto;
-}
-#identity > span {
-  overflow-wrap: anywhere;
-  min-width: 0;
-}
-#actions span {
-  overflow-wrap: anywhere;
-}
-#actions button {
-  min-width: 0;
-}
 @media (max-width: 760px) {
   .claims button {
     font-size: 0.8rem;
     min-width: 0;
     overflow-wrap: anywhere;
     gap: 5px;
-  }
-  .known-line {
-    font-size: 0.85rem;
   }
 }
 #bar .music-label {
@@ -1347,12 +771,472 @@ aside {
   }
 }
 
-/* On phones the messages fill the space below the board, including when
-   the board is tucked away to read the conversation. */
+/* The match HUD floats over the clearing. The clock stays outside chat. */
+body:has(.game) {
+  --surface: #151734ee;
+  --frame: min(94vw, 1320px);
+  --lift: 0 4px 14px #110c362b, inset 0 1px #ffffff17;
+}
+body:has(.game) #bar {
+  margin: 0 auto;
+  width: var(--frame);
+  padding: clamp(6px, 1.65svh, 19px) 0;
+  pointer-events: none;
+}
+body:has(.game) #bar button {
+  pointer-events: auto;
+  background-color: var(--surface);
+  box-shadow: var(--lift);
+  border: 1px solid var(--edge);
+}
+body:has(.game) #bar button:hover {
+  background-color: #36325e;
+}
+body:has(.game) #bar button.link {
+  padding: 0 18px;
+  border-radius: 30px;
+}
+body:has(.game) #stage {
+  width: var(--frame);
+  padding: 0 0 12px;
+  margin: auto;
+  min-height: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.game {
+  width: 100%;
+  min-width: 0;
+  --tile: clamp(94px, calc((100svh - 238px) / 4), 194px);
+}
+.phase,
+#identity,
+aside,
+#actions > span {
+  background: var(--surface);
+  box-shadow: var(--lift);
+  border: 1px solid var(--edge);
+  border-radius: 20px;
+}
+.phase,
+#identity,
+.loghead,
+#actions,
+.role,
+.alive {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.phase {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  top: clamp(6px, 1.65svh, 19px);
+  min-height: 44px;
+  padding: 4px 20px;
+  gap: 20px;
+  border-radius: 30px;
+  overflow: hidden;
+  width: max-content;
+  max-width: calc(100% - 340px);
+}
+.phase h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font:
+    800 1.07rem/1.2 Manrope,
+    sans-serif;
+  color: var(--gold);
+  letter-spacing: 0;
+}
+.phase .alive {
+  color: var(--faint);
+  font-size: 0.85rem;
+  gap: 5px;
+}
+.phase i {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  background: var(--gold);
+  transform-origin: left;
+  transform: scaleX(var(--remaining, 1));
+  transition: transform 1s linear;
+}
+#clock {
+  font-size: 1.04rem;
+  font-variant-numeric: tabular-nums;
+  min-width: 2.5em;
+}
+#clock.urgent {
+  color: #ffa18d;
+}
+#clock.urgent + i {
+  background: #ff9677;
+}
+.table {
+  display: grid;
+  grid-template-columns: minmax(0, 1.95fr) minmax(295px, 1fr);
+  gap: clamp(14px, 2.4vw, 44px);
+}
+#identity {
+  margin: 0 auto 8px;
+  width: fit-content;
+  max-width: 100%;
+  padding: 3px 17px 3px 3px;
+  border-radius: 19px;
+  font-size: 0.91rem;
+  line-height: 1.3;
+}
+#identity .role {
+  padding: 6px 12px;
+  text-align: left;
+  color: var(--team);
+  background: #313055;
+  flex-shrink: 0;
+  max-width: 54%;
+  gap: 8px;
+}
+#identity .role:hover {
+  background: #494279;
+}
+#identity .role small {
+  display: block;
+  white-space: nowrap;
+  color: #e7e2ff;
+  font-size: 0.72rem;
+  font-weight: 650;
+}
+#identity .role b {
+  font-size: 1.02rem;
+  line-height: 1.1;
+}
+#identity .emblem {
+  width: 26px;
+  height: 26px;
+}
+#identity > span {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+#identity.checked > span {
+  color: #b1efe1;
+  font-weight: 750;
+}
+[data-scene='end'] #identity {
+  padding: 10px 18px;
+  min-height: 48px;
+}
+[data-scene='end'] #identity strong {
+  color: var(--gold);
+}
+#board {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px 4px;
+}
+#actions {
+  margin: 12px auto 0;
+  min-height: 48px;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+#actions > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 13px;
+  font-size: 0.91rem;
+  min-height: 40px;
+  font-weight: 750;
+  overflow-wrap: anywhere;
+}
+#actions .power-hint,
+#actions .counting {
+  color: var(--gold);
+}
+#actions button {
+  min-width: 0;
+  font-size: 0.92rem;
+  box-shadow:
+    0 3px #201d42,
+    0 6px 13px #13133830;
+}
+#actions .primary {
+  box-shadow:
+    0 3px #a6653b,
+    0 5px 13px #13133840,
+    inset 0 1px #fff3cc;
+}
+#actions .skip-power {
+  background: #211e3e;
+  color: var(--faint);
+}
+.report-choices {
+  display: grid;
+  gap: 8px;
+}
+.report-choices .role {
+  color: var(--team);
+}
+
+/* Chat and private results */
+aside {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  padding: 0 16px;
+  contain: size;
+  align-self: stretch;
+}
+.loghead {
+  justify-content: space-between;
+  font-weight: 800;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--edge);
+}
+.loghead .link {
+  font-size: 0.87rem;
+  color: var(--gold);
+  padding: 0;
+  gap: 6px;
+}
+#log {
+  flex: 1;
+  min-height: 0;
+  height: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+  font-size: 0.96rem;
+  line-height: 1.45;
+}
+#log:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+#log > div {
+  padding: 6px 2px;
+  white-space: pre-wrap;
+}
+#log b {
+  color: #d6c6ff;
+  font-weight: 800;
+  font-size: 0.92em;
+  white-space: nowrap;
+  margin-right: 3px;
+}
+#log b.self {
+  color: #90e8ff;
+}
+#log .private,
+#log .brief {
+  padding: 8px 11px;
+  border-left: 2px solid #ac8dd2;
+  border-radius: 4px;
+  background: #dab9ff0b;
+  color: #f3eafa;
+  margin: 5px 0;
+}
+#log .brief::first-line {
+  color: var(--gold);
+  font-weight: 800;
+  line-height: 1.65;
+}
+#log .private {
+  border-color: #8bcfc5;
+  color: #b1efe1;
+  font-weight: 750;
+}
+#log .event {
+  color: var(--gold);
+  font-size: 0.93em;
+}
+#log .new-phase {
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 5px 0;
+}
+.new-phase:before,
+.new-phase:after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--edge);
+}
+#chat {
+  display: flex;
+  gap: 7px;
+  margin: 9px 0 14px;
+}
+#chat input {
+  min-width: 0;
+}
+#chat button {
+  padding: 8px 11px;
+}
 .chat-toggle {
   display: none;
 }
+.latest {
+  position: absolute;
+  bottom: 74px;
+  align-self: center;
+  padding: 6px 13px;
+  font-size: 0.85rem;
+  border-radius: 22px;
+  background: #413b73;
+  box-shadow: 0 4px 14px #120d3477;
+}
+.latest[hidden] {
+  display: none;
+}
+aside:not(:has(#chat)) .latest {
+  bottom: 10px;
+}
+
+@media (max-width: 1020px) {
+  body:has(.game) {
+    --frame: 96vw;
+  }
+  #actions {
+    gap: 5px;
+  }
+  #actions button {
+    padding: 7px 9px;
+    font-size: 0.84rem;
+  }
+  #identity {
+    font-size: 0.85rem;
+    gap: 8px;
+  }
+}
 @media (max-width: 760px) {
+  body:has(.game) {
+    --frame: calc(100vw - 12px);
+  }
+  body:has(.game) #bar {
+    padding: 4px 0;
+  }
+  body:has(.game) #bar > div {
+    gap: 4px;
+  }
+  body:has(.game) #bar button.link {
+    padding: 0;
+    width: 44px;
+  }
+  body:has(.game) #bar .link span {
+    display: none;
+  }
+  body:has(.game) #stage {
+    padding-bottom: max(6px, env(safe-area-inset-bottom));
+    min-height: calc(100dvh - 52px);
+    align-content: stretch;
+  }
+  .game {
+    --tile: clamp(54px, 9.1svh, 103px);
+    display: flex;
+    flex-direction: column;
+  }
+  .phase {
+    left: 55px;
+    top: 4px;
+    transform: none;
+    width: calc(100% - 206px);
+    max-width: none;
+    padding: 2px 6px;
+    gap: 4px;
+    justify-content: space-evenly;
+  }
+  .phase h2 {
+    font-size: 0.9rem;
+    gap: 4px;
+  }
+  .phase .alive {
+    font-size: 0.78rem;
+  }
+  #clock {
+    font-size: 0.91rem;
+  }
+  [data-scene='end'] .phase {
+    position: static;
+    width: fit-content;
+    max-width: 100%;
+    margin: 0 auto 4px;
+    min-height: 34px;
+    padding-inline: 12px;
+  }
+  .table {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    flex: 1;
+  }
+  #identity {
+    font-size: 0.79rem;
+    gap: 7px;
+    margin-bottom: 4px;
+    min-height: 48px;
+    padding: 1px 9px 1px 1px;
+    border-radius: 16px;
+  }
+  #identity .role {
+    gap: 5px;
+    padding: 4px 7px;
+  }
+  #identity .role small {
+    white-space: nowrap;
+  }
+  #identity .role small {
+    font-size: 0.63rem;
+  }
+  #identity .role b {
+    font-size: 0.83rem;
+  }
+  #identity .emblem {
+    width: 19px;
+    height: 19px;
+  }
+  #board {
+    gap: 4px 2px;
+  }
+  .chat-open #board {
+    display: none;
+  }
+  #actions {
+    gap: 5px;
+    margin-top: 6px;
+    min-height: 0;
+  }
+  #actions:empty {
+    display: none;
+  }
+  #actions button,
+  #actions > span {
+    font-size: 0.8rem;
+    padding: 5px clamp(5px, 1.7vw, 12px);
+    line-height: 1.3;
+  }
+  #actions .power-hint .emblem {
+    width: 17px;
+    height: 17px;
+  }
+  aside {
+    flex: 1 0 auto;
+    contain: none;
+    padding: 0 10px;
+    background: #151731f7;
+    border-radius: 17px;
+  }
   .loghead {
     gap: 6px;
     font-size: 0.89rem;
@@ -1360,6 +1244,7 @@ aside {
   }
   .loghead .link {
     margin-left: auto;
+    font-size: 0.84rem;
   }
   .loghead .chat-toggle {
     display: inline-flex;
@@ -1374,75 +1259,143 @@ aside {
     width: 20px;
     height: 20px;
   }
-  .chat-open #board {
-    display: none;
-  }
   #log {
     flex: 1 0 0px;
-    min-height: 148px;
+    min-height: 110px;
     line-height: 1.4;
-    font-size: 0.96rem;
   }
   #log > div {
     padding-block: 4px;
   }
-  #log b {
-    display: inline;
-    margin-right: 0.4em;
-    white-space: nowrap;
-    font-size: 0.9em;
-    font-weight: 800;
+  #log .brief,
+  #log .private {
+    padding: 5px 8px;
   }
-  #log .event {
-    font-size: 0.91rem;
+  #log b {
+    margin-right: 1px;
   }
   #chat {
     margin: 4px 0 6px;
   }
   #chat input {
-    min-width: 0;
     padding-block: 6px;
   }
 }
+@media (max-width: 480px) {
+  .phase .alive {
+    position: absolute;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+@media (max-width: 365px) {
+  .phase h2,
+  #clock {
+    font-size: 0.8rem;
+  }
+  .phase h2 .icon {
+    width: 14px;
+    height: 14px;
+  }
+  .loghead .link .icon {
+    display: none;
+  }
+  #actions button {
+    padding-inline: 5px;
+    font-size: 0.76rem;
+  }
+  #identity .role small {
+    display: none;
+  }
+}
+@media (max-width: 760px) and (max-height: 660px) {
+  #log {
+    min-height: 88px;
+  }
+  .game {
+    --tile: clamp(51px, 9svh, 59px);
+  }
+  .loghead .link {
+    min-height: 40px;
+  }
+  #identity .role small {
+    display: none;
+  }
+  #identity {
+    font-size: 0.76rem;
+  }
+  #board {
+    row-gap: 2px;
+  }
+  #actions {
+    margin-top: 4px;
+  }
+}
 
-#actions .power-hint {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4em;
-  color: var(--gold);
-  font-weight: 750;
-}
-#actions .skip-power {
-  background: #211e3e;
-  color: var(--faint);
-}
-#identity.checked > span {
-  color: #b1efe1;
-  font-weight: 750;
-}
-#board.checking .seat:enabled {
-  border-color: #e4ceff6b;
-}
-#board.checking .seat:enabled:is(:hover, :focus-visible) {
-  border-color: var(--gold);
-  box-shadow: inset 0 0 0 1px var(--gold);
-}
-@media (max-width: 760px) {
-  #actions .power-hint {
-    font-size: 0.79rem;
+/* A wide, short phone can keep the conversation next to the players. */
+@media (min-width: 650px) and (max-height: 520px) {
+  body:has(.game) #bar {
+    padding-block: 3px;
   }
-  #actions .power-hint .emblem {
-    width: 18px;
-    height: 18px;
+  .phase {
+    top: 3px;
   }
-  #log b {
-    margin-right: 0.07em;
+  .game {
+    --tile: clamp(50px, calc((100svh - 166px) / 4), 88px);
   }
-  #log .brief {
-    padding: 6px 9px;
-    line-height: 1.4;
+  .table {
+    display: grid;
+    grid-template-columns: minmax(0, 1.65fr) minmax(252px, 1fr);
+    gap: 10px;
   }
-  #log .brief::first-line {
-    line-height: 1.55;
+  #identity {
+    padding-block: 1px;
+    min-height: 46px;
+    gap: 7px;
+    font-size: 0.8rem;
+    margin-bottom: 3px;
+  }
+  #identity .role {
+    padding: 4px 8px;
+    min-height: 42px;
+  }
+  #identity .role small {
+    display: none;
+  }
+  #identity .role b {
+    font-size: 0.84rem;
+  }
+  #board {
+    row-gap: 2px;
+  }
+  aside {
+    contain: size;
+    padding-inline: 9px;
+  }
+  .loghead {
+    font-size: 0.84rem;
+    padding: 0;
+    gap: 4px;
+  }
+  .loghead .link {
+    font-size: 0.8rem;
+  }
+  #actions {
+    margin-top: 5px;
+    gap: 4px;
+    min-height: 44px;
+  }
+  #actions button {
+    padding: 6px;
+    font-size: 0.8rem;
+  }
+  #chat {
+    margin: 4px 0 6px;
+  }
+  .loghead .chat-toggle {
+    display: none;
+  }
+  .chat-open #board {
+    display: grid;
   }
 }

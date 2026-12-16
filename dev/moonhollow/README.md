@@ -1,6 +1,6 @@
 # Moonhollow
 
-An original English/Bulgarian social deduction game for 16 seats. The public [Wolvesville overview](https://www.wolvesville.com/en/) informed the genre research. Moonhollow has its own rules, illustrations, characters, interface and win conditions. All the art is built from SVG paths in `art.mjs`. The optional original score, Lantern Walk, and chimes are synthesized locally with Web Audio. Choose Music to start or mute it. It pauses in background tabs.
+An original English/Bulgarian social deduction game for 16 seats. The public [Wolvesville overview](https://www.wolvesville.com/en/) informed the genre research. Moonhollow has its own rules, illustrations, characters, interface and win conditions. The avatar studio, clearing and transition scenes use locally drawn SVG artwork. The optional original score, Lantern Walk, and chimes are synthesized locally with Web Audio. Choose Music to start or mute it. It pauses in background tabs.
 
 ## Play
 
@@ -9,9 +9,15 @@ Serve the repository root over HTTP on localhost or HTTPS on a public host. Open
 - **Quick play** starts immediately with 15 local bots. Seats, roles and the 15 distinct bot personalities are shuffled independently. A bot’s habits and dialogue style stay with it for the match. No account or network service is involved after the static assets load.
 - **Play with friends** lets a host invite guests with a seven-character code or link. After all friends have joined, the host starts the game. Vacant seats become bots. Guests can switch language independently.
 - **Night** gives 40 seconds to use a power. As Seer, Aura Seer or Wolf Seer, tap a player for an immediate result. This spends the check for the night. Skipping the check gives no result. The pack can confer in private. Follow the journal for team goals and private clues.
-- **Discussion** lasts 60 seconds. Choose a seat and ask for a role or accuse someone. You can also type “Role #4?” or “Каква е ролята на #4?” or claim a role, including a false one. On a phone, use the arrows next to My clues to expand or collapse chat. Voting automatically brings the board back. Tap a transition or press Escape to skip it. The game honors reduced motion. Bots use rule-based dialogue, their own clues, public claims, conflicting stories and previous votes. They do not understand arbitrary conversation.
+- **Discussion** lasts 60 seconds. Choose a seat and ask for a role or accuse someone. You can also type “Role #4?” or “Каква е ролята на #4?” or claim a role, including a false one. On a phone, use the arrows next to Notebook to expand or collapse chat. Voting automatically brings the board back. Tap a transition or press Escape to skip it. The game honors reduced motion. Bots use rule-based dialogue, their own clues, public claims, conflicting stories and previous votes. They do not understand arbitrary conversation.
 - **Vote** lasts 25 seconds. Choose a seat to vote, tap again to abstain. Each sign shows the target seat. The leading player needs at least half the living player count, rounded down. Ties spare everyone. After an early finish the final signs stay up briefly before the result. Each phase can end early when every living human is ready. Spectators can advance a bot-only finish.
 - **Victory** depends on the vote and who survives. The village wins when the wolves and solo killer are gone. The wolves must eliminate the solo killer and make up at least half the survivors. The solo killer wins by reaching the last two alive. A successful voting role takes priority. No survivors or an unresolved tenth vote ends in a draw.
+
+## Following the discussion
+
+- Once per discussion, select a living player with a hidden public role and use **Report** to say which side you think they are on. Anyone can bluff. Only the statement goes to the village. Public reveals settle earlier reports. Tap the selected player again for your own claim controls.
+- Open **Notebook** to see personal clues, mark a player, write a private note, compare claims, or review past votes. Select a player during discussion before opening it to go directly to their entry. Notes and markers stay in memory on this device and clear on a new match or exit. The vote history preserves the Mayor’s weight at the time of each vote.
+- A speech bubble points to whoever just spoke. **Latest** returns to the bottom after you scroll up. At dawn, the journal shows the source of each elimination without naming a hidden attacker.
 
 ## Roles and evidence
 
@@ -28,7 +34,7 @@ A claim or report stays in the journal and cannot confer a badge. A role icon me
 
 Gameplay references include [a Wolf Seer match](https://www.youtube.com/watch?v=l0ZXKItiBYc&t=141s) and community guides to [investigation](https://wolvesville.fandom.com/wiki/Wolf_Seer), [protection](https://wolvesville.fandom.com/wiki/Bodyguard) and [voting](https://wolvesville.fandom.com/wiki/Voting). The game uses its own illustrations, music and rules.
 
-Share [Moonhollow](https://www.theprivilegedcompany.com/share/moonhollow/) or [the Bulgarian version](https://www.theprivilegedcompany.com/share/moonhollow/?lang=bg). Both open the game directly. The public page and its 1200 × 630 cover live outside the general `/dev/` crawler restriction. When updating the HTML, run `cp dev/moonhollow/index.html share/moonhollow/index.html` from the repository root. Both pages load the same game files. **Copy link** shares the public game. **Copy invitation link** adds the private room code in the URL fragment. Version 4 uses a separate room namespace so clients with different rules cannot join the same game. All players should refresh and start a fresh room after upgrading.
+Share [Moonhollow](https://www.theprivilegedcompany.com/share/moonhollow/) or [the Bulgarian version](https://www.theprivilegedcompany.com/share/moonhollow/?lang=bg). Both open the game directly. The public page and its 1200 × 630 cover live outside the general `/dev/` crawler restriction. When updating the HTML, run `cp dev/moonhollow/index.html share/moonhollow/index.html` from the repository root. Both pages load the same game files. **Copy link** shares the public game. **Copy invitation link** adds the private room code in the URL fragment. Version 5 uses a separate room namespace so clients with different rules cannot join the same game. All players should refresh and start a fresh room after upgrading.
 
 ## Network and trust
 

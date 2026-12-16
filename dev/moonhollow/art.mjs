@@ -1,4 +1,4 @@
-import { profile } from './game.mjs?v=4';
+import { profile } from './game.mjs?v=5';
 export const colors = ['#9670f0', '#369b9b', '#d6637e', '#4282d4', '#da8745', '#76a35c'];
 export const hairColors = [
   '#e05a35',
@@ -34,7 +34,7 @@ const fringes = [
   'M36 118Q12 77 44 43L63 19L72 34Q118 7 162 32L155 40L177 52L160 65L171 90L149 108L138 78L113 59L117 83L85 58L75 76L68 62L47 83L51 115Z',
 ];
 let serial = 0;
-export function avatar(person) {
+export function avatar(person, standing = false) {
   const { mask: m, skin, hair, coat, hat } = profile(person);
   const key = 'portrait' + ++serial;
   const fill = (n) => 'url(#' + key + n + ')';
@@ -102,13 +102,32 @@ export function avatar(person) {
       `<path fill="${c}" d="M72 144L97 188L22 169L41 150Z"/><path d="M31 158L65 166L54 151" fill="none" stroke="#ffe0a6"/>`,
     ),
   ];
-  return `<svg class="avatar" viewBox="0 0 200 200" aria-hidden="true">
+  // The field and wardrobe use the complete figure. Tiny portraits stay shoulders-up.
+  const boots = both(`<path fill="#3c2951" d="M56 207H98L93 254Q68 260 40 251Q39 231 55 232Z"/>
+    <path fill="#885044" d="M54 223H96L94 236H54Z"/><path d="M68 226H80V232H68Z" fill="#ffc16b" stroke-width="2"/>
+    <path d="M43 248Q55 243 91 247" fill="none" stroke="#fdc278" stroke-width="3"/>`);
+  const body = standing
+    ? `<path fill="${c}" d="M59 140Q24 159 14 223L32 215L23 231Q90 249 179 226L164 215L189 218Q170 153 140 140Z"/>
+    <path d="M22 218Q103 246 179 218" stroke="#ffda86" stroke-width="4" fill="none"/>
+    ${boots}
+    <path fill="${c}" d="M60 148H140L155 217Q100 232 45 217Z"/>
+    <path fill="#412f5c" d="M50 192Q100 207 150 192L152 204Q100 216 48 204Z"/>
+    <path fill="#ffca66" d="M89 196H111V209H89Z" stroke-width="3"/>
+    <path fill="${gem}" d="M100 196L107 202L100 209L93 202Z" stroke-width="2"/>
+    ${both(`<path fill="${f}" d="M30 185Q13 190 22 206Q32 218 46 206Q55 201 49 181Z"/>
+      <path d="M47 196L42 201" fill="none" stroke-width="3"/>
+      <path fill="${c}" d="M54 144Q20 147 16 186L50 197L66 169Z"/>
+      <path d="M21 179L49 188" fill="none" stroke="#ffe096"/>`)}
+  `
+    : '';
+  return `<svg class="avatar" viewBox="0 0 200 ${standing ? 262 : 200}" aria-hidden="true">
  <defs>
  ${gradient('h', hairBase, '#412248', ['#ffbd68', '#675789', '#d4894f', '#fff2ab', '#dfbaff', '#fffbee', '#76ece0', '#ffaa91'][hair])}
  ${gradient('f', skinBase, ['#e8826c', '#aa5141', '#462436', '#efa881', '#7d3634', '#bf6957'][skin], skinBase)}
  ${gradient('c', colors[coat], '#242341', '#dfceff')}
  </defs>
  <g stroke="${dark}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+ ${body}
  <g fill="${h}">${extra}<path d="${back}"/></g>
  <path fill="${c}" d="M13 180Q21 152 67 142L84 133H116L137 142Q175 147 187 180Q101 211 13 180Z"/>
  <path fill="${f}" d="M82 130H118V155L100 172L82 155Z"/>

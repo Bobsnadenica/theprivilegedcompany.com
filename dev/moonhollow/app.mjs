@@ -1,11 +1,13 @@
-import { mountChat } from './mobile.mjs?v=4';
-import { decorateSeat } from './tokens.mjs?v=4';
-import { createScore } from './music.mjs?v=4';
-import { clearMotion, motion, emblem } from './motion.mjs?v=4';
-import { roles, team, profile, voteWeight } from './game.mjs?v=4';
-import { Room, validCode } from './rooms.mjs?v=4';
-import { avatar, colors, hairColors, complexions, landscape } from './art.mjs?v=4';
-import { clean as esc, words } from './copy.mjs?v=4';
+import { clearing } from './clearing.mjs?v=5';
+import { ledger } from './ledger.mjs?v=5';
+import { mountChat } from './mobile.mjs?v=5';
+import { decorateSeat } from './tokens.mjs?v=5';
+import { createScore } from './music.mjs?v=5';
+import { clearMotion, motion, emblem } from './motion.mjs?v=5';
+import { roles, team, profile, voteWeight, phases } from './game.mjs?v=5';
+import { Room, validCode } from './rooms.mjs?v=5';
+import { avatar, colors, hairColors, complexions, landscape } from './art.mjs?v=5';
+import { clean as esc, words } from './copy.mjs?v=5';
 
 const $ = (id) => document.getElementById(id);
 const stage = $('stage'),
@@ -93,7 +95,7 @@ function header() {
   document.title = 'Moonhollow · ' + L('Hidden roles', 'Скрити роли');
   $('bar').innerHTML =
     (room
-      ? btn('leave', icon('back') + L('Leave', 'Изход'), 'link')
+      ? `<button data-do="leave" aria-label="${L('Leave', 'Изход')}" class="link">${icon('back')}<span>${L('Leave', 'Изход')}</span></button>`
       : '<a href="/dev/index.html?lang=' + lang + '">' + icon('back') + L('Projects', 'Проекти') + '</a>') +
     '<div>' +
     (room ? tool('rules', L('How to play', 'Правила'), 'book') : '') +
@@ -112,7 +114,7 @@ function home() {
     <p class="tag">${L('Sixteen strangers. Four wolves. Who do you trust?', 'Шестнайсет непознати. Четири вълка. На кого вярваш?')}</p>
     <div class="landing">
       <button class="hero" data-do="edit" aria-label="${esc(player.name)} · ${L('Customize avatar', 'Промени героя')}">
-        <span class="portrait">${avatar(player)}</span>
+        <span class="portrait">${avatar(player, true)}</span>
         <span class="nametag">${esc(player.name)} ${icon('edit')}</span>
       </button>
       <div class="menu">
@@ -179,7 +181,7 @@ function edit() {
   dialog(
     L('Your character', 'Твоят герой'),
     `<form id="avatarForm">
-        <div id="preview">${avatar(draft)}</div>
+        <div id="preview">${avatar(draft, true)}</div>
         <label>${L('Nickname', 'Прякор')}<input id="nickname" required maxlength="14" autocomplete="off" value="${esc(draft.name)}"></label>
         ${items
           .map(
@@ -218,7 +220,7 @@ function rules() {
     L('How to play', 'Как се играе'),
     `<div class="rules">
     <p>${L('Each match has 10 villagers, 4 wolves and 2 independent solo players. Tap your role for private clues. Tap an avatar at night to use your power. Seer checks happen instantly and cannot be undone. Other night choices resolve at dawn.', 'Играят 10 души от селото, 4 вълка и 2 независими самотници. Докосни ролята си за лични улики. Нощем докосни герой, за да използваш силата си. Проверките на провидците са незабавни и окончателни. Останалите действия се изпълняват на разсъмване.')}</p>
-    <p>${L('During discussion, select someone to question or accuse. Players can bluff. Only known roles get icons. In voting, tap a player to raise your sign or tap again to abstain. A single leader needs half the living players’ votes, rounded down. Ties spare everyone.', 'При обсъждането избери кого да разпиташ или обвиниш. Всеки може да блъфира. Иконки имат само известните ти роли. При вота докосни играч, за да гласуваш, или докосни отново за отказ. Водачът отпада при поне половината гласове на живите, закръглено надолу. При равенство никой не отпада.')}</p>
+    <p>${L('During discussion, ask a player for a role or accuse them. Once per day, name someone’s team, truthfully or as a bluff. Use your notebook to track claims, votes and suspicions. Only known roles get icons. In voting, tap a player to raise your sign or tap again to abstain. A single leader needs half the living players’ votes, rounded down. Ties spare everyone.', 'При обсъждането избери кого да разпиташ или обвиниш. Веднъж на ден можеш да посочиш нечий отбор, дори да блъфираш. В бележника следиш твърденията, вота и подозренията си. Иконки имат само известните ти роли. При вота докосни играч, за да гласуваш, или докосни отново за отказ. Водачът отпада при поне половината гласове на живите, закръглено надолу. При равенство никой не отпада.')}</p>
     <p>${L('The timer or all living players being ready ends a phase. A match ends in a draw after ten rounds.', 'Фазата приключва, когато времето изтече или всички живи играчи са готови. След десет рунда без победител играта завършва наравно.')}</p>
     <h3>${L('Village · 10', 'Село · 10')}</h3>
     <p>${text.goals.village} ${L('Two of the three protectors play each match.', 'Във всяка игра участват двама от тримата защитници.')}</p>
@@ -272,6 +274,7 @@ function connect(mode, code) {
   else room.connect(code);
 }
 function reset() {
+  ledger.reset();
   modal.close();
   room?.close();
   state = null;
@@ -296,10 +299,14 @@ function clock() {
   if (!$('clock')) return;
   const left = Math.max(0, Math.ceil((until - Date.now()) / 1000));
   $('clock').textContent = Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0');
-  $('clock').classList.toggle('urgent', left < 9);
+  const urgent = left < 9;
+  $('clock').classList.toggle('urgent', urgent);
+  const fraction = Math.min(1, left / phases[state.phase]);
+  $('clock').parentElement.style.setProperty('--remaining', fraction);
 }
 setInterval(clock, 300);
 function receive(s) {
+  ledger.record(s);
   const previous = state;
   const changed = s.turn !== state?.turn || s.phase !== state?.phase;
   if (changed) {
@@ -317,6 +324,16 @@ function receive(s) {
     window.scrollTo(0, 0);
   }
   paint(s);
+  // Only react to speech delivered in this phase, never replay the history on mount.
+  if (!changed && s.logs.at(-1)?.seq !== previous?.logs.at(-1)?.seq) {
+    const speaker = s.logs.at(-1)?.by;
+    if (Number.isInteger(speaker)) {
+      const tile = $('board').children[speaker];
+      tile.classList.add('speaking');
+      clearTimeout(tile.speaking);
+      tile.speaking = setTimeout(() => tile.classList.remove('speaking'), 1900);
+    }
+  }
   motion(previous, s, text);
 }
 function outcome(s) {
@@ -365,14 +382,16 @@ function board(s) {
     (me.alive &&
       (s.phase === 'day' || s.phase === 'vote' || (s.phase === 'night' && team(me.role) === 'pack')));
   const whisper = chat && s.phase === 'day' && me.role === 'alpha';
+  const phaseName =
+    s.phase === 'day' ? L('Day', 'Ден') : s.phase === 'vote' ? L('Vote', 'Вот') : text.phase[s.phase];
   stage.innerHTML = `<section class="game">
     <div class="phase">
-    <h2>${emblem(end ? 'bell' : s.phase)} ${end ? esc(outcome(s).title) : text.phase[s.phase] + ' ' + s.round}</h2>
-    <span>${s.players.filter((p) => p.alive).length}/16 ${L('alive', 'живи')}</span>
-    ${end ? '' : '<strong id="clock"></strong>'}</div>
+    <h2>${emblem(end ? 'bell' : s.phase)} ${end ? esc(outcome(s).title) : phaseName + ' ' + s.round}</h2>
+    <span class="alive">${icon('people')}${s.players.filter((p) => p.alive).length}/16 ${L('alive', 'живи')}</span>
+    ${end ? '' : '<strong id="clock"></strong><i aria-hidden="true"></i>'}</div>
     <div class="table">
     <section class="seats"><div id="identity"></div><div id="board"></div><div id="actions"></div></section>
-    <aside><div class="loghead">${spirits ? L('Spirit chat', 'Чат с духовете') : chat && s.phase === 'night' ? L('Pack chat', 'Чат на глутницата') : chat ? L('Village chat', 'Чат на селото') : L('Village journal', 'Селски дневник')}${btn('notes', L('My clues', 'Моите улики'), 'link')}</div>
+    <aside><div class="loghead">${spirits ? L('Spirit chat', 'Чат с духовете') : chat && s.phase === 'night' ? L('Pack chat', 'Чат на глутницата') : chat ? L('Village chat', 'Чат на селото') : L('Village journal', 'Селски дневник')}${btn('notes', icon('edit') + L('Notebook', 'Бележник'), 'link')}</div>
     <div id="log" role="log" tabindex="0" aria-label="${L('Game events', 'Събития')}" aria-live="polite"></div>
     ${whisper ? '<label class="whisper"><input type="checkbox" id="whisper">' + L('Send to pack only', 'Само до глутницата') + '</label>' : ''}
     ${chat ? '<form id="chat"><input aria-label="' + L('Message', 'Съобщение') + '" placeholder="' + (spirits ? L('Speak anonymously…', 'Пиши анонимно…') : L('Say something…', 'Съобщение…')) + '" maxlength="160" autocomplete="off" required><button aria-label="' + L('Send', 'Изпрати') + '">' + icon('next') + '</button></form>' : ''}
@@ -412,7 +431,7 @@ function paint(s) {
     if (me.role === 'bell' && me.revealed)
       hint = L('Your vote now counts twice.', 'Гласът ти вече се брои два пъти.');
   }
-  if (day) hint = L('Select someone to question or accuse.', 'Избери кого да попиташ или обвиниш.');
+  if (day) hint = L('Select a player to question or accuse.', 'Избери кого да разпиташ или обвиниш.');
   if (s.phase === 'vote')
     hint =
       L('Vote for one suspect. Minimum votes · ', 'Гласувай за заподозрян. Нужни гласове · ') + s.required;
@@ -427,13 +446,30 @@ function paint(s) {
     hint = L('Convince the village to vote you out.', 'Убеди селото да те изгони.');
   if (s.injured) hint = L('Injured · You leave after the vote.', 'Ранен · Отпадаш след вота.');
   if (!me.alive) hint = L('You’re out. Watch the others play.', 'Отпадна. Наблюдавай играта.');
+  if (s.phase === 'vote' && me.alive && s.choice !== null) {
+    const total = s.players.reduce(
+      (n, p) => n + (p.vote === s.choice ? voteWeight(p.role, s.phase, p.revealed) : 0),
+      0,
+    );
+    hint =
+      L('Votes for ', 'Гласове за ') +
+      num(s.choice) +
+      ' · ' +
+      total +
+      ' / ' +
+      s.required +
+      L(' needed', ' нужни');
+  }
+  if (day && selected !== null) {
+    hint = L('Selected ', 'Избран играч ') + num(selected) + ' · ' + s.players[selected].name;
+  }
   if (s.settling) hint = L('Counting votes…', 'Преброяване на гласовете…');
   patch(
     'identity',
     end
       ? '<strong>' + outcome(s).result + '</strong><span>' + esc(outcome(s).reason) + '</span>'
       : btn(
-          'notes',
+          'my-role',
           emblem(me.role) +
             '<span><small>' +
             L('Your role', 'Твоята роля') +
@@ -451,7 +487,6 @@ function paint(s) {
   const chosen = day ? selected : s.choice;
   const douse = me.alive && me.role === 'arsonist' && s.phase === 'night';
   const grid = $('board');
-  grid.classList.toggle('checking', s.canInspect);
   $('identity').classList.toggle('checked', s.checked);
   for (const p of s.players) {
     const id = p.id,
@@ -469,20 +504,26 @@ function paint(s) {
         ? '◎'
         : s.marked.includes(id) || s.tag === id
           ? '✧'
-          : !p.alive
-            ? '×'
-            : '';
+          : '';
     const cls = 'seat' + (mine ? ' mine' : '') + (!p.alive ? ' gone' : '') + (active ? ' chosen' : '');
     let slot = grid.children[id];
     if (!slot) {
       slot = document.createElement('button');
       slot.dataset.do = 'seat' + id;
-      slot.innerHTML = '<i>' + num(id) + '</i>' + avatar(p) + '<b></b><small></small><em></em>';
+      slot.style.setProperty('--offset', -((id * 2.73) % 7) + 's');
+      slot.innerHTML =
+        avatar(p, true) +
+        '<span class="nameplate"><span class="seat-name"><i><span>#</span>' +
+        (id + 1) +
+        '</i><b></b></span><small></small></span><em></em><span class="talk" aria-hidden="true">•••</span>';
       grid.append(slot);
     }
-    slot.className = cls + (p.role ? ' known' : '');
+    slot.className =
+      cls + (p.role ? ' known' : '') + (slot.classList.contains('speaking') ? ' speaking' : '');
+    slot.classList.toggle('friend', !room.quickMode && !p.bot && !mine);
     if (p.role) slot.dataset.team = team(p.role);
     else delete slot.dataset.team;
+    slot.dataset.note = ledger.mark(id);
     slot.disabled = !available;
     slot.setAttribute('aria-pressed', String(active));
     slot.querySelector('b').textContent = mine ? L('You', 'Ти') : p.name;
@@ -497,6 +538,7 @@ function paint(s) {
     slot.setAttribute(
       'aria-description',
       [
+        ledger.label(id, L),
         s.canInspect && available ? text.action[me.role] : '',
         s.contract === id ? L('Your target', 'Твоята цел') : '',
         s.marked.includes(id) ? L('Doused', 'Белязан') : '',
@@ -524,11 +566,14 @@ function paint(s) {
     if (me.alive && day) {
       if (selected !== null) {
         if (s.asked !== selected && !s.players[selected].revealed)
-          actions += btn('ask', L('Ask role ', 'Попитай ') + num(selected));
-        if (!s.accused) actions += btn('accuse', L('Accuse ', 'Обвини ') + num(selected));
+          actions += btn('ask', L('Ask role', 'Роля?'));
+        if (!s.accused) actions += btn('accuse', L('Accuse', 'Обвини'));
+        if (!s.reported && !s.players[selected].revealed) actions += btn('report', L('Report', 'Отбор'));
       }
-      if (me.role === 'bell' && !me.revealed) actions += btn('reveal', L('Prove role', 'Докажи роля'));
-      if (!me.revealed && !s.declared) actions += btn('claim', L('Claim role', 'Обяви роля'));
+      if (selected === null && me.role === 'bell' && !me.revealed)
+        actions += btn('reveal', L('Prove role', 'Докажи роля'));
+      if (selected === null && !me.revealed && !s.declared)
+        actions += btn('claim', L('Claim role', 'Обяви роля'));
     } else if (douse) {
       if (!s.igniting)
         actions +=
@@ -602,6 +647,7 @@ function paint(s) {
       by = s.players[entry.by];
     if (by) {
       const label = document.createElement('b');
+      label.className = by.id === s.id ? 'self' : '';
       label.textContent = num(by.id) + ' ' + by.name;
       el.append(label, document.createTextNode(' '));
     } else
@@ -621,6 +667,7 @@ function paint(s) {
               ].includes(entry.type)
             ? 'private'
             : 'event';
+    if (['day', 'vote', 'night'].includes(entry.type)) el.classList.add('new-phase');
     if (['out', 'confirmed', 'revived', 'read'].includes(entry.type) && roles.includes(entry.role))
       el.insertAdjacentHTML('beforeend', emblem(entry.role) + ' ');
     el.append(document.createTextNode(text.line(entry, s.players)));
@@ -630,33 +677,13 @@ function paint(s) {
   while (log.children.length > 85) log.firstElementChild.remove();
   if (bottom) log.scrollTop = log.scrollHeight;
 }
-function notes() {
-  const me = state.players[state.id],
-    side = team(me.role);
+function reportTeam() {
+  const who = state.players[selected];
+  if (!who?.alive || who.revealed || state.reported || state.phase !== 'day') return;
   dialog(
-    emblem(me.role) + ' ' + esc(text.role(me.role)),
-    `<h3>${esc(text.teams[side])}</h3>
-    ${side === 'solo' ? '' : '<p>' + esc(text.goals[side]) + '</p>'}<p>${esc(text.book[me.role]?.[1])}</p>
-    ${state.contract !== null ? '<p>' + esc(text.line({ type: 'contract', target: state.contract }, state.players)) + '</p>' : ''}
-    ${state.allied ? '<p>' + esc(text.line({ type: 'allied' }, state.players)) + '</p>' : ''}
-    ${state.spent ? '<p>' + (me.role === 'medium' ? L('Revival used.', 'Връщането е използвано.') : L('Your protection has been used.', 'Защитата ти е използвана.')) + '</p>' : ''}
-    ${state.resigned ? '<p>' + L('You gave up role checks to hunt.', 'Отказа се от проверките и вече ловуваш.') + '</p>' : ''}
-    <h3>${L('Roles you know', 'Известни роли')}</h3>
-    ${state.players
-      .filter((p) => p.role)
-      .map(
-        (p) =>
-          '<p class="known-line">' +
-          emblem(p.role) +
-          ' ' +
-          name(state, p.id) +
-          ' · <b>' +
-          esc(text.role(p.role)) +
-          '</b></p>',
-      )
-      .join('')}
-    <h3>${L('Private clues', 'Лични улики')}</h3>
-    ${state.info.length ? state.info.map((e) => '<p>' + esc(e.round) + ' · ' + esc(text.line(e, state.players)) + '</p>').join('') : '<p>' + L('No new clues yet.', 'Все още няма нови улики.') + '</p>'}`,
+    name(state, selected),
+    `<p>${L('Which team will you name in chat? You can bluff. This is your only report today.', 'Кой отбор ще посочиш в чата? Можеш да блъфираш. Имаш само една такава възможност на ден.')}</p>
+    <div class="report-choices">${['village', 'pack', 'solo'].map((side, i) => btn('report-' + side, emblem(['twin', 'wolf', 'fool'][i]) + text.teams[side], 'role ' + side)).join('')}</div>`,
   );
 }
 const move = (kind, extra = {}) => room?.move({ kind, turn: state.turn, ...extra });
@@ -684,7 +711,7 @@ document.addEventListener('click', async (event) => {
       choice.setAttribute('aria-pressed', String(index === draft[part]));
       if (part === 'hat' && key !== 'hat') choice.innerHTML = avatar({ ...draft, hat: index });
     }
-    $('preview').innerHTML = avatar(draft);
+    $('preview').innerHTML = avatar(draft, true);
     return;
   }
   const key = button.dataset.do;
@@ -695,6 +722,13 @@ document.addEventListener('click', async (event) => {
       selected = selected === target ? null : target;
       paint(state);
     } else move('pick', { target });
+    return;
+  }
+  if (key.startsWith('report-')) {
+    modal.close();
+    move('report', { target: selected, side: key.slice(7) });
+    selected = null;
+    paint(state);
     return;
   }
   if (key.startsWith('claim-')) {
@@ -786,8 +820,19 @@ document.addEventListener('click', async (event) => {
     case 'start':
       room.start();
       break;
+    case 'report':
+      reportTeam();
+      break;
+    case 'my-role':
     case 'notes':
-      notes();
+      ledger.open(
+        text,
+        dialog,
+        () => {
+          if (state?.players) paint(state);
+        },
+        key === 'notes' ? selected : null,
+      );
       break;
     case 'ignite':
       move('ignite');
@@ -922,6 +967,7 @@ window.addEventListener('pageshow', () => {
   if (room?.closed) reset();
 });
 $('land').innerHTML = landscape();
+$('land').insertAdjacentHTML('afterend', clearing());
 home();
 function readInvite() {
   const invitation = location.hash.slice(1).toUpperCase();

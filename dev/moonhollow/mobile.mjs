@@ -35,8 +35,19 @@ export function mountChat(L) {
       toggle.focus();
     }
   });
+  const latest = document.createElement('button');
+  latest.type = 'button';
+  latest.hidden = true;
+  latest.className = 'latest';
+  latest.textContent = L('↓ Latest', '↓ Последни');
+  log.after(latest);
+  latest.addEventListener('click', () => {
+    log.scrollTop = log.scrollHeight;
+    log.focus({ preventScroll: true });
+  });
   log.addEventListener('scroll', () => {
     log.dataset.follow = log.scrollHeight - log.clientHeight - log.scrollTop < 45 ? 'on' : 'off';
+    latest.hidden = log.dataset.follow === 'on';
   });
   resize.disconnect();
   resize.observe(log);

@@ -1,60 +1,272 @@
+/* Each seat is one touch target. Keep the field visible around the cast. */
+#board .seat {
+  position: relative;
+  flex-direction: column;
+  min-width: 0;
+  height: var(--tile);
+  padding: 0;
+  gap: 0;
+  background: none;
+  border: none;
+  border-radius: 24px;
+  line-height: 1.2;
+}
+.seat-figure {
+  position: relative;
+  pointer-events: none;
+  display: grid;
+  place-items: end center;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  container-type: size;
+  --sign-width: clamp(23px, min(42cqw, 52cqh), 64px);
+  --portrait: min(100cqh, 105cqw);
+}
+.seat-figure:before {
+  content: '';
+  position: absolute;
+  bottom: -2%;
+  left: 50%;
+  transform: translateX(-50%);
+  height: 20%;
+  width: min(80cqh, 78cqw);
+  border-radius: 50%;
+  background: radial-gradient(ellipse, #191632aa 0%, #17123360 52%, transparent 72%);
+}
+.seat-figure .avatar {
+  height: var(--portrait);
+  width: auto;
+  position: absolute;
+  bottom: 0;
+
+  transition:
+    translate 0.24s ease,
+    height 0.24s ease;
+  transform-origin: 50% 95%;
+}
+.seat .eyes {
+  animation-delay: var(--offset);
+}
+.nameplate {
+  position: relative;
+  display: grid;
+  align-content: center;
+  flex: none;
+  padding: 2px 10px 2px 3px;
+  margin-top: -1px;
+  border-radius: 14px;
+  max-width: 100%;
+  background: #151834ed;
+  border: 1px solid #ffffff47;
+  box-shadow: 0 2px 2px #100f4033;
+}
 .seat-name {
   display: flex;
-  width: 100%;
-  justify-content: center;
   align-items: center;
-  gap: 3px;
-  flex: none;
-}
-.seat .seat-name b {
+  justify-content: center;
+  gap: 5px;
   min-width: 0;
-  flex-shrink: 1;
+}
+.seat b,
+.seat small {
+  display: block;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.seat b {
+  font-weight: 800;
+  font-size: 0.88rem;
+}
+.seat i {
+  background: #464471;
+  border-radius: 12px;
+  min-width: 23px;
+  padding: 3px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  font-style: normal;
+  color: #fff9e7;
 }
 .seat-name .emblem {
   color: var(--team);
   width: 17px;
   height: 17px;
   stroke-width: 2.4;
-  filter: none;
-  opacity: 1;
 }
-
-/* The labels below the portrait can take one or two lines in either language. */
-.seat-figure {
-  width: 100%;
-  flex: 1;
-  min-height: 0;
+.seat:not(.known) small {
+  position: absolute;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.seat.known .nameplate {
+  padding-right: 5px;
+  border-color: var(--team);
+  border-radius: 12px;
+}
+.seat.known small {
+  color: var(--team);
+  font-size: 0.74rem;
+  margin: 0 3px 1px;
+  font-weight: 800;
+}
+.seat.mine .nameplate {
+  background: #32225c;
+  box-shadow:
+    0 2px #13123688,
+    0 0 0 2px #ffdb85;
+}
+.seat.mine i {
+  background: var(--gold);
+  color: #251440;
+}
+.seat em:not(:empty),
+.seat[data-note]:not([data-note='']):after,
+.talk {
+  display: grid;
+  place-items: center;
+  position: absolute;
+  right: clamp(0px, calc(50% - var(--tile) * 0.5), 39%);
+  top: 8%;
+  z-index: 1;
+  background: #ffdf91;
+  border: 2px solid #321e46;
+  border-radius: 100px;
+  color: #2d183d;
+  min-width: 27px;
+  height: 27px;
+  font-style: normal;
+  font-size: 0.99rem;
+  font-weight: 850;
+  box-shadow: 0 3px #20154440;
+}
+.seat[data-note]:not([data-note='']):after {
+  left: clamp(0px, calc(50% - var(--tile) * 0.5), 39%);
+  right: auto;
+  min-width: 21px;
+  height: 21px;
+  font-size: 0.84rem;
+}
+.seat[data-note='suspect']:after {
+  content: '?';
+  background: #ff999b;
+}
+.seat[data-note='innocent']:after {
+  content: '✓';
+  background: #88f5db;
+}
+.seat[data-note='note']:after {
+  content: '✎';
+  background: #efdbff;
+}
+.talk {
+  font-size: 0.68rem;
+  letter-spacing: 1px;
+  background: #fff3dc;
+  height: 21px;
+  min-width: 31px;
+  top: 3%;
+  pointer-events: none;
+}
+.talk:after {
+  content: '';
+  position: absolute;
+  bottom: -6px;
+  left: 5px;
+  border: 4px solid transparent;
+  border-left: 7px solid #fff3dc;
+  rotate: 18deg;
+}
+.seat:not(.speaking) .talk,
+.seat:has(.vote-sign, em:not(:empty)) .talk {
+  display: none;
+}
+.speaking .talk {
+  animation: speak 0.24s ease-out;
+}
+@keyframes speak {
+  from {
+    transform: translateY(8px) scale(0.5);
+    opacity: 0;
+  }
+}
+.seat.chosen .seat-figure:before {
+  background: #ffcf604d;
+  border: 2px solid #ffdc7f;
+  box-shadow:
+    0 0 20px #ffca63,
+    0 0 6px #ffca63,
+    inset 0 0 8px #fff3a7;
+}
+.seat.chosen .nameplate {
+  box-shadow:
+    0 0 0 2px #ffde83,
+    0 3px 15px #53245188;
+  background: #462763;
+}
+.seat.chosen i {
+  background: #ffde83;
+  color: #2d163f;
+}
+.seat.chosen .avatar {
+  filter: drop-shadow(0 -1px 5px #ffdc86);
+}
+.seat:enabled:hover .nameplate,
+.seat:focus-visible .nameplate {
+  background: #48346f;
+  border-color: var(--gold);
+}
+.gone .avatar {
+  display: none;
+}
+.gone .nameplate {
+  background: #202338e8;
+}
+.gone b {
+  color: #d8d6e0;
+  text-decoration: line-through;
+}
+.stone {
+  height: min(89cqh, 76cqw);
+  aspect-ratio: 1;
   position: relative;
   display: grid;
   place-items: center;
-  container-type: size;
-  pointer-events: none;
-  --sign-width: clamp(26px, min(43cqw, 63cqh), 56px);
-  --portrait: min(100cqh, 85cqw);
+}
+.stone > svg:first-child {
+  width: 100%;
+}
+.stone .emblem {
+  position: absolute;
+  left: 29%;
+  top: 29%;
+  width: 36%;
+  height: 36%;
+  color: #ffebbe;
+  stroke-width: 2;
 }
 .seat-figure:has(.vote-sign) {
-  --portrait: min(100cqh, (100cqw - var(--sign-width)) * 1.25);
-}
-.seat .seat-figure .avatar {
-  width: var(--portrait);
-  height: auto;
-  max-width: none;
-  margin: 0;
-  transition:
-    translate 260ms ease,
-    width 260ms ease;
+  --portrait: min(100cqh, (100cqw - var(--sign-width)) * 1.48);
 }
 .seat-figure:has(.vote-sign) .avatar {
-  translate: calc(var(--portrait) * 0.1 - var(--sign-width) * 0.5);
+  translate: calc(var(--sign-width) * -0.36);
 }
 .vote-sign {
   position: absolute;
-  bottom: calc((100% - var(--portrait)) / 2);
+  bottom: calc(var(--portrait) * 0.18);
   width: var(--sign-width);
-  left: calc(50% + var(--portrait) * 0.38 - var(--sign-width) * 0.5);
+  left: calc(50% + var(--portrait) * 0.27 - var(--sign-width) * 0.47);
   rotate: 4deg;
   transform-origin: 50% 84%;
-  animation: lift-sign 420ms ease-out;
+  animation: lift-sign 0.42s ease-out;
+}
+.seat:has(.vote-sign) em:not(:empty) {
+  top: auto;
+  bottom: 28%;
+  right: auto;
+  left: 8%;
 }
 @keyframes lift-sign {
   0% {
@@ -63,62 +275,139 @@
   }
   68% {
     transform: translateY(-4%) rotate(5deg) scale(1.04);
-    opacity: 1;
   }
   100% {
     transform: none;
   }
 }
 @media (max-width: 985px) {
-  .seat {
-    min-height: 91px;
-    padding-block: 3px;
-  }
-  .seat em:not(:empty) {
-    top: 2px;
-    right: 2px;
-    min-width: 16px;
-    line-height: 16px;
-  }
-  .seat i {
-    top: 3px;
-    left: 3px;
-    font-size: 0.59rem;
-    background: #1a1b3bcc;
-    border-radius: 4px;
-    padding: 1px 2px;
+  .nameplate,
+  .seat.known .nameplate {
+    padding: 1px 4px 1px 2px;
+    border-radius: 10px;
   }
   .seat b {
     font-size: 0.76rem;
   }
-  .seat.known small {
-    font-size: clamp(0.61rem, 2.55vw, 0.68rem);
-    letter-spacing: -0.02em;
-  }
-  .seat.known small::before {
-    content: '';
-  }
-  .seat.known i::after {
-    content: ' ✓';
-    color: var(--team);
-    font-weight: 900;
-  }
-  .seat-figure {
-    --sign-width: clamp(25px, min(42cqw, 58cqh), 48px);
+  .seat i {
+    font-size: 0.65rem;
+    min-width: 18px;
+    padding: 2px;
   }
   .seat-name {
-    gap: 2px;
+    gap: 3px;
   }
   .seat-name .emblem {
     width: 14px;
     height: 14px;
   }
+  .seat.known small {
+    font-size: 0.66rem;
+    letter-spacing: -0.02em;
+    margin: 0 1px;
+  }
+  .seat em:not(:empty),
+  .seat[data-note]:not([data-note='']):after {
+    height: 21px;
+    min-width: 21px;
+    border-width: 1.5px;
+    font-size: 0.8rem;
+  }
 }
-@media (max-width: 355px) {
-  .seat-name[data-role='bodyguard'] + small:lang(bg) {
-    width: max-content;
-    max-width: calc(100% + 2px);
-    font-size: min(0.61rem, 2.9vw);
-    letter-spacing: -0.055em;
+@media (max-width: 760px) {
+  .seat-name {
+    gap: 2px;
+  }
+  .seat-name .emblem {
+    width: 13px;
+    height: 13px;
+  }
+  .seat.known small {
+    font-size: clamp(0.6rem, 2.52vw, 0.69rem);
+    line-height: 1.14;
+  }
+  .seat:has(.vote-sign) em:not(:empty) {
+    bottom: 34%;
+    left: 0;
+  }
+  .seat-figure {
+    --sign-width: clamp(24px, min(43cqw, 72cqh), 53px);
+  }
+  .talk {
+    min-width: 24px;
+    height: 17px;
+    font-size: 0.58rem;
+    border-width: 1px;
+  }
+}
+@media (max-width: 365px) {
+  .seat b {
+    font-size: 0.71rem;
+    letter-spacing: -0.015em;
+  }
+  .seat i {
+    min-width: 14px;
+    font-size: 0.62rem;
+  }
+  .seat i span {
+    display: none;
+  }
+  .seat.known .nameplate {
+    padding-inline: 1px;
+  }
+  .seat.known .seat-name {
+    gap: 1px;
+  }
+  .seat-name .emblem {
+    width: 12px;
+    height: 12px;
+  }
+  .seat.known small {
+    font-size: 0.56rem;
+  }
+}
+@media (max-width: 760px) and (max-height: 680px) {
+  /* Make room for a readable chat, retaining the role glyph on each label. */
+  .seat.known small {
+    position: absolute;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .seat.known .nameplate {
+    padding-block: 1px;
+  }
+  .seat-figure {
+    --sign-width: clamp(23px, min(40cqw, 75cqh), 43px);
+  }
+}
+.seat.friend .nameplate {
+  border-color: #8ad9ff;
+}
+.seat.friend i {
+  background: #9cdfff;
+  color: #10273d;
+}
+@media (min-width: 650px) and (max-height: 520px) {
+  .seat.known small {
+    position: absolute;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .seat b {
+    font-size: 0.73rem;
+  }
+  .seat i {
+    font-size: 0.62rem;
+    padding-block: 2px;
+  }
+  .seat-figure {
+    --sign-width: clamp(23px, min(40cqw, 75cqh), 43px);
+  }
+}
+
+@media (max-width: 480px) {
+  .seat-name[data-role='aura'] + small:lang(bg) {
+    font-size: clamp(0.53rem, 2.38vw, 0.68rem);
+    letter-spacing: -0.04em;
   }
 }

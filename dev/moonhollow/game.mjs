@@ -1,5 +1,5 @@
 // The host owns the deck, private clues and bot decisions. Only view() goes over the wire.
-import { personalities } from './personalities.mjs?v=4';
+import { personalities } from './personalities.mjs?v=5';
 const villagers = ['oracle', 'aura', 'tracker', 'twin', 'twin', 'bell', 'medium', 'loud'];
 const protectors = ['guard', 'bodyguard', 'briar'];
 const pack = ['alpha', 'wolf', 'wolfseer', 'junior'];
@@ -31,6 +31,19 @@ export const voteWeight = (role, phase, revealed) =>
   (phase === 'night' && role === 'alpha') || (phase === 'vote' && role === 'bell' && revealed) ? 2 : 1;
 const aura = (p) =>
   ['alpha', 'medium'].includes(p.role) || p.side === 'solo' ? 'unknown' : p.side === 'pack' ? 'evil' : 'good';
+// An unknown aura says nothing about a player's team.
+function knownSide(observer, subject) {
+  if (
+    observer === subject ||
+    (observer.side === 'pack' && subject.side === 'pack') ||
+    (observer.role === 'twin' && subject.role === 'twin')
+  )
+    return observer.side;
+  const clue = observer.info.find((e) => e.target === subject.id && (e.type === 'read' || e.type === 'aura'));
+  if (clue?.type === 'read') return clue.side;
+  return clue?.aura === 'good' ? 'village' : clue?.aura === 'evil' ? 'pack' : null;
+}
+const asksRole = /(?:^|[^\p{L}])(?:role|claim|роля(?:та)?|какъв|каква|кой си|коя си)(?!\p{L})/iu;
 const chatText = (value) =>
   value
     .replace(/[\u0000-\u001f\u202a-\u202e\u2066-\u2069]/g, ' ')
@@ -191,6 +204,7 @@ export class Game {
       p.asked = -1;
       p.accused = false;
       p.declared = false;
+      p.reported = false;
     }
     this.log(phase, { round: this.round });
     if (phase === 'night') {
@@ -305,6 +319,7 @@ export class Game {
       ready: me.ready,
       declared: me.declared,
       accused: me.accused,
+      reported: me.reported,
       asked: me.asked,
       marked: me.role === 'arsonist' ? this.marks.filter((id) => this.players[id].alive) : [],
       dousing: me.dousing || [],
@@ -347,11 +362,12 @@ export class Game {
     p.revealed = true;
     p.claims = null;
     this.log('confirmed', { target: p.id, role: p.role });
+    this.settleReports(p);
     return true;
   }
-  claim(p, role) {
+  claim(p, role, denies) {
     if (p.claims === role || p.revealed) return false;
-    this.log('claim', { by: p.id, role });
+    this.log('claim', { by: p.id, role, denies });
     if (p.claims) {
       this.log('changed', { target: p.id, role: p.claims });
       this.doubt(p.id, 3);
@@ -369,13 +385,26 @@ export class Game {
   doubt(id, weight) {
     for (const q of this.living) q.suspicion[id] += weight * q.trust;
   }
-  question(p, q, now) {
+  question(p, q, now, text) {
     if (p.asked === q.id || q.revealed) return false;
     p.asked = q.id;
-    this.log('ask', { by: p.id, target: q.id });
-    if (q.bot && !q.revealed && !this.replies.some((r) => r.id === q.id))
-      this.replies.push({ id: q.id, at: now + 1200 });
+    this.log('ask', { by: p.id, target: q.id, text });
+    this.queueReply(q, now);
     return true;
+  }
+  // A question, accusation and hostile report in quick succession need one answer.
+  queueReply(q, now, denies) {
+    if (!q.bot || q.revealed) return;
+    const pending = this.replies.find((r) => r.id === q.id);
+    if (pending) pending.denies ??= denies;
+    else this.replies.push({ id: q.id, at: now + 1200, denies });
+  }
+  reply() {
+    const { id, denies } = this.replies.shift();
+    const q = this.players[id];
+    if (q.revealed || !q.alive || (q.suspicion[q.id] >= 1 && this.revealMayor(q))) return;
+    if (q.claims) this.log('repeat', { by: q.id, role: q.claims, denies });
+    else this.claim(q, q.side === 'village' ? q.role : q.bluff, denies);
   }
   act(id, msg, now = Date.now()) {
     const p = this.players[id];
@@ -463,14 +492,15 @@ export class Game {
         return true;
       }
       if (!text || (this.phase === 'night' && p.side !== 'pack')) return false;
-      if (this.phase === 'day' && /role|claim|роля|какъв|каква/i.test(text)) {
-        const num = text.match(/(?:^|\s)#?(1[0-6]|[1-9])\b/);
+      if (this.phase === 'day' && asksRole.test(text)) {
+        const num = text.match(/(?:^|[\s,#@])(1[0-6]|[1-9])\b/);
         const target = num
           ? this.players[Number(num[1]) - 1]
           : this.living
               .filter((a) => a !== p && text.toLowerCase().includes(a.name.toLowerCase()))
               .sort((a, b) => b.name.length - a.name.length)[0];
-        if (target?.alive && target !== p && p.asked !== target.id) return this.question(p, target, now);
+        if (target?.alive && target !== p && p.asked !== target.id && !target.revealed)
+          return this.question(p, target, now, text);
       }
       this.log('say', { by: id, text }, this.phase === 'night' ? 'pack' : null);
       return true;
@@ -488,26 +518,51 @@ export class Game {
     }
     if (!this.targets(p).includes(msg.target)) return false;
     if (msg.kind === 'ask') return this.question(p, q, now);
+    if (msg.kind === 'report') return this.report(p, q.id, msg.side, now);
     if (msg.kind === 'accuse' && !p.accused) {
       p.accused = true;
       this.log('accuse', { by: id, target: q.id });
       this.doubt(q.id, 2);
-      if (q.bot && !q.revealed && !this.replies.some((r) => r.id === q.id))
-        this.replies.push({ id: q.id, at: now + 1200 });
+      this.queueReply(q, now);
       return true;
     }
     return false;
   }
-  // An accusation is evidence of who said what. Only a public reveal settles it.
-  report(p, target, side) {
+  // Anyone can bluff. Only the statement, never the speaker's evidence, goes to chat.
+  report(p, target, side, now = Date.now()) {
+    const q = this.players[target];
+    if (p.reported || q.revealed || !['pack', 'solo', 'village'].includes(side)) return false;
+    p.reported = true;
     const entry = { by: p.id, target, side };
-    this.reports.push(entry);
     this.log('report', entry);
+    const earlier = this.reports.find((r) => r.by === p.id && r.target === target);
+    if (earlier) {
+      // Repeating a story cannot manufacture additional corroboration.
+      if (earlier.side === side) return true;
+      this.log('revised', { target: p.id, visit: target, side: earlier.side });
+      this.doubt(p.id, 3);
+      earlier.side = side;
+    } else this.reports.push(entry);
+    if (side !== 'village') this.queueReply(q, now, p.id);
     for (const observer of this.living) {
       if (observer === p) continue;
+      const known = knownSide(observer, q);
+      if (known && known !== side) {
+        observer.suspicion[p.id] += 4;
+        if (observer !== q) continue;
+      }
       const credibility = Math.max(0.25, Math.min(1.5, 1 - observer.suspicion[p.id] / 6));
       observer.suspicion[target] += (side === 'village' ? -2 : 4) * credibility * observer.trust;
     }
+    return true;
+  }
+  settleReports(p) {
+    for (const report of this.reports.filter((r) => r.target === p.id)) {
+      const accurate = report.side === p.side;
+      this.doubt(report.by, accurate ? -2.5 : 6);
+      this.log(accurate ? 'supported' : 'refuted', { target: report.by, visit: p.id });
+    }
+    this.reports = this.reports.filter((r) => r.target !== p.id);
   }
   // Bots use their own observations, public accusations and their known allies.
   choose(p, ids) {
@@ -645,7 +700,7 @@ export class Game {
     if (p.role === 'headhunter' && p.contract !== null) {
       if (!p.claims && !p.revealed && Math.random() < 0.12) {
         this.claim(p, 'oracle');
-        this.report(p, target, 'pack');
+        this.report(p, target, 'pack', now);
       } else {
         this.log('accuse', { by: p.id, target });
         this.doubt(target, 0.6);
@@ -668,12 +723,12 @@ export class Game {
       }
       if (info.type === 'read' && (info.side !== 'village' || p.suspicion[info.target] >= 2)) {
         this.claim(p, p.role);
-        this.report(p, info.target, info.side);
+        this.report(p, info.target, info.side, now);
         return;
       }
       if (info.type === 'aura' && info.aura === 'evil') {
         this.claim(p, p.role);
-        this.report(p, info.target, 'pack');
+        this.report(p, info.target, 'pack', now);
         return;
       }
     }
@@ -691,7 +746,7 @@ export class Game {
       Math.random() < personality(p).bluff * 0.38
     ) {
       this.claim(p, 'oracle');
-      this.report(p, target, 'pack');
+      this.report(p, target, 'pack', now);
       return;
     }
     if (p.suspicion[p.id] >= 1.15 + personality(p).caution * 1.7 && !p.claims && !p.revealed) {
@@ -746,10 +801,7 @@ export class Game {
     }
     if (this.phase !== 'day') return false;
     if (this.replies[0]?.at <= now) {
-      const q = this.players[this.replies.shift().id];
-      if (q.revealed || (q.suspicion[q.id] >= 1 && this.revealMayor(q))) return true;
-      if (q.claims) this.log('repeat', { by: q.id, role: q.claims });
-      else this.claim(q, q.side === 'village' ? q.role : q.bluff);
+      this.reply();
       return true;
     }
     if (now >= this.talkAt && this.talkers.length) {
@@ -777,7 +829,7 @@ export class Game {
     const eliminate = (victim, by) => {
       if (!victim.alive) return;
       casualties.set(victim.id, by);
-      this.remove(victim);
+      this.remove(victim, by.side === 'pack' ? 'pack' : by.role);
     };
     // Both sides commit before resolution. A player can only be eliminated once.
     const strike = (victim, by) => {
@@ -828,28 +880,25 @@ export class Game {
     }
     for (const p of living) p.last = p.choice;
   }
-  remove(p) {
+  remove(p, cause) {
     if (!p.alive) return;
     p.alive = false;
-    this.log('out', { target: p.id, role: p.role });
+    this.log('out', { target: p.id, role: p.role, cause });
+    this.settleReports(p);
     const tagged = this.players[p.tag];
     if (tagged?.alive) {
       if (p.role === 'loud') {
         tagged.revealed = true;
         tagged.claims = null;
         this.log('confirmed', { target: tagged.id, role: tagged.role });
+        this.settleReports(tagged);
       }
       if (p.role === 'junior') {
         this.log('linked', { target: tagged.id });
-        this.remove(tagged);
+        this.remove(tagged, 'junior');
       }
     }
     p.tag = null;
-    for (const report of this.reports.filter((r) => r.target === p.id)) {
-      const accurate = report.side === p.side;
-      this.doubt(report.by, accurate ? -2.5 : 6);
-      this.log(accurate ? 'supported' : 'refuted', { target: report.by, visit: p.id });
-    }
   }
   vote() {
     const ballots = [];
@@ -869,14 +918,14 @@ export class Game {
     if (id === null) this.log(leader === null ? 'tie' : 'shortfall', { required });
     else {
       const out = this.players[id];
-      this.remove(out);
+      this.remove(out, 'vote');
       for (const voter of this.living) {
         if (voter.choice === id) this.doubt(voter.id, out.side === 'village' ? 0.55 : -0.75);
       }
     }
     for (const p of this.living.filter((a) => a.injured)) {
       this.log('wounds', { target: p.id });
-      this.remove(p);
+      this.remove(p, 'wound');
     }
   }
   outcome() {
@@ -911,6 +960,8 @@ export class Game {
         )
           this.speak(p, now);
       }
+      // Pressing Ready immediately after asking must not swallow a bot's reply.
+      while (this.replies.length) this.reply();
       this.enter('vote', now);
       return;
     }

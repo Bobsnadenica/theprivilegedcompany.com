@@ -1,4 +1,4 @@
-import { voice } from './personalities.mjs?v=4';
+import { voice } from './personalities.mjs?v=5';
 export const clean = (value) =>
   String(value ?? '').replace(
     /[&<>"']/g,
@@ -11,6 +11,14 @@ export function words(bg) {
     pack: L('Wolf pack', 'Глутница'),
     solo: L('Solo', 'Самотник'),
     draw: L('Draw', 'Равенство'),
+  };
+  const causes = {
+    pack: L('Wolf attack', 'Нападение на глутницата'),
+    killer: L('Serial Killer', 'Сериен убиец'),
+    arsonist: L('Fire', 'Пожар'),
+    junior: L('Junior’s mark', 'Белег на младия върколак'),
+    vote: L('Village vote', 'Вот на селото'),
+    wound: L('Injuries', 'Наранявания'),
   };
   const goals = {
     village: L(
@@ -218,6 +226,9 @@ export function words(bg) {
       r = role(e.role),
       visit = who(e.visit);
     const speech = voice(e.persona, e.type, target, r, bg);
+    if (speech && Number.isInteger(e.denies)) {
+      return who(e.denies) + L(', that’s wrong. ', ', грешиш. ') + speech;
+    }
     if (speech) return speech;
     switch (e.type) {
       case 'contract':
@@ -308,6 +319,11 @@ export function words(bg) {
           target + ' previously claimed ' + r + '.',
           target + ' по-рано заяви друга роля – ' + r + '.',
         );
+      case 'revised':
+        return L(
+          target + ' changed their story about ' + visit + '. Earlier they said ' + teams[e.side] + '.',
+          target + ' промени версията си за ' + visit + '. Преди посочи „' + teams[e.side] + '“.',
+        );
       case 'remember':
         return L(
           target + ' voted out ' + visit + ', one of our villagers. Why?',
@@ -328,7 +344,7 @@ export function words(bg) {
       case 'repeat':
         return L('As I said, I’m the ' + r + '.', 'Вече казах, че съм ' + r + '.');
       case 'ask':
-        return L(target + ', what’s your role?', target + ', каква е ролята ти?');
+        return e.text || L(target + ', what’s your role?', target + ', каква е ролята ти?');
       case 'accuse':
         return L('I suspect ' + target + '.', 'Подозирам ' + target + '.');
       case 'check':
@@ -354,7 +370,7 @@ export function words(bg) {
       case 'report':
         return L('I checked ', 'Проверих ') + target + ' · ' + teams[e.side];
       case 'out':
-        return target + L(' is out · ', ' отпада · ') + r;
+        return target + L(' is out · ', ' отпада · ') + r + (causes[e.cause] ? ' · ' + causes[e.cause] : '');
       case 'tie':
         return L('No clear vote. Nobody leaves.', 'Няма победител във вота. Никой не отпада.');
       case 'results':
@@ -372,5 +388,5 @@ export function words(bg) {
         return '';
     }
   }
-  return { L, teams, goals, book, role, phase, action, errors, line };
+  return { L, teams, causes, goals, book, role, phase, action, errors, line };
 }

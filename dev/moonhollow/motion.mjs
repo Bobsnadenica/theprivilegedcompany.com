@@ -1,6 +1,6 @@
-import { avatar } from './art.mjs?v=4';
-import { team } from './game.mjs?v=4';
-import { clean } from './copy.mjs?v=4';
+import { avatar } from './art.mjs?v=5';
+import { team } from './game.mjs?v=5';
+import { clean } from './copy.mjs?v=5';
 
 const symbols = {
   aura: '<circle cx="12" cy="12" r="3"/><path d="M7 6Q1 12 7 18M17 6Q23 12 17 18M8 3Q12 1 16 3M8 21Q12 23 16 21"/>',
@@ -111,7 +111,7 @@ function scene(phase) {
   </svg>`;
 }
 
-function portrait(p, i, text, summary) {
+function portrait(p, i, text, summary, cause) {
   const role = p.role;
   const status = text.L('Revived', 'Отново в игра');
   return `<span class="mh-player" data-team="${team(role)}" style="--delay:${Math.min(i * 80, 320)}ms">
@@ -120,12 +120,13 @@ function portrait(p, i, text, summary) {
           ? ''
           : `<span class="mh-medal ${p.alive ? 'mh-rise' : 'mh-depart'}">
         ${avatar(p)}
+        ${!p.alive && cause === 'pack' ? '<svg aria-hidden="true" class="mh-tracks" viewBox="0 0 100 100"><path d="M56 2Q32 24 6 79Q20 36 56 2ZM81 5Q52 32 19 96Q40 37 81 5ZM94 16Q70 46 42 100Q55 58 94 16Z"/></svg>' : ''}
         ${p.alive ? '' : `<span class="mh-sparks">${marks(8, (i) => `<i style="--dx:${(i % 2 ? -1 : 1) * (18 + 7 * i)}px;--dy:-${55 + (i % 3) * 25}px;--wait:${i * 50}ms">✦</i>`)}</span>${emblem(role)}`}
       </span>`
       }
       <b>#${p.id + 1} ${clean(p.name)}</b>
       <span class="mh-role">${emblem(role)}${clean(text.role(role))}</span>
-      ${p.alive ? `<small>↑ ${status}</small>` : ''}
+      ${p.alive ? `<small>↑ ${status}</small>` : text.causes[cause] ? `<small class="mh-cause">${text.causes[cause]}</small>` : ''}
     </span>`;
 }
 function transition(prev, s, text) {
@@ -148,12 +149,21 @@ function transition(prev, s, text) {
     return {
       duration: multi ? 3150 : 2660,
       html: `<span class="mh-label">${phase}</span><strong>${title}</strong>
-      <span class="mh-roster" data-size="${Math.min(changed.length, 5)}">${changed.map((p, i) => portrait(p, i, text, changed.length > 4)).join('')}</span>`,
+      <span class="mh-roster" data-size="${Math.min(changed.length, 5)}">${changed.map((p, i) => portrait(p, i, text, changed.length > 4, s.logs.findLast((e) => e.type === 'out' && e.target === p.id)?.cause)).join('')}</span>`,
     };
   }
   if (s.winner) return null;
   const label = intro ? L('Your secret role', 'Твоята тайна роля') : L('Round ', 'Рунд ') + s.round;
   const title = intro ? text.role(me.role) : text.phase[s.phase];
+  // These are the publicly listed roles, independent of the shuffled seats.
+  const orbit = intro
+    ? `<span class="mh-orbit" aria-hidden="true">${s.roster
+        .map(
+          (role, i) =>
+            `<span data-team="${team(role)}" style="--angle:${(i * 360) / s.roster.length}deg">${emblem(role)}</span>`,
+        )
+        .join('')}</span>`
+    : '';
   const power =
     me.role === 'headhunter' && s.contract !== null
       ? text.line({ type: 'contract', target: s.contract }, s.players)
@@ -166,8 +176,8 @@ function transition(prev, s, text) {
         ? L('No one was voted out.', 'Никой не отпадна.')
         : L('Votes needed to eliminate', 'Нужни гласове за отстраняване') + ' · ' + s.required;
   return {
-    duration: intro ? 2580 : 1570,
-    html: `<span class="mh-art">${intro ? `<span class="mh-medal mh-secret" data-team="${team(me.role)}">${emblem(me.role)}</span>` : scene(s.phase)}</span>
+    duration: intro ? 3250 : 1570,
+    html: `<span class="mh-art">${orbit}${intro ? `<span class="mh-medal mh-secret" data-team="${team(me.role)}">${emblem(me.role)}</span>` : scene(s.phase)}</span>
     <span class="mh-label">${clean(label)}</span><strong>${clean(title)}</strong>
     <span class="mh-detail">${clean(detail)}</span>`,
   };
@@ -178,14 +188,12 @@ function updateTokens(prev, s) {
   const reCount = new Set();
   if (s.checked && !prev.checked) {
     const seat = tiles[s.choice];
-    seat?.animate(
-      [
-        { boxShadow: 'inset 0 0 0 1px #fff3bf, 0 0 0 0 #fff3bf80' },
-        { boxShadow: 'inset 0 0 14px 3px #ffd08085, 0 0 0 5px #fff3bf20', offset: 0.42 },
-        { boxShadow: 'inset 0 0 0 2px #ffda8a, 0 0 0 8px #fff3bf00' },
-      ],
-      { duration: 570, easing: 'ease-out' },
-    );
+    seat
+      ?.querySelector('.avatar')
+      ?.animate([{ scale: 1 }, { scale: 1.14, offset: 0.36 }, { scale: 1 }], {
+        duration: 500,
+        easing: 'ease-out',
+      });
   }
   for (const p of s.players) {
     const was = prev.players[p.id];

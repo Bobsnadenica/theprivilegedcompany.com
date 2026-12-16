@@ -1,0 +1,181 @@
+/* Each phase changes the lighting without moving the play surface. */
+body:is([data-scene='day'], [data-scene='vote'], [data-scene='night'], [data-scene='end']) #land,
+body:not([data-scene='day'], [data-scene='vote'], [data-scene='night'], [data-scene='end']) .clearing {
+  display: none;
+}
+.clearing {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: -1;
+  background: linear-gradient(var(--zenith), var(--horizon) 30%);
+  --zenith: #161342;
+  --horizon: #6861aa;
+  --cloud: #837cc5;
+  --mist: 0.33;
+  --peak: #494a94;
+  --snow: #8c89c6;
+  --ridge: #393570;
+  --forest: #242850;
+  --pine: #171a43;
+  --wall: #827597;
+  --beam: #291f46;
+  --roof: #a55374;
+  --slate: #444783;
+  --window: #ffd989;
+  --wood: #675270;
+  --pennant: #ff917a;
+  --hedge: #2b3562;
+  --lawn: #475b8d;
+  --grass: #202545;
+  --blade: #15193e;
+  --petal: #b7cfff;
+  --pollen: #ffd17a;
+}
+body:is([data-scene='day'], [data-scene='end']) .clearing {
+  --zenith: #429de0;
+  --horizon: #ffefc1;
+  --cloud: #fffce5;
+  --mist: 0.87;
+  --peak: #8eadd3;
+  --snow: #fff5ea;
+  --ridge: #6592b1;
+  --forest: #43868b;
+  --pine: #236263;
+  --wall: #ffe2af;
+  --beam: #56394a;
+  --roof: #d76555;
+  --slate: #5974a0;
+  --window: #526282;
+  --wood: #d0905e;
+  --pennant: #f0504a;
+  --hedge: #3a8772;
+  --lawn: #aedb78;
+  --grass: #489879;
+  --blade: #277364;
+  --petal: #ffffdc;
+  --pollen: #ffb82a;
+}
+body[data-scene='vote'] .clearing {
+  --zenith: #a15495;
+  --horizon: #ffcb71;
+  --cloud: #ffdf9e;
+  --mist: 0.64;
+  --peak: #c56e7a;
+  --snow: #ffd691;
+  --ridge: #905077;
+  --forest: #633c67;
+  --pine: #302748;
+  --wall: #e48c65;
+  --beam: #462853;
+  --roof: #9c3d5c;
+  --slate: #684369;
+  --window: #ffe588;
+  --wood: #a65e5c;
+  --pennant: #efa25b;
+  --hedge: #5a4161;
+  --lawn: #d5965f;
+  --grass: #683961;
+  --blade: #533653;
+  --petal: #ffe19d;
+  --pollen: #f99648;
+}
+.clearing > svg {
+  position: absolute;
+  width: max(100%, 100svh);
+  height: 35%;
+  left: 50%;
+  top: 0;
+  transform: translateX(-50%);
+}
+.clearing .glade-field {
+  width: max(100%, 110svh);
+  top: 33%;
+  height: 67%;
+}
+.clearing .glade-edge {
+  width: min(10vw, 21svh);
+  height: 71%;
+  left: 0;
+  top: 29%;
+  transform: none;
+}
+.clearing .glade-edge:last-child {
+  left: auto;
+  right: 0;
+  transform: scaleX(-1);
+}
+.clearing .glade-orb {
+  position: absolute;
+  top: 1.5%;
+  left: 25%;
+  width: min(7svh, 60px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #fff1b1;
+  box-shadow:
+    0 0 0 1.5svh #fff7b622,
+    0 0 0 3.2svh #fff7b619,
+    0 0 7svh 4svh #fff8ac66;
+}
+body[data-scene='night'] .glade-orb {
+  background:
+    radial-gradient(circle at 21% 56%, #f6d79d 0 11%, transparent 12%),
+    radial-gradient(circle at 30% 32%, #f6d79d 0 6%, transparent 7%),
+    radial-gradient(circle at 74% 69%, #f6d79d 0 9%, transparent 10%), #fff4ca;
+  box-shadow:
+    0 0 0 1.5svh #ffeaff10,
+    0 0 0 3.2svh #ffeaff0c,
+    0 0 6svh 3svh #ffeaff3a;
+}
+body[data-scene='vote'] .glade-orb {
+  top: 12%;
+}
+.clearing .glade-clouds {
+  opacity: var(--mist);
+}
+body[data-scene='vote'] .glade-dial {
+  transform: rotate(65deg);
+  transform-origin: 0 -107px;
+}
+body[data-scene='night'] .glade-dial {
+  transform: rotate(192deg);
+  transform-origin: 0 -107px;
+}
+body:is([data-scene='day'], [data-scene='end']) .glade-glow,
+body:not([data-scene='night']) .glade-stars {
+  display: none;
+}
+@media (max-aspect-ratio: 4/5) {
+  .clearing > svg {height:24%}
+  .clearing .glade-field {top:22%;height:78%}
+  .clearing .glade-orb {
+    top: 4%;
+    left: 43%;
+    width: 15vw;
+  }
+  .clearing .glade-edge {
+    width: 13vw;
+    height: 43%;
+    top: 57%;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .glade-clouds {
+    animation: glade-drift 29s ease-in-out infinite alternate;
+  }
+  .glade-twinkle {
+    animation: glade-shimmer 3.4s ease-in-out infinite alternate;
+  }
+}
+@keyframes glade-drift {
+  to {
+    transform: translateX(95px);
+  }
+}
+@keyframes glade-shimmer {
+  to {
+    opacity: 0.35;
+  }
+}

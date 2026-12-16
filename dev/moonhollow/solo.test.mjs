@@ -265,3 +265,37 @@ test('bot decisions respect a known Fool, a known immune rival, and a private co
   hunter.suspicion[as(other, 'wolf').id] = 100;
   assert.equal(other.choose(hunter, other.targets(hunter)), hunter.contract);
 });
+
+test('the public journal explains eliminations without disclosing the attacking seats', () => {
+  const g = table();
+  const witness = as(g, 'bell');
+  const first = as(g, 'oracle');
+  const second = as(g, 'tracker');
+  assert(pick(g, as(g, 'alpha'), first));
+  assert(pick(g, as(g, 'killer'), second));
+  g.advance();
+  const view = g.view(witness.id);
+  const out = view.logs.filter((entry) => entry.type === 'out');
+  assert.deepEqual(
+    out.map((entry) => [entry.target, entry.role, entry.cause]),
+    [
+      [first.id, 'oracle', 'pack'],
+      [second.id, 'tracker', 'killer'],
+    ],
+  );
+  assert(out.every((entry) => entry.by == null));
+  for (const role of ['alpha', 'killer']) assert.equal(view.players[as(g, role).id].role, null);
+  g.advance();
+  const junior = as(g, 'junior');
+  const marked = as(g, 'aura');
+  assert(act(g, junior, 'tag', marked));
+  voteOut(g, junior);
+  assert.deepEqual(
+    g
+      .view(witness.id)
+      .logs.filter((e) => e.type === 'out')
+      .slice(-2)
+      .map((e) => e.cause),
+    ['vote', 'junior'],
+  );
+});

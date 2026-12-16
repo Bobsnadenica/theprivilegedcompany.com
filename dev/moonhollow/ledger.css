@@ -1,0 +1,141 @@
+#ledger {
+  clear: both;
+  padding-top: 12px;
+}
+.ledger-tabs,
+.ledger-editor > div {
+  display: flex;
+  gap: 4px;
+}
+.ledger-tabs button,
+.ledger-editor button {
+  flex: 1;
+  background: #14142e;
+  color: var(--faint);
+  font-size: 0.9rem;
+  padding: 5px;
+}
+.ledger-tabs button[aria-pressed='true'] {
+  color: #281d36;
+  background: var(--gold);
+}
+.ledger-page {
+  position: relative;
+  margin: 10px 0 0;
+  padding: 5px;
+  max-height: max(175px, min(61dvh, 550px));
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  overflow-wrap: anywhere;
+}
+.ledger-page p {
+  margin: 0 0 10px;
+  font-size: 0.9rem;
+}
+.ledger-page h3 {
+  font-size: 1.02rem;
+}
+.ledger-page h3:first-child {
+  margin-top: 0;
+}
+.ledger-page [data-team] {
+  color: var(--team);
+}
+.ledger-page .emblem {
+  vertical-align: -0.22em;
+}
+.ledger-page > button {
+  width: 100%;
+  text-align: left;
+  justify-content: flex-start;
+  font-size: 0.92rem;
+  border-radius: 0;
+  border-width: 0 0 1px;
+  padding: 8px 5px;
+  background: transparent;
+}
+.ledger-page > button[aria-expanded='true'] {
+  background: #373061;
+  border-radius: 12px 12px 0 0;
+}
+.ledger-page .avatar {
+  width: 37px;
+  flex: none;
+}
+.ledger-page small,
+.ledger-page strong {
+  display: block;
+  line-height: 1.35;
+  margin-top: 3px;
+  font-size: 0.82rem;
+}
+.ledger-page small {
+  color: var(--faint);
+  font-weight: 550;
+}
+.ledger-page button > b,
+.ledger-mark {
+  color: var(--gold);
+  margin-left: auto;
+  text-align: right;
+  font-size: 0.85rem;
+}
+.ledger-mark {
+  max-width: 46%;
+  flex-shrink: 0;
+}
+.ledger-page [data-mark='innocent'] {
+  --mark-color: #88f5db;
+}
+.ledger-page [data-mark='suspect'] {
+  --mark-color: #ffaaa3;
+}
+.ledger-mark[data-mark] {
+  color: var(--mark-color, var(--gold));
+}
+.ledger-editor {
+  display: grid;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 0 0 12px 12px;
+  background: #373061;
+}
+.ledger-editor button[aria-pressed='true'] {
+  background: var(--mark-color);
+  color: #221d36;
+}
+.ledger-editor textarea {
+  resize: vertical;
+  font: inherit;
+  font-size: 1rem;
+  background: #13122b;
+  color: var(--ink);
+  padding: 8px;
+  border-radius: 10px;
+  border: 1px solid var(--edge);
+  width: 100%;
+}
+.ledger-editor textarea:focus-visible {
+  outline: 2px solid var(--gold);
+}
+.ledger-editor textarea::placeholder {
+  color: var(--faint);
+}
+
+@media (max-width: 382px) {
+  .ledger-page [data-seat] {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 2px 8px;
+  }
+  .ledger-mark {
+    grid-column: 2;
+    margin: 0;
+    max-width: none;
+    text-align: left;
+  }
+  .ledger-mark:empty {
+    display: none;
+  }
+}

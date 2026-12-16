@@ -1,8 +1,8 @@
-import { Game, profile, roles } from './game.mjs?v=4';
+import { Game, profile, roles } from './game.mjs?v=5';
 
 const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 export const validCode = (code) => /^[A-HJ-NP-Z2-9]{7}$/.test(code);
-const roomId = (code) => 'moonhollow-v4-' + code;
+const roomId = (code) => 'moonhollow-v5-' + code;
 const code = () => Array.from(crypto.getRandomValues(new Uint8Array(7)), (v) => alphabet[v % 32]).join('');
 let library;
 function loadPeer() {

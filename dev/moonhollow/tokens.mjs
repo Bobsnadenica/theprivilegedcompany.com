@@ -1,5 +1,5 @@
-import { colors, complexions } from './art.mjs?v=4';
-import { emblem } from './motion.mjs?v=4';
+import { colors, complexions } from './art.mjs?v=5';
+import { emblem } from './motion.mjs?v=5';
 
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -32,12 +32,28 @@ function placard(p) {
 }
 
 export function decorateSeat(slot, p, { L, phase, players }) {
-  const name = slot.querySelector('.seat-name') || wrap(slot.querySelector('b'), 'seat-name');
+  const name = slot.querySelector('.seat-name');
   const figure = slot.querySelector('.seat-figure') || wrap(slot.querySelector('.avatar'), 'seat-figure');
   if (name.dataset.role !== (p.role || '')) {
     name.dataset.role = p.role || '';
     name.querySelector('.emblem')?.remove();
-    if (p.role) name.insertAdjacentHTML('afterbegin', emblem(p.role));
+    if (p.role) name.insertAdjacentHTML('beforeend', emblem(p.role));
+  }
+
+  if (!p.alive && !figure.querySelector('.stone')) {
+    figure.insertAdjacentHTML(
+      'beforeend',
+      `<span class="stone" aria-hidden="true">
+      <svg viewBox="0 0 100 102" fill="none" stroke="#262544" stroke-linejoin="round" stroke-width="4">
+        <path d="M17 85V41C17 -1 82 -1 82 41V85Z" fill="#777693"/>
+        <path d="M17 85V38C17 1 77 1 77 38V85Z" fill="#b9bbcc"/>
+        <path d="M24 79V39C24 10 70 10 70 39V79" fill="#73758f" stroke="#efe7dd" stroke-width="2"/>
+        <path d="M10 83H90L95 94H5Z" fill="#9495ac"/>
+        <path d="M14 85H85" stroke="#ece4e9" stroke-width="2"/>
+        <path d="M77 88Q58 87 56 73L70 78Q65 59 81 53L79 77Q93 63 97 70L82 89Z" fill="#65b69b" stroke-width="3"/>
+        <path d="M72 73Q62 69 70 64Q74 53 80 63Q93 64 84 73Q85 81 75 78Q66 83 72 73Z" fill="#ffb988" stroke-width="2"/>
+      </svg>${emblem(p.role)}</span>`,
+    );
   }
 
   const target = (phase === 'vote' || phase === 'night') && p.vote !== null && players[p.vote];

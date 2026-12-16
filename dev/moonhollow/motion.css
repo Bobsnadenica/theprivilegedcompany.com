@@ -449,3 +449,83 @@
     display: none;
   }
 }
+.mh-tracks {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  fill: #fff0d6;
+  stroke: #ff946a;
+  stroke-width: 1.6;
+  filter: drop-shadow(0 0 6px #ff725e);
+  animation: mh-paw 0.76s calc(0.32s + var(--delay)) both;
+}
+@keyframes mh-paw {
+  from {
+    clip-path: inset(0 0 100%);
+    opacity: 0;
+  }
+  40% {
+    clip-path: inset(0);
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+.mh-player .mh-cause {
+  max-width: 16ch;
+  font-size: clamp(0.76rem, 1.8vw, 0.94rem);
+  line-height: 1.25;
+  color: var(--ink);
+  animation: mh-title 0.44s calc(0.45s + var(--delay)) both;
+}
+.mh-art:has(.mh-secret) {
+  margin-block: clamp(12px, 4svh, 48px);
+}
+.mh-orbit {
+  position: absolute;
+  inset: -14%;
+  animation: mh-deal 1.35s var(--ease) both;
+}
+.mh-orbit span {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: start center;
+  transform: rotate(var(--angle));
+  color: var(--team);
+}
+.mh-orbit .emblem {
+  width: 12%;
+  height: 12%;
+  margin-top: -6%;
+  padding: 1.5%;
+  transform: rotate(calc(-1 * var(--angle)));
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  background: #27204a;
+}
+@keyframes mh-deal {
+  0% {
+    transform: rotate(-94deg) scale(1.6);
+    opacity: 0;
+  }
+  42% {
+    opacity: 1;
+  }
+  100% {
+    transform: rotate(0) scale(1);
+    opacity: 0.9;
+  }
+}
+@media (max-height: 490px) {
+  .mh-art:has(.mh-secret) {
+    margin-block: 7px;
+  }
+  .mh-orbit {
+    display: none;
+  }
+  .mh-player .mh-cause {
+    display: none;
+  }
+}
