@@ -23,6 +23,11 @@
     function translate() {
         root.lang = lang;
         language.value = lang;
+        document.querySelectorAll('[data-game-language]').forEach(link => {
+            const url = new URL(link.href);
+            url.searchParams.set('lang', lang);
+            link.href = url.pathname + url.search + url.hash;
+        });
         translated.forEach(node => { node.textContent = node.dataset[lang]; });
         search.placeholder = lang === 'bg' ? 'Търси игри, инструменти, проекти…' : 'Search games, tools, experiments…';
         document.getElementById('theme-toggle').setAttribute('aria-label', lang === 'bg' ? 'Тъмна тема' : 'Dark theme');

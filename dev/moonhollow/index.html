@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#11142f" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; connect-src 'self' https://0.peerjs.com wss://0.peerjs.com; img-src 'self' data:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'"
+    />
+    <title>Moonhollow · A game of hidden roles</title>
+    <meta
+      name="description"
+      content="Defend the village, run with the pack or steal six lanterns. A 16-player social deduction game with bots and private friend rooms."
+    />
+    <link rel="icon" href="moon.svg" />
+    <link rel="stylesheet" href="../../assets/fonts/site.css" />
+    <link rel="stylesheet" href="game.css" />
+  </head>
+  <body>
+    <div id="land" aria-hidden="true"></div>
+    <header id="bar"></header>
+    <main id="stage"><noscript>Please enable JavaScript to play Moonhollow.</noscript></main>
+    <dialog id="modal" aria-labelledby="modalTitle"></dialog>
+    <div id="toast" role="status"></div>
+    <script type="module" src="app.mjs"></script>
+  </body>
+</html>

@@ -4,6 +4,9 @@ Public browser games, practical tools, and independent demos by The Privileged C
 
 The hub is `index.html`; technical guides live in `Tech Tools/`. The recipe-book demo lives in `recipes/`. Each larger project documents its own setup.
 
+[`moonhollow/`](moonhollow/README.md) is a bilingual 16-seat social deduction game.
+Quick play uses local bots. Friends can join a browser-hosted room by code.
+
 `MaistorPlus/` contains a noindex migration preview of the client's Bulgarian
 PokrivPlus website, including its home page and blog. Its README records the
 copied contact flow and the checks required before a domain cutover.
