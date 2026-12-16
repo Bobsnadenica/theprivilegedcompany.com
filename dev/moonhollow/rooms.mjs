@@ -1,8 +1,8 @@
-import { Game, profile, roles } from './game.mjs?v=2';
+import { Game, profile, roles } from './game.mjs?v=3';
 
 const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 export const validCode = (code) => /^[A-HJ-NP-Z2-9]{7}$/.test(code);
-const roomId = (code) => 'moonhollow-v2-' + code;
+const roomId = (code) => 'moonhollow-v3-' + code;
 const code = () => Array.from(crypto.getRandomValues(new Uint8Array(7)), (v) => alphabet[v % 32]).join('');
 let library;
 function loadPeer() {
@@ -101,8 +101,7 @@ export class Room {
       if (!seat || this.closed) return;
       this.members.delete(conn);
       if (this.game) {
-        this.game.players[seat.id].bot = true;
-        this.game.log('left', { target: seat.id });
+        this.game.replaceGuest(seat.id);
         const live = this.game.living;
         if (live.some((p) => !p.bot) && live.every((p) => p.bot || p.ready)) this.game.advance();
       }
@@ -156,6 +155,7 @@ export class Room {
       people.push(seat.person);
     }
     this.game = new Game(people);
+    for (const seat of this.members.values()) seat.id = this.game.humanSeats[seat.id];
     this.interval = setInterval(() => {
       if (this.game?.tick()) this.sync();
     }, 240);
@@ -165,7 +165,7 @@ export class Room {
     if (this.closed) return;
     const people = [this.person, ...Array.from(this.members.values(), (s) => s.person)];
     const state = (id) => (this.game ? this.game.view(id) : { phase: 'lobby', people, id });
-    this.render(state(0));
+    this.render(state(this.game?.humanSeats[0] ?? 0));
     for (const [conn, seat] of this.members)
       if (conn.open) conn.send(state(this.game ? seat.id : people.indexOf(seat.person)));
     if (this.game?.winner) clearInterval(this.interval);
@@ -179,7 +179,7 @@ export class Room {
   move(msg) {
     if (this.closed) return;
     if (this.host) {
-      if (this.game?.act(0, msg)) this.sync();
+      if (this.game?.act(this.game.humanSeats[0], msg)) this.sync();
     } else if (this.channel?.open) this.channel.send(msg);
   }
   fail(reason) {

@@ -1,0 +1,124 @@
+.seat-name {
+  display: flex;
+  width: 100%;
+  justify-content: center;
+  align-items: center;
+  gap: 3px;
+  flex: none;
+}
+.seat .seat-name b {
+  min-width: 0;
+  flex-shrink: 1;
+}
+.seat-name .emblem {
+  color: var(--team);
+  width: 17px;
+  height: 17px;
+  stroke-width: 2.4;
+  filter: none;
+  opacity: 1;
+}
+
+/* The labels below the portrait can take one or two lines in either language. */
+.seat-figure {
+  width: 100%;
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  display: grid;
+  place-items: center;
+  container-type: size;
+  pointer-events: none;
+  --sign-width: clamp(26px, min(43cqw, 63cqh), 56px);
+  --portrait: min(100cqh, 85cqw);
+}
+.seat-figure:has(.vote-sign) {
+  --portrait: min(100cqh, (100cqw - var(--sign-width)) * 1.25);
+}
+.seat .seat-figure .avatar {
+  width: var(--portrait);
+  height: auto;
+  max-width: none;
+  margin: 0;
+  transition:
+    translate 260ms ease,
+    width 260ms ease;
+}
+.seat-figure:has(.vote-sign) .avatar {
+  translate: calc(var(--portrait) * 0.1 - var(--sign-width) * 0.5);
+}
+.vote-sign {
+  position: absolute;
+  bottom: calc((100% - var(--portrait)) / 2);
+  width: var(--sign-width);
+  left: calc(50% + var(--portrait) * 0.38 - var(--sign-width) * 0.5);
+  rotate: 4deg;
+  transform-origin: 50% 84%;
+  animation: lift-sign 420ms ease-out;
+}
+@keyframes lift-sign {
+  0% {
+    transform: translateX(-24%) rotate(-38deg) scale(0.35);
+    opacity: 0;
+  }
+  68% {
+    transform: translateY(-4%) rotate(5deg) scale(1.04);
+    opacity: 1;
+  }
+  100% {
+    transform: none;
+  }
+}
+@media (max-width: 985px) {
+  .seat {
+    min-height: 91px;
+    padding-block: 3px;
+  }
+  .seat em:not(:empty) {
+    top: 2px;
+    right: 2px;
+    min-width: 16px;
+    line-height: 16px;
+  }
+  .seat i {
+    top: 3px;
+    left: 3px;
+    font-size: 0.59rem;
+    background: #1a1b3bcc;
+    border-radius: 4px;
+    padding: 1px 2px;
+  }
+  .seat b {
+    font-size: 0.76rem;
+  }
+  .seat.known small {
+    font-size: clamp(0.61rem, 2.55vw, 0.68rem);
+    letter-spacing: -0.02em;
+  }
+  .seat.known small::before {
+    content: '';
+  }
+  .seat.known i::after {
+    content: ' ✓';
+    color: var(--team);
+    font-weight: 900;
+  }
+  .seat-figure {
+    --sign-width: clamp(25px, min(42cqw, 58cqh), 48px);
+  }
+  .seat-name {
+    gap: 2px;
+  }
+  .seat-name .emblem {
+    width: 14px;
+    height: 14px;
+  }
+}
+@media (max-width: 355px) {
+  .seat-name[data-role='bodyguard'] + small:lang(bg) {
+    width: max-content;
+    max-width: calc(100% + 2px);
+    font-size: min(0.61rem, 2.9vw);
+    letter-spacing: -0.055em;
+  }
+}

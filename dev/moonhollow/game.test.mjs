@@ -1,6 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Game, roles, team, tally, profile } from './game.mjs';
+import { personalities, voice } from './personalities.mjs';
+import { words } from './copy.mjs';
 import { validCode } from './rooms.mjs';
 const people = Array.from({ length: 16 }, (_, i) => ({ name: 'Friend ' + i }));
 const table = () => new Game(people, 0);
@@ -8,19 +10,26 @@ const as = (g, r) => g.players.find((p) => p.role === r);
 const move = (g, p, kind, data = {}) => g.act(p.id, { turn: g.turn, kind, ...data }, 0);
 const select = (g, p, target) => move(g, p, 'pick', { target: target.id });
 
-test('one to sixteen humans, unique seat IDs, nine roles and exactly three sides', () => {
+test('one to sixteen humans, unique seat IDs, fifteen roles and exactly three sides', () => {
   for (let n = 1; n <= 16; n++) {
     const g = new Game(people.slice(0, n));
     assert.equal(g.living.length, 16);
     assert.equal(g.living.filter((p) => p.bot).length, 16 - n);
+    assert.equal(new Set(g.humanSeats).size, n);
+    assert.deepEqual(
+      g.humanSeats.map((id) => g.players[id].name),
+      people.slice(0, n).map((p) => p.name),
+    );
+    assert(g.players.every((p, id) => p.id === id && p.bot === !g.humanSeats.includes(id)));
     assert.deepEqual(g.players.map((p) => p.role).sort(), [...roles].sort());
     assert.deepEqual(
       ['village', 'pack', 'solo'].map((t) => g.players.filter((p) => p.side === t).length),
       [11, 4, 1],
     );
   }
+  assert.throws(() => new Game([]));
   assert.throws(() => new Game([...people, {}]));
-  assert.equal(new Set(roles).size, 9);
+  assert.equal(new Set(roles).size, 15);
 });
 test('private actions, role briefs, old turns, known allies and pack-only messages', () => {
   const g = table(),
@@ -47,49 +56,152 @@ test('private actions, role briefs, old turns, known allies and pack-only messag
   assert(!move(g, guard, 'say', { text: 'eliminated' }));
   assert.equal(g.view(oracle.id).players[guard.id].role, 'guard');
 });
-test('simultaneous visits, repeated protections, shield, tracking and theft', () => {
+test('the Doctor can protect the same seat twice and blocks both hunting and theft', () => {
   const g = table(),
-    target = as(g, 'briar'),
+    target = as(g, 'oracle'),
     guard = as(g, 'guard'),
     wolf = as(g, 'wolf'),
     thief = as(g, 'thief'),
-    tracker = as(g, 'tracker');
-  select(g, wolf, target);
-  select(g, thief, target);
-  select(g, guard, target);
-  select(g, tracker, wolf);
+    sheriff = as(g, 'tracker');
+  for (let i = 0; i < 2; i++) {
+    for (const p of [guard, wolf, thief, sheriff]) assert(select(g, p, target));
+    g.advance();
+    assert(target.alive);
+    assert.equal(g.marks.length, 0);
+    assert.equal(sheriff.info[i].type, 'noLead');
+    g.advance();
+    g.advance();
+  }
+  assert(select(g, thief, target));
   g.advance();
-  assert.equal(tracker.info[0].visit, target.id);
-  assert(target.alive && !target.spent);
-  assert.equal(g.marks.length, 0);
-  g.advance();
-  g.advance();
-  assert(!select(g, guard, target));
-  select(g, wolf, target);
-  select(g, thief, target);
-  g.advance();
-  assert(target.alive && target.spent);
   assert.deepEqual(g.marks, [target.id]);
   g.advance();
   g.advance();
   assert(!select(g, thief, target));
-  select(g, wolf, target);
+});
+test('the Sheriff watching a victim privately learns a pair including the attacker', () => {
+  const g = table(),
+    target = as(g, 'oracle'),
+    wolf = as(g, 'wolf'),
+    sheriff = as(g, 'tracker');
+  assert(select(g, wolf, target));
+  assert(select(g, sheriff, target));
   g.advance();
   assert(!target.alive);
+  const [lead] = g.view(sheriff.id).info;
+  assert.equal(lead.type, 'suspects');
+  assert.equal(lead.target, target.id);
+  assert.equal(lead.suspects.length, 2);
+  assert.equal(new Set(lead.suspects).size, 2);
+  assert(lead.suspects.includes(wolf.id));
+  assert(lead.suspects.every((id) => id !== sheriff.id && g.players[id].alive));
+  assert(lead.suspects.every((id) => g.view(sheriff.id).players[id].role === null));
+  assert(!g.view(wolf.id).logs.some((e) => e.type === 'suspects'));
 });
-test('weighted votes, no vote, ties, multiple teams reaching a threshold', () => {
+test('the Bodyguard absorbs one hit and dies in place of a protected player on the second', () => {
+  for (const firstTarget of ['bodyguard', 'oracle']) {
+    const g = table(),
+      body = as(g, 'bodyguard'),
+      target = as(g, 'oracle'),
+      wolf = as(g, 'wolf');
+    assert(select(g, body, target));
+    assert(select(g, wolf, as(g, firstTarget)));
+    g.advance();
+    assert(body.spent && body.alive && target.alive);
+    assert(g.view(body.id).logs.some((e) => e.type === 'saved'));
+    assert(!g.view(wolf.id).logs.some((e) => e.type === 'saved'));
+    g.advance();
+    g.advance();
+    assert(select(g, body, target));
+    assert(select(g, wolf, target));
+    g.advance();
+    assert(target.alive && !body.alive);
+  }
+});
+test('an injured Tough Guy learns the attacker, casts a decisive vote and then dies', () => {
+  for (const prey of ['briar', 'oracle']) {
+    const g = table(),
+      tough = as(g, 'briar'),
+      target = as(g, 'oracle'),
+      wolf = as(g, 'wolf');
+    assert(select(g, tough, target));
+    assert(select(g, wolf, as(g, prey)));
+    g.advance();
+    assert(tough.injured && tough.alive && target.alive);
+    assert.equal(g.view(tough.id).players[wolf.id].role, 'wolf');
+    assert.equal(g.view(wolf.id).players[tough.id].role, 'briar');
+    assert.equal(g.view(target.id).players[wolf.id].role, null);
+    g.advance();
+    assert(tough.alive);
+    const others = g.living.filter((p) => p !== tough && p !== wolf).slice(0, 7);
+    for (const voter of [tough, ...others]) assert(select(g, voter, wolf));
+    g.advance();
+    assert(!wolf.alive && !tough.alive);
+    assert.equal(g.lastVote.out, wolf.id);
+    assert(g.lastVote.voters.includes(tough.id));
+    assert.deepEqual(
+      g.logs.filter((e) => e.type === 'out').map((e) => e.target),
+      [wolf.id, tough.id],
+    );
+  }
+});
+test('the Alpha has two hunt votes and cannot break a weighted tie', () => {
+  for (const tie of [false, true]) {
+    const g = table(),
+      first = as(g, 'oracle'),
+      second = as(g, 'guard');
+    assert(select(g, as(g, 'alpha'), first));
+    assert(select(g, as(g, 'wolf'), second));
+    if (tie) assert(select(g, as(g, 'junior'), second));
+    g.advance();
+    assert.equal(first.alive, tie);
+    assert(second.alive);
+  }
+});
+test('only a revealed Mayor can turn seven voters into eight votes', () => {
+  for (const reveal of [false, true]) {
+    const g = table(),
+      mayor = as(g, 'bell'),
+      target = as(g, 'wolf'),
+      alpha = as(g, 'alpha');
+    g.enter('day', 0);
+    assert(move(g, mayor, 'claim', { role: 'bell' }));
+    if (reveal) assert(move(g, mayor, 'reveal'));
+    g.advance();
+    const others = g.living.filter((p) => ![mayor, target, alpha].includes(p)).slice(0, 5);
+    assert.equal(g.view(mayor.id).required, 8);
+    for (const voter of [mayor, alpha, ...others]) assert(select(g, voter, target));
+    g.advance();
+    assert.equal(target.alive, !reveal);
+    assert.equal(
+      g.logs.some((e) => e.type === 'shortfall' && e.required === 8),
+      !reveal,
+    );
+    if (reveal) assert.equal(g.lastVote.voters.length, 7);
+  }
+});
+test('abstentions and ties spare everyone, seven votes suffice with fifteen alive', () => {
   assert.equal(tally([]), null);
   assert.equal(tally([1, 2]), null);
-  assert.equal(tally([1, 2], 2), 2);
-  assert.equal(tally([0, 2, 2], 0), 2);
+  assert.equal(tally([0, 2, 2]), 2);
   const g = table();
   g.enter('vote', 0);
-  const wolf = as(g, 'wolf'),
-    bell = as(g, 'bell');
-  select(g, wolf, bell);
-  select(g, bell, wolf);
   g.advance();
-  assert(!wolf.alive && bell.alive);
+  assert.equal(g.living.length, 16);
+  g.enter('vote', 0);
+  for (const p of g.players) assert(select(g, p, g.players[p.id < 8 ? 8 : 0]));
+  g.advance();
+  assert.equal(g.living.length, 16);
+  g.remove(as(g, 'guard'));
+  g.enter('vote', 0);
+  const wolf = as(g, 'wolf');
+  assert.equal(g.view(wolf.id).required, 7);
+  for (const p of g.living.filter((q) => q !== wolf).slice(0, 7)) assert(select(g, p, wolf));
+  g.advance();
+  assert(!wolf.alive);
+});
+test('multiple teams reaching a victory threshold', () => {
+  const g = table();
   for (const p of g.players) p.alive = p.side !== 'village' || p.role === 'twin';
   assert.equal(g.outcome(), 'pack');
   g.marks = [1, 2, 3, 4, 5, 6];
@@ -101,23 +213,71 @@ test('weighted votes, no vote, ties, multiple teams reaching a threshold', () =>
 });
 test('a guest cannot advance alone, vote as a bot or submit an out-of-range target', () => {
   const g = new Game(people.slice(0, 2), 0);
-  assert(!move(g, g.players[2], 'ready'));
-  assert(!move(g, g.players[0], 'pick', { target: 20 }));
-  move(g, g.players[0], 'ready');
+  const [host, guest] = g.humanSeats.map((id) => g.players[id]);
+  assert(
+    !move(
+      g,
+      g.players.find((p) => p.bot),
+      'ready',
+    ),
+  );
+  assert(!move(g, guest, 'pick', { target: 20 }));
+  assert(move(g, guest, 'ready'));
   assert.equal(g.turn, 1);
-  move(g, g.players[1], 'ready');
+  assert(move(g, host, 'ready'));
   assert.equal(g.turn, 2);
-  assert(!move(g, g.players[1], 'claim', { role: 'invented' }));
-  assert(move(g, g.players[1], 'claim', { role: 'bell' }));
-  assert(!move(g, g.players[1], 'claim', { role: 'wolf' }));
+  const survivor = g.living.find((p) => !p.bot);
+  assert(!move(g, survivor, 'claim', { role: 'invented' }));
+  assert(move(g, survivor, 'claim', { role: 'bell' }));
+  assert(!move(g, survivor, 'claim', { role: 'wolf' }));
   assert(g.tick(60001));
   assert.equal(g.phase, 'vote');
+  const bot = g.living.find((p) => p.bot);
+  assert(!select(g, bot, survivor));
+  assert(!move(g, survivor, 'pick', { target: 20 }));
+});
+test('each quick play bot has its own stable profile and seven localized chat lines', () => {
+  const taken = personalities[0].name;
+  const g = new Game([{ name: taken.toUpperCase() }], 0);
+  const bots = g.players.filter((p) => p.bot);
+  assert.equal(personalities.length, 15);
+  assert.equal(new Set(personalities.map((p) => p.name)).size, 15);
+  assert.equal(new Set(g.players.map((p) => p.name.toLowerCase())).size, 16);
+  assert.equal(new Set(bots.map((p) => p.persona)).size, 15);
+  const lines = new Set();
+  for (const { name, persona, trust } of bots) {
+    const mind = personalities[persona];
+    assert.equal(name, mind.name === taken ? taken + '-2' : mind.name);
+    assert.equal(trust, mind.trust);
+    assert(trust >= 0.6 && trust <= 1.3);
+    for (const key of ['initiative', 'conformity', 'bluff', 'curiosity', 'caution']) {
+      assert(Number.isFinite(mind[key]) && mind[key] >= 0 && mind[key] <= 1);
+    }
+    for (const kind of ['ask', 'accuse', 'lean', 'check', 'distrust', 'claim', 'repeat']) {
+      for (const bg of [false, true]) {
+        const copy = words(bg);
+        const role = copy.role('oracle');
+        const text = voice(persona, kind, '#9 Star', role, bg);
+        assert(text.length > 0 && text.length <= 160);
+        assert.equal(text.includes('#9 Star'), !['claim', 'repeat'].includes(kind));
+        assert.equal(text.includes(role), ['claim', 'repeat', 'distrust'].includes(kind));
+        assert.equal(
+          copy.line({ type: kind, persona, target: 8, role: 'oracle' }, { 8: { name: 'Star' } }),
+          text,
+        );
+        lines.add(text);
+      }
+    }
+  }
+  assert.equal(lines.size, 210);
+  for (const id of [-1, 15, 1.5, '0', null, undefined]) assert.equal(voice(id, 'ask'), null);
+  for (const kind of ['read', 'constructor', 'toString', null]) assert.equal(voice(0, kind), null);
 });
 test('a bot replies to a numbered question, keeps its bluff and responds to accusations', () => {
   const g = table();
   const p = as(g, 'oracle'),
     wolf = as(g, 'wolf');
-  wolf.bot = true;
+  g.replaceGuest(wolf.id);
   g.enter('day', 0);
   assert(move(g, p, 'say', { text: 'Role #' + (wolf.id + 1) + '?' }));
   assert(g.tick(1300));
@@ -127,6 +287,13 @@ test('a bot replies to a numbered question, keeps its bluff and responds to accu
   assert(move(g, p, 'accuse', { target: wolf.id }));
   assert(!move(g, p, 'accuse', { target: wolf.id }));
   assert(g.players.every((q) => q.suspicion[wolf.id] > 0));
+  assert(g.tick(1400));
+  const replies = g.view(p.id).logs.filter((e) => e.by === wolf.id);
+  assert.deepEqual(
+    replies.map((e) => e.type),
+    ['claim', 'repeat'],
+  );
+  assert(replies.every((e) => e.persona === wolf.persona && e.role === wolf.claims));
 });
 test('safe player details and private invitation format', () => {
   assert.deepEqual(profile({ name: '<Мира>', mask: -2, hat: 22, coat: '9' }), {
@@ -144,18 +311,19 @@ test('safe player details and private invitation format', () => {
 test('bot-only continuations always terminate and reveal the deck', () => {
   for (let i = 0; i < 200; i++) {
     const g = new Game([{}], 0);
-    g.players[0].bot = true;
+    const spectator = g.humanSeats[0];
+    g.remove(g.players[spectator]);
     for (let turn = 1; turn <= 30 && !g.winner; turn++) {
       g.tick(g.ends - 6500);
       g.tick(g.ends);
     }
     assert(['solo', 'pack', 'village', 'draw'].includes(g.winner));
     assert.equal(g.phase, 'end');
-    assert.equal(g.view(0).players.filter((p) => p.role).length, 16);
+    assert.equal(g.view(spectator).players.filter((p) => p.role).length, 16);
   }
 });
 
-test('host binds 15 guest channels to separate seats, sends private views and replaces drops', async () => {
+test('the host keeps private seat assignments through a disconnect and a reshuffled rematch', async (t) => {
   const { Room } = await import('./rooms.mjs');
   const { EventEmitter } = await import('node:events');
   let host;
@@ -174,28 +342,59 @@ test('host binds 15 guest channels to separate seats, sends private views and re
     }
     assert.equal(host.people.length, 16);
     assert.equal(new Set(host.people.map((p) => p.name)).size, 16);
+    const lobby = host.people;
+    // Force a nontrivial shuffle, then a different deal in the rematch.
+    const random = t.mock.method(Math, 'random', () => 0.01);
     room.start();
+    assert.equal(host.id, room.game.humanSeats[0]);
+    assert.equal(host.players[host.id].name, lobby[0].name);
+    assert.notEqual(host.id, 0);
     assert(host.players.every((p) => !p.bot));
+    assert.equal(new Set([host.id, ...guests.map((c) => c.value.id)]).size, 16);
     for (const [index, c] of guests.entries()) {
-      const id = index + 1;
+      const id = room.game.humanSeats[index + 1];
       assert.equal(c.value.id, id);
+      assert.equal(c.value.players[id].name, lobby[index + 1].name);
       assert.equal(c.value.players[id].role, room.game.players[id].role);
       assert.equal(c.value.logs.filter((e) => e.type === 'brief').length, 1);
-      c.emit('data', { kind: 'ready', id: 0, turn: host.turn });
+      assert.equal(c.value.logs.find((e) => e.type === 'brief').role, room.game.players[id].role);
+      c.emit('data', { kind: 'ready', id: host.id, turn: host.turn });
       assert(c.value.ready);
       assert(!host.ready);
     }
     room.move({ kind: 'ready', turn: host.turn });
     assert.equal(host.phase, 'day');
+    const dropped = guests[0].value.id;
+    const retained = guests[1].value.id;
+    const firstHost = host.id;
     guests[0].close();
-    assert(host.players[1].bot);
-    assert(!host.players[2].bot);
-    assert.equal(guests[1].value.id, 2);
-    clearInterval(room.interval);
+    assert(host.players[dropped].bot);
+    assert.equal(host.players[dropped].name, lobby[1].name);
+    assert(Number.isInteger(room.game.players[dropped].persona));
+    assert(!host.players[retained].bot);
+    assert.equal(guests[1].value.id, retained);
+    assert(host.logs.some((e) => e.type === 'left' && e.target === dropped));
+    guests[0].emit('data', { kind: 'ready', turn: host.turn });
+    assert(!room.game.players[dropped].ready);
     room.game.winner = 'village';
+    room.sync();
     room.rematch();
+    assert.equal(host.phase, 'lobby');
+    assert.equal(host.people.length, 15);
     assert.equal(guests[1].value.id, 1);
     assert.equal(guests[1].value.people[1].name, 'Friend 0-3');
+    random.mock.mockImplementation(() => 0.99);
+    room.start();
+    assert.notEqual(host.id, firstHost);
+    assert.equal(host.id, room.game.humanSeats[0]);
+    assert.equal(host.players[host.id].name, lobby[0].name);
+    assert.equal(host.players.filter((p) => p.bot).length, 1);
+    for (const [index, c] of guests.slice(1).entries()) {
+      const id = room.game.humanSeats[index + 1];
+      assert.equal(c.value.id, id);
+      assert.equal(c.value.players[id].name, lobby[index + 2].name);
+      assert.equal(c.value.players[id].role, room.game.players[id].role);
+    }
   } finally {
     room.close();
   }

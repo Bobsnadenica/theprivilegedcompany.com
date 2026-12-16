@@ -1,8 +1,10 @@
-import { clearMotion, motion, emblem } from './motion.mjs?v=2';
-import { roles, team, profile } from './game.mjs?v=2';
-import { Room, validCode } from './rooms.mjs?v=2';
-import { avatar, colors, hairColors, complexions, landscape } from './art.mjs?v=2';
-import { clean as esc, words } from './copy.mjs?v=2';
+import { decorateSeat } from './tokens.mjs?v=3';
+import { createScore } from './music.mjs?v=3';
+import { clearMotion, motion, emblem } from './motion.mjs?v=3';
+import { roles, team, profile, voteWeight } from './game.mjs?v=3';
+import { Room, validCode } from './rooms.mjs?v=3';
+import { avatar, colors, hairColors, complexions, landscape } from './art.mjs?v=3';
+import { clean as esc, words } from './copy.mjs?v=3';
 
 const $ = (id) => document.getElementById(id);
 const stage = $('stage'),
@@ -30,6 +32,7 @@ let player = profile({ name: 'Rowan' }),
   selected = null,
   until = 0,
   toastId,
+  score,
   audio;
 try {
   if (read('mh-avatar')) player = profile(JSON.parse(read('mh-avatar')));
@@ -69,7 +72,7 @@ const info = (message) => {
   toastId = setTimeout(() => ($('toast').textContent = ''), 3500);
 };
 function chime(freq = 440) {
-  if (!audio) return;
+  if (!audio || audio.state !== 'running') return;
   for (const ratio of [1, 1.5, 2]) {
     const osc = audio.createOscillator(),
       gain = audio.createGain(),
@@ -78,7 +81,7 @@ function chime(freq = 440) {
     osc.connect(gain);
     gain.connect(audio.destination);
     gain.gain.setValueAtTime(0.0001, time);
-    gain.gain.exponentialRampToValueAtTime(0.045, time + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.018, time + 0.02);
     gain.gain.exponentialRampToValueAtTime(0.0001, time + 0.8);
     osc.start(time);
     osc.stop(time + 0.85);
@@ -93,16 +96,13 @@ function header() {
       : '<a href="../index.html?lang=' + lang + '">' + icon('back') + L('Projects', 'Проекти') + '</a>') +
     '<div>' +
     (room ? tool('rules', L('How to play', 'Правила'), 'book') : '') +
-    tool(
-      'sound',
-      audio ? L('Mute', 'Без звук') : L('Enable sound', 'Включи звука'),
-      audio ? 'sound' : 'mute',
-    ) +
+    `<button type="button" class="round ${room ? '' : 'music-label'}" data-do="sound" aria-pressed="${!!audio}" aria-label="${L('Music and sound', 'Музика и звук')}" title="${audio ? L('Mute music and sound', 'Спри музиката и звука') : L('Play music and sound', 'Пусни музика и звук')}">${icon(audio ? 'sound' : 'mute')}${room ? '' : L('Music', 'Музика')}</button>` +
     btn('lang', lang === 'en' ? 'БГ' : 'EN', 'round') +
     '</div>';
 }
 function home() {
   clearMotion();
+  score?.setPhase('home');
   document.body.dataset.scene = 'home';
   header();
   stage.innerHTML = `<section class="welcome">
@@ -214,7 +214,7 @@ function rules() {
     L('How to play', 'Как се играе'),
     `<div class="rules">
     <p>${L('Every match has 16 seats. Your character is public, your role is secret. Pick a player to act, or leave your choice empty to pass. Ready moves on once all living players agree. The timer also ends each phase.', 'Всяка игра има 16 места. Героят ти се вижда, но ролята ти е тайна. Избери играч за действие или не избирай никого, за да пропуснеш. Фазата приключва, когато всички живи играчи са готови или времето изтече.')}</p>
-    <p>${L('At night use your power. During the day select someone to ask their role or accuse them. Claims stay in chat. Only roles known to you have a check mark. In the vote, the highest total is out. A tie means no one leaves. Eliminated players can watch. After ten rounds the game ends in a draw.', 'Нощем използвай силата си. Денем попитай някого за ролята му или го обвини. Твърденията остават в чата. Отметка има само до потвърдените за теб роли. Играчът с най-много гласове отпада. При равенство всички остават. Отпадналите са зрители. След десет рунда без победител играта завършва наравно.')}</p>
+    <p>${L('At night use your power. During the day select someone to ask their role or accuse them. Claims stay in chat. A role icon means you know the role. Each sign shows the voter’s target. The leader needs half the living players’ votes, rounded down. Ties spare everyone. Eliminated players can watch. After ten rounds the game ends in a draw.', 'Нощем използвай силата си. Денем попитай някого за ролята му или го обвини. Твърденията остават в чата. Иконка има само до потвърдените за теб роли. Табелката показва за кого гласува играчът. За да отпадне, водачът трябва да събере поне половината гласове на живите, закръглено надолу. При равенство всички остават. Отпадналите са зрители. След десет рунда без победител играта завършва наравно.')}</p>
     ${['village', 'pack', 'solo']
       .map(
         (t) =>
@@ -230,6 +230,8 @@ function rules() {
             .map(
               (r) =>
                 '<p><b>' +
+                emblem(r) +
+                ' ' +
                 text.role(r) +
                 ' × ' +
                 roles.filter((x) => x === r).length +
@@ -240,7 +242,7 @@ function rules() {
             .join(''),
       )
       .join('')}
-    <p>${L('A successful sixth theft wins first, even on a night when the wolves reach half. A tied pack choice without a deciding vote means a quiet night.', 'Шестият успешен обир печели дори ако същата нощ вълците станат половината от оцелелите. При равен вот на глутницата без решаващ глас няма нападение.')}</p></div>`,
+    <p>${L('A successful sixth theft wins first, even on a night when the wolves reach half. A tied pack vote means a quiet night.', 'Шестият успешен обир печели дори ако същата нощ вълците станат половината от оцелелите. При равен вот на глутницата няма нападение.')}</p></div>`,
   );
 }
 function connect(mode, code) {
@@ -301,7 +303,8 @@ function receive(s) {
   if (changed) {
     modal.close();
     selected = null;
-    if (s.phase !== 'lobby') chime(s.phase === 'night' ? 235 : 370);
+    score?.setPhase(s.phase);
+    if (s.phase !== 'lobby') chime(s.phase === 'night' ? 246.94 : 370);
   }
   state = s;
   if (s.phase === 'lobby') return lobby(s);
@@ -317,21 +320,24 @@ function outcome(s) {
   const labels = {
     village: L('The village wins', 'Селото печели'),
     pack: L('The pack wins', 'Глутницата печели'),
-    solo: L('The Illusionist wins', 'Илюзионистът печели'),
+    solo: L('The Lantern Thief wins', 'Крадецът на фенери печели'),
     draw: L('Draw', 'Равенство'),
   };
   const reasons = {
-    village: L('All the wolves and the Illusionist are out.', 'Всички вълци и илюзионистът отпаднаха.'),
+    village: L(
+      'All the wolves and the Lantern Thief are out.',
+      'Всички вълци и крадецът на фенери отпаднаха.',
+    ),
     pack: L(
       'The wolves control at least half the surviving seats.',
       'Вълците вече са поне половината от оцелелите.',
     ),
     solo:
       s.marks === 6
-        ? L('The Illusionist escaped with six lanterns.', 'Илюзионистът избяга с шест фенера.')
+        ? L('The Lantern Thief escaped with six lanterns.', 'Крадецът на фенери избяга с шест фенера.')
         : L(
-            'The Illusionist survived to the last two without a wolf.',
-            'Илюзионистът остана сред последните двама без жив вълк.',
+            'The Lantern Thief survived to the last two without a wolf.',
+            'Крадецът на фенери остана сред последните двама без жив вълк.',
           ),
     draw: L('Ten rounds passed without a winner.', 'Десет рунда без победител.'),
   };
@@ -350,7 +356,12 @@ function board(s) {
   const me = s.players[s.id],
     end = s.phase === 'end';
   document.body.dataset.scene = s.phase;
-  const chat = me.alive && (s.phase === 'day' || (s.phase === 'night' && team(me.role) === 'pack'));
+  const spirits = s.phase === 'night' && (!me.alive || me.role === 'medium');
+  const chat =
+    spirits ||
+    (me.alive &&
+      (s.phase === 'day' || s.phase === 'vote' || (s.phase === 'night' && team(me.role) === 'pack')));
+  const whisper = chat && s.phase === 'day' && me.role === 'alpha';
   stage.innerHTML = `<section class="game">
     <div class="phase">
     <h2>${emblem(end ? 'bell' : s.phase)} ${end ? esc(outcome(s).title) : text.phase[s.phase] + ' ' + s.round}</h2>
@@ -358,9 +369,10 @@ function board(s) {
     ${end ? '' : '<strong id="clock"></strong>'}</div>
     <div class="table">
     <section class="seats"><div id="identity"></div><div id="board"></div><div id="actions"></div></section>
-    <aside><div class="loghead">${chat && s.phase === 'night' ? L('Pack chat', 'Чат на глутницата') : L('Village journal', 'Селски дневник')}${btn('notes', L('My clues', 'Моите улики'), 'link')}</div>
+    <aside><div class="loghead">${spirits ? L('Spirit chat', 'Чат с духовете') : chat && s.phase === 'night' ? L('Pack chat', 'Чат на глутницата') : L('Village journal', 'Селски дневник')}${btn('notes', L('My clues', 'Моите улики'), 'link')}</div>
     <div id="log" role="log" tabindex="0" aria-label="${L('Game events', 'Събития')}" aria-live="polite"></div>
-    ${chat ? '<form id="chat"><input aria-label="' + L('Message', 'Съобщение') + '" placeholder="' + L('Say something…', 'Съобщение…') + '" maxlength="160" autocomplete="off" required><button aria-label="' + L('Send', 'Изпрати') + '">' + icon('next') + '</button></form>' : ''}
+    ${whisper ? '<label class="whisper"><input type="checkbox" id="whisper">' + L('Send to pack only', 'Само до глутницата') + '</label>' : ''}
+    ${chat ? '<form id="chat"><input aria-label="' + L('Message', 'Съобщение') + '" placeholder="' + (spirits ? L('Speak anonymously…', 'Пиши анонимно…') : L('Say something…', 'Съобщение…')) + '" maxlength="160" autocomplete="off" required><button aria-label="' + L('Send', 'Изпрати') + '">' + icon('next') + '</button></form>' : ''}
     </aside></div></section>`;
   clock();
 }
@@ -379,13 +391,26 @@ function paint(s) {
   const me = s.players[s.id],
     day = s.phase === 'day',
     end = s.phase === 'end';
-  const title = day
-    ? L('Select someone to question or accuse.', 'Избери кого да попиташ или обвиниш.')
-    : s.phase === 'vote'
-      ? L('Vote for one suspect.', 'Гласувай за един заподозрян.')
-      : text.action[me.role] ||
-        (s.spent ? L('Your protection is spent.', 'Вече нямаш защита.') : text.book[me.role]?.[1]);
-  const hint = !me.alive ? L('You’re out. Watch the others play.', 'Отпадна. Наблюдавай играта.') : title;
+  let hint = text.action[me.role] || text.book[me.role][1];
+  if (s.phase === 'night') {
+    if (me.role === 'wolfseer' && s.resigned) hint = text.action.wolf;
+    if (s.checked) hint = text.line(s.info.at(-1), s.players);
+    if (me.role === 'medium' && !s.targets.length)
+      hint = s.spent
+        ? L('Revival used. Speak to the departed.', 'Връщането е използвано. Говори с духовете.')
+        : L('No fallen villager yet.', 'Няма отпаднали от селото.');
+    if (me.role === 'bodyguard' && s.spent)
+      hint = L('Last life. Choose whom to guard.', 'Последен живот. Избери кого да пазиш.');
+    if (me.role === 'bell' && me.revealed)
+      hint = L('Your vote now counts twice.', 'Гласът ти вече се брои два пъти.');
+  }
+  if (day) hint = L('Select someone to question or accuse.', 'Избери кого да попиташ или обвиниш.');
+  if (s.phase === 'vote')
+    hint =
+      L('Vote for one suspect. Minimum votes · ', 'Гласувай за заподозрян. Нужни гласове · ') + s.required;
+  if (s.injured) hint = L('Injured · You leave after the vote.', 'Ранен · Отпадаш след вота.');
+  if (!me.alive) hint = L('You’re out. Watch the others play.', 'Отпадна. Наблюдавай играта.');
+  if (s.settling) hint = L('Counting votes…', 'Преброяване на гласовете…');
   patch(
     'identity',
     end
@@ -403,7 +428,7 @@ function paint(s) {
           'role ' + team(me.role),
         ) +
           '<span>' +
-          hint +
+          esc(hint) +
           '</span>',
   );
   const chosen = day ? selected : s.choice;
@@ -411,10 +436,13 @@ function paint(s) {
   for (const p of s.players) {
     const id = p.id,
       mine = id === s.id,
-      available = s.targets.includes(id);
-    const votes = s.players.filter((q) => q.vote === id).length;
+      available = !s.settling && s.targets.includes(id);
+    const votes = s.players.reduce(
+      (sum, q) => sum + (q.vote === id ? voteWeight(q.role, s.phase, q.revealed) : 0),
+      0,
+    );
     const sub = p.role ? text.role(p.role) : p.bot ? L('Bot', 'Бот') : L('Player', 'Играч');
-    const badge = votes ? String(votes) : s.marked.includes(id) ? '✧' : !p.alive ? '×' : '';
+    const badge = votes ? String(votes) : s.marked.includes(id) || s.tag === id ? '✧' : !p.alive ? '×' : '';
     const cls = 'seat' + (mine ? ' mine' : '') + (!p.alive ? ' gone' : '') + (chosen === id ? ' chosen' : '');
     let slot = grid.children[id];
     if (!slot) {
@@ -447,6 +475,7 @@ function paint(s) {
         .filter(Boolean)
         .join(', '),
     );
+    decorateSeat(slot, p, { L, phase: s.phase, players: s.players });
   }
   const waiting = !me.alive && s.players.some((p) => p.alive && !p.bot);
   let actions = '';
@@ -471,7 +500,22 @@ function paint(s) {
     } else if (me.alive && s.targets.length) {
       actions += '<span>' + (chosen === null ? L('No selection', 'Без избор') : name(s, chosen)) + '</span>';
     }
-    if (!waiting)
+    if (me.alive && s.canInspect && chosen !== null)
+      actions += btn('inspect', L('Check ', 'Провери ') + num(chosen));
+    if (me.alive && me.role === 'wolfseer' && s.canInspect)
+      actions += btn('resign', L('Join hunt', 'Към лова'));
+    if (
+      me.alive &&
+      chosen !== null &&
+      !s.settling &&
+      ((me.role === 'junior' && team(s.players[chosen].role) !== 'pack') || (me.role === 'loud' && day))
+    ) {
+      actions += btn(
+        'mark',
+        (s.tag === chosen ? L('Unmark ', 'Отмени ') : L('Mark ', 'Бележи ')) + num(chosen),
+      );
+    }
+    if (!waiting && !s.settling)
       actions += btn(
         'ready',
         s.ready
@@ -486,7 +530,12 @@ function paint(s) {
         'primary',
       );
   }
-  patch('actions', actions);
+  if (me.alive && s.tag !== null && !end)
+    actions = '<span>' + L('Marked ', 'Белязан ') + num(s.tag) + '</span>' + actions;
+  patch(
+    'actions',
+    s.settling ? '<span class="counting">' + L('Final votes', 'Последни гласове') + '</span>' : actions,
+  );
   const log = $('log'),
     bottom = log.scrollHeight - log.scrollTop - log.clientHeight < 45;
   for (const entry of s.logs) {
@@ -497,7 +546,7 @@ function paint(s) {
       const label = document.createElement('b');
       label.textContent = num(by.id) + ' ' + by.name + (by.bot ? ' · ' + L('Bot', 'Бот') : '');
       el.append(label);
-      if (['claim', 'repeat', 'report', 'seen'].includes(entry.type)) {
+      if (['claim', 'repeat', 'report', 'suspects'].includes(entry.type)) {
         const tag = document.createElement('span');
         tag.className = 'hearsay';
         tag.textContent = L('Unverified', 'Непотвърдено');
@@ -507,9 +556,11 @@ function paint(s) {
       el.className =
         entry.type === 'brief'
           ? 'brief'
-          : ['read', 'trail', 'saved'].includes(entry.type)
+          : ['read', 'aura', 'noLead', 'suspects', 'injured', 'saved', 'spirit'].includes(entry.type)
             ? 'private'
             : 'event';
+    if (['out', 'confirmed', 'revived', 'read'].includes(entry.type) && roles.includes(entry.role))
+      el.insertAdjacentHTML('beforeend', emblem(entry.role) + ' ');
     el.append(document.createTextNode(text.line(entry, s.players)));
     log.append(el);
     log.dataset.seq = entry.seq;
@@ -524,13 +575,20 @@ function notes() {
     emblem(me.role) + ' ' + esc(text.role(me.role)),
     `<h3>${esc(text.teams[side])}</h3>
     <p>${esc(text.goals[side])}</p><p>${esc(text.book[me.role]?.[1])}</p>
-    ${state.spent ? '<p>' + L('Your protection has been used.', 'Защитата ти е използвана.') + '</p>' : ''}
+    ${state.spent ? '<p>' + (me.role === 'medium' ? L('Revival used.', 'Връщането е използвано.') : L('Your protection has been used.', 'Защитата ти е използвана.')) + '</p>' : ''}
+    ${state.resigned ? '<p>' + L('You gave up role checks to hunt.', 'Отказа се от проверките и вече ловуваш.') + '</p>' : ''}
     <h3>${L('Roles you know', 'Известни роли')}</h3>
     ${state.players
       .filter((p) => p.role)
       .map(
         (p) =>
-          '<p class="known-line">✓ ' + name(state, p.id) + ' · <b>' + esc(text.role(p.role)) + '</b></p>',
+          '<p class="known-line">' +
+          emblem(p.role) +
+          ' ' +
+          name(state, p.id) +
+          ' · <b>' +
+          esc(text.role(p.role)) +
+          '</b></p>',
       )
       .join('')}
     <h3>${L('Private clues', 'Лични улики')}</h3>
@@ -597,23 +655,44 @@ document.addEventListener('click', async (event) => {
       else if (state?.phase === 'lobby') lobby(state);
       else if (state) {
         const draft = $('chat')?.querySelector('input').value;
+        const whisper = $('whisper')?.checked;
         board(state);
         paint(state);
         if (draft) $('chat').querySelector('input').value = draft;
+        if (whisper && $('whisper')) $('whisper').checked = true;
       }
       break;
     }
-    case 'sound':
+    case 'sound': {
       if (audio) {
-        audio.close();
+        const previous = audio,
+          oldScore = score;
         audio = null;
-      } else if (window.AudioContext) {
-        audio = new AudioContext();
-        await audio.resume();
-        chime();
+        score = null;
+        header();
+        await oldScore?.stop();
+        await previous.close();
+      } else {
+        const Audio = window.AudioContext || window.webkitAudioContext;
+        if (!Audio) return info(L('Audio unavailable', 'Звукът не е достъпен'));
+        try {
+          const ctx = new Audio();
+          audio = ctx;
+          const ready = ctx.resume();
+          score = createScore(ctx);
+          score.setPhase(state?.phase || 'home');
+          header();
+          await ready;
+        } catch {
+          score?.stop();
+          audio?.close();
+          audio = score = null;
+          header();
+          info(L('Audio unavailable', 'Звукът не е достъпен'));
+        }
       }
-      header();
       break;
+    }
     case 'edit':
       edit();
       break;
@@ -641,6 +720,28 @@ document.addEventListener('click', async (event) => {
     case 'notes':
       notes();
       break;
+    case 'inspect':
+      move('inspect');
+      break;
+    case 'mark':
+      move('tag', { target: state.phase === 'day' ? selected : state.choice });
+      break;
+    case 'resign':
+      dialog(
+        L('Join the hunt?', 'Включваш ли се в лова?'),
+        '<p>' +
+          L(
+            'You will permanently lose role checks and vote with the pack each night.',
+            'Губиш завинаги проверките на роли и ще гласуваш с глутницата всяка нощ.',
+          ) +
+          '</p>' +
+          btn('confirm-resign', L('Give up checks', 'Отказвам се от проверките'), 'primary full'),
+      );
+      break;
+    case 'confirm-resign':
+      modal.close();
+      move('resign');
+      break;
     case 'ready':
       move('ready');
       break;
@@ -654,8 +755,8 @@ document.addEventListener('click', async (event) => {
         L('Reveal yourself as Mayor?', 'Разкриваш ли се като кмет?'),
         '<p>' +
           L(
-            'Everyone will see your verified role for the rest of the match. Your vote already counts twice.',
-            'Всички ще виждат потвърдената ти роля до края на играта. Гласът ти вече се брои два пъти.',
+            'Everyone will see your verified role for the rest of the match. Your vote will then count twice.',
+            'Всички ще виждат потвърдената ти роля до края на играта. След това гласът ти ще се брои два пъти.',
           ) +
           '</p>' +
           btn('prove', L('Reveal to everyone', 'Разкрий пред всички'), 'primary full'),
@@ -732,7 +833,7 @@ document.addEventListener('submit', (e) => {
     case 'chat': {
       const field = e.target.querySelector('input');
       if (field.value.trim()) {
-        move('say', { text: field.value });
+        move('say', { text: field.value, whisper: !!$('whisper')?.checked });
         field.value = '';
       }
       break;
@@ -741,6 +842,11 @@ document.addEventListener('submit', (e) => {
 });
 document.addEventListener('input', (e) => {
   if (e.target.id === 'code') e.target.setCustomValidity('');
+});
+document.addEventListener('visibilitychange', () => {
+  if (!audio) return;
+  if (document.hidden) audio.suspend().catch(() => {});
+  else audio.resume().catch(() => {});
 });
 window.addEventListener('pagehide', () => room?.close());
 window.addEventListener('pageshow', () => {

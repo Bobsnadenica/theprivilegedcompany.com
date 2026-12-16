@@ -1,3 +1,4 @@
+import { voice } from './personalities.mjs?v=3';
 export const clean = (value) =>
   String(value ?? '').replace(
     /[&<>"']/g,
@@ -13,8 +14,8 @@ export function words(bg) {
   };
   const goals = {
     village: L(
-      'Find and vote out the wolves and the Illusionist.',
-      'Разкрийте и изгонете вълците и илюзиониста.',
+      'Find and vote out the wolves and the Lantern Thief.',
+      'Разкрийте и изгонете вълците и крадеца на фенери.',
     ),
     pack: L(
       'Win when wolves make up at least half the survivors.',
@@ -37,18 +38,46 @@ export function words(bg) {
         'Всяка нощ научаваш ролята на един играч. Само ти виждаш резултата.',
       ),
     ],
+    aura: [
+      L('Aura Seer', 'Провидец на аури'),
+      L(
+        'Read one aura each night. Good means village and evil means pack. The Alpha, Medium and Lantern Thief have unknown auras.',
+        'Нощем проверяваш една аура. Добрата означава село, а злата – глутница. Алфата, Медиумът и Крадецът на фенери имат неясна аура.',
+      ),
+    ],
     guard: [
       L('Doctor', 'Лекар'),
       L(
-        'Protect someone from both the pack and the Illusionist. You may protect yourself. No repeat two nights in a row.',
-        'Пази някого от вълците и илюзиониста. Може и себе си. Не повтаряй избора си две поредни нощи.',
+        'Protect another player from the pack and theft. You can protect the same person again.',
+        'Пазиш друг играч от глутницата и от кражба. Можеш да избереш същия човек отново.',
+      ),
+    ],
+    bodyguard: [
+      L('Bodyguard', 'Телохранител'),
+      L(
+        'Take the hit for another player. Survive the first hit, including an attack on yourself.',
+        'Поемаш удара вместо друг играч. Преживяваш първия удар, дори да нападнат теб.',
       ),
     ],
     tracker: [
       L('Sheriff', 'Шериф'),
       L(
-        'Follow one player to see whom they visit tonight. Wolves visit the pack’s target.',
-        'Проследи един играч, за да видиш кого посещава. Вълците посещават общата си цел.',
+        'Watch one player. If the pack eliminates them, you learn two suspects. One led the attack.',
+        'Наблюдаваш играч. Ако глутницата го отстрани, научаваш двама заподозрени. Единият е нападателят.',
+      ),
+    ],
+    medium: [
+      L('Medium', 'Медиум'),
+      L(
+        'Speak anonymously with the departed at night. Once per match, bring one fallen villager back at dawn.',
+        'Нощем разговаряш анонимно с отпадналите. Веднъж в играта можеш да върнеш на разсъмване един отпаднал играч от селото.',
+      ),
+    ],
+    loud: [
+      L('Loudmouth', 'Бъбривец'),
+      L(
+        'Choose someone at night or during discussion. If you are eliminated, everyone learns their role.',
+        'Избери играч през нощта или при обсъждането. Ако отпаднеш, всички ще научат ролята му.',
       ),
     ],
     twin: [
@@ -61,28 +90,41 @@ export function words(bg) {
     bell: [
       L('Mayor', 'Кмет'),
       L(
-        'Your vote counts twice. You can prove your role to everyone during discussion.',
-        'Гласът ти се брои два пъти. При обсъждане можеш да докажеш ролята си пред всички.',
+        'Reveal your role during discussion. From then on your vote counts twice.',
+        'Разкрий ролята си при обсъждането. От този момент гласът ти се брои два пъти.',
       ),
     ],
     briar: [
       L('Tough Guy', 'Корав тип'),
       L(
-        'Survive the first unguarded pack attack against you.',
-        'Преживяваш първото нападение на глутницата без защита.',
+        'Guard another player. If the pack attacks either of you, you learn the attacker’s role and survive until voting ends.',
+        'Пазиш друг играч. Ако нападнат теб или него, научаваш ролята на нападателя и оставаш до края на вота.',
       ),
     ],
     alpha: [
       L('Alpha Werewolf', 'Алфа върколак'),
-      hunt +
-        L(
-          ' Your pick breaks a tie if tied for first.',
-          ' При равенство между водещите твоят глас решава, ако си избрал един от тях.',
-        ),
+      L(
+        'Your night vote counts twice. During discussion you can send private messages to your pack.',
+        'Нощем гласът ти тежи двойно. При обсъждането можеш да изпращаш тайни съобщения до глутницата.',
+      ),
+    ],
+    wolfseer: [
+      L('Wolf Seer', 'Вълк провидец'),
+      L(
+        'Check one role per night for your pack. Give up this power permanently to hunt. You automatically hunt as the last wolf.',
+        'Всяка нощ проверяваш една роля за глутницата. Откажи се завинаги от дарбата си, за да ловуваш. Като последен вълк ловуваш автоматично.',
+      ),
+    ],
+    junior: [
+      L('Junior Werewolf', 'Млад върколак'),
+      L(
+        'Hunt with the pack. Mark a non-wolf separately. If you are eliminated, they go with you.',
+        'Ловуваш с глутницата. Отделно бележиш играч извън нея. Ако отпаднеш, той отпада с теб.',
+      ),
     ],
     wolf: [L('Werewolf', 'Върколак'), hunt],
     thief: [
-      L('Illusionist', 'Илюзионист'),
+      L('Lantern Thief', 'Крадец на фенери'),
       L(
         'Visit a different player each night. Take a lantern if they survive unguarded. Reach six before the pack takes over.',
         'Всяка нощ посети различен играч. Взимаш фенер, ако оцелее без защита. Събери шест преди победата на вълците.',
@@ -99,7 +141,14 @@ export function words(bg) {
   const action = {
     oracle: L('Check a role', 'Провери роля'),
     guard: L('Protect a player', 'Защити играч'),
-    tracker: L('Follow a player', 'Проследи играч'),
+    tracker: L('Watch a potential victim', 'Наблюдавай възможна жертва'),
+    aura: L('Read an aura', 'Провери аура'),
+    bodyguard: L('Take the hit for a player', 'Поеми удара вместо играч'),
+    briar: L('Guard another player', 'Пази друг играч'),
+    medium: L('Revive a fallen villager', 'Върни играч от селото'),
+    loud: L('Choose whose role to expose', 'Избери чия роля да разкриеш'),
+    junior: L('Vote for a pack target', 'Гласувай за жертва'),
+    wolfseer: L('Check a role for the pack', 'Провери роля за глутницата'),
     wolf: L('Choose a pack target', 'Избери жертва'),
     alpha: L('Choose a pack target', 'Избери жертва'),
     thief: L('Steal a lantern', 'Открадни фенер'),
@@ -125,7 +174,50 @@ export function words(bg) {
     const target = who(e.target),
       r = role(e.role),
       visit = who(e.visit);
+    const speech = voice(e.persona, e.type, target, r, bg);
+    if (speech) return speech;
     switch (e.type) {
+      case 'spirit':
+        return (e.medium ? L('Medium', 'Медиум') : L('Spirit', 'Дух')) + ' · ' + e.text;
+      case 'whisper':
+        return L('Pack only · ', 'Само за глутницата · ') + e.text;
+      case 'resigned':
+        return target + L(' has joined the hunt.', ' вече участва в лова.');
+      case 'revived':
+        return target + L(' returned at dawn.', ' се завърна на разсъмване.');
+      case 'injured':
+        return L(
+          'You were injured. You have until the end of the vote.',
+          'Ранен си. Имаш време до края на гласуването.',
+        );
+      case 'linked':
+        return L('The Junior Werewolf marked ', 'Младият върколак беляза ') + target + '.';
+      case 'wounds':
+        return target + L(' succumbed to their injuries.', ' не оцеля след раняването.');
+      case 'shortfall':
+        return (
+          L('Nobody reached the required votes · ', 'Никой не събра необходимите гласове · ') + e.required
+        );
+      case 'suspects':
+        return (
+          L('Suspects for ', 'Заподозрени за загубата на ') +
+          target +
+          ' · ' +
+          e.suspects.map(who).join(L(' or ', ' или '))
+        );
+      case 'noLead':
+        return L('No lead from watching ', 'Няма улики от наблюдението на ') + target + '.';
+      case 'aura':
+        return (
+          target +
+          ' → ' +
+          {
+            good: L('Good aura', 'Добра аура'),
+            evil: L('Evil aura', 'Зла аура'),
+            unknown: L('Unknown aura', 'Неясна аура'),
+          }[e.aura]
+        );
+
       case 'night':
       case 'day':
       case 'vote':
@@ -139,7 +231,14 @@ export function words(bg) {
       case 'hunt':
         return L('I’m voting for ' + target + ' tonight.', 'Тази нощ избирам ' + target + '.');
       case 'read':
-        return target + ' → ' + r + ' · ' + teams[e.side];
+        return (
+          (e.pack ? L('Pack check · ', 'Проверка за глутницата · ') : '') +
+          target +
+          ' → ' +
+          r +
+          ' · ' +
+          teams[e.side]
+        );
       case 'confirmed':
         return '✓ ' + target + ' · ' + r + L(' (verified by the game)', ' (потвърдено от играта)');
       case 'changed':
@@ -162,10 +261,6 @@ export function words(bg) {
           target + ' gave the wrong team for ' + visit + '.',
           target + ' посочи грешен отбор за ' + visit + '.',
         );
-      case 'trail':
-        return e.visit === null
-          ? L(target + ' stayed home.', target + ' си остана вкъщи.')
-          : target + ' → ' + visit;
       case 'claim':
         return L('My role is ' + r + '.', 'Моята роля е ' + r + '.');
       case 'repeat':
@@ -196,11 +291,6 @@ export function words(bg) {
         );
       case 'report':
         return L('I checked ' + target + '. Team: ', 'Проверих ' + target + '. Отбор: ') + teams[e.side];
-      case 'seen':
-        return L(
-          'I saw ' + target + ' visit ' + visit + ' last night.',
-          target + ' посети ' + visit + ' снощи.',
-        );
       case 'out':
         return L(target + ' is out. Role: ', target + ' отпада. Роля: ') + r;
       case 'tie':

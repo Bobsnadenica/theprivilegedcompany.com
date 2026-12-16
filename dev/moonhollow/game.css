@@ -1165,29 +1165,10 @@ aside {
 #log .private {
   font-weight: 750;
 }
-.ballot,
 .reveal {
   position: fixed;
   pointer-events: none;
   z-index: 4;
-}
-.ballot {
-  width: 24px;
-  height: 24px;
-  line-height: 24px;
-  background: #ffe8a6;
-  color: #241a3f;
-  border: 1px solid #fff9cc;
-  box-shadow: 0 0 20px #ffbd5b;
-  top: -12px;
-  left: -12px;
-  font-size: 12px;
-  font-weight: 850;
-  text-align: center;
-  border-radius: 50%;
-  opacity: 0;
-}
-.reveal {
   inset: 0;
   display: grid;
   place-items: center;
@@ -1360,5 +1341,86 @@ aside {
   .claims .emblem {
     width: 17px;
     height: 17px;
+  }
+}
+
+/* Round cues and private channels */
+#log .emblem,
+.known-line .emblem,
+.rules .emblem,
+#modalTitle .emblem,
+.reveal-card strong .emblem {
+  width: 1.16em;
+  height: 1.16em;
+  vertical-align: -0.2em;
+  color: var(--team, var(--gold));
+}
+#log .private .emblem {
+  color: inherit;
+}
+.whisper {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #ffcdc6;
+  font-size: 0.81rem;
+  margin: 5px 0 0;
+}
+.whisper input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--gold);
+}
+.whisper:has(input:checked) + #chat input {
+  border-color: #ffbaaf;
+  background-color: #381f3c;
+}
+#actions .counting {
+  color: var(--gold);
+  font-weight: 750;
+  margin: auto;
+}
+#identity > span {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+#actions span {
+  overflow-wrap: anywhere;
+}
+#actions button {
+  min-width: 0;
+}
+#log .hearsay {
+  font-size: 0.73rem;
+}
+@media (max-width: 760px) {
+  .claims button {
+    font-size: 0.8rem;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    gap: 5px;
+  }
+  .known-line {
+    font-size: 0.85rem;
+  }
+}
+#bar .music-label {
+  width: auto;
+  padding-inline: 14px;
+  border-radius: 24px;
+}
+#bar [data-do='sound'][aria-pressed='true'] {
+  color: var(--gold);
+  border-color: #ffdc9285;
+}
+@media (max-width: 380px) {
+  #bar .music-label {
+    padding-inline: 9px;
+    gap: 4px;
+  }
+  #bar > a {
+    padding-inline: 3px;
   }
 }
