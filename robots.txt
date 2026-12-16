@@ -1,3 +1,10 @@
+User-agent: facebookexternalhit
+User-agent: Facebot
+User-agent: meta-externalfetcher
+Allow: /dev/moonhollow/
+Allow: /dev/bg/
+Disallow: /dev/
+
 User-agent: *
 Allow: /
 Allow: /dev/bg/
