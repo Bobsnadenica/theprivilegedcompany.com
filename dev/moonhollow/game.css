@@ -1034,3 +1034,331 @@ aside {
     line-height: 16px;
   }
 }
+
+/* Character studio */
+#avatarForm {
+  display: grid;
+  grid-template-columns: 94px minmax(0, 1fr);
+  align-items: center;
+  gap: 10px 14px;
+}
+#avatarForm label {
+  margin: 0;
+}
+#preview {
+  width: 100%;
+  margin: 0;
+}
+#avatarForm fieldset,
+#avatarForm .primary {
+  grid-column: 1/-1;
+}
+#avatarForm fieldset {
+  gap: 5px;
+}
+#avatarForm .options-mask {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+}
+#avatarForm legend {
+  font-size: 0.82rem;
+  font-weight: 800;
+}
+#avatarForm fieldset button {
+  padding: 1px;
+  min-height: 36px;
+  border-radius: 10px;
+}
+#avatarForm fieldset i {
+  width: min(24px, 5.4vw);
+  height: auto;
+  aspect-ratio: 1;
+  box-shadow: inset 0 0 0 1px #fff3;
+}
+#avatarForm .primary {
+  position: sticky;
+  bottom: 0;
+}
+.eyes {
+  transform-origin: 0 99px;
+}
+.seat .eyes {
+  animation: none;
+}
+[data-team='village'],
+.role.village {
+  --team: #88f5db;
+}
+[data-team='pack'],
+.role.pack {
+  --team: #ffaaa3;
+}
+[data-team='solo'],
+.role.solo {
+  --team: #ffdb90;
+}
+.seat.known small {
+  color: var(--team);
+  font-weight: 850;
+  white-space: normal;
+  line-height: 1.04;
+  overflow: visible;
+}
+.seat.known small:before {
+  content: '✓ ';
+  font-weight: 900;
+}
+.seat.known:not(.chosen) {
+  background: radial-gradient(ellipse at 50% 1%, #564c83, #1d1b3b 80%);
+  box-shadow: inset 0 -2px var(--team);
+}
+.seat.mine:not(.chosen) {
+  background: radial-gradient(ellipse at 50% 10%, #955cb4, #362258 80%);
+}
+.seat.gone.known {
+  background: #15152c;
+  box-shadow: none;
+}
+.seat .avatar {
+  height: calc(100% - 30px);
+  flex-shrink: 1;
+  min-height: 0;
+}
+.seat small {
+  flex-shrink: 0;
+}
+.seat b {
+  flex-shrink: 0;
+  margin-bottom: 1px;
+}
+#identity .role {
+  text-align: left;
+  background: #181834;
+  color: var(--team);
+  padding: 6px 12px;
+  gap: 9px;
+}
+#identity .role small {
+  display: block;
+  color: #ded6f7;
+  font-size: 0.73rem;
+  font-weight: 650;
+}
+#identity .role b {
+  font-size: 1.04rem;
+  line-height: 1.1;
+}
+#identity .emblem {
+  width: 27px;
+  height: 27px;
+}
+.hearsay {
+  font-size: 0.7rem;
+  color: #ffe09f;
+  display: inline-block;
+  margin-left: 6px;
+  font-weight: 650;
+}
+.known-line {
+  margin: 0.3em 0;
+}
+#log .private {
+  font-weight: 750;
+}
+.ballot,
+.reveal {
+  position: fixed;
+  pointer-events: none;
+  z-index: 4;
+}
+.ballot {
+  width: 24px;
+  height: 24px;
+  line-height: 24px;
+  background: #ffe8a6;
+  color: #241a3f;
+  border: 1px solid #fff9cc;
+  box-shadow: 0 0 20px #ffbd5b;
+  top: -12px;
+  left: -12px;
+  font-size: 12px;
+  font-weight: 850;
+  text-align: center;
+  border-radius: 50%;
+  opacity: 0;
+}
+.reveal {
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(ellipse, #15132bdb, #0c102866);
+  opacity: 0;
+}
+.reveal.day {
+  background: linear-gradient(0deg, #ff996451, #cc799228 45%, transparent);
+}
+.reveal.night {
+  background: linear-gradient(0deg, #1011303b, #312b6499);
+}
+.reveal-card {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 7px;
+  padding: 26px 26px 30px;
+  width: min(90vw, 390px);
+  border: 1px solid #e6d3ff65;
+  border-radius: 28px;
+  background: radial-gradient(ellipse at 50% 5%, #514282, #1f1b3c 75%);
+  box-shadow:
+    0 16px 70px #080718aa,
+    inset 0 0 0 5px #342f554f;
+  text-align: center;
+}
+.reveal-card small {
+  font-size: 0.77rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  font-weight: 850;
+  color: var(--team, var(--gold));
+}
+.reveal-card strong {
+  font: 600 clamp(1.7rem, 5vw, 2.4rem) / 1.16 var(--serif);
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+.reveal-card span {
+  font-size: 0.94rem;
+  color: var(--faint);
+}
+.sigil {
+  width: 90px;
+  height: 90px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: var(--team, var(--gold));
+  border: 1px solid currentColor;
+  box-shadow:
+    0 0 34px #f7bdff3d,
+    inset 0 0 16px #f7bdff24;
+  margin-bottom: 12px;
+  background: #211e43;
+  position: relative;
+}
+.sigil:before,
+.sigil:after {
+  content: '✦';
+  position: absolute;
+  left: -40px;
+  color: var(--gold);
+  font-size: 22px;
+  animation: sparkle 1.1s ease-in-out infinite alternate;
+}
+.sigil:after {
+  right: -40px;
+  left: auto;
+  animation-delay: -0.8s;
+}
+.sigil .emblem {
+  width: 46px;
+  height: 46px;
+}
+.sigil .avatar {
+  width: 106px;
+  position: absolute;
+  bottom: 0;
+}
+@keyframes sparkle {
+  from {
+    opacity: 0.35;
+    transform: scale(0.7);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1.2) rotate(25deg);
+  }
+}
+.game {
+  background-image: linear-gradient(150deg, #39305c66, #10132c55);
+  background-color: #191931f2;
+}
+
+#land:before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+  background: linear-gradient(0deg, #ff9a4f55, transparent);
+  opacity: 0;
+  transition: opacity 1.35s;
+}
+[data-scene='day'] #land:before {
+  opacity: 1;
+}
+[data-scene='day'] .game {
+  background-color: #352740f5;
+  border-color: #ffc1a069;
+}
+[data-scene='day'] #land > svg {
+  filter: brightness(1.42) sepia(0.34);
+}
+[data-scene='day'] #land:after {
+  background-color: #dc83631f;
+}
+[data-scene='vote'] #land:after {
+  background-color: #8f38543d;
+}
+[data-scene='vote'] .game {
+  background-color: #281f40f5;
+}
+[data-scene='vote'] .seat:has(em:not(:empty)):not(.gone) {
+  border-color: var(--gold);
+}
+@media (max-width: 760px) {
+  #identity .role {
+    padding: 5px 7px;
+    gap: 5px;
+    max-width: 53%;
+  }
+  #identity .role small {
+    font-size: 0.62rem;
+  }
+  #identity .role b {
+    font-size: 0.85rem;
+  }
+  #identity .emblem {
+    width: 20px;
+    height: 20px;
+  }
+  .seat .avatar {
+    height: calc(100% - 24px);
+    max-width: 86%;
+  }
+  .seat.known small {
+    overflow-wrap: anywhere;
+    max-width: 100%;
+  }
+  .seat.known small:before {
+    content: '';
+  }
+  .seat.known i:after {
+    content: ' ✓';
+    color: var(--team);
+    font-weight: 900;
+  }
+  .seat.known small {
+    font-size: clamp(0.61rem, 2.55vw, 0.73rem);
+  }
+  #avatarForm {
+    grid-template-columns: 76px minmax(0, 1fr);
+  }
+  #avatarForm fieldset {
+    gap: 3px;
+  }
+  .claims .emblem {
+    width: 17px;
+    height: 17px;
+  }
+}

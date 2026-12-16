@@ -1,8 +1,8 @@
-import { Game, profile, roles } from './game.mjs';
+import { Game, profile, roles } from './game.mjs?v=2';
 
 const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 export const validCode = (code) => /^[A-HJ-NP-Z2-9]{7}$/.test(code);
-const roomId = (code) => 'moonhollow-v1-' + code;
+const roomId = (code) => 'moonhollow-v2-' + code;
 const code = () => Array.from(crypto.getRandomValues(new Uint8Array(7)), (v) => alphabet[v % 32]).join('');
 let library;
 function loadPeer() {
@@ -123,9 +123,12 @@ export class Room {
         clearTimeout(timer);
         // Default nicknames often match. Keep typed questions unambiguous.
         const person = profile(msg.person);
-        const names = [this.person, ...Array.from(this.members.values(), (s) => s.person)].map((p) =>
-          p.name.toLowerCase(),
-        );
+        const guests = [this.person, ...Array.from(this.members.values(), (s) => s.person)];
+        const names = guests.map((p) => p.name.toLowerCase());
+        // Keep matching default profiles distinguishable in the lobby and every rematch.
+        if (guests.some((g) => ['mask', 'skin', 'hair', 'coat', 'hat'].every((k) => g[k] === person[k]))) {
+          while (guests.some((g) => g.mask === person.mask)) person.mask = (person.mask + 1) % 16;
+        }
         const base = person.name;
         for (let i = 2; names.includes(person.name.toLowerCase()); i++) {
           const suffix = '-' + i;
@@ -164,7 +167,7 @@ export class Room {
     const state = (id) => (this.game ? this.game.view(id) : { phase: 'lobby', people, id });
     this.render(state(0));
     for (const [conn, seat] of this.members)
-      if (conn.open) conn.send(state(seat.id ?? people.indexOf(seat.person)));
+      if (conn.open) conn.send(state(this.game ? seat.id : people.indexOf(seat.person)));
     if (this.game?.winner) clearInterval(this.interval);
   }
   rematch() {

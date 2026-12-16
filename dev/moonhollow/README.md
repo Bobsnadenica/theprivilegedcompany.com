@@ -4,14 +4,20 @@ An original English/Bulgarian social deduction game for 16 seats. The public [Wo
 
 ## Play
 
-Serve the repository root over HTTP on localhost or HTTPS on a public host. Open `/dev/moonhollow/index.html`. The hub passes the selected language. Select the fox to change the nickname, animal, accessory or cloak. Only the avatar and language preferences persist in local storage.
+Serve the repository root over HTTP on localhost or HTTPS on a public host. Open `/dev/moonhollow/index.html`. The hub passes the selected language. Select the portrait to change the nickname, character, hair, skin tone, accessory or cloak. Only the avatar and language preferences persist in local storage.
 
 - **Quick play** starts immediately with 15 local bots. No account or network service is involved after the static assets load.
 - **Play with friends** lets a host invite guests with a seven-character code or link. After all friends have joined, the host starts the game. Vacant seats become bots. Guests can switch language independently.
 - **Night** gives 40 seconds to use a power. The pack can confer in private. Follow the journal for team goals and private clues.
 - **Discussion** lasts 60 seconds. Choose a seat and ask for a role or accuse someone. You can also type “Role #4?” or “Каква е ролята на #4?” or claim a role, including a false one. Bots use rule-based dialogue, their own clues, public claims, conflicting stories and previous votes. They do not understand arbitrary conversation.
 - **Vote** lasts 25 seconds. Choose a seat to vote, tap again to abstain. A unique highest total eliminates a player. Ties spare everyone. Each phase can end early when every living human is ready. Spectators can advance a bot-only finish.
-- **Victory** goes to the thief upon six successful thefts or survival among the last two with no wolves. Otherwise the village wins when the pack and thief are gone, and the pack wins at parity with all other living players. An unresolved tenth vote ends in a draw. The in-game book lists the nine roles and their powers.
+- **Victory** goes to the Illusionist upon six successful thefts or survival among the last two with no wolves. Otherwise the village wins when the pack and Illusionist are gone, and the pack wins at parity with all other living players. An unresolved tenth vote ends in a draw. The in-game book lists the nine roles and their powers.
+
+## Roles and evidence
+
+A claim or a report is unverified chat. It never writes to the deck or the role on a seat. A checked badge means the role is known to that observer through their own card, a known ally, a private Seer result, the Mayor’s explicit proof, an elimination, or the end of the game. The Mayor already has a double vote before revealing. Moonhollow uses familiar English and Bulgarian role names with its own powers and victory conditions.
+
+The included 1200 × 630 share card uses the same SVG cast and landscape as the game. Both language links serve the metadata in static HTML. Room codes stay in the browser fragment. Version 2 uses a separate room namespace so clients with different rules cannot join the same game.
 
 ## Network and trust
 

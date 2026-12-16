@@ -1,7 +1,8 @@
-import { roles, team, profile } from './game.mjs';
-import { Room, validCode } from './rooms.mjs';
-import { avatar, colors, landscape } from './art.mjs';
-import { clean as esc, words } from './copy.mjs';
+import { clearMotion, motion, emblem } from './motion.mjs?v=2';
+import { roles, team, profile } from './game.mjs?v=2';
+import { Room, validCode } from './rooms.mjs?v=2';
+import { avatar, colors, hairColors, complexions, landscape } from './art.mjs?v=2';
+import { clean as esc, words } from './copy.mjs?v=2';
 
 const $ = (id) => document.getElementById(id);
 const stage = $('stage'),
@@ -46,8 +47,6 @@ const icons = {
   mute: '<path d="M2 9H6L12 4V20L6 15H2ZM16 9l6 6M22 9l-6 6"/>',
   check: '<path d="M4 12l5 5L20 6"/>',
   copy: '<rect x="7" y="7" width="13" height="14" rx="3"/><path d="M4 17V5q0-2 2-2h10"/>',
-  moon: '<path d="M13 3A9 9 0 1 0 21 15A8 8 0 0 1 13 3Z"/>',
-  sun: '<circle cx="12" cy="12" r="5"/><path d="M12 1V3M12 21V23M1 12H3M21 12H23M4 4L5 5M19 19L20 20M4 20L5 19M19 5L20 4"/>',
 };
 const icon = (k) => '<svg class="icon" aria-hidden="true" viewBox="0 0 24 24">' + icons[k] + '</svg>';
 const btn = (action, label, cls = '') =>
@@ -103,6 +102,7 @@ function header() {
     '</div>';
 }
 function home() {
+  clearMotion();
   document.body.dataset.scene = 'home';
   header();
   stage.innerHTML = `<section class="welcome">
@@ -127,27 +127,50 @@ function dialog(title, content) {
   if (!modal.open) modal.showModal();
   modal.scrollTop = 0;
 }
+// A full cast to start from. Hair, complexion, accessory and cloak remain editable.
+function costume(mask) {
+  const [hair, skin, hat, coat] = [
+    [0, 0, 0, 0],
+    [1, 1, 5, 3],
+    [7, 2, 1, 1],
+    [2, 4, 0, 4],
+    [5, 3, 3, 2],
+    [6, 0, 0, 5],
+    [1, 5, 4, 2],
+    [3, 4, 0, 3],
+    [4, 2, 2, 0],
+    [2, 0, 1, 2],
+    [6, 3, 3, 4],
+    [5, 4, 0, 1],
+    [3, 5, 0, 5],
+    [1, 2, 4, 3],
+    [7, 3, 5, 0],
+    [0, 1, 2, 1],
+  ][mask];
+  return { mask, hair, skin, hat, coat };
+}
 function edit() {
   draft = { ...player };
+  const palettes = { coat: colors, hair: hairColors, skin: complexions };
   const items = [
     [
       'mask',
       L('Character', 'Герой'),
-      ['Fox', 'Owl', 'Bear', 'Raccoon', 'Rabbit', 'Cat'],
-      ['Лисица', 'Бухал', 'Мечка', 'Миеща мечка', 'Заек', 'Котка'],
+      Array.from({ length: 16 }, (_, i) => L('Character ', 'Герой ') + (i + 1)),
     ],
     [
       'hat',
       L('Accessory', 'Аксесоар'),
-      ['Jewel', 'Crown', 'Hat', 'Blossom', 'Goggles'],
-      ['Камък', 'Корона', 'Шапка', 'Цвете', 'Очила'],
+      L(
+        ['None', 'Crown', 'Wizard hat', 'Blossom', 'Glasses', 'Eye patch'],
+        ['Без', 'Корона', 'Магьосническа шапка', 'Цвете', 'Очила', 'Превръзка'],
+      ),
     ],
-    [
-      'coat',
-      L('Cloak', 'Пелерина'),
-      ['Iris', 'Mint', 'Rose', 'Sky', 'Honey', 'Fern'],
-      ['Ирис', 'Мента', 'Роза', 'Небе', 'Мед', 'Папрат'],
-    ],
+    ...Object.entries({
+      hair: L('Hair', 'Коса'),
+      skin: L('Skin tone', 'Цвят на кожата'),
+      coat: L('Cloak', 'Пелерина'),
+    }).map(([key, label]) => [key, label, palettes[key].map((c, i) => label + ' ' + (i + 1))]),
   ];
   dialog(
     L('Your character', 'Твоят герой'),
@@ -156,14 +179,16 @@ function edit() {
         <label>${L('Nickname', 'Прякор')}<input id="nickname" required maxlength="14" autocomplete="off" value="${esc(draft.name)}"></label>
         ${items
           .map(
-            ([key, label, en, bg]) =>
-              '<fieldset><legend>' +
+            ([key, label, choices]) =>
+              '<fieldset class="options-' +
+              key +
+              '"><legend>' +
               label +
               '</legend>' +
-              L(en, bg)
+              choices
                 .map(
                   (title, i) =>
-                    `<button type="button" data-part="${key}" data-id="${i}" aria-label="${title}" title="${title}" aria-pressed="${draft[key] === i}">${key === 'coat' ? '<i style="background:' + colors[i] + '"></i>' : avatar({ ...draft, [key]: i, ...(key === 'mask' ? { hat: 0 } : {}) })}</button>`,
+                    `<button type="button" data-part="${key}" data-id="${i}" aria-label="${title}" title="${title}" aria-pressed="${draft[key] === i}">${palettes[key] ? '<i style="background:' + palettes[key][i] + '"></i>' : avatar(key === 'mask' ? costume(i) : { ...draft, [key]: i })}</button>`,
                 )
                 .join('') +
               '</fieldset>',
@@ -189,7 +214,7 @@ function rules() {
     L('How to play', 'Как се играе'),
     `<div class="rules">
     <p>${L('Every match has 16 seats. Your character is public, your role is secret. Pick a player to act, or leave your choice empty to pass. Ready moves on once all living players agree. The timer also ends each phase.', 'Всяка игра има 16 места. Героят ти се вижда, но ролята ти е тайна. Избери играч за действие или не избирай никого, за да пропуснеш. Фазата приключва, когато всички живи играчи са готови или времето изтече.')}</p>
-    <p>${L('At night use your power. During the day select someone to ask their role or accuse them. Claims can be lies. In the vote, the highest total is out. A tie means no one leaves. Eliminated players can watch. After ten rounds the game ends in a draw.', 'Нощем използвай силата си. Денем попитай някого за ролята му или го обвини. Всеки може да лъже. Играчът с най-много гласове отпада. При равенство всички остават. Отпадналите са зрители. След десет рунда без победител играта завършва наравно.')}</p>
+    <p>${L('At night use your power. During the day select someone to ask their role or accuse them. Claims stay in chat. Only roles known to you have a check mark. In the vote, the highest total is out. A tie means no one leaves. Eliminated players can watch. After ten rounds the game ends in a draw.', 'Нощем използвай силата си. Денем попитай някого за ролята му или го обвини. Твърденията остават в чата. Отметка има само до потвърдените за теб роли. Играчът с най-много гласове отпада. При равенство всички остават. Отпадналите са зрители. След десет рунда без победител играта завършва наравно.')}</p>
     ${['village', 'pack', 'solo']
       .map(
         (t) =>
@@ -251,6 +276,7 @@ function reset() {
   home();
 }
 function lobby(s) {
+  clearMotion();
   document.body.dataset.scene = 'lobby';
   stage.innerHTML = `<section class="panel center lobby">
     <h2>${L('Gather your friends', 'Събери приятели')}</h2>
@@ -270,6 +296,7 @@ function clock() {
 }
 setInterval(clock, 300);
 function receive(s) {
+  const previous = state;
   const changed = s.turn !== state?.turn || s.phase !== state?.phase;
   if (changed) {
     modal.close();
@@ -284,26 +311,27 @@ function receive(s) {
     window.scrollTo(0, 0);
   }
   paint(s);
+  motion(previous, s, text);
 }
 function outcome(s) {
   const labels = {
     village: L('The village wins', 'Селото печели'),
     pack: L('The pack wins', 'Глутницата печели'),
-    solo: L('The thief wins', 'Крадецът печели'),
+    solo: L('The Illusionist wins', 'Илюзионистът печели'),
     draw: L('Draw', 'Равенство'),
   };
   const reasons = {
-    village: L('All the wolves and the thief are out.', 'Всички вълци и крадецът отпаднаха.'),
+    village: L('All the wolves and the Illusionist are out.', 'Всички вълци и илюзионистът отпаднаха.'),
     pack: L(
       'The wolves control at least half the surviving seats.',
       'Вълците вече са поне половината от оцелелите.',
     ),
     solo:
       s.marks === 6
-        ? L('The thief escaped with six lanterns.', 'Крадецът избяга с шест фенера.')
+        ? L('The Illusionist escaped with six lanterns.', 'Илюзионистът избяга с шест фенера.')
         : L(
-            'The thief survived to the last two without a wolf.',
-            'Крадецът остана сред последните двама без жив вълк.',
+            'The Illusionist survived to the last two without a wolf.',
+            'Илюзионистът остана сред последните двама без жив вълк.',
           ),
     draw: L('Ten rounds passed without a winner.', 'Десет рунда без победител.'),
   };
@@ -325,7 +353,7 @@ function board(s) {
   const chat = me.alive && (s.phase === 'day' || (s.phase === 'night' && team(me.role) === 'pack'));
   stage.innerHTML = `<section class="game">
     <div class="phase">
-    <h2>${icon(s.phase === 'night' ? 'moon' : 'sun')} ${end ? esc(outcome(s).title) : text.phase[s.phase] + ' ' + s.round}</h2>
+    <h2>${emblem(end ? 'bell' : s.phase)} ${end ? esc(outcome(s).title) : text.phase[s.phase] + ' ' + s.round}</h2>
     <span>${s.players.filter((p) => p.alive).length}/16 ${L('alive', 'живи')} · ${L('Lanterns', 'Фенери')} ${s.marks}/6</span>
     ${end ? '' : '<strong id="clock"></strong>'}</div>
     <div class="table">
@@ -356,13 +384,24 @@ function paint(s) {
     : s.phase === 'vote'
       ? L('Vote for one suspect.', 'Гласувай за един заподозрян.')
       : text.action[me.role] ||
-        (me.spent ? L('Your thorns are spent.', 'Вече нямаш защита.') : text.book[me.role]?.[1]);
+        (s.spent ? L('Your protection is spent.', 'Вече нямаш защита.') : text.book[me.role]?.[1]);
   const hint = !me.alive ? L('You’re out. Watch the others play.', 'Отпадна. Наблюдавай играта.') : title;
   patch(
     'identity',
     end
       ? '<strong>' + outcome(s).result + '</strong><span>' + esc(outcome(s).reason) + '</span>'
-      : btn('notes', esc(text.role(me.role)) + ' · ' + esc(text.teams[team(me.role)]) + ' ⓘ', 'role') +
+      : btn(
+          'notes',
+          emblem(me.role) +
+            '<span><small>' +
+            L('Your role', 'Твоята роля') +
+            ' · ' +
+            esc(text.teams[team(me.role)]) +
+            '</small><b>' +
+            esc(text.role(me.role)) +
+            '</b></span>',
+          'role ' + team(me.role),
+        ) +
           '<span>' +
           hint +
           '</span>',
@@ -374,13 +413,7 @@ function paint(s) {
       mine = id === s.id,
       available = s.targets.includes(id);
     const votes = s.players.filter((q) => q.vote === id).length;
-    const sub = p.role
-      ? text.role(p.role)
-      : p.claim
-        ? '“' + text.role(p.claim) + '”'
-        : p.bot
-          ? L('Bot', 'Бот')
-          : L('Player', 'Играч');
+    const sub = p.role ? text.role(p.role) : p.bot ? L('Bot', 'Бот') : L('Player', 'Играч');
     const badge = votes ? String(votes) : s.marked.includes(id) ? '✧' : !p.alive ? '×' : '';
     const cls = 'seat' + (mine ? ' mine' : '') + (!p.alive ? ' gone' : '') + (chosen === id ? ' chosen' : '');
     let slot = grid.children[id];
@@ -390,14 +423,30 @@ function paint(s) {
       slot.innerHTML = '<i>' + num(id) + '</i>' + avatar(p) + '<b></b><small></small><em></em>';
       grid.append(slot);
     }
-    slot.className = cls;
+    slot.className = cls + (p.role ? ' known' : '');
+    if (p.role) slot.dataset.team = team(p.role);
+    else delete slot.dataset.team;
     slot.disabled = !available;
     slot.setAttribute('aria-pressed', String(chosen === id));
     slot.querySelector('b').textContent = mine ? L('You', 'Ти') : p.name;
     slot.querySelector('small').textContent = sub;
     slot.querySelector('em').textContent = badge;
-    slot.title = num(id) + ' ' + p.name + ' · ' + sub;
-    if (!p.alive) slot.setAttribute('aria-description', L('Eliminated', 'Отпада'));
+    slot.title =
+      num(id) +
+      ' ' +
+      p.name +
+      ' · ' +
+      (p.role ? L('Verified', 'Потвърдено') + ' · ' + sub + ' · ' + text.book[p.role][1] : sub);
+    slot.setAttribute(
+      'aria-description',
+      [
+        p.role ? L('Verified role', 'Потвърдена роля') : '',
+        votes ? L('Votes ', 'Гласове ') + votes : '',
+        !p.alive ? L('Eliminated', 'Отпада') : '',
+      ]
+        .filter(Boolean)
+        .join(', '),
+    );
   }
   const waiting = !me.alive && s.players.some((p) => p.alive && !p.bot);
   let actions = '';
@@ -413,10 +462,12 @@ function paint(s) {
   } else {
     if (me.alive && day) {
       if (selected !== null) {
-        if (s.asked !== selected) actions += btn('ask', L('Ask role ', 'Попитай ') + num(selected));
+        if (s.asked !== selected && !s.players[selected].revealed)
+          actions += btn('ask', L('Ask role ', 'Попитай ') + num(selected));
         if (!s.accused) actions += btn('accuse', L('Accuse ', 'Обвини ') + num(selected));
       }
-      if (!s.declared) actions += btn('claim', L('Claim role', 'Обяви роля'));
+      if (me.role === 'bell' && !me.revealed) actions += btn('reveal', L('Prove role', 'Докажи роля'));
+      if (!me.revealed && !s.declared) actions += btn('claim', L('Claim role', 'Обяви роля'));
     } else if (me.alive && s.targets.length) {
       actions += '<span>' + (chosen === null ? L('No selection', 'Без избор') : name(s, chosen)) + '</span>';
     }
@@ -446,6 +497,12 @@ function paint(s) {
       const label = document.createElement('b');
       label.textContent = num(by.id) + ' ' + by.name + (by.bot ? ' · ' + L('Bot', 'Бот') : '');
       el.append(label);
+      if (['claim', 'repeat', 'report', 'seen'].includes(entry.type)) {
+        const tag = document.createElement('span');
+        tag.className = 'hearsay';
+        tag.textContent = L('Unverified', 'Непотвърдено');
+        label.append(tag);
+      }
     } else
       el.className =
         entry.type === 'brief'
@@ -464,10 +521,18 @@ function notes() {
   const me = state.players[state.id],
     side = team(me.role);
   dialog(
-    esc(text.role(me.role)),
+    emblem(me.role) + ' ' + esc(text.role(me.role)),
     `<h3>${esc(text.teams[side])}</h3>
     <p>${esc(text.goals[side])}</p><p>${esc(text.book[me.role]?.[1])}</p>
-    ${me.spent ? '<p>' + L('Your protection has been used.', 'Защитата ти е използвана.') + '</p>' : ''}
+    ${state.spent ? '<p>' + L('Your protection has been used.', 'Защитата ти е използвана.') + '</p>' : ''}
+    <h3>${L('Roles you know', 'Известни роли')}</h3>
+    ${state.players
+      .filter((p) => p.role)
+      .map(
+        (p) =>
+          '<p class="known-line">✓ ' + name(state, p.id) + ' · <b>' + esc(text.role(p.role)) + '</b></p>',
+      )
+      .join('')}
     <h3>${L('Private clues', 'Лични улики')}</h3>
     ${state.info.length ? state.info.map((e) => '<p>' + esc(e.round) + ' · ' + esc(text.line(e, state.players)) + '</p>').join('') : '<p>' + L('No new clues yet.', 'Все още няма нови улики.') + '</p>'}`,
   );
@@ -484,12 +549,19 @@ async function copy(value) {
 }
 document.addEventListener('click', async (event) => {
   const button = event.target.closest('button');
+  if (button) clearMotion();
   if (!button || button.disabled) return;
   if (button.dataset.part) {
-    draft[button.dataset.part] = Number(button.dataset.id);
-    button.parentNode
-      .querySelectorAll('button')
-      .forEach((el) => el.setAttribute('aria-pressed', String(el === button)));
+    const key = button.dataset.part,
+      id = Number(button.dataset.id);
+    if (key === 'mask') Object.assign(draft, costume(id));
+    else draft[key] = id;
+    for (const choice of modal.querySelectorAll('[data-part]')) {
+      const part = choice.dataset.part,
+        index = Number(choice.dataset.id);
+      choice.setAttribute('aria-pressed', String(index === draft[part]));
+      if (part === 'hat' && key !== 'hat') choice.innerHTML = avatar({ ...draft, hat: index });
+    }
     $('preview').innerHTML = avatar(draft);
     return;
   }
@@ -577,14 +649,42 @@ document.addEventListener('click', async (event) => {
       move(key, { target: selected });
       if (matchMedia('(max-width:760px)').matches) $('log').scrollIntoView({ block: 'nearest' });
       break;
+    case 'reveal':
+      dialog(
+        L('Reveal yourself as Mayor?', 'Разкриваш ли се като кмет?'),
+        '<p>' +
+          L(
+            'Everyone will see your verified role for the rest of the match. Your vote already counts twice.',
+            'Всички ще виждат потвърдената ти роля до края на играта. Гласът ти вече се брои два пъти.',
+          ) +
+          '</p>' +
+          btn('prove', L('Reveal to everyone', 'Разкрий пред всички'), 'primary full'),
+      );
+      break;
+    case 'prove':
+      modal.close();
+      move('reveal');
+      break;
     case 'claim':
       dialog(
         L('Claim a role', 'Обяви роля'),
         '<p>' +
-          L('This is public. You can bluff.', 'Всички ще видят това. Можеш да блъфираш.') +
-          '</p><div class="claims">' +
+          L(
+            'This sends a message to everyone. You can bluff. Your real role stays the same.',
+            'Всички ще видят съобщението. Можеш да блъфираш. Истинската ти роля остава същата.',
+          ) +
+          '</p>' +
+          btn(
+            'claim-' + state.players[state.id].role,
+            L('Claim my role · ', 'Моята роля · ') + text.role(state.players[state.id].role),
+            'primary full',
+          ) +
+          '<h3>' +
+          L('Bluff', 'Блъфирай') +
+          '</h3><div class="claims">' +
           Object.keys(text.book)
-            .map((r) => btn('claim-' + r, text.role(r)))
+            .filter((r) => r !== state.players[state.id].role)
+            .map((r) => btn('claim-' + r, emblem(r) + text.role(r)))
             .join('') +
           '</div>',
       );

@@ -132,6 +132,8 @@ test('safe player details and private invitation format', () => {
   assert.deepEqual(profile({ name: '<Мира>', mask: -2, hat: 22, coat: '9' }), {
     name: 'Мира',
     mask: 0,
+    skin: 0,
+    hair: 0,
     hat: 0,
     coat: 0,
   });
@@ -189,7 +191,100 @@ test('host binds 15 guest channels to separate seats, sends private views and re
     assert(host.players[1].bot);
     assert(!host.players[2].bot);
     assert.equal(guests[1].value.id, 2);
+    clearInterval(room.interval);
+    room.game.winner = 'village';
+    room.rematch();
+    assert.equal(guests[1].value.id, 1);
+    assert.equal(guests[1].value.people[1].name, 'Friend 0-3');
   } finally {
     room.close();
   }
+});
+
+test('claims stay in discussion while a Seer receives a private, persistent role check', () => {
+  const g = table(),
+    seer = as(g, 'oracle'),
+    wolf = as(g, 'wolf'),
+    doctor = as(g, 'guard');
+  select(g, seer, wolf);
+  g.advance();
+  assert(move(g, wolf, 'claim', { role: 'oracle' }));
+  const publicView = g.view(doctor.id);
+  assert(!('claim' in publicView.players[wolf.id]));
+  assert.equal(publicView.players[wolf.id].role, null);
+  assert(!publicView.logs.some((e) => e.type === 'read'));
+  assert.equal(g.view(seer.id).players[wolf.id].role, 'wolf');
+  assert.equal(g.view(seer.id).info[0].role, 'wolf');
+  assert.equal(g.choose(seer, g.targets(seer)), wolf.id);
+  g.advance();
+  assert.equal(g.view(seer.id).players[wolf.id].role, 'wolf');
+  assert.equal(g.view(doctor.id).players[wolf.id].role, null);
+});
+test('all 16 quick play portraits differ and hidden allies are never voted out by their own bots', () => {
+  const g = new Game([{ mask: 15 }]);
+  assert.equal(new Set(g.players.map((p) => p.mask)).size, 16);
+  g.enter('vote', 0);
+  for (const p of g.players.filter((p) => p.role === 'twin' || p.side === 'pack')) {
+    const ally = g.players.find(
+      (q) => q !== p && (p.role === 'twin' ? q.role === 'twin' : q.side === 'pack'),
+    );
+    p.suspicion[ally.id] = 500;
+    assert.notEqual(g.choose(p, g.targets(p)), ally.id);
+  }
+});
+test('a disproven report changes trust without revealing the reporter’s role', () => {
+  const g = table(),
+    liar = as(g, 'wolf'),
+    victim = as(g, 'guard'),
+    witness = as(g, 'bell');
+  g.report(liar, victim.id, 'pack');
+  assert.equal(g.view(witness.id).players[victim.id].role, null);
+  g.remove(victim);
+  assert(witness.suspicion[liar.id] > 3);
+  assert.equal(g.view(witness.id).players[liar.id].role, null);
+  assert(g.view(witness.id).logs.some((e) => e.type === 'refuted'));
+});
+test('a public Mayor reveal requires the real power, survives the next phase and cannot be forged by claiming', () => {
+  const g = table(),
+    mayor = as(g, 'bell'),
+    wolf = as(g, 'wolf'),
+    bystander = as(g, 'guard');
+  assert(!move(g, mayor, 'reveal'));
+  g.enter('day', 0);
+  for (const p of [wolf, mayor]) {
+    assert(move(g, p, 'claim', { role: 'bell' }));
+    assert.equal(g.view(bystander.id).players[p.id].role, null);
+  }
+  assert(!move(g, wolf, 'reveal', { role: 'bell', target: mayor.id }));
+  assert(move(g, mayor, 'reveal'));
+  assert(!move(g, mayor, 'reveal'));
+  assert(g.players.every((p) => g.view(p.id).players[mayor.id].role === 'bell'));
+  assert.equal(g.view(bystander.id).players[wolf.id].role, null);
+  g.advance(1);
+  assert.equal(g.view(bystander.id).players[mayor.id].role, 'bell');
+  assert.equal(g.view(bystander.id).logs.filter((e) => e.type === 'confirmed').length, 1);
+});
+test('the two language links advertise the same full-size, locally hosted preview', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const html = await readFile(new URL('./index.html', import.meta.url), 'utf8');
+  const cover = 'https://www.theprivilegedcompany.com/dev/moonhollow/moonhollow-v2.jpg';
+  for (const [field, content] of Object.entries({
+    'og:image': cover,
+    'twitter:image': cover,
+    'og:image:width': '1200',
+    'og:image:height': '630',
+    'twitter:card': 'summary_large_image',
+  })) {
+    assert(
+      html
+        .match(/<meta[^>]*>/g)
+        .some((tag) => tag.includes('"' + field + '"') && tag.includes('content="' + content + '"')),
+    );
+  }
+  const jpeg = await readFile(new URL('./moonhollow-v2.jpg', import.meta.url));
+  assert.equal(jpeg.readUInt16BE(0), 0xffd8);
+  const frame = jpeg.indexOf(Buffer.from([0xff, 0xc0]));
+  assert(frame > 0);
+  assert.equal(jpeg.readUInt16BE(frame + 5), 630);
+  assert.equal(jpeg.readUInt16BE(frame + 7), 1200);
 });

@@ -1,59 +1,141 @@
-import { profile } from './game.mjs';
+import { profile } from './game.mjs?v=2';
 export const colors = ['#9670f0', '#369b9b', '#d6637e', '#4282d4', '#da8745', '#76a35c'];
-const fur = ['#ed8744', '#9586ce', '#f0c798', '#797b9c', '#ceb6d9', '#c98658'];
+export const hairColors = [
+  '#e05a35',
+  '#292544',
+  '#784128',
+  '#f8c052',
+  '#884dd0',
+  '#e4daf6',
+  '#197981',
+  '#d9306e',
+];
+export const complexions = ['#ffc998', '#d38859', '#733d34', '#ffe0c4', '#aa5c3c', '#e6aa73'];
 const repeat = (n, fn) => Array.from({ length: n }, (_, i) => fn(i)).join('');
 const spark = 'M0-9Q1-1 6 0Q1 1 0 9Q-1 1-6 0Q-1-1 0-9';
+// Each silhouette has its own fringe, profile, expression and detailing.
+// The match deck is independent of every portrait choice.
+const fringes = [
+  'M39 106Q17 62 45 38L29 37Q64 9 104 18Q145 5 163 47L177 45Q160 58 168 79L154 109Q142 85 140 56Q116 85 84 80Q102 72 106 54Q89 77 58 83L55 120Z',
+  'M36 94L16 77L38 75L24 40L53 52L46 19L77 33L99 6L110 27L148 13L143 36L180 29L158 62L176 70L148 102L141 65L115 77L125 57L85 81L90 61L50 76L49 108Z',
+  'M35 100C9 64 42 17 95 19Q157 12 162 62L171 93L144 113L135 75L111 73L103 51L100 76L54 75L45 114Z',
+  'M36 102Q12 92 25 64Q17 43 40 36Q43 10 69 21Q84 0 102 17Q138 3 143 26Q173 22 169 55Q189 69 161 100L150 76Q135 85 121 63Q103 83 92 65Q74 81 63 65Q57 78 46 79L44 110Z',
+  'M43 112C3 23 71 10 99 32C135 0 193 38 155 116L144 82Q113 78 99 50Q89 70 55 79L61 124Z',
+  'M39 106Q9 64 52 41Q75 6 144 11L125 24Q164 15 166 48Q182 74 152 108L146 77L134 53C123 78 69 95 36 70L58 65L47 63Z',
+  'M31 133Q10 32 68 33Q91 13 130 25Q175 34 162 146L144 136L144 79Q113 70 88 47Q94 64 105 75L73 62L51 84L51 128Z',
+  'M39 109Q31 72 38 45Q64 9 116 25Q145 19 166 61L156 100L145 88L132 60L121 72L103 57L77 73L66 59L51 73L49 105Z',
+  'M36 128Q0 68 49 37L41 26Q70 29 99 14Q163 25 169 88L155 133L145 95Q149 63 125 55L133 80L110 60C110 75 82 100 53 89Q72 81 71 66L48 87L53 113Z',
+  'M39 101Q21 77 49 50Q67 17 96 24Q143 11 163 56L154 110L140 73L128 60Q109 73 84 74L96 58Q76 70 59 63L47 100Z',
+  'M36 122C4 70 37 19 95 26Q179 4 161 121L145 130L141 77L130 49L127 78L121 57L108 76L105 52L84 77L76 54L62 76L56 61L50 118Z',
+  'M34 99C4 57 42 24 83 24L120 7L114 25Q170 13 179 41L156 43Q178 63 151 107L142 81L126 59Q109 84 100 86L104 65Q78 86 55 76L50 107Z',
+  'M30 111Q13 61 47 47Q46 18 98 18Q181 23 166 100L157 133L146 85Q123 77 117 44Q94 75 50 79L47 129Z',
+  'M35 104Q24 78 42 53Q59 13 127 26L149 19L144 32Q179 44 157 101L144 91L140 62Q105 80 66 64L46 84L46 103Z',
+  'M37 110Q8 52 61 32L43 22Q89 1 122 22L148 14L145 32Q174 49 159 101L152 115L142 80L102 52Q92 76 48 90L58 69L48 83L46 119Z',
+  'M36 118Q12 77 44 43L63 19L72 34Q118 7 162 32L155 40L177 52L160 65L171 90L149 108L138 78L113 59L117 83L85 58L75 76L68 62L47 83L51 115Z',
+];
+let serial = 0;
 export function avatar(person) {
-  const { mask: m, coat, hat } = profile(person),
-    color = colors[coat],
-    face = fur[m];
-  const mirror = (fn) =>
-    [1, -1].map((n) => '<g transform="translate(100 0) scale(' + n + ' 1)">' + fn(n) + '</g>').join('');
-  const ear = [
-    'M34 57Q59 20 73 18Q82 22 71 83',
-    'M35 55Q59 29 69 36Q75 40 66 72',
-    'M40 60C68-16 104 73 61 74',
-    'M36 58Q65 9 73 25L75 79',
-    'M22 54C12-17 73-16 50 61',
-    'M38 61C34 15 91 23 63 75',
-  ][m];
-  const trims = [
-    '<path fill="#ffc85b" d="M92 44L99 26L114 42L102 55Z"/><path fill="#fff5c3" d="M92 44L99 26L102 55Z"/>',
-    '<path d="M65 47L59 13L82 26L100 6L115 27L140 13L133 48Q103 36 65 47Z" fill="#ffbf52"/><path fill="#ffe69d" d="M66 39Q98 31 133 39L133 47Q102 38 66 47Z"/><path d="M100 18L106 28L100 36L94 28Z" fill="#c14d64"/>',
-    '<path fill="' +
-      color +
-      '" d="M34 55Q42 35 64 28L90 4L144 26L107 23L145 47Q178 44 182 56Q116 44 34 66Z"/><path d="M52 39Q103 27 143 37L155 47Q98 38 39 54Z" fill="#45334c"/><path d="' +
-      spark +
-      '" transform="translate(130 20)" fill="#ffdf93"/>',
-    '<path d="M69 51Q36 35 23 13Q52 12 74 28Q66 10 92 3L94 36Z" fill="#79cdb0"/><circle cx="75" cy="36" r="13" fill="#ffb5b4"/><circle cx="81" cy="43" r="9" fill="#f07777"/><circle cx="73" cy="38" r="5" fill="#ffebae"/>',
-    '<g fill="#e1a150"><rect x="48" y="36" width="104" height="13" rx="6"/><circle cx="75" cy="39" r="19"/><circle cx="125" cy="39" r="19"/></g><g fill="#386e8e"><circle cx="75" cy="39" r="14"/><circle cx="125" cy="39" r="14"/></g><path d="M66 40L77 29M116 40L127 29" stroke="#a9f7fe" stroke-width="4"/>',
+  const { mask: m, skin, hair, coat, hat } = profile(person);
+  const key = 'portrait' + ++serial;
+  const fill = (n) => 'url(#' + key + n + ')';
+  const gradient = (
+    n,
+    base,
+    shade,
+    light,
+  ) => `<linearGradient id="${key + n}" x1=".26" y1="0" x2=".63" y2="1">
+ <stop stop-color="${light}"/><stop offset=".24" stop-color="${base}"/><stop offset=".82" stop-color="${base}"/><stop offset="1" stop-color="${shade}"/></linearGradient>`;
+  const both = (mark) => mark + '<g transform="translate(200) scale(-1 1)">' + mark + '</g>';
+  const h = fill('h'),
+    c = fill('c'),
+    f = fill('f');
+  const dark = '#211831',
+    gem = ['#77f5df', '#f3ac4a', '#66d8ff', '#b1ee68', '#f27faa', '#aab0ff'][coat];
+  const skinBase = complexions[skin],
+    hairBase = hairColors[hair];
+  const long = [0, 2, 4, 6, 8, 10, 12, 14].includes(m);
+  const back = long
+    ? 'M102 25Q27 18 33 104Q37 126 14 150L42 146L30 165Q51 176 96 151Q129 168 184 154Q156 133 165 82Q164 22 102 25Z'
+    : 'M33 95Q27 22 107 29Q176 26 162 119L177 133L152 131L161 148L48 145L48 134L24 139Q41 117 33 95Z';
+  const extra =
+    {
+      2: both(
+        '<circle cx="45" cy="39" r="29"/><path d="M25 42Q22 21 46 19" fill="none" stroke="#fff" opacity=".34"/>',
+      ),
+      4: both('<path d="M32 63Q-4 74 22 121Q33 135 12 146Q67 150 56 85Z"/>'),
+      6: '<path d="M67 49C33 10 135 -21 135 43Z"/><path d="M66 33Q97 22 136 34" stroke="#ffcb68" stroke-width="8"/>',
+      8: both('<path d="M33 53Q-5 72 23 103L12 117L29 123L18 163Q72 159 51 84Z"/>'),
+      9: '<path d="M66 51Q41 8 108 11L140 8L125 44Z"/>',
+      12: both(repeat(4, (i) => `<circle cx="${30 + i * 3}" cy="${81 + i * 22}" r="16"/>`)),
+      14: '<path d="M78 42C42 -18 13 22 12 61L24 48L19 89Q59 87 78 42Z"/>',
+    }[m] || '';
+  const beard = [5, 9, 13, 15].includes(m);
+  const brow = [1, 5, 7, 9, 13, 15].includes(m)
+    ? 'M56 78L87 85Q79 75 56 78'
+    : 'M58 84Q66 73 86 79Q72 80 58 84';
+  const mouth = [
+    'M90 123Q100 135 111 122',
+    'M92 124Q101 128 110 122',
+    'M93 125Q102 120 108 125',
+    'M88 121Q103 145 113 121Z',
+  ][m % 4];
+  const accessories = [
+    '',
+    '<path fill="#ffc859" d="M60 59L50 23L80 40L99 10L119 39L149 22L139 58Q100 46 60 59Z"/><path d="M99 24L109 38L99 50L90 38Z"/>',
+    `<path fill="${c}" d="M22 66Q55 40 73 10L142 4L157 31L126 23L145 58Q177 66 196 85Q91 50 5 87Z"/><path d="M52 48Q99 30 142 44L148 58Q109 44 40 63Z" fill="#ffb751"/><path d="M94 42L103 30L113 42L103 54Z"/>`,
+    `<g transform="translate(49 61)">${repeat(5, (i) => `<ellipse fill="#ff9bb5" cy="-13" rx="9" ry="13" transform="rotate(${72 * i})"/>`)}<circle r="10" fill="#ffd871"/></g>`,
+    `<path d="M89 97Q99 92 111 97" fill="none"/>${both('<circle cx="70" cy="99" r="21" fill="#a0eaff" fill-opacity=".12"/><path d="M49 97L37 92M55 97Q57 86 67 85" fill="none" stroke="#fdd181"/>')}`,
+    '<path d="M37 70L158 107" fill="none"/><path d="M104 87Q126 84 145 94Q141 119 121 113Q110 111 104 87Z" fill="#332544"/><path d="M126 91L129 99L135 101L127 104L125 111L122 103L116 99L123 98Z" fill="#ffcb69" stroke="none"/>',
+  ];
+  const outfits = [
+    both(
+      `<path fill="${c}" d="M94 187Q73 163 49 163L30 133Q60 121 92 145Z"/><path d="M23 178Q48 183 83 189L43 146" stroke="#ffda86" stroke-width="3" fill="none"/>`,
+    ),
+    both(
+      `<path fill="#8589ae" d="M11 174L28 146L63 137L79 167L48 188Z"/><path fill="#d2ddfa" d="M12 175L35 155L68 151L54 140L24 148Z"/><circle cx="49" cy="170" r="6" fill="#fed077"/>`,
+    ),
+    `<path fill="${c}" d="M49 129Q100 154 148 129Q169 147 142 165Q98 190 57 164Q31 153 49 129Z"/><path d="M49 146Q79 169 126 158" fill="none" stroke="#ffe0a6" stroke-width="3"/>`,
+    both(
+      `<path fill="#fff3d4" d="M96 167L73 185L62 174L43 179L45 168L20 165L29 155L15 147L42 143L44 133L68 138Z"/>`,
+    ),
+    both(
+      `<path fill="${c}" d="M72 144L97 188L22 169L41 150Z"/><path d="M31 158L65 166L54 151" fill="none" stroke="#ffe0a6"/>`,
+    ),
   ];
   return `<svg class="avatar" viewBox="0 0 200 200" aria-hidden="true">
-    <g stroke="#211733" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
-    ${mirror(() => '<ellipse cx="22" cy="181" rx="18" ry="11" fill="#4a3451"/>')}
-    <path d="M53 120L146 115Q163 144 178 170Q125 190 96 181L55 186L24 171Q45 143 53 120Z" fill="${color}"/>
-    <path d="M64 122L138 122L158 175L114 169L93 184L45 172Z" fill="#191133" opacity=".45" stroke="none"/>
-    <path d="M117 147L98 180L112 178M64 143L45 175M140 141L154 170" fill="none" stroke="#fff1d2" stroke-width="2" opacity=".65"/>
-    ${mirror(() => '<ellipse cx="46" cy="156" rx="12" ry="14" fill="' + face + '"/>')}
-    <path d="M42 117Q5 93 37 53Q63 16 104 24Q147 16 172 64Q192 98 157 128L110 149L53 135Z" fill="${color}"/>
-    <path d="M31 85Q30 49 75 32M116 28Q151 30 167 68" stroke="#ffffff" opacity=".27" fill="none"/>
-    ${mirror(() => '<path d="' + ear + 'Z" fill="' + face + '"/><path transform="translate(17 19) scale(.7)" d="' + ear + 'Z" fill="#854258" stroke="none"/>')}
-    <path d="M34 94Q35 42 100 44Q165 42 166 94L176 107L160 113L164 119Q134 145 100 140Q66 144 36 119L40 113L24 107Z" fill="${face}"/>
-    <g stroke="none" fill="#fff0d4">
-    ${mirror(() => '<path d="M0 112Q19 89 63 92L72 106L53 111L59 118Q31 140 0 138Z"/>')}
-    ${m === 1 || m === 2 ? '<circle cx="69" cy="91" r="29"/><circle cx="131" cy="91" r="29"/>' : ''}
-    ${m === 0 || m === 3 ? '<path d="M89 47L100 76L111 47Q99 45 89 47"/>' : ''}
-    ${m === 3 ? '<path fill="#3c354e" d="M37 73Q83 65 100 99Q119 66 164 73L152 112L100 101L48 112Z"/>' : ''}
-    ${m === 5 ? '<path fill="#834c3a" d="M77 50L83 75L89 48M96 46L101 71L106 46M112 48L117 75L124 50"/>' : ''}
-    </g>
-    ${mirror(() => '<g class="eyes"><ellipse cx="32" cy="94" rx="10" ry="14" fill="#251931" stroke="none"/><circle cx="35" cy="89" r="4" stroke="none" fill="white"/><circle cx="29" cy="101" r="2" fill="#ffcb91" stroke="none"/></g><ellipse cx="48" cy="111" rx="9" ry="4" fill="#ed867d" stroke="none" opacity=".65"/>')}
-    <path d="M93 107Q100 104 107 107L100 113Z" fill="${m === 1 ? '#ffc454' : '#211732'}" stroke-width="3"/>
-    <path d="M100 112Q99 121 90 117M100 112Q101 121 110 117" stroke-width="2.7" fill="none"/>
-    <path d="M48 125Q98 153 151 126L144 143Q100 162 55 142Z" fill="${color}"/>
-    <circle cx="100" cy="147" r="13" fill="#ffda88"/><path transform="translate(100 147)" d="${spark}" fill="#9d593c" stroke="none"/>
-    ${trims[hat]}</g></svg>`;
+ <defs>
+ ${gradient('h', hairBase, '#412248', ['#ffbd68', '#675789', '#d4894f', '#fff2ab', '#dfbaff', '#fffbee', '#76ece0', '#ffaa91'][hair])}
+ ${gradient('f', skinBase, ['#e8826c', '#aa5141', '#462436', '#efa881', '#7d3634', '#bf6957'][skin], skinBase)}
+ ${gradient('c', colors[coat], '#242341', '#dfceff')}
+ </defs>
+ <g stroke="${dark}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+ <g fill="${h}">${extra}<path d="${back}"/></g>
+ <path fill="${c}" d="M13 180Q21 152 67 142L84 133H116L137 142Q175 147 187 180Q101 211 13 180Z"/>
+ <path fill="${f}" d="M82 130H118V155L100 172L82 155Z"/>
+ ${outfits[m % 5]}
+ ${both(`<path fill="${f}" d="M53 98C13 66 21 133 55 122"/><circle fill="#ffd26b" cx="39" cy="121" r="6" stroke-width="2"/>`)}
+ <path fill="${f}" d="M43 76Q47 27 100 31Q155 31 157 81L154 109Q151 138 ${beard ? '116 148L100 152L84 148' : '100 151'}Q49 138 46 108Z"/>
+ <path fill="#8f344a" opacity=".19" stroke="none" d="M42 84Q101 100 142 67L152 104L158 66L118 41L43 55Z"/>
+ ${both(`<ellipse cx="63" cy="116" rx="13" ry="6" fill="#e44b56" opacity=".32" stroke="none"/><path d="${brow}" fill="${dark}" stroke-width="2"/>`)}
+ <g class="eyes">
+ ${both(`<g transform="translate(73 99) scale(1 ${beard ? '.78' : m % 3 === 0 ? '1.10' : '1'})">
+ <path fill="#fff5df" stroke-width="2.2" d="M-15 0Q-12-16 0-13Q15-12 14 3Q10 15-3 13Q-16 13-15 0Z"/>
+ <ellipse rx="11" ry="13" cx="2" fill="${gem}" stroke-width="2"/>
+ <ellipse fill="${dark}" rx="7" ry="8" cx="2" cy="-3"/><circle r="4.3" fill="white" cx="-2" cy="-6" stroke="none"/><circle r="1.8" fill="white" cx="6" cy="6" stroke="none"/>
+ <path fill="${dark}" stroke-width="2" d="M-14 3Q-9-21 13-5Q3-19-13-11L-21-13Z"/></g>`)}
+ </g>
+ ${[0, 3, 7, 8, 14].includes(m) ? both('<path d="M59 113h.2M66 118h.2M73 114h.2" opacity=".5" stroke-width="3"/>') : ''}
+ ${beard ? `<path fill="${h}" d="M46 107L72 129Q100 107 128 129L154 104L147 137L128 151L116 151L100 ${m === 13 ? 175 : 161}L89 154L69 150L50 134Z"/>` : ''}
+ <path d="M100 107L96 113L101 115" stroke="#88393b" opacity=".56" stroke-width="2.7" fill="none"/>
+ <path d="${mouth}" fill="${m % 4 === 3 ? '#ae4856' : 'none'}" stroke-width="3"/>
+ <path fill="${h}" d="${fringes[m]}"/>
+ <path d="M51 53Q66 34 89 35L75 44L81 44Q65 44 51 53" fill="#fffadc" opacity=".33" stroke="none"/>
+ <path d="M127 33Q150 37 153 60" fill="none" stroke="#ffeabe" opacity=".3" stroke-width="4"/>
+ <g fill="${gem}" stroke-width="3.6">${accessories[hat]}</g>
+ <path d="M100 156L116 173L100 191L84 173Z" fill="#ffd070"/>
+ <path d="M100 164L107 173L100 181L93 173Z" fill="${gem}" stroke-width="2"/>
+ </g></svg>`;
 }
-
 // Layered paper-cut landscape. Generate once, using a fixed seed so hills and homes stay put.
 export function landscape() {
   let seed = 812;
