@@ -463,12 +463,20 @@ test('a public Mayor reveal requires the real power, survives the next phase and
   assert.equal(g.view(bystander.id).players[mayor.id].role, 'bell');
   assert.equal(g.view(bystander.id).logs.filter((e) => e.type === 'confirmed').length, 1);
 });
-test('the two language links advertise the same full-size, locally hosted preview', async () => {
+test('the game and public share page use one playable shell and a crawler-accessible cover', async () => {
   const { readFile } = await import('node:fs/promises');
   const html = await readFile(new URL('./index.html', import.meta.url), 'utf8');
-  const cover = 'https://www.theprivilegedcompany.com/dev/moonhollow/moonhollow-v2.jpg';
+  const share = new URL('../../share/moonhollow/', import.meta.url);
+  const canonical = 'https://www.theprivilegedcompany.com/share/moonhollow/';
+  const cover = canonical + 'cover.jpg';
+  assert.equal(await readFile(new URL('index.html', share), 'utf8'), html);
+  assert(html.includes('rel="canonical" href="' + canonical + '"'));
+  assert(html.includes('src="/dev/moonhollow/app.mjs'));
   for (const [field, content] of Object.entries({
+    'og:url': canonical,
     'og:image': cover,
+    'og:image:secure_url': cover,
+    'og:image:type': 'image/jpeg',
     'twitter:image': cover,
     'og:image:width': '1200',
     'og:image:height': '630',
@@ -480,7 +488,7 @@ test('the two language links advertise the same full-size, locally hosted previe
         .some((tag) => tag.includes('"' + field + '"') && tag.includes('content="' + content + '"')),
     );
   }
-  const jpeg = await readFile(new URL('./moonhollow-v2.jpg', import.meta.url));
+  const jpeg = await readFile(new URL('cover.jpg', share));
   assert.equal(jpeg.readUInt16BE(0), 0xffd8);
   const frame = jpeg.indexOf(Buffer.from([0xff, 0xc0]));
   assert(frame > 0);

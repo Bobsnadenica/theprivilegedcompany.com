@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#11142f" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; connect-src 'self' https://0.peerjs.com wss://0.peerjs.com; img-src 'self' data:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'"
+    />
+    <title>Moonhollow · A game of hidden roles</title>
+    <meta
+      name="description"
+      content="Defend the village, run with the pack or steal six lanterns. A 16-player social deduction game with bots and private friend rooms."
+    />
+    <meta name="robots" content="index, follow, max-image-preview:large" />
+    <link rel="canonical" href="https://www.theprivilegedcompany.com/share/moonhollow/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="The Privileged Company" />
+    <meta property="og:title" content="Moonhollow · A game of hidden roles" />
+    <meta
+      property="og:description"
+      content="Sixteen strangers. Four werewolves. Who do you trust? Play a quick match with bots or invite friends to a private room."
+    />
+    <meta property="og:url" content="https://www.theprivilegedcompany.com/share/moonhollow/" />
+    <meta
+      property="og:image"
+      content="https://www.theprivilegedcompany.com/share/moonhollow/cover.jpg"
+    />
+    <meta
+      property="og:image:secure_url"
+      content="https://www.theprivilegedcompany.com/share/moonhollow/cover.jpg"
+    />
+    <meta property="og:image:type" content="image/jpeg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Five Moonhollow villagers under a full moon in the mountains." />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Moonhollow · A game of hidden roles" />
+    <meta
+      name="twitter:description"
+      content="Sixteen strangers. Four werewolves. Who do you trust? Play a quick match with bots or invite friends to a private room."
+    />
+    <meta
+      name="twitter:image"
+      content="https://www.theprivilegedcompany.com/share/moonhollow/cover.jpg"
+    />
+    <meta name="twitter:image:alt" content="Five Moonhollow villagers under a full moon in the mountains." />
+    <link rel="icon" href="/dev/moonhollow/moon.svg" />
+    <link rel="stylesheet" href="/assets/fonts/site.css" />
+    <link rel="stylesheet" href="/dev/moonhollow/game.css?v=3.1" />
+    <link rel="stylesheet" href="/dev/moonhollow/tokens.css?v=3" />
+  </head>
+  <body>
+    <div id="land" aria-hidden="true"></div>
+    <header id="bar"></header>
+    <main id="stage"><noscript>Please enable JavaScript to play Moonhollow.</noscript></main>
+    <dialog id="modal" aria-labelledby="modalTitle"></dialog>
+    <div id="toast" role="status"></div>
+    <script type="module" src="/dev/moonhollow/app.mjs?v=3.1"></script>
+  </body>
+</html>

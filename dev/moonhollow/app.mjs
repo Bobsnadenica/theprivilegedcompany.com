@@ -2,7 +2,7 @@ import { decorateSeat } from './tokens.mjs?v=3';
 import { createScore } from './music.mjs?v=3';
 import { clearMotion, motion, emblem } from './motion.mjs?v=3';
 import { roles, team, profile, voteWeight } from './game.mjs?v=3';
-import { Room, validCode } from './rooms.mjs?v=3';
+import { Room, validCode } from './rooms.mjs?v=3.1';
 import { avatar, colors, hairColors, complexions, landscape } from './art.mjs?v=3';
 import { clean as esc, words } from './copy.mjs?v=3';
 
@@ -93,7 +93,7 @@ function header() {
   $('bar').innerHTML =
     (room
       ? btn('leave', icon('back') + L('Leave', 'Изход'), 'link')
-      : '<a href="../index.html?lang=' + lang + '">' + icon('back') + L('Projects', 'Проекти') + '</a>') +
+      : '<a href="/dev/index.html?lang=' + lang + '">' + icon('back') + L('Projects', 'Проекти') + '</a>') +
     '<div>' +
     (room ? tool('rules', L('How to play', 'Правила'), 'book') : '') +
     `<button type="button" class="round ${room ? '' : 'music-label'}" data-do="sound" aria-pressed="${!!audio}" aria-label="${L('Music and sound', 'Музика и звук')}" title="${audio ? L('Mute music and sound', 'Спри музиката и звука') : L('Play music and sound', 'Пусни музика и звук')}">${icon(audio ? 'sound' : 'mute')}${room ? '' : L('Music', 'Музика')}</button>` +
@@ -117,7 +117,10 @@ function home() {
       <div class="menu">
         ${btn('quick', icon('play') + L('Quick play', 'Бърза игра') + icon('next'), 'primary big')}
         ${btn('friends', icon('people') + L('Play with friends', 'Играй с приятели') + icon('next'), 'big')}
-        ${btn('rules', icon('book') + L('How to play', 'Как се играе'), 'link')}
+        <div class="menu-links">
+          ${btn('rules', icon('book') + L('How to play', 'Как се играе'), 'link')}
+          ${btn('share', icon('copy') + L('Copy link', 'Копирай линк'), 'link')}
+        </div>
       </div>
     </div></section>`;
 }
@@ -711,9 +714,14 @@ document.addEventListener('click', async (event) => {
     case 'copy':
       copy(room.code);
       break;
-    case 'invite':
-      copy(location.origin + location.pathname + '#' + room.code);
+    case 'share':
+    case 'invite': {
+      const link = new URL('/share/moonhollow/', location.origin);
+      if (lang === 'bg') link.searchParams.set('lang', lang);
+      if (key === 'invite') link.hash = room.code;
+      copy(link.href);
       break;
+    }
     case 'start':
       room.start();
       break;

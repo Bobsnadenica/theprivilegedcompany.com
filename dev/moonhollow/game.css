@@ -366,11 +366,24 @@ h1 {
     0 6px 15px #1a122d70,
     inset 0 2px #fff3c2;
 }
-.menu .link {
-  justify-self: center;
+.menu-links {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
+.menu-links .link {
+  padding: 8px 12px;
+  font-size: 0.94rem;
   text-shadow: 0 1px 7px #040217;
   background: #12112b66;
   border-radius: 30px;
+}
+@media (max-width: 380px) {
+  .menu-links .link {
+    font-size: 0.85rem;
+    gap: 5px;
+    padding-inline: 8px;
+  }
 }
 .menu .link .icon {
   color: var(--gold);

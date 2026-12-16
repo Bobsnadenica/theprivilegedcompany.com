@@ -24,7 +24,7 @@ A claim or report stays in the journal and cannot confer a badge. A role icon me
 
 Gameplay references include [a Wolf Seer match](https://www.youtube.com/watch?v=l0ZXKItiBYc&t=141s) and community guides to [investigation](https://wolvesville.fandom.com/wiki/Wolf_Seer), [protection](https://wolvesville.fandom.com/wiki/Bodyguard) and [voting](https://wolvesville.fandom.com/wiki/Voting). The game uses its own illustrations, music and rules.
 
-The included 1200 × 630 share card uses the same SVG cast and landscape as the game. Both language links serve the metadata in static HTML. Room codes stay in the browser fragment. Version 3 uses a separate room namespace so clients with different rules cannot join the same game.
+Share [Moonhollow](https://www.theprivilegedcompany.com/share/moonhollow/) or [the Bulgarian version](https://www.theprivilegedcompany.com/share/moonhollow/?lang=bg). Both open the game directly. The public page and its 1200 × 630 cover live outside the general `/dev/` crawler restriction. When updating the HTML, run `cp dev/moonhollow/index.html share/moonhollow/index.html` from the repository root. Both pages load the same game files. **Copy link** shares the public game. **Copy invitation link** adds the private room code in the URL fragment. Version 3 uses a separate room namespace so clients with different rules cannot join the same game.
 
 ## Network and trust
 
