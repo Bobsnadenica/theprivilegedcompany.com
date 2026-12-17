@@ -1,6 +1,6 @@
-import { avatar, colors, complexions, hairColors, irisColors } from './art.mjs?v=6';
-import { profile } from './game.mjs?v=6';
-import { clean } from './copy.mjs?v=6';
+import { avatar, colors, complexions, hairColors, irisColors } from './art.mjs?v=7';
+import { profile } from './game.mjs?v=7';
+import { clean } from './copy.mjs?v=7';
 
 // A preset chooses a complete look. The game supplies each face's defaults.
 const heroes = [

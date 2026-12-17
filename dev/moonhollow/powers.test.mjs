@@ -143,17 +143,20 @@ test('Loudmouth and Junior tags are private, independent of votes and resolve on
   assert.equal(g.view(seer.id).players[wolf.id].role, 'wolf');
   assert.equal(g.logs.filter((e) => e.type === 'out').length, 2);
 });
-test('early vote finish shows a stable public board before resolving', () => {
+test('the final seconds show a stable board and no player can skip the vote', () => {
   const g = new Game([{}], 0),
     human = g.players[g.humanSeats[0]];
   g.enter('vote', 0);
   const target = g.players.find((p) => p !== human);
   assert(select(g, human, target));
-  assert(act(g, human, 'ready'));
+  assert(!act(g, human, 'ready'));
+  assert(!g.settling);
+  assert(g.tick(g.ends - 1300));
   const s = g.view(human.id);
   assert(s.settling && s.phase === 'vote');
   assert.equal(s.players[human.id].vote, target.id);
-  assert(s.players.every((p) => Number.isInteger(p.vote)));
+  assert(s.players.some((p) => p.bot && Number.isInteger(p.vote)));
+  assert(s.players.every((p) => p.vote === null || Number.isInteger(p.vote)));
   assert(!select(g, human, target));
   assert(!g.tick(g.ends - 1));
   assert(g.tick(g.ends));

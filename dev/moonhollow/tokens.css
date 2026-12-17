@@ -123,8 +123,7 @@
   color: #251440;
 }
 .seat em:not(:empty),
-.seat[data-note]:not([data-note='']):after,
-.talk {
+.seat[data-note]:not([data-note='']):after {
   display: grid;
   place-items: center;
   position: absolute;
@@ -162,34 +161,62 @@
   background: #efdbff;
 }
 .talk {
-  font-size: 0.68rem;
-  letter-spacing: 1px;
-  background: #fff3dc;
-  height: 21px;
-  min-width: 31px;
-  top: 3%;
+  display: none;
+}
+#board .seat.speaking {
+  z-index: 5;
+}
+.speaking .talk {
+  display: block;
+  position: absolute;
   pointer-events: none;
+  width: max-content;
+  padding: 8px 12px;
+  background: #fff4d8;
+  color: #221832;
+  font:
+    750 0.9rem/1.35 Manrope,
+    sans-serif;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  border: 2px solid #342448;
+  box-shadow: 0 4px 12px #160e3666;
+  border-radius: 15px;
+  transform-origin: var(--tail) bottom;
+  animation: speak 0.19s ease-out;
 }
 .talk:after {
   content: '';
   position: absolute;
-  bottom: -6px;
-  left: 5px;
-  border: 4px solid transparent;
-  border-left: 7px solid #fff3dc;
-  rotate: 18deg;
+  left: calc(var(--tail) - 8px);
+  bottom: -7px;
+  width: 10px;
+  height: 10px;
+  background: #fff4d8;
+  border: solid #342448;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
 }
-.seat:not(.speaking) .talk,
-.seat:has(.vote-sign, em:not(:empty)) .talk {
-  display: none;
-}
-.speaking .talk {
-  animation: speak 0.24s ease-out;
+@media (max-width: 760px), (max-height: 520px) {
+  .speaking .talk {
+    font-size: 0.77rem;
+    padding: 5px 8px;
+    line-height: 1.28;
+  }
+  .speaking .talk.long {
+    font-size: 0.74rem;
+  }
 }
 @keyframes speak {
   from {
-    transform: translateY(8px) scale(0.5);
+    transform: translateY(4px) scale(0.93);
     opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .speaking .talk {
+    animation: none;
   }
 }
 .seat.chosen .seat-figure:before {
@@ -332,12 +359,6 @@
   }
   .seat-figure {
     --sign-width: clamp(24px, min(43cqw, 72cqh), 53px);
-  }
-  .talk {
-    min-width: 24px;
-    height: 17px;
-    font-size: 0.58rem;
-    border-width: 1px;
   }
 }
 @media (max-width: 365px) {

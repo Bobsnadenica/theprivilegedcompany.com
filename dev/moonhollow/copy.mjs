@@ -1,4 +1,4 @@
-import { voice } from './personalities.mjs?v=6';
+import { voice } from './personalities.mjs?v=7';
 export const clean = (value) =>
   String(value ?? '').replace(
     /[&<>"']/g,
@@ -23,17 +23,14 @@ export function words(bg) {
   };
   const goals = {
     village: L(
-      'Eliminate all wolves and the solo killer. Watch for voting traps.',
-      'Отстранете вълците и самотния убиец. Внимавайте за клопки при вота.',
+      'Eliminate all wolves and any solo killer. Watch for voting traps.',
+      'Отстранете вълците и самотния убиец, ако има такъв. Внимавайте за клопки при вота.',
     ),
     pack: L(
-      'Eliminate the solo killer and make up at least half the survivors.',
-      'Отстранете самотния убиец и станете поне половината от оцелелите.',
+      'Reach half the surviving players with no solo killer left.',
+      'Бъдете поне половината от оцелелите и не оставяйте жив самотен убиец.',
     ),
-    solo: L(
-      'Two independent players have different goals. Each plays for themselves.',
-      'Двама самотници с различни цели. Всеки играе за себе си.',
-    ),
+    solo: L('Each solo player has a personal goal.', 'Всеки самотник има своя цел.'),
   };
   const hunt = L(
     'Pick a target. The pack hunts the player with the most wolf votes.',
@@ -50,8 +47,8 @@ export function words(bg) {
     aura: [
       L('Aura Seer', 'Провидец на аури'),
       L(
-        'Tap a player to read their aura. Good means village and evil means pack. The Alpha, Medium and both solo players have unknown auras.',
-        'Нощем проверяваш една аура. Добрата означава село, а злата – глутница. Алфата, Медиумът и двамата самотници имат неясна аура.',
+        'Tap a player to read their aura. Good means village and evil means pack. The Alpha, Medium and solo players have unknown auras.',
+        'Нощем проверяваш една аура. Добрата означава село, а злата – глутница. Алфата, Медиумът и самотниците имат неясна аура.',
       ),
     ],
     guard: [
@@ -236,6 +233,11 @@ export function words(bg) {
       case 'contract':
         return L('Get ' + target + ' voted out.', 'Убеди селото да изгони ' + target + '.');
       case 'allied':
+        if (players.length < 10)
+          return L(
+            'Your target is out. You now win with the wolves.',
+            'Целта ти отпадна. Вече печелиш с вълците.',
+          );
         return L(
           'Your target is out. You now win with the wolves or the solo killer.',
           'Целта ти отпадна. Вече печелиш с вълците или със самотния убиец.',
@@ -379,6 +381,18 @@ export function words(bg) {
           'I’m leaning towards ' + target + '. Any objections?',
           'Мисля да гласувам за ' + target + '. Някой против?',
         );
+      case 'secondLook':
+        return L(
+          'Before we vote on ' + target + ', is there a second lead?',
+          'Преди да гласуваме за ' + target + ', имаме ли друга следа?',
+        );
+      case 'defend':
+        return L(
+          'I trust ' + target + '. Can we hear the evidence?',
+          'Имам доверие на ' + target + '. С какви улики разполагаме?',
+        );
+      case 'why':
+        return L(target + ', what are you basing that on?', target + ', на какво се основаваш?');
       case 'distrust':
         return L(
           target + ' claims ' + r + '. I don’t buy it.',

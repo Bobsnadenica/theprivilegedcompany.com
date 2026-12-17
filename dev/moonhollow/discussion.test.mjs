@@ -132,16 +132,19 @@ test('a Seer answers a typed question, then recaps the same check without doubli
     asker = as('bell');
   check(bot, subject);
   g.advance(0);
+  say(bot, 'I am seer');
   g.replaceGuest(bot.id);
   say(asker, 'Кого провери ' + bot.name + '?');
   assert.equal(g.view(asker.id).askedCheck, bot.id);
   assert(!act(asker, 'askCheck', { target: bot.id }));
-  assert(g.tick(1200));
+  assert(g.tick(4000));
   const score = asker.suspicion[subject.id];
-  assert(act(as('loud'), 'askCheck', { target: bot.id }, 1200));
-  assert(g.tick(2400));
+  assert(act(as('loud'), 'askCheck', { target: bot.id }, 4000));
+  assert(g.tick(8000));
   assert.deepEqual(
-    from(bot).map((e) => [e.type, e.target, e.claim, e.finding]),
+    from(bot)
+      .filter((e) => e.type !== 'claim')
+      .map((e) => [e.type, e.target, e.claim, e.finding]),
     [
       ['report', subject.id, 'oracle', 'guard'],
       ['recap', subject.id, 'oracle', 'guard'],
@@ -163,7 +166,7 @@ test('a bluffing Wolf Seer invents a check and keeps its real pack read private'
   bot.suspicion[suspect.id] = 8;
   g.replaceGuest(bot.id);
   say(as('bell'), 'Who did #' + (bot.id + 1) + ' check?');
-  assert(g.tick(1200));
+  assert(g.tick(4000));
   const [report] = from(bot).filter((e) => e.type === 'report');
   assert.equal(report.claim, 'oracle');
   assert.equal(report.side, 'pack');
@@ -177,9 +180,10 @@ test('a Seer without a check does not manufacture evidence', () => {
   const { g, as, act, from } = table();
   const bot = as('oracle');
   g.advance(0);
+  assert(act(bot, 'claim', { role: 'oracle' }));
   g.replaceGuest(bot.id);
   assert(act(as('bell'), 'askCheck', { target: bot.id }));
-  assert(g.tick(1200));
+  assert(g.tick(4000));
   assert(from(bot).some((e) => e.type === 'noCheck'));
   assert(!bot.reported && !g.reports.length);
 });
@@ -193,7 +197,7 @@ test('a curious bot challenges a Seer claim unless the speaker already supplied 
     g.replaceGuest(bot.id);
     say(speaker, 'I claim seer');
     if (answered) say(speaker, as('tracker').name + ' good');
-    g.tick(1200);
+    g.tick(4000);
     const questions = from(bot).filter((e) => e.type === 'askCheck');
     assert.deepEqual(
       questions.map((e) => e.target),
@@ -242,8 +246,8 @@ for (const [role, result, afterReply] of [
       g.replaceGuest(bot.id);
       assert(act(as('bell'), 'askCheck', { target: bot.id }));
       assert(act(as('loud'), 'ask', { target: bot.id }));
-      if (afterReply) assert(g.tick(1200));
-      g.advance(1201);
+      if (afterReply) assert(g.tick(15000));
+      g.advance(g.ends);
       assert.equal(g.phase, 'vote');
       assert.equal(g.replies.length, 0);
       assert.deepEqual(
@@ -255,3 +259,45 @@ for (const [role, result, afterReply] of [
     },
   );
 }
+
+test('one question or a groundless accusation does not force any Day 1 role, even for the Mayor', () => {
+  for (const kind of ['ask', 'askCheck', 'accuse']) {
+    const { g, as, act, from } = table();
+    g.enter('day', 0);
+    const actor = as('loud');
+    const delays = new Set();
+    for (const p of g.players.filter((p) => p !== actor)) {
+      g.replaceGuest(p.id);
+      actor.accused = false;
+      assert(act(actor, kind, { target: p.id }));
+      delays.add(g.replies.find((r) => r.id === p.id).at);
+    }
+    assert(delays.size > 1);
+    while (g.replies.length) g.reply(4000);
+    for (const bot of g.players.filter((p) => p.bot)) {
+      assert(!bot.revealed && !bot.claims && !bot.reported);
+      const [reply] = from(bot);
+      assert.equal(reply.type, kind === 'accuse' ? 'pushBack' : 'hold');
+      assert.equal(reply.target, actor.id);
+      assert(!reply.role);
+    }
+  }
+});
+
+test('several independent challenges can draw a defense and an established cover stays consistent', () => {
+  const { g, as, act, from } = table();
+  const wolf = as('wolf');
+  g.enter('day', 0);
+  g.replaceGuest(wolf.id);
+  assert(act(as('guard'), 'ask', { target: wolf.id }));
+  g.tick(4000);
+  assert.equal(wolf.claims, null);
+  assert(act(as('bell'), 'accuse', { target: wolf.id }, 5000));
+  g.tick(9000);
+  const bluff = wolf.claims;
+  assert(bluff && g.roster.includes(bluff));
+  assert(act(as('loud'), 'ask', { target: wolf.id }, 10000));
+  g.tick(14000);
+  assert.equal(from(wolf).at(-1).role, bluff);
+  assert.equal(g.view(as('bell').id).players[wolf.id].role, null);
+});

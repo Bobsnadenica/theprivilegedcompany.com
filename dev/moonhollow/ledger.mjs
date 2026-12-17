@@ -1,7 +1,7 @@
-import { clean } from './copy.mjs?v=6';
-import { avatar } from './art.mjs?v=6';
-import { emblem } from './motion.mjs?v=6';
-import { team, voteWeight } from './game.mjs?v=6';
+import { clean } from './copy.mjs?v=7';
+import { avatar } from './art.mjs?v=7';
+import { emblem } from './motion.mjs?v=7';
+import { team, voteWeight } from './game.mjs?v=7';
 
 const number = (id) => '#' + (id + 1);
 const name = (player) => number(player.id) + ' ' + clean(player.name);

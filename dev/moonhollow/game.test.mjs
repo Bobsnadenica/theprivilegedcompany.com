@@ -229,21 +229,23 @@ test('a guest cannot advance alone, vote as a bot or submit an out-of-range targ
     ),
   );
   assert(!move(g, guest, 'pick', { target: 20 }));
-  assert(move(g, guest, 'ready'));
+  assert(!move(g, guest, 'ready'));
   assert.equal(g.turn, 1);
-  assert(move(g, host, 'ready'));
+  assert(!move(g, host, 'ready'));
+  assert.equal(g.turn, 1);
+  assert(g.tick(g.ends));
   assert.equal(g.turn, 2);
   const survivor = g.living.find((p) => !p.bot && !p.revealed);
   assert(!move(g, survivor, 'claim', { role: 'invented' }));
   assert(move(g, survivor, 'claim', { role: 'bell' }));
   assert(!move(g, survivor, 'claim', { role: 'wolf' }));
-  assert(g.tick(60001));
+  assert(g.tick(g.ends));
   assert.equal(g.phase, 'vote');
   const bot = g.living.find((p) => p.bot);
   assert(!select(g, bot, survivor));
   assert(!move(g, survivor, 'pick', { target: 20 }));
 });
-test('each quick play bot has its own stable profile and seven localized chat lines', () => {
+test('each quick play bot has its own stable profile and ten localized chat lines', () => {
   const taken = personalities[0].name;
   const g = new Game([{ name: taken.toUpperCase() }], 0);
   const bots = g.players.filter((p) => p.bot);
@@ -260,13 +262,24 @@ test('each quick play bot has its own stable profile and seven localized chat li
     for (const key of ['initiative', 'conformity', 'bluff', 'curiosity', 'caution']) {
       assert(Number.isFinite(mind[key]) && mind[key] >= 0 && mind[key] <= 1);
     }
-    for (const kind of ['ask', 'accuse', 'lean', 'check', 'distrust', 'claim', 'repeat']) {
+    for (const kind of [
+      'ask',
+      'accuse',
+      'lean',
+      'check',
+      'distrust',
+      'claim',
+      'repeat',
+      'hold',
+      'lead',
+      'pushBack',
+    ]) {
       for (const bg of [false, true]) {
         const copy = words(bg);
         const role = copy.role('oracle');
         const text = voice(persona, kind, '#9 Star', role, bg);
         assert(text.length > 0 && text.length <= 160);
-        assert.equal(text.includes('#9 Star'), !['claim', 'repeat'].includes(kind));
+        assert.equal(text.includes('#9 Star'), !['claim', 'repeat', 'lead'].includes(kind));
         assert.equal(text.includes(role), ['claim', 'repeat', 'distrust'].includes(kind));
         assert.equal(
           copy.line({ type: kind, persona, target: 8, role: 'oracle' }, { 8: { name: 'Star' } }),
@@ -276,7 +289,7 @@ test('each quick play bot has its own stable profile and seven localized chat li
       }
     }
   }
-  assert.equal(lines.size, 210);
+  assert.equal(lines.size, 300);
   for (const id of [-1, 15, 1.5, '0', null, undefined]) assert.equal(voice(id, 'ask'), null);
   for (const kind of ['read', 'constructor', 'toString', null]) assert.equal(voice(0, kind), null);
 });
@@ -287,20 +300,23 @@ test('a bot replies to a numbered question, keeps its bluff and responds to accu
   g.replaceGuest(wolf.id);
   g.enter('day', 0);
   assert(move(g, p, 'say', { text: 'Role #' + (wolf.id + 1) + '?' }));
-  assert(g.tick(1300));
+  assert(g.tick(4000));
+  assert.equal(wolf.claims, null);
+  assert(move(g, as(g, 'bell'), 'report', { target: wolf.id, side: 'pack' }));
+  assert(g.tick(8000));
   assert.equal(team(wolf.claims), 'village');
   assert.equal(g.view(p.id).players[wolf.id].role, null);
   assert.equal(g.view(as(g, 'alpha').id).players[wolf.id].role, 'wolf');
   assert(move(g, p, 'accuse', { target: wolf.id }));
   assert(!move(g, p, 'accuse', { target: wolf.id }));
   assert(g.players.every((q) => q.suspicion[wolf.id] > 0));
-  assert(g.tick(1400));
+  assert(g.tick(12000));
   const replies = g.view(p.id).logs.filter((e) => e.by === wolf.id);
   assert.deepEqual(
     replies.map((e) => e.type),
-    ['claim', 'repeat'],
+    ['hold', 'claim', 'repeat'],
   );
-  assert(replies.every((e) => e.persona === wolf.persona && e.role === wolf.claims));
+  assert(replies.slice(1).every((e) => e.persona === wolf.persona && e.role === wolf.claims));
 });
 test('safe player details and private invitation format', () => {
   assert.deepEqual(profile({ name: '<Мира>', mask: -2, hat: 22, coat: '9' }), {
@@ -370,10 +386,13 @@ test('the host keeps private seat assignments through a disconnect and a reshuff
       assert.equal(c.value.logs.filter((e) => e.type === 'brief').length, 1);
       assert.equal(c.value.logs.find((e) => e.type === 'brief').role, room.game.players[id].role);
       c.emit('data', { kind: 'ready', id: host.id, turn: host.turn });
-      assert(c.value.ready);
-      assert(!host.ready);
+      assert.equal(c.value.phase, 'night');
+      assert.equal(host.phase, 'night');
     }
     room.move({ kind: 'ready', turn: host.turn });
+    assert.equal(host.phase, 'night');
+    room.game.tick(room.game.ends);
+    room.sync();
     assert.equal(host.phase, 'day');
     const dropped = guests[0].value.id;
     const retained = guests[1].value.id;
@@ -386,7 +405,7 @@ test('the host keeps private seat assignments through a disconnect and a reshuff
     assert.equal(guests[1].value.id, retained);
     assert(host.logs.some((e) => e.type === 'left' && e.target === dropped));
     guests[0].emit('data', { kind: 'ready', turn: host.turn });
-    assert(!room.game.players[dropped].ready);
+    assert.equal(room.game.phase, 'day');
     room.game.winner = 'village';
     room.sync();
     room.rematch();

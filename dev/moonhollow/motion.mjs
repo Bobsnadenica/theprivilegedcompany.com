@@ -1,6 +1,6 @@
-import { avatar } from './art.mjs?v=6';
-import { team } from './game.mjs?v=6';
-import { clean } from './copy.mjs?v=6';
+import { avatar } from './art.mjs?v=7';
+import { team } from './game.mjs?v=7';
+import { clean } from './copy.mjs?v=7';
 
 const symbols = {
   aura: '<circle cx="12" cy="12" r="3"/><path d="M7 6Q1 12 7 18M17 6Q23 12 17 18M8 3Q12 1 16 3M8 21Q12 23 16 21"/>',
@@ -241,7 +241,7 @@ export function motion(prev, s, text) {
     horizon +
     '</span>' +
     '<button type="button" class="mh-dismiss" aria-label="' +
-    text.L('Skip transition', 'Пропусни прехода') +
+    text.L('Dismiss animation', 'Затвори анимацията') +
     '">' +
     passage.html +
     '</button>';

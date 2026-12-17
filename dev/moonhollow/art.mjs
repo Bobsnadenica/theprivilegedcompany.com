@@ -1,4 +1,4 @@
-import { profile } from './game.mjs?v=6';
+import { profile } from './game.mjs?v=7';
 export const colors = ['#9670f0', '#369b9b', '#d6637e', '#4282d4', '#da8745', '#76a35c'];
 export const hairColors = [
   '#e05a35',

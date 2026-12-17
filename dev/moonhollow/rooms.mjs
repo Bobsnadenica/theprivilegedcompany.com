@@ -1,8 +1,9 @@
-import { Game, profile, roles } from './game.mjs?v=6';
+import { defaults, validSettings, choices } from './settings.mjs?v=7';
+import { Game, profile, roles } from './game.mjs?v=7';
 
 const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 export const validCode = (code) => /^[A-HJ-NP-Z2-9]{7}$/.test(code);
-const roomId = (code) => 'moonhollow-v6-' + code;
+const roomId = (code) => 'moonhollow-v7-' + code;
 const code = () => Array.from(crypto.getRandomValues(new Uint8Array(7)), (v) => alphabet[v % 32]).join('');
 let library;
 function loadPeer() {
@@ -29,6 +30,7 @@ export class Room {
     this.members = new Map();
     this.connections = new Set();
     this.host = true;
+    this.settings = { ...defaults };
     this.closed = false;
   }
   quick() {
@@ -100,10 +102,14 @@ export class Room {
       const seat = this.members.get(conn);
       if (!seat || this.closed) return;
       this.members.delete(conn);
-      if (this.game) {
-        this.game.replaceGuest(seat.id);
-        const live = this.game.living;
-        if (live.some((p) => !p.bot) && live.every((p) => p.bot || p.ready)) this.game.advance();
+      if (this.game && !this.game.winner) {
+        if (this.settings.fill) this.game.replaceGuest(seat.id);
+        else {
+          // A friends-only room never hands a human seat or its secrets to a bot.
+          clearInterval(this.interval);
+          this.game = null;
+          this.interrupted = true;
+        }
       }
       this.sync();
     };
@@ -114,7 +120,7 @@ export class Room {
       const seat = this.members.get(conn);
       if (!seat) {
         if (msg.kind !== 'join') return;
-        if (this.members.size >= 15 || this.game) {
+        if (this.members.size + 1 >= this.settings.size || this.game) {
           conn.send({ error: this.game ? 'started' : 'full' });
           setTimeout(() => conn.close(), 500);
           return;
@@ -149,7 +155,7 @@ export class Room {
         return;
       }
       const now = Date.now();
-      // Allow quick pick + ready taps but bound sustained traffic.
+      // Allow short bursts of chat and actions but bound sustained traffic.
       if (now - last >= 1000) {
         last = now;
         burst = 0;
@@ -158,14 +164,36 @@ export class Room {
       if (this.game?.act(seat.id, msg)) this.sync();
     });
   }
+  configure(settings) {
+    if (
+      !this.host ||
+      this.closed ||
+      this.game ||
+      !validSettings(settings) ||
+      settings.size <= this.members.size
+    )
+      return false;
+    this.settings = { ...settings };
+    if (this.connected) this.sync();
+    return true;
+  }
   start() {
     if (!this.host || this.game || this.closed) return;
+    const { size, fill, night, day, vote, voting, killer } = this.settings;
+    if (!fill && this.members.size + 1 !== size) return;
+    this.interrupted = false;
     const people = [this.person];
     for (const seat of this.members.values()) {
       seat.id = people.length;
       people.push(seat.person);
     }
-    this.game = new Game(people);
+    this.game = new Game(people, Date.now(), {
+      size,
+      fill,
+      timings: { night, day, vote },
+      voting: voting === 'random' ? undefined : voting,
+      killer: killer === 'random' ? undefined : killer,
+    });
     for (const seat of this.members.values()) seat.id = this.game.humanSeats[seat.id];
     this.interval = setInterval(() => {
       if (this.game?.tick()) this.sync();
@@ -175,7 +203,10 @@ export class Room {
   sync() {
     if (this.closed) return;
     const people = [this.person, ...Array.from(this.members.values(), (s) => s.person)];
-    const state = (id) => (this.game ? this.game.view(id) : { phase: 'lobby', people, id });
+    const state = (id) =>
+      this.game
+        ? this.game.view(id)
+        : { phase: 'lobby', people, id, settings: this.settings, interrupted: this.interrupted };
     this.render(state(this.game?.humanSeats[0] ?? 0));
     for (const [conn, seat] of this.members)
       if (conn.open) conn.send(state(this.game ? seat.id : people.indexOf(seat.person)));
@@ -207,11 +238,18 @@ export class Room {
 }
 function validView(v) {
   if (!v || !Number.isInteger(v.id) || v.id < 0 || v.id > 15) return false;
-  if (v.phase === 'lobby') return Array.isArray(v.people) && v.people.length <= 16 && v.people[v.id];
+  if (v.phase === 'lobby')
+    return (
+      validSettings(v.settings) &&
+      Array.isArray(v.people) &&
+      v.people.length <= v.settings.size &&
+      !!v.people[v.id]
+    );
   if (
     !Number.isInteger(v.round) ||
     !Array.isArray(v.roster) ||
-    v.roster.length !== 16 ||
+    !choices.size.includes(v.roster.length) ||
+    (v.phase !== 'end' && !choices[v.phase]?.includes?.(v.duration)) ||
     !v.roster.every((r) => roles.includes(r)) ||
     !Number.isFinite(v.remaining)
   )
@@ -219,7 +257,8 @@ function validView(v) {
   return (
     ['night', 'day', 'vote', 'end'].includes(v.phase) &&
     Array.isArray(v.players) &&
-    v.players.length === 16 &&
+    v.players.length === v.roster.length &&
+    v.id < v.players.length &&
     v.players.every((p, i) => p?.id === i && (p.role === null || roles.includes(p.role))) &&
     roles.includes(v.players[v.id].role) &&
     ['logs', 'targets', 'marked', 'dousing', 'info'].every((k) => Array.isArray(v[k]))

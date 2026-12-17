@@ -1,7 +1,7 @@
-import { clean } from './copy.mjs?v=6';
-import { avatar } from './art.mjs?v=6';
-import { emblem } from './motion.mjs?v=6';
-import { roles } from './game.mjs?v=6';
+import { clean } from './copy.mjs?v=7';
+import { avatar } from './art.mjs?v=7';
+import { emblem } from './motion.mjs?v=7';
+import { activeTeams, roles } from './game.mjs?v=7';
 
 // Only a personal village check can prefill the form. Never suggest disclosing a pack read.
 export function recentCheck(s) {
@@ -23,6 +23,8 @@ export function composeCheck(s, selected, text, dialog, send) {
   if (!choices.length || s.reported || s.phase !== 'day' || !me.alive) return;
   const check = recentCheck(s);
   const roster = roles.filter((r) => s.roster.includes(r));
+  const results = activeTeams(roster);
+  if (roster.includes('aura')) results.push('unknown');
   const option = (value, label) => `<option value="${clean(value)}">${clean(label)}</option>`;
   const claimable = me.revealed ? [] : s.declared ? roster.filter((r) => r === s.myClaim) : roster;
   const field = (key, label, options) => `<label>${label}
@@ -40,7 +42,7 @@ export function composeCheck(s, selected, text, dialog, send) {
       'result',
       L('What I found', 'Резултат'),
       option('', L('Choose a team or role', 'Избери отбор или роля')) +
-        `<optgroup label="${L('Team or aura', 'Отбор или аура')}">${['village', 'pack', 'solo', 'unknown'].map((t) => option(t, teams[t])).join('')}</optgroup>
+        `<optgroup label="${L('Team or aura', 'Отбор или аура')}">${results.map((t) => option(t, teams[t])).join('')}</optgroup>
        <optgroup label="${L('Exact role', 'Точна роля')}">${roster.map((r) => option(r, role(r))).join('')}</optgroup>`,
     )}
     <div class="statement-sample"><strong>${L('Village chat', 'Чат на селото')}</strong>

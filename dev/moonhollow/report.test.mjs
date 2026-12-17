@@ -146,7 +146,7 @@ test('a bot gives one in-character answer to an overlapping question, accusation
   assert(report(g, actor, wolf, 'pack'));
   assert.equal(g.replies.length, 1);
   assert(!g.tick(1199));
-  assert(g.tick(1200));
+  assert(g.tick(4000));
   const replies = g.view(actor.id).logs.filter((e) => e.by === wolf.id);
   assert.equal(replies.length, 1);
   assert.equal(team(replies[0].role), 'village');
@@ -154,16 +154,17 @@ test('a bot gives one in-character answer to an overlapping question, accusation
   for (const bg of [false, true]) assert(words(bg).line(replies[0], g.players).includes(actor.name));
 });
 
-test('a bot answers an outstanding question before an early finish', () => {
+test('a doctor answers without exposing a role to one casual question', () => {
   const g = table();
   const actor = as(g, 'wolf'),
     doctor = as(g, 'guard');
   g.replaceGuest(doctor.id);
   g.enter('day', 0);
   assert(act(g, actor, 'ask', { target: doctor.id }));
-  g.advance(1);
-  assert.equal(g.phase, 'vote');
-  assert(g.view(actor.id).logs.some((e) => e.type === 'claim' && e.by === doctor.id && e.role === 'guard'));
+  assert(g.tick(4000));
+  assert(g.view(actor.id).logs.some((e) => e.type === 'hold' && e.by === doctor.id && e.target === actor.id));
+  assert.equal(doctor.claims, null);
+  assert.equal(g.view(actor.id).players[doctor.id].role, null);
   assert(!g.replies.length);
 });
 
