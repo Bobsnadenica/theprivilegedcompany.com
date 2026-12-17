@@ -1,5 +1,6 @@
 // The host owns the deck, private clues and bot decisions. Only view() goes over the wire.
-import { personalities } from './personalities.mjs?v=5';
+import { parseChat } from './conversation.mjs?v=6';
+import { personalities } from './personalities.mjs?v=6';
 const villagers = ['oracle', 'aura', 'tracker', 'twin', 'twin', 'bell', 'medium', 'loud'];
 const protectors = ['guard', 'bodyguard', 'briar'];
 const pack = ['alpha', 'wolf', 'wolfseer', 'junior'];
@@ -31,19 +32,23 @@ export const voteWeight = (role, phase, revealed) =>
   (phase === 'night' && role === 'alpha') || (phase === 'vote' && role === 'bell' && revealed) ? 2 : 1;
 const aura = (p) =>
   ['alpha', 'medium'].includes(p.role) || p.side === 'solo' ? 'unknown' : p.side === 'pack' ? 'evil' : 'good';
-// An unknown aura says nothing about a player's team.
-function knownSide(observer, subject) {
+// A bot can dispute an exact role only from its own knowledge.
+function knownRole(observer, subject) {
   if (
     observer === subject ||
     (observer.side === 'pack' && subject.side === 'pack') ||
     (observer.role === 'twin' && subject.role === 'twin')
   )
-    return observer.side;
-  const clue = observer.info.find((e) => e.target === subject.id && (e.type === 'read' || e.type === 'aura'));
-  if (clue?.type === 'read') return clue.side;
+    return subject.role;
+  return observer.info.find((e) => e.target === subject.id && e.type === 'read')?.role;
+}
+function knownSide(observer, subject) {
+  const role = knownRole(observer, subject);
+  if (role) return team(role);
+  const clue = observer.info.find((e) => e.target === subject.id && e.type === 'aura');
   return clue?.aura === 'good' ? 'village' : clue?.aura === 'evil' ? 'pack' : null;
 }
-const asksRole = /(?:^|[^\p{L}])(?:role|claim|роля(?:та)?|какъв|каква|кой си|коя си)(?!\p{L})/iu;
+
 const chatText = (value) =>
   value
     .replace(/[\u0000-\u001f\u202a-\u202e\u2066-\u2069]/g, ' ')
@@ -58,8 +63,15 @@ function shuffled(a) {
   }
   return a;
 }
+// Defaults keep older avatars and new bots expressive without assigning a gender.
+const faces = {
+  eyes: [0, 2, 1, 3, 1, 4, 0, 2, 1, 3, 5, 4, 0, 2, 1, 4],
+  beard: [0, 0, 0, 0, 0, 4, 0, 1, 0, 2, 0, 0, 0, 5, 0, 3],
+  details: [3, 0, 2, 1, 1, 0, 3, 4, 2, 0, 1, 5, 3, 0, 2, 4],
+};
 export function profile(data = {}) {
-  const number = (n, max) => (Number.isInteger(n) && n >= 0 && n < max ? n : 0);
+  const number = (n, max, fallback = 0) => (Number.isInteger(n) && n >= 0 && n < max ? n : fallback);
+  const mask = number(data?.mask, 16);
   const name =
     typeof data?.name === 'string'
       ? data.name
@@ -69,11 +81,15 @@ export function profile(data = {}) {
       : '';
   return {
     name: name || 'Echo',
-    mask: number(data?.mask, 16),
+    mask,
     skin: number(data?.skin, 6),
     hair: number(data?.hair, 8),
     coat: number(data?.coat, 6),
-    hat: number(data?.hat, 6),
+    hat: number(data?.hat, 10),
+    eyes: number(data?.eyes, 6, faces.eyes[mask]),
+    beard: number(data?.beard, 6, faces.beard[mask]),
+    details: number(data?.details, 6, faces.details[mask]),
+    iris: number(data?.iris, 6, (mask * 5 + 1) % 6),
   };
 }
 export function tally(ballots, priority) {
@@ -110,7 +126,7 @@ export class Game {
             skin: id % 6,
             hair: (id * 3) % 8,
             coat: (id * 5 + Math.floor(id / 6)) % 6,
-            hat: (id + Math.floor(id / 6)) % 6,
+            hat: (id + Math.floor(id / 6)) % 10,
           }
         : profile(humans[human]);
       return {
@@ -202,6 +218,9 @@ export class Game {
         p.igniting = false;
       }
       p.asked = -1;
+      p.askedCheck = -1;
+      p.lastReport = null;
+      p.sharedSuspects = false;
       p.accused = false;
       p.declared = false;
       p.reported = false;
@@ -321,6 +340,8 @@ export class Game {
       accused: me.accused,
       reported: me.reported,
       asked: me.asked,
+      askedCheck: me.askedCheck,
+      myClaim: me.claims,
       marked: me.role === 'arsonist' ? this.marks.filter((id) => this.players[id].alive) : [],
       dousing: me.dousing || [],
       igniting: !!me.igniting,
@@ -365,9 +386,9 @@ export class Game {
     this.settleReports(p);
     return true;
   }
-  claim(p, role, denies) {
+  claim(p, role, denies, { text, combined } = {}) {
     if (p.claims === role || p.revealed) return false;
-    this.log('claim', { by: p.id, role, denies });
+    if (!combined) this.log('claim', { by: p.id, role, denies, text });
     if (p.claims) {
       this.log('changed', { target: p.id, role: p.claims });
       this.doubt(p.id, 3);
@@ -376,6 +397,10 @@ export class Game {
     const available =
       this.roster.filter((r) => r === role).length -
       this.players.filter((q) => (!q.alive || q.revealed) && q.role === role).length;
+    // A counterclaim matters privately even before both players have spoken.
+    for (const q of this.living) {
+      if (q !== p && q.role === role && available === 1) q.suspicion[p.id] += 3;
+    }
     if (this.living.filter((q) => q.claims === role).length > available) {
       for (const q of this.living.filter((q) => q.claims === role)) this.doubt(q.id, 2);
       this.log('conflict', { role });
@@ -385,26 +410,78 @@ export class Game {
   doubt(id, weight) {
     for (const q of this.living) q.suspicion[id] += weight * q.trust;
   }
-  question(p, q, now, text) {
-    if (p.asked === q.id || q.revealed) return false;
-    p.asked = q.id;
-    this.log('ask', { by: p.id, target: q.id, text });
-    this.queueReply(q, now);
+  question(p, q, now, text, checks = false) {
+    const field = checks ? 'askedCheck' : 'asked';
+    if (p[field] === q.id || q.revealed) return false;
+    p[field] = q.id;
+    this.log(checks ? 'askCheck' : 'ask', { by: p.id, target: q.id, text });
+    this.queueReply(q, now, undefined, checks);
     return true;
   }
-  // A question, accusation and hostile report in quick succession need one answer.
-  queueReply(q, now, denies) {
+  // Fold overlapping prompts together so the bot gives one consistent answer.
+  queueReply(q, now, denies, checks = false) {
     if (!q.bot || q.revealed) return;
-    const pending = this.replies.find((r) => r.id === q.id);
-    if (pending) pending.denies ??= denies;
-    else this.replies.push({ id: q.id, at: now + 1200, denies });
+    const pending = this.replies.find((r) => r.id === q.id && r.challenge === undefined);
+    if (pending) {
+      pending.denies ??= denies;
+      pending.checks ||= checks;
+    } else this.replies.push({ id: q.id, at: now + 1200, denies, checks });
   }
-  reply() {
-    const { id, denies } = this.replies.shift();
+  reply(now) {
+    const { id, denies, checks, challenge } = this.replies.shift();
     const q = this.players[id];
-    if (q.revealed || !q.alive || (q.suspicion[q.id] >= 1 && this.revealMayor(q))) return;
+    if (challenge !== undefined) {
+      const speaker = this.players[challenge];
+      if (!speaker.reported && !speaker.revealed && speaker.alive && q.alive && !speaker.bot)
+        this.question(q, speaker, now, undefined, true);
+      return;
+    }
+    if (!q.bot || q.revealed || !q.alive || (q.suspicion[q.id] >= 1 && this.revealMayor(q))) return;
+    const claim = q.claims || (q.side === 'village' ? q.role : q.bluff);
+    if (checks) {
+      if (this.answerCheck(q, claim, now)) return;
+      this.log('noCheck', { by: q.id, role: claim, denies });
+      this.claim(q, claim, denies, { combined: true });
+      return;
+    }
     if (q.claims) this.log('repeat', { by: q.id, role: q.claims, denies });
-    else this.claim(q, q.side === 'village' ? q.role : q.bluff, denies);
+    else this.claim(q, claim, denies);
+  }
+  answerCheck(q, claim, now) {
+    if (q.lastReport) {
+      this.log('recap', q.lastReport);
+      return true;
+    }
+    const clue = q.info.at(-1);
+    if (q.role === 'tracker' && claim === q.role && clue?.round === this.round && clue.type === 'noLead') {
+      this.log('noCheck', { by: q.id, role: claim, target: clue.target });
+      this.claim(q, claim, undefined, { combined: true });
+      return true;
+    }
+    if (q.role === 'tracker' && claim === q.role && clue?.type === 'suspects' && clue.round === this.round) {
+      this.claim(q, claim);
+      this.shareSuspects(q, clue);
+      return true;
+    }
+    if (!['oracle', 'aura'].includes(claim)) return false;
+    if (q.role === claim) {
+      if (!clue || clue.round !== this.round) return false;
+      if (!this.players[clue.target].alive || this.players[clue.target].revealed) {
+        this.claim(q, claim);
+        this.log('checkedOut', { by: q.id, target: clue.target });
+        return true;
+      }
+      const side = clue.side || { good: 'village', evil: 'pack', unknown: 'unknown' }[clue.aura];
+      return this.report(q, clue.target, side, now, { claim, finding: clue.role });
+    }
+    // A false Seer invents a check using public behaviour, never a pack-only clue.
+    const options = this.living.filter(
+      (t) => t !== q && !t.revealed && !(q.side === 'pack' && t.side === 'pack'),
+    );
+    const target = options.sort((a, b) => q.suspicion[b.id] - q.suspicion[a.id])[0];
+    if (!target) return false;
+    const earlier = this.reports.find((r) => r.by === q.id && r.target === target.id);
+    return this.report(q, target.id, earlier?.side || 'pack', now, { claim, finding: earlier?.finding });
   }
   act(id, msg, now = Date.now()) {
     const p = this.players[id];
@@ -492,62 +569,95 @@ export class Game {
         return true;
       }
       if (!text || (this.phase === 'night' && p.side !== 'pack')) return false;
-      if (this.phase === 'day' && asksRole.test(text)) {
-        const num = text.match(/(?:^|[\s,#@])(1[0-6]|[1-9])\b/);
-        const target = num
-          ? this.players[Number(num[1]) - 1]
-          : this.living
-              .filter((a) => a !== p && text.toLowerCase().includes(a.name.toLowerCase()))
-              .sort((a, b) => b.name.length - a.name.length)[0];
-        if (target?.alive && target !== p && p.asked !== target.id && !target.revealed)
-          return this.question(p, target, now, text);
+      if (this.phase === 'day') {
+        const intent = parseChat(text, this.players);
+        if (intent && this.statement(p, intent, now, text)) return true;
       }
       this.log('say', { by: id, text }, this.phase === 'night' ? 'pack' : null);
       return true;
     }
     if (this.phase !== 'day') return false;
     if (msg.kind === 'reveal') return this.revealMayor(p);
-    if (msg.kind === 'claim' && this.roster.includes(msg.role) && !p.declared && !p.revealed) {
-      if (p.claims === msg.role) {
-        this.log('repeat', { by: p.id, role: p.claims });
-        p.declared = true;
-        return true;
+    return this.statement(p, msg, now);
+  }
+  // Text and shortcuts share validation. Unrecognised conversation remains ordinary chat.
+  statement(p, msg, now, text) {
+    const { kind, target, role, finding } = msg;
+    if (kind === 'claim') {
+      if (p.declared || p.revealed || !this.roster.includes(role)) return false;
+      if (p.claims === role) this.log('repeat', { by: p.id, role, text });
+      else this.claim(p, role, undefined, { text });
+      p.declared = true;
+      if (!p.reported && ['oracle', 'aura'].includes(role)) {
+        const curious = this.living
+          .filter((q) => q.bot && !q.revealed)
+          .sort((a, b) => personality(b).curiosity - personality(a).curiosity)[0];
+        if (curious) this.replies.push({ id: curious.id, challenge: p.id, at: now + 1200 });
       }
-      p.declared = this.claim(p, msg.role);
-      return p.declared;
+      return true;
     }
-    if (!this.targets(p).includes(msg.target)) return false;
-    if (msg.kind === 'ask') return this.question(p, q, now);
-    if (msg.kind === 'report') return this.report(p, q.id, msg.side, now);
-    if (msg.kind === 'accuse' && !p.accused) {
+    if (!this.targets(p).includes(target)) return false;
+    const q = this.players[target];
+    if (kind === 'ask' || kind === 'askCheck') return this.question(p, q, now, text, kind === 'askCheck');
+    if (kind === 'report') {
+      if (
+        role !== undefined &&
+        (!this.roster.includes(role) || p.revealed || (p.declared && role !== p.claims))
+      )
+        return false;
+      if (
+        finding !== undefined &&
+        (!this.roster.includes(finding) || (msg.side !== undefined && team(finding) !== msg.side))
+      )
+        return false;
+      return this.report(p, target, finding ? team(finding) : msg.side, now, { claim: role, finding, text });
+    }
+    if (kind === 'accuse' && !p.accused) {
       p.accused = true;
-      this.log('accuse', { by: id, target: q.id });
-      this.doubt(q.id, 2);
+      this.log('accuse', { by: p.id, target, text });
+      this.doubt(target, 2);
       this.queueReply(q, now);
       return true;
     }
     return false;
   }
-  // Anyone can bluff. Only the statement, never the speaker's evidence, goes to chat.
-  report(p, target, side, now = Date.now()) {
+  // A report is an allegation. It never writes to the subject's role or anyone's clues.
+  report(p, target, side, now = Date.now(), { claim, finding, text } = {}) {
     const q = this.players[target];
-    if (p.reported || q.revealed || !['pack', 'solo', 'village'].includes(side)) return false;
-    p.reported = true;
+    if (p.reported || q.revealed || !['pack', 'solo', 'village', 'unknown'].includes(side)) return false;
     const entry = { by: p.id, target, side };
-    this.log('report', entry);
+    if (finding) entry.finding = finding;
+    if (claim) entry.claim = claim;
+    this.log('report', text ? { ...entry, text } : entry);
+    if (claim) {
+      this.claim(p, claim, undefined, { combined: true });
+      p.declared = true;
+    }
+    p.reported = true;
+    p.lastReport = entry;
+    if (side === 'unknown') return true;
     const earlier = this.reports.find((r) => r.by === p.id && r.target === target);
     if (earlier) {
-      // Repeating a story cannot manufacture additional corroboration.
-      if (earlier.side === side) return true;
-      this.log('revised', { target: p.id, visit: target, side: earlier.side });
+      // Narrowing a team to a role is consistent, but earns no extra influence.
+      if (earlier.side === side && (!finding || !earlier.finding || earlier.finding === finding)) {
+        if (finding) earlier.finding = finding;
+        return true;
+      }
+      this.log('revised', { target: p.id, visit: target, side: earlier.side, finding: earlier.finding });
       this.doubt(p.id, 3);
-      earlier.side = side;
-    } else this.reports.push(entry);
-    if (side !== 'village') this.queueReply(q, now, p.id);
+      this.reports.splice(this.reports.indexOf(earlier), 1);
+    }
+    this.reports.push({ ...entry });
+    if (
+      side !== 'village' ||
+      (finding && finding !== (q.claims || (q.side === 'village' ? q.role : q.bluff)))
+    )
+      this.queueReply(q, now, p.id);
     for (const observer of this.living) {
       if (observer === p) continue;
       const known = knownSide(observer, q);
-      if (known && known !== side) {
+      const exact = finding && knownRole(observer, q);
+      if ((known && known !== side) || (exact && exact !== finding)) {
         observer.suspicion[p.id] += 4;
         if (observer !== q) continue;
       }
@@ -558,7 +668,7 @@ export class Game {
   }
   settleReports(p) {
     for (const report of this.reports.filter((r) => r.target === p.id)) {
-      const accurate = report.side === p.side;
+      const accurate = report.finding ? report.finding === p.role : report.side === p.side;
       this.doubt(report.by, accurate ? -2.5 : 6);
       this.log(accurate ? 'supported' : 'refuted', { target: report.by, visit: p.id });
     }
@@ -685,7 +795,13 @@ export class Game {
     }
     this.reconsidered = true;
   }
+  shareSuspects(p, clue) {
+    this.log('suspects', { ...clue, by: p.id });
+    if (!p.sharedSuspects) for (const id of clue.suspects) this.doubt(id, 1.35);
+    p.sharedSuspects = true;
+  }
   speak(p, now) {
+    if (p.reported || p.sharedSuspects || this.replies.some((r) => r.id === p.id && r.checks)) return;
     const target = this.choose(p, this.targets(p));
     if (target === null) return;
     const info = p.info.at(-1);
@@ -722,8 +838,7 @@ export class Game {
         return;
       }
       if (info.type === 'read' && (info.side !== 'village' || p.suspicion[info.target] >= 2)) {
-        this.claim(p, p.role);
-        this.report(p, info.target, info.side, now);
+        this.report(p, info.target, info.side, now, { claim: p.role, finding: info.role });
         return;
       }
       if (info.type === 'aura' && info.aura === 'evil') {
@@ -734,8 +849,7 @@ export class Game {
     }
     if (info?.type === 'suspects' && info.round === this.round) {
       this.claim(p, p.role);
-      this.log('suspects', { ...info, by: p.id });
-      for (const id of info.suspects) this.doubt(id, 1.35);
+      this.shareSuspects(p, info);
       return;
     }
     if (
@@ -801,7 +915,7 @@ export class Game {
     }
     if (this.phase !== 'day') return false;
     if (this.replies[0]?.at <= now) {
-      this.reply();
+      this.reply(now);
       return true;
     }
     if (now >= this.talkAt && this.talkers.length) {
@@ -961,7 +1075,7 @@ export class Game {
           this.speak(p, now);
       }
       // Pressing Ready immediately after asking must not swallow a bot's reply.
-      while (this.replies.length) this.reply();
+      while (this.replies.length) this.reply(now);
       this.enter('vote', now);
       return;
     }

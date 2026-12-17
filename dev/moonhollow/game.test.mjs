@@ -310,6 +310,10 @@ test('safe player details and private invitation format', () => {
     hair: 0,
     hat: 0,
     coat: 0,
+    eyes: 0,
+    beard: 0,
+    details: 3,
+    iris: 1,
   });
   assert(validCode('AWQ2PJ9'));
   assert(!validCode('IO12345'));

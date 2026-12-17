@@ -1,7 +1,7 @@
-import { clean } from './copy.mjs?v=5';
-import { avatar } from './art.mjs?v=5';
-import { emblem } from './motion.mjs?v=5';
-import { team, voteWeight } from './game.mjs?v=5';
+import { clean } from './copy.mjs?v=6';
+import { avatar } from './art.mjs?v=6';
+import { emblem } from './motion.mjs?v=6';
+import { team, voteWeight } from './game.mjs?v=6';
 
 const number = (id) => '#' + (id + 1);
 const name = (player) => number(player.id) + ' ' + clean(player.name);
@@ -47,12 +47,14 @@ class Notebook {
     for (const [index, e] of s.logs.entries()) {
       if (e.seq <= this.last) continue;
       this.last = e.seq;
-      if (e.type === 'claim' || e.type === 'repeat') {
+      const claim = e.type === 'report' ? e.claim : ['claim', 'repeat', 'noCheck'].includes(e.type) && e.role;
+      if (claim) {
         const history = this.claims.get(e.by) || [];
-        if (history.at(-1) !== e.role) history.push(e.role);
+        if (history.at(-1) !== claim) history.push(claim);
         this.claims.set(e.by, history);
-      } else if (e.type === 'report') {
-        this.reports.push({ by: e.by, target: e.target, side: e.side });
+      }
+      if (e.type === 'report') {
+        this.reports.push({ by: e.by, target: e.target, side: e.side, finding: e.finding });
       } else if (e.type === 'results') {
         // Results and their outcome arrive together, before the next phase.
         const outcome = s.logs[index + 1];
@@ -206,7 +208,7 @@ class Notebook {
           ${avatar(p)}<span>${name(p)} · ${p.bot ? L('Bot', 'Бот') : p.id === this.view.id ? L('You', 'Ти') : L('Player', 'Играч')}
           ${p.role ? `<strong data-team="${team(p.role)}">${emblem(p.role)} ${L('Known', 'Роля')} · ${clean(role(p.role))}</strong>` : ''}
           ${claims ? `<small>${L('Claimed', 'Заявява')} · ${claims.map((r) => clean(role(r))).join(' → ')}</small>` : ''}
-          ${reports.map((r) => `<small>${L('Says', 'Твърди')} ${clean(number(r.target))} · ${clean(teams[r.side])}</small>`).join('')}
+          ${reports.map((r) => `<small>${L('Says', 'Твърди')} ${clean(number(r.target))} · ${clean(r.finding ? role(r.finding) : teams[r.side])}</small>`).join('')}
           </span><span class="ledger-mark" data-mark="${this.mark(p.id)}">${this.label(p.id, L)}</span>
         </button>`;
         })

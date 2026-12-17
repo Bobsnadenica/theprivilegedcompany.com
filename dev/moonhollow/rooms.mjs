@@ -1,8 +1,8 @@
-import { Game, profile, roles } from './game.mjs?v=5';
+import { Game, profile, roles } from './game.mjs?v=6';
 
 const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 export const validCode = (code) => /^[A-HJ-NP-Z2-9]{7}$/.test(code);
-const roomId = (code) => 'moonhollow-v5-' + code;
+const roomId = (code) => 'moonhollow-v6-' + code;
 const code = () => Array.from(crypto.getRandomValues(new Uint8Array(7)), (v) => alphabet[v % 32]).join('');
 let library;
 function loadPeer() {
@@ -125,8 +125,19 @@ export class Room {
         const guests = [this.person, ...Array.from(this.members.values(), (s) => s.person)];
         const names = guests.map((p) => p.name.toLowerCase());
         // Keep matching default profiles distinguishable in the lobby and every rematch.
-        if (guests.some((g) => ['mask', 'skin', 'hair', 'coat', 'hat'].every((k) => g[k] === person[k]))) {
+        if (
+          guests.some((g) =>
+            ['mask', 'skin', 'hair', 'coat', 'hat', 'beard', 'iris', 'eyes', 'details'].every(
+              (k) => g[k] === person[k],
+            ),
+          )
+        ) {
+          const original = profile({ mask: person.mask });
           while (guests.some((g) => g.mask === person.mask)) person.mask = (person.mask + 1) % 16;
+          const replacement = profile({ mask: person.mask });
+          for (const key of ['eyes', 'iris', 'beard', 'details']) {
+            if (person[key] === original[key]) person[key] = replacement[key];
+          }
         }
         const base = person.name;
         for (let i = 2; names.includes(person.name.toLowerCase()); i++) {

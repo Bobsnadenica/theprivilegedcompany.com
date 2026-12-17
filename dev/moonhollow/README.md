@@ -4,7 +4,7 @@ An original English/Bulgarian social deduction game for 16 seats. The public [Wo
 
 ## Play
 
-Serve the repository root over HTTP on localhost or HTTPS on a public host. Open `/dev/moonhollow/index.html`. The hub passes the selected language. Select the portrait to change the nickname, character, hair, skin tone, accessory or cloak. Only the avatar and language preferences persist in local storage.
+Serve the repository root over HTTP on localhost or HTTPS on a public host. Open `/dev/moonhollow/index.html`. The hub passes the selected language. Select the portrait for 16 starting looks. Adjust the eyes, iris color, facial hair, face details, skin tone, headwear, hair color and cloak separately. Shuffle suggests a look. Reset restores the saved appearance. Only the avatar and language preferences persist in local storage.
 
 - **Quick play** starts immediately with 15 local bots. Seats, roles and the 15 distinct bot personalities are shuffled independently. A bot’s habits and dialogue style stay with it for the match. No account or network service is involved after the static assets load.
 - **Play with friends** lets a host invite guests with a seven-character code or link. After all friends have joined, the host starts the game. Vacant seats become bots. Guests can switch language independently.
@@ -15,7 +15,9 @@ Serve the repository root over HTTP on localhost or HTTPS on a public host. Open
 
 ## Following the discussion
 
-- Once per discussion, select a living player with a hidden public role and use **Report** to say which side you think they are on. Anyone can bluff. Only the statement goes to the village. Public reveals settle earlier reports. Tap the selected player again for your own claim controls.
+- Choose **Claim role** to announce a role or **Share check** to combine a claim, a player and a result. Enter a team, exact role or unknown aura. A Seer or Aura Seer can use their latest check on a living player. Edit any field to bluff, then review the message before sending it. A selected player also has a quick team report. Tap that seat again to deselect.
+- Tap a name in village chat to insert a seat number. Try “I’m Seer, I checked #6, they’re a wolf”, “#6 role?”, “#6 who did you check?” or “Подозирам #6”, “Аз съм провидец, #6 е вълк”, “#6 кого провери?”. Bots can defend themselves, bluff, ask for a check and remember a previous story. Ask a player for a role and the question button changes to **Checks?**.
+- Chat and buttons share the same limit of one role claim and one report per discussion. Ambiguous phrases and extra messages stay ordinary chat. The notebook keeps claims and reports separate from confirmed evidence. Later public reveals settle exact-role reports against the actual role and team reports against the team. An unknown aura makes no team assertion.
 - Open **Notebook** to see personal clues, mark a player, write a private note, compare claims, or review past votes. Select a player during discussion before opening it to go directly to their entry. Notes and markers stay in memory on this device and clear on a new match or exit. The vote history preserves the Mayor’s weight at the time of each vote.
 - A speech bubble points to whoever just spoke. **Latest** returns to the bottom after you scroll up. At dawn, the journal shows the source of each elimination without naming a hidden attacker.
 
@@ -34,7 +36,7 @@ A claim or report stays in the journal and cannot confer a badge. A role icon me
 
 Gameplay references include [a Wolf Seer match](https://www.youtube.com/watch?v=l0ZXKItiBYc&t=141s) and community guides to [investigation](https://wolvesville.fandom.com/wiki/Wolf_Seer), [protection](https://wolvesville.fandom.com/wiki/Bodyguard) and [voting](https://wolvesville.fandom.com/wiki/Voting). The game uses its own illustrations, music and rules.
 
-Share [Moonhollow](https://www.theprivilegedcompany.com/share/moonhollow/) or [the Bulgarian version](https://www.theprivilegedcompany.com/share/moonhollow/?lang=bg). Both open the game directly. The public page and its 1200 × 630 cover live outside the general `/dev/` crawler restriction. When updating the HTML, run `cp dev/moonhollow/index.html share/moonhollow/index.html` from the repository root. Both pages load the same game files. **Copy link** shares the public game. **Copy invitation link** adds the private room code in the URL fragment. Version 5 uses a separate room namespace so clients with different rules cannot join the same game. All players should refresh and start a fresh room after upgrading.
+Share [Moonhollow](https://www.theprivilegedcompany.com/share/moonhollow/) or [the Bulgarian version](https://www.theprivilegedcompany.com/share/moonhollow/?lang=bg). Both open the game directly. The public page and its 1200 × 630 cover live outside the general `/dev/` crawler restriction. When updating the HTML, run `cp dev/moonhollow/index.html share/moonhollow/index.html` from the repository root. Both pages load the same game files. **Copy link** shares the public game. **Copy invitation link** adds the private room code in the URL fragment. Version 6 uses a separate room namespace so clients with different rules cannot join the same game. All players should refresh and start a fresh room after upgrading.
 
 ## Network and trust
 

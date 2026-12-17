@@ -1,13 +1,15 @@
-import { clearing } from './clearing.mjs?v=5';
-import { ledger } from './ledger.mjs?v=5';
-import { mountChat } from './mobile.mjs?v=5';
-import { decorateSeat } from './tokens.mjs?v=5';
-import { createScore } from './music.mjs?v=5';
-import { clearMotion, motion, emblem } from './motion.mjs?v=5';
-import { roles, team, profile, voteWeight, phases } from './game.mjs?v=5';
-import { Room, validCode } from './rooms.mjs?v=5';
-import { avatar, colors, hairColors, complexions, landscape } from './art.mjs?v=5';
-import { clean as esc, words } from './copy.mjs?v=5';
+import { composeCheck, recentCheck } from './discussion.mjs?v=6';
+import { clearing } from './clearing.mjs?v=6';
+import { ledger } from './ledger.mjs?v=6';
+import { mountChat } from './mobile.mjs?v=6';
+import { decorateSeat } from './tokens.mjs?v=6';
+import { createScore } from './music.mjs?v=6';
+import { clearMotion, motion, emblem } from './motion.mjs?v=6';
+import { roles, team, profile, voteWeight, phases } from './game.mjs?v=6';
+import { Room, validCode } from './rooms.mjs?v=6';
+import { openWardrobe } from './wardrobe.mjs?v=6';
+import { avatar, landscape } from './art.mjs?v=6';
+import { clean as esc, words } from './copy.mjs?v=6';
 
 const $ = (id) => document.getElementById(id);
 const stage = $('stage'),
@@ -29,7 +31,6 @@ let lang = (params.get('lang') || read('tpc-language')) === 'bg' ? 'bg' : 'en';
 let text = words(lang === 'bg'),
   L = text.L;
 let player = profile({ name: 'Rowan' }),
-  draft,
   room,
   state,
   selected = null,
@@ -133,75 +134,13 @@ function dialog(title, content) {
   if (!modal.open) modal.showModal();
   modal.scrollTop = 0;
 }
-// A full cast to start from. Hair, complexion, accessory and cloak remain editable.
-function costume(mask) {
-  const [hair, skin, hat, coat] = [
-    [0, 0, 0, 0],
-    [1, 1, 5, 3],
-    [7, 2, 1, 1],
-    [2, 4, 0, 4],
-    [5, 3, 3, 2],
-    [6, 0, 0, 5],
-    [1, 5, 4, 2],
-    [3, 4, 0, 3],
-    [4, 2, 2, 0],
-    [2, 0, 1, 2],
-    [6, 3, 3, 4],
-    [5, 4, 0, 1],
-    [3, 5, 0, 5],
-    [1, 2, 4, 3],
-    [7, 3, 5, 0],
-    [0, 1, 2, 1],
-  ][mask];
-  return { mask, hair, skin, hat, coat };
-}
 function edit() {
-  draft = { ...player };
-  const palettes = { coat: colors, hair: hairColors, skin: complexions };
-  const items = [
-    [
-      'mask',
-      L('Character', 'Герой'),
-      Array.from({ length: 16 }, (_, i) => L('Character ', 'Герой ') + (i + 1)),
-    ],
-    [
-      'hat',
-      L('Accessory', 'Аксесоар'),
-      L(
-        ['None', 'Crown', 'Wizard hat', 'Blossom', 'Glasses', 'Eye patch'],
-        ['Без', 'Корона', 'Магьосническа шапка', 'Цвете', 'Очила', 'Превръзка'],
-      ),
-    ],
-    ...Object.entries({
-      hair: L('Hair', 'Коса'),
-      skin: L('Skin tone', 'Цвят на кожата'),
-      coat: L('Cloak', 'Пелерина'),
-    }).map(([key, label]) => [key, label, palettes[key].map((c, i) => label + ' ' + (i + 1))]),
-  ];
-  dialog(
-    L('Your character', 'Твоят герой'),
-    `<form id="avatarForm">
-        <div id="preview">${avatar(draft, true)}</div>
-        <label>${L('Nickname', 'Прякор')}<input id="nickname" required maxlength="14" autocomplete="off" value="${esc(draft.name)}"></label>
-        ${items
-          .map(
-            ([key, label, choices]) =>
-              '<fieldset class="options-' +
-              key +
-              '"><legend>' +
-              label +
-              '</legend>' +
-              choices
-                .map(
-                  (title, i) =>
-                    `<button type="button" data-part="${key}" data-id="${i}" aria-label="${title}" title="${title}" aria-pressed="${draft[key] === i}">${palettes[key] ? '<i style="background:' + palettes[key][i] + '"></i>' : avatar(key === 'mask' ? costume(i) : { ...draft, [key]: i })}</button>`,
-                )
-                .join('') +
-              '</fieldset>',
-          )
-          .join('')}
-        <button class="primary">${L('Save character', 'Запази героя')}</button></form>`,
-  );
+  openWardrobe(player, L, dialog, (updated) => {
+    player = profile(updated);
+    save('mh-avatar', JSON.stringify(player));
+    modal.close();
+    home();
+  });
 }
 function friends(code = '') {
   dialog(
@@ -220,7 +159,8 @@ function rules() {
     L('How to play', 'Как се играе'),
     `<div class="rules">
     <p>${L('Each match has 10 villagers, 4 wolves and 2 independent solo players. Tap your role for private clues. Tap an avatar at night to use your power. Seer checks happen instantly and cannot be undone. Other night choices resolve at dawn.', 'Играят 10 души от селото, 4 вълка и 2 независими самотници. Докосни ролята си за лични улики. Нощем докосни герой, за да използваш силата си. Проверките на провидците са незабавни и окончателни. Останалите действия се изпълняват на разсъмване.')}</p>
-    <p>${L('During discussion, ask a player for a role or accuse them. Once per day, name someone’s team, truthfully or as a bluff. Use your notebook to track claims, votes and suspicions. Only known roles get icons. In voting, tap a player to raise your sign or tap again to abstain. A single leader needs half the living players’ votes, rounded down. Ties spare everyone.', 'При обсъждането избери кого да разпиташ или обвиниш. Веднъж на ден можеш да посочиш нечий отбор, дори да блъфираш. В бележника следиш твърденията, вота и подозренията си. Иконки имат само известните ти роли. При вота докосни играч, за да гласуваш, или докосни отново за отказ. Водачът отпада при поне половината гласове на живите, закръглено надолу. При равенство никой не отпада.')}</p>
+    <p>${L('Claim a role and share a check once per day. You can bluff. Try “I’m Seer, #6 is a wolf”, “Role #4?” or “#4 who did you check?” Tap a name in chat to address that player. Bots understand short messages in either language.', 'Веднъж на ден можеш да обявиш роля и да споделиш проверка. Можеш и да блъфираш. Пробвай „Аз съм провидец, #6 е вълк“, „Роля #4?“ или „#4, кого провери?“. Докосни име в чата, за да отговориш. Ботовете разбират кратки съобщения и на двата езика.')}</p>
+    <p>${L('During discussion, choose someone to question or accuse. Use your notebook to track claims, votes and suspicions. Only known roles get icons. In voting, tap a player to raise your sign or tap again to abstain. A single leader needs half the living players’ votes, rounded down. Ties spare everyone.', 'При обсъждането избери кого да разпиташ или обвиниш. В бележника следиш твърденията, вота и подозренията си. Иконки имат само известните ти роли. При вота докосни играч, за да гласуваш, или докосни отново за отказ. Водачът отпада при поне половината гласове на живите, закръглено надолу. При равенство никой не отпада.')}</p>
     <p>${L('The timer or all living players being ready ends a phase. A match ends in a draw after ten rounds.', 'Фазата приключва, когато времето изтече или всички живи играчи са готови. След десет рунда без победител играта завършва наравно.')}</p>
     <h3>${L('Village · 10', 'Село · 10')}</h3>
     <p>${text.goals.village} ${L('Two of the three protectors play each match.', 'Във всяка игра участват двама от тримата защитници.')}</p>
@@ -394,7 +334,7 @@ function board(s) {
     <aside><div class="loghead">${spirits ? L('Spirit chat', 'Чат с духовете') : chat && s.phase === 'night' ? L('Pack chat', 'Чат на глутницата') : chat ? L('Village chat', 'Чат на селото') : L('Village journal', 'Селски дневник')}${btn('notes', icon('edit') + L('Notebook', 'Бележник'), 'link')}</div>
     <div id="log" role="log" tabindex="0" aria-label="${L('Game events', 'Събития')}" aria-live="polite"></div>
     ${whisper ? '<label class="whisper"><input type="checkbox" id="whisper">' + L('Send to pack only', 'Само до глутницата') + '</label>' : ''}
-    ${chat ? '<form id="chat"><input aria-label="' + L('Message', 'Съобщение') + '" placeholder="' + (spirits ? L('Speak anonymously…', 'Пиши анонимно…') : L('Say something…', 'Съобщение…')) + '" maxlength="160" autocomplete="off" required><button aria-label="' + L('Send', 'Изпрати') + '">' + icon('next') + '</button></form>' : ''}
+    ${chat ? '<form id="chat"><input aria-label="' + L('Message', 'Съобщение') + '" placeholder="' + (spirits ? L('Speak anonymously…', 'Пиши анонимно…') : s.phase === 'day' && !whisper ? L('Role #4? · I checked #6…', 'Роля #4? · Проверих #6…') : L('Say something…', 'Съобщение…')) + '" maxlength="160" autocomplete="off" required><button aria-label="' + L('Send', 'Изпрати') + '">' + icon('next') + '</button></form>' : ''}
     </aside></div></section>`;
   mountChat(L);
   clock();
@@ -565,8 +505,11 @@ function paint(s) {
   } else {
     if (me.alive && day) {
       if (selected !== null) {
-        if (s.asked !== selected && !s.players[selected].revealed)
-          actions += btn('ask', L('Ask role', 'Роля?'));
+        if (!s.players[selected].revealed) {
+          const claimed = ledger.claims.has(selected) || s.asked === selected;
+          if (claimed && s.askedCheck !== selected) actions += btn('askCheck', L('Checks?', 'Кого провери?'));
+          else if (s.asked !== selected) actions += btn('ask', L('Ask role', 'Роля?'));
+        }
         if (!s.accused) actions += btn('accuse', L('Accuse', 'Обвини'));
         if (!s.reported && !s.players[selected].revealed) actions += btn('report', L('Report', 'Отбор'));
       }
@@ -574,6 +517,13 @@ function paint(s) {
         actions += btn('reveal', L('Prove role', 'Докажи роля'));
       if (selected === null && !me.revealed && !s.declared)
         actions += btn('claim', L('Claim role', 'Обяви роля'));
+      if (selected === null && !s.reported && s.targets.some((id) => !s.players[id].revealed)) {
+        const check = recentCheck(s);
+        actions += btn(
+          'compose',
+          check ? L('Share check ', 'Сподели ') + num(check.target) : L('Share check', 'Проверка'),
+        );
+      }
     } else if (douse) {
       if (!s.igniting)
         actions +=
@@ -649,7 +599,15 @@ function paint(s) {
       const label = document.createElement('b');
       label.className = by.id === s.id ? 'self' : '';
       label.textContent = num(by.id) + ' ' + by.name;
-      el.append(label, document.createTextNode(' '));
+      if (day && me.alive && by.alive && by !== me) {
+        const reply = document.createElement('button');
+        reply.type = 'button';
+        reply.className = 'mention';
+        reply.dataset.mention = by.id;
+        reply.title = L('Address ', 'Отговори на ') + label.textContent;
+        reply.append(label);
+        el.append(reply, ' ');
+      } else el.append(label, ' ');
     } else
       el.className =
         entry.type === 'brief'
@@ -682,8 +640,9 @@ function reportTeam() {
   if (!who?.alive || who.revealed || state.reported || state.phase !== 'day') return;
   dialog(
     name(state, selected),
-    `<p>${L('Which team will you name in chat? You can bluff. This is your only report today.', 'Кой отбор ще посочиш в чата? Можеш да блъфираш. Имаш само една такава възможност на ден.')}</p>
-    <div class="report-choices">${['village', 'pack', 'solo'].map((side, i) => btn('report-' + side, emblem(['twin', 'wolf', 'fool'][i]) + text.teams[side], 'role ' + side)).join('')}</div>`,
+    `<p>${L('Send a team now or add a role. You get one report per day and you can bluff.', 'Посочи отбор или добави роля. Можеш да споделиш по една проверка на ден и да блъфираш.')}</p>
+    <div class="report-choices">${['village', 'pack', 'solo'].map((side, i) => btn('report-' + side, emblem(['twin', 'wolf', 'fool'][i]) + text.teams[side], 'role ' + side)).join('')}</div>
+    ${btn('compose', L('Add my claim or an exact role', 'Добави моята роля или точен резултат'), 'add-check')}`,
   );
 }
 const move = (kind, extra = {}) => room?.move({ kind, turn: state.turn, ...extra });
@@ -700,18 +659,14 @@ document.addEventListener('click', async (event) => {
   const button = event.target.closest('button');
   if (button) clearMotion();
   if (!button || button.disabled) return;
-  if (button.dataset.part) {
-    const key = button.dataset.part,
-      id = Number(button.dataset.id);
-    if (key === 'mask') Object.assign(draft, costume(id));
-    else draft[key] = id;
-    for (const choice of modal.querySelectorAll('[data-part]')) {
-      const part = choice.dataset.part,
-        index = Number(choice.dataset.id);
-      choice.setAttribute('aria-pressed', String(index === draft[part]));
-      if (part === 'hat' && key !== 'hat') choice.innerHTML = avatar({ ...draft, hat: index });
+  if (button.dataset.mention !== undefined) {
+    const field = $('chat').querySelector('input');
+    const prefix = num(Number(button.dataset.mention)) + ' ';
+    field.focus();
+    if (/^#\d+ $/.test(field.value)) field.value = '';
+    if (field.value.length + prefix.length <= field.maxLength) {
+      field.setRangeText(prefix, field.selectionStart, field.selectionEnd, 'end');
     }
-    $('preview').innerHTML = avatar(draft, true);
     return;
   }
   const key = button.dataset.do;
@@ -859,6 +814,20 @@ document.addEventListener('click', async (event) => {
     case 'ready':
       move('ready');
       break;
+    case 'compose':
+      composeCheck(state, selected, text, dialog, (statement) => {
+        if (state.reported || state.players[statement.target].revealed) {
+          modal.close();
+          info(L('That check is no longer available.', 'Тази проверка вече е недостъпна.'));
+          return;
+        }
+        modal.close();
+        selected = null;
+        move('report', statement);
+        paint(state);
+      });
+      break;
+    case 'askCheck':
     case 'ask':
     case 'accuse':
       move(key, { target: selected });
@@ -894,6 +863,9 @@ document.addEventListener('click', async (event) => {
             L('Claim my role · ', 'Моята роля · ') + text.role(state.players[state.id].role),
             'primary full',
           ) +
+          (!state.reported && state.targets.some((id) => !state.players[id].revealed)
+            ? btn('compose', L('Claim with a check', 'Роля с проверка'), 'add-check')
+            : '') +
           '<h3>' +
           L('Bluff', 'Блъфирай') +
           '</h3><div class="claims">' +
@@ -926,13 +898,6 @@ document.addEventListener('click', async (event) => {
 document.addEventListener('submit', (e) => {
   e.preventDefault();
   switch (e.target.id) {
-    case 'avatarForm':
-      draft.name = $('nickname').value;
-      player = profile(draft);
-      save('mh-avatar', JSON.stringify(player));
-      modal.close();
-      home();
-      break;
     case 'joinForm': {
       const value = $('code').value.trim().toUpperCase();
       if (validCode(value)) connect('join', value);

@@ -506,37 +506,6 @@ label input {
   width: 66px;
   margin: auto;
 }
-#preview {
-  width: 120px;
-  margin: 16px auto 0;
-}
-fieldset {
-  display: flex;
-  gap: 6px;
-  min-width: 0;
-  margin: 0;
-  padding: 0;
-  border: none;
-}
-legend {
-  margin-bottom: 4px;
-}
-fieldset button {
-  flex: 1;
-  min-width: 0;
-  padding: 3px;
-  max-width: 61px;
-}
-fieldset button[aria-pressed='true'] {
-  border-color: var(--gold);
-  background: #564264;
-  box-shadow: 0 0 0 1px var(--gold);
-}
-fieldset i {
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-}
 #toast:not(:empty) {
   position: fixed;
   bottom: 30px;
@@ -643,51 +612,6 @@ fieldset i {
     transition: none !important;
   }
 }
-/* Character studio */
-#avatarForm {
-  display: grid;
-  grid-template-columns: 94px minmax(0, 1fr);
-  align-items: center;
-  gap: 10px 14px;
-}
-#avatarForm label {
-  margin: 0;
-}
-#preview {
-  width: 100%;
-  margin: 0;
-}
-#avatarForm fieldset,
-#avatarForm .primary {
-  grid-column: 1/-1;
-}
-#avatarForm fieldset {
-  gap: 5px;
-}
-#avatarForm .options-mask {
-  display: grid;
-  grid-template-columns: repeat(8, 1fr);
-}
-#avatarForm legend {
-  font-size: 0.82rem;
-  font-weight: 800;
-}
-#avatarForm fieldset button {
-  padding: 1px;
-  min-height: 36px;
-  border-radius: 10px;
-}
-#avatarForm fieldset i {
-  width: min(24px, 5.4vw);
-  height: auto;
-  aspect-ratio: 1;
-  box-shadow: inset 0 0 0 1px #fff3;
-}
-#avatarForm .primary {
-  position: sticky;
-  bottom: 0;
-}
-
 [data-team='village'],
 .role.village {
   --team: #88f5db;
@@ -701,12 +625,6 @@ fieldset i {
   --team: #ffdb90;
 }
 @media (max-width: 760px) {
-  #avatarForm {
-    grid-template-columns: 76px minmax(0, 1fr);
-  }
-  #avatarForm fieldset {
-    gap: 3px;
-  }
   .claims .emblem {
     width: 17px;
     height: 17px;
@@ -1032,6 +950,21 @@ aside {
   font-size: 0.92em;
   white-space: nowrap;
   margin-right: 3px;
+}
+#log .mention {
+  display: inline;
+  font: inherit;
+  min-height: 0;
+  background: none;
+  padding: 0;
+  border: none;
+  border-radius: 3px;
+  transform: none;
+  text-decoration: underline dotted #d6c6ff8c;
+  text-underline-offset: 3px;
+}
+#log .mention:hover {
+  text-decoration-style: solid;
 }
 #log b.self {
   color: #90e8ff;
@@ -1397,5 +1330,132 @@ aside:not(:has(#chat)) .latest {
   }
   .chat-open #board {
     display: grid;
+  }
+}
+
+/* Public statement editor. Keep the spoken line visible before it is sent. */
+#statement {
+  display: grid;
+  gap: 14px;
+  clear: both;
+}
+#statement p {
+  margin: 8px 0 0;
+  line-height: 1.45;
+  font-size: 0.91rem;
+}
+#statement label {
+  margin: 0;
+  display: grid;
+  gap: 5px;
+  font-size: 0.87rem;
+  color: var(--faint);
+  font-weight: 700;
+}
+.statement-field {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.statement-field > span {
+  position: absolute;
+  inset: 0 auto 0 8px;
+  width: 34px;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  color: var(--gold);
+}
+.statement-field .emblem {
+  width: 24px;
+  height: 24px;
+}
+.statement-field .avatar {
+  width: 34px;
+}
+.statement-field select {
+  font: inherit;
+  font-size: 1rem;
+  background: #14132d;
+  border: 1px solid #676184;
+  border-radius: 14px;
+  padding: 0 30px 0 48px;
+  color: var(--ink);
+  height: 48px;
+  width: 100%;
+  appearance: none;
+  -webkit-appearance: none;
+  text-overflow: ellipsis;
+}
+.statement-field::after {
+  content: '';
+  pointer-events: none;
+  position: absolute;
+  right: 16px;
+  top: calc(50% - 6px);
+  width: 8px;
+  height: 8px;
+  border: solid var(--gold);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+.statement-field select:focus-visible {
+  outline: 3px solid var(--gold);
+}
+.statement-sample {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  background: #12122a;
+  border: 1px solid var(--edge);
+  border-radius: 16px;
+  padding: 12px 14px;
+  font-size: 0.85rem;
+  color: var(--gold);
+}
+.statement-sample output {
+  grid-column: 1/-1;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+  font-size: 1rem;
+  min-height: 3em;
+  margin-top: 4px;
+}
+.statement-sample .link {
+  min-height: 36px;
+  font-size: 0.81rem;
+  padding: 0;
+}
+#statement .primary:disabled {
+  background: #494368;
+  color: var(--faint);
+  box-shadow: none;
+}
+#modal .add-check {
+  margin: 10px 0 0;
+  width: 100%;
+}
+@media (max-height: 680px) {
+  #modal:has(#statement) {
+    padding: 16px;
+  }
+  #statement {
+    gap: 8px;
+  }
+  #statement label {
+    gap: 2px;
+  }
+  #statement p {
+    font-size: 0.84rem;
+    margin: 0;
+  }
+  .statement-field select {
+    height: 44px;
+  }
+  .statement-sample {
+    padding: 6px 10px;
+  }
+  .statement-sample output {
+    font-size: 0.91rem;
   }
 }

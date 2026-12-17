@@ -70,3 +70,20 @@ test('public ballot history counts the Mayor at the time and survives additional
   ledger.record(humanTable().view(other.id));
   assert.equal(ledger.ballots.length, 0);
 });
+
+test('the notebook records both parts of a bluff without giving either player a badge', () => {
+  ledger.reset();
+  const g = humanTable();
+  const [speaker, target, viewer] = ['wolf', 'bell', 'tracker'].map((r) =>
+    g.players.find((p) => p.role === r),
+  );
+  g.advance();
+  assert(
+    g.act(speaker.id, { kind: 'report', role: 'oracle', target: target.id, finding: 'alpha', turn: g.turn }),
+  );
+  ledger.record(g.view(viewer.id));
+  const sheet = ledger.players(words(false));
+  assert(sheet.includes('Claimed · Seer'));
+  assert(sheet.includes('Says #' + (target.id + 1) + ' · Alpha Werewolf'));
+  for (const p of [speaker, target]) assert.equal(ledger.view.players[p.id].role, null);
+});

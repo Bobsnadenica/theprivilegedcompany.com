@@ -1,4 +1,4 @@
-import { voice } from './personalities.mjs?v=5';
+import { voice } from './personalities.mjs?v=6';
 export const clean = (value) =>
   String(value ?? '').replace(
     /[&<>"']/g,
@@ -11,6 +11,7 @@ export function words(bg) {
     pack: L('Wolf pack', 'Глутница'),
     solo: L('Solo', 'Самотник'),
     draw: L('Draw', 'Равенство'),
+    unknown: L('Unknown aura', 'Неясна аура'),
   };
   const causes = {
     pack: L('Wolf attack', 'Нападение на глутницата'),
@@ -225,6 +226,7 @@ export function words(bg) {
     const target = who(e.target),
       r = role(e.role),
       visit = who(e.visit);
+    if (e.text && ['ask', 'askCheck', 'claim', 'repeat', 'accuse', 'report'].includes(e.type)) return e.text;
     const speech = voice(e.persona, e.type, target, r, bg);
     if (speech && Number.isInteger(e.denies)) {
       return who(e.denies) + L(', that’s wrong. ', ', грешиш. ') + speech;
@@ -319,11 +321,13 @@ export function words(bg) {
           target + ' previously claimed ' + r + '.',
           target + ' по-рано заяви друга роля – ' + r + '.',
         );
-      case 'revised':
+      case 'revised': {
+        const previous = e.finding ? role(e.finding) : teams[e.side];
         return L(
-          target + ' changed their story about ' + visit + '. Earlier they said ' + teams[e.side] + '.',
-          target + ' промени версията си за ' + visit + '. Преди посочи „' + teams[e.side] + '“.',
+          target + ' changed their story about ' + visit + '. Earlier they said ' + previous + '.',
+          target + ' промени версията си за ' + visit + '. Преди посочи „' + previous + '“.',
         );
+      }
       case 'remember':
         return L(
           target + ' voted out ' + visit + ', one of our villagers. Why?',
@@ -331,20 +335,38 @@ export function words(bg) {
         );
       case 'supported':
         return L(
-          'The team reported by ' + target + ' for ' + visit + ' was correct.',
-          target + ' позна отбора на ' + visit + '.',
+          target + ' was right about ' + visit + '.',
+          'Проверката на ' + target + ' за ' + visit + ' се потвърди.',
         );
       case 'refuted':
-        return L(
-          target + ' gave the wrong team for ' + visit + '.',
-          target + ' посочи грешен отбор за ' + visit + '.',
-        );
+        return L(target + ' was wrong about ' + visit + '.', target + ' сгреши за ' + visit + '.');
       case 'claim':
         return L('My role is ' + r + '.', 'Моята роля е ' + r + '.');
       case 'repeat':
         return L('As I said, I’m the ' + r + '.', 'Вече казах, че съм ' + r + '.');
       case 'ask':
-        return e.text || L(target + ', what’s your role?', target + ', каква е ролята ти?');
+        return L(target + ', what’s your role?', target + ', каква е ролята ти?');
+      case 'askCheck':
+        return L(target + ', who did you check?', target + ', кого провери?');
+      case 'checkedOut':
+        return L(
+          'I checked ' + target + '. Their role is public now.',
+          'Проверих ' + target + '. Вече всички знаем ролята.',
+        );
+      case 'noCheck': {
+        const denial = Number.isInteger(e.denies) ? who(e.denies) + L(', that’s wrong. ', ', грешиш. ') : '';
+        const intro = denial + L('I’m the ', 'Аз съм ') + r + '. ';
+        if (e.role === 'tracker' && Number.isInteger(e.target))
+          return (
+            intro +
+            L('I watched ' + target + ' but got no lead.', 'Наблюдавах ' + target + ', но нямам следа.')
+          );
+        if (['guard', 'bodyguard', 'briar'].includes(e.role))
+          return intro + L('I protect people. I can’t see roles.', 'Пазя играчи. Не виждам роли.');
+        if (e.role === 'medium')
+          return intro + L('I can talk to the dead. Who should I ask?', 'Говоря с духовете. Кого да питам?');
+        return intro + L('I have no results to share.', 'Нямам резултат от проверка.');
+      }
       case 'accuse':
         return L('I suspect ' + target + '.', 'Подозирам ' + target + '.');
       case 'check':
@@ -368,7 +390,21 @@ export function words(bg) {
           'Твърде много играчи твърдят, че са ' + r + '. Някой блъфира.',
         );
       case 'report':
-        return L('I checked ', 'Проверих ') + target + ' · ' + teams[e.side];
+      case 'recap': {
+        const intro =
+          e.type === 'recap'
+            ? L('Same check as before. ', 'Пак ще кажа. ')
+            : e.claim
+              ? L('I’m the ', 'Аз съм ') + role(e.claim) + '. '
+              : '';
+        return (
+          intro +
+          L('I checked ', 'Проверих ') +
+          target +
+          ' · ' +
+          (e.finding ? role(e.finding) : teams[e.side])
+        );
+      }
       case 'out':
         return target + L(' is out · ', ' отпада · ') + r + (causes[e.cause] ? ' · ' + causes[e.cause] : '');
       case 'tie':

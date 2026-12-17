@@ -1,0 +1,246 @@
+#modal:has(#avatarForm) {
+  width: min(748px, 96vw);
+  max-height: 96dvh;
+  padding: clamp(16px, 3vw, 26px);
+}
+
+#avatarForm {
+  display: grid;
+  clear: both;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 5fr);
+  gap: 18px 24px;
+  padding-top: 16px;
+  align-items: stretch;
+}
+
+.wardrobe-portrait {
+  display: grid;
+  grid-template-rows: 1fr auto auto;
+  gap: 12px;
+}
+
+#avatarForm #preview {
+  display: grid;
+  width: 100%;
+  margin: 0;
+  place-items: center;
+  position: relative;
+  min-height: 160px;
+  border: 1px solid var(--edge);
+  border-radius: 20px;
+  background:
+    radial-gradient(ellipse 32% 4% at 50% 91%, #282145 94%, #ac98de 98%, transparent),
+    radial-gradient(circle at 18% 16%, #ffe1a0 1px, transparent 2px),
+    radial-gradient(circle at 77% 12%, #ffffed 1px, transparent 2px),
+    radial-gradient(circle at 86% 54%, #ffffed 1px, transparent 2px),
+    radial-gradient(circle at 12% 66%, #ffffed 1px, transparent 2px),
+    radial-gradient(ellipse at center, #ac76be88, transparent 74%), linear-gradient(#181434, #544082);
+}
+#preview .avatar {
+  position: absolute;
+  height: 94%;
+  width: 96%;
+  transform-origin: 50% 95%;
+  animation: breathe 4s ease-in-out infinite;
+  filter: drop-shadow(0 6px 4px #1c12386b);
+}
+.wardrobe-tools {
+  display: flex;
+  gap: 8px;
+}
+.wardrobe-tools button {
+  padding: 6px;
+  font-size: 0.9rem;
+  gap: 6px;
+  min-width: 44px;
+}
+.wardrobe-tools [data-random] {
+  flex: 1;
+}
+.wardrobe-tools .icon {
+  color: var(--gold);
+}
+
+.wardrobe-controls {
+  min-width: 0;
+}
+.wardrobe-controls [role='tablist'] {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 0 6px;
+  border-radius: 14px;
+  padding: 3px;
+  background: #100e28;
+}
+.wardrobe-controls [role='tab'] {
+  background: transparent;
+  border-color: transparent;
+  color: var(--faint);
+  font-size: 0.9rem;
+  padding: 2px;
+  border-radius: 12px;
+}
+.wardrobe-controls [aria-selected='true'] {
+  color: var(--gold);
+  border-color: #ffda8a66;
+  background: #443766;
+}
+#wardrobe-choices {
+  height: clamp(220px, calc(96dvh - 255px), 382px);
+  margin-top: 8px;
+  padding: 6px;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+#avatarForm fieldset {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  gap: 7px;
+}
+#avatarForm fieldset + fieldset {
+  margin-top: 16px;
+}
+#avatarForm legend {
+  padding: 0;
+  margin-bottom: 7px;
+  width: 100%;
+  font-size: 0.875rem;
+  font-weight: 750;
+}
+#avatarForm legend span {
+  color: var(--gold);
+  float: right;
+  font-size: 0.84rem;
+  font-weight: 600;
+}
+#avatarForm fieldset button {
+  position: relative;
+  padding: 2px;
+  min-width: 0;
+  max-width: none;
+  min-height: 44px;
+  overflow: hidden;
+  border-radius: 12px;
+}
+#avatarForm fieldset .avatar {
+  height: 100%;
+  position: absolute;
+}
+#avatarForm fieldset .eyes {
+  animation: none;
+}
+#avatarForm .options-mask {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+#avatarForm .options-mask button {
+  height: 80px;
+}
+#avatarForm .options-eyes {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+#avatarForm .options-eyes button {
+  height: 108px;
+}
+#avatarForm .options-eyes .avatar {
+  transform: scale(1.38);
+}
+#avatarForm :is(.options-details, .options-beard) button {
+  height: 72px;
+}
+#avatarForm :is(.options-details, .options-beard) .avatar {
+  transform: scale(1.36);
+}
+#avatarForm .options-hat {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+#avatarForm .options-hat button {
+  height: 64px;
+}
+#avatarForm .options-hair {
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+}
+#avatarForm fieldset i {
+  display: block;
+  width: min(82%, 30px);
+  height: auto;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  box-shadow:
+    inset 0 0 0 1px #fff5,
+    inset 0 4px 4px #ffffff25,
+    0 2px 6px #15133090;
+}
+#avatarForm [aria-pressed='true'] {
+  background: #67496a;
+  border-color: var(--gold);
+  box-shadow: 0 0 0 1px var(--gold);
+}
+#avatarForm [aria-pressed='true']::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 16px;
+  height: 16px;
+  border-radius: 0 0 0 70%;
+  background: var(--gold)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m4 8 3 3 5-6' fill='none' stroke='%232a183f' stroke-width='2'/%3E%3C/svg%3E");
+}
+#avatarForm .primary {
+  grid-column: 1/-1;
+  position: sticky;
+  bottom: 0;
+}
+
+@media (max-width: 640px) {
+  #avatarForm {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+    padding-top: 10px;
+  }
+  .wardrobe-portrait {
+    gap: 8px 12px;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 5fr);
+    grid-template-rows: auto auto;
+  }
+  #avatarForm #preview {
+    min-height: 0;
+    grid-row: span 2;
+  }
+  #wardrobe-choices {
+    height: clamp(164px, calc(96dvh - 368px), 372px);
+  }
+  #avatarForm .options-mask button {
+    height: clamp(52px, 18vw, 76px);
+  }
+  #avatarForm fieldset {
+    gap: 5px;
+  }
+  #avatarForm legend,
+  #avatarForm legend span {
+    font-size: 0.8rem;
+  }
+  #avatarForm :is(.options-details, .options-beard) button {
+    height: 60px;
+  }
+  #avatarForm .options-hat button {
+    height: 58px;
+  }
+}
+@media (max-width: 360px) {
+  .wardrobe-tools [data-random] .icon {
+    display: none;
+  }
+  #avatarForm .options-hair {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #preview .avatar {
+    animation: none;
+  }
+}

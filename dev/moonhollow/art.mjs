@@ -1,4 +1,4 @@
-import { profile } from './game.mjs?v=5';
+import { profile } from './game.mjs?v=6';
 export const colors = ['#9670f0', '#369b9b', '#d6637e', '#4282d4', '#da8745', '#76a35c'];
 export const hairColors = [
   '#e05a35',
@@ -11,6 +11,7 @@ export const hairColors = [
   '#d9306e',
 ];
 export const complexions = ['#ffc998', '#d38859', '#733d34', '#ffe0c4', '#aa5c3c', '#e6aa73'];
+export const irisColors = ['#ab6938', '#48c8a9', '#50b7f4', '#ffc64a', '#b48cff', '#8ca4bc'];
 const repeat = (n, fn) => Array.from({ length: n }, (_, i) => fn(i)).join('');
 const spark = 'M0-9Q1-1 6 0Q1 1 0 9Q-1 1-6 0Q-1-1 0-9';
 // Each silhouette has its own fringe, profile, expression and detailing.
@@ -33,9 +34,99 @@ const fringes = [
   'M37 110Q8 52 61 32L43 22Q89 1 122 22L148 14L145 32Q174 49 159 101L152 115L142 80L102 52Q92 76 48 90L58 69L48 83L46 119Z',
   'M36 118Q12 77 44 43L63 19L72 34Q118 7 162 32L155 40L177 52L160 65L171 90L149 108L138 78L113 59L117 83L85 58L75 76L68 62L47 83L51 115Z',
 ];
+// Left eye in face coordinates. Brows stay still when the lids blink.
+const eyes = [
+  {
+    brow: 'M57 83Q70 72 87 81Q70 77 57 83Z',
+    lens: 'M57 100C57 79 87 78 88 100Q87 114 72 114Q58 113 57 100Z',
+    lid: 'M58 102Q62 80 87 95Q76 78 60 88L53 86Z',
+    radius: 12,
+  },
+  {
+    brow: 'M54 82Q65 71 87 80L85 82Q66 76 54 82Z',
+    lens: 'M55 96Q67 80 89 98Q82 109 71 109Q60 109 55 96Z',
+    lid: 'M54 97Q69 83 89 99Q78 83 58 91L50 90Z',
+    radius: 10,
+  },
+  {
+    brow: 'M53 79L62 76L90 85L89 90L62 82Z',
+    lens: 'M56 93Q71 90 89 97L86 103Q80 108 68 107Q59 106 56 93Z',
+    lid: 'M55 95L56 91Q72 89 89 97L87 98Q70 92 55 95Z',
+    radius: 8,
+  },
+  {
+    brow: 'M55 85L60 79L86 80L88 85L64 84Z',
+    lens: 'M57 93Q66 88 87 92L88 102Q82 109 69 108Q58 107 57 93Z',
+    lid: 'M56 94L57 91Q67 87 87 91V93Q68 90 56 94Z',
+    radius: 9,
+  },
+  {
+    brow: 'M53 73L65 77L91 87L90 93L65 85Z',
+    lens: 'M55 90L89 99L84 106L70 107Q59 106 55 90Z',
+    lid: 'M55 92L54 88L90 99L88 101Z',
+    radius: 8,
+  },
+  {
+    brow: 'M54 86Q65 77 86 76L85 80Q66 81 54 86Z',
+    lens: 'M56 97L87 94Q89 105 75 107Q61 108 56 97Z',
+    lid: 'M56 98L54 95L87 93L88 95Z',
+    radius: 8,
+  },
+];
+
+const both = (mark) => mark + '<g transform="translate(200) scale(-1 1)">' + mark + '</g>';
+function faceDetail(details, gem) {
+  switch (details) {
+    case 1:
+      return both(
+        '<path d="M56 116h.2M62 112h.2M66 118h.2M73 114h.2M81 116h.2" opacity=".62" stroke-width="3"/>',
+      );
+    case 2:
+      return both('<ellipse cx="63" cy="117" rx="13" ry="6" fill="#ed475e" opacity=".45" stroke="none"/>');
+    case 3:
+      return both(
+        `<g stroke-width="2.5"><circle fill="#ffd26b" cx="39" cy="121" r="5"/><path d="M39 124L45 132L39 139L33 132Z" fill="${gem}"/></g>`,
+      );
+    case 4:
+      return '<path d="M56 105L62 120L60 118L68 133L66 119L68 121Z" fill="#8c3a3b" stroke="none"/><path d="M56 114L63 112M60 125L68 122" stroke="#ffd2ab" stroke-width="2.2"/>';
+    case 5:
+      return both(`<path d="M48 109L74 113L51 116ZM53 119L75 117L58 125Z" fill="${gem}" stroke-width="1"/>`);
+    default:
+      return '';
+  }
+}
+
+function facialHair(beard, hair) {
+  switch (beard) {
+    case 1:
+      return `<path d="M46 107L63 127Q100 139 137 127L154 107L151 127L122 146L100 151L78 146L49 127Z" fill="#2b1c32" opacity=".24" stroke="none"/>
+        ${both('<path d="M55 121l1 5M63 128l1 4M73 132l1 6M82 138l1 4M92 138l1 6" fill="none" stroke-width="2.8" opacity=".68"/>')}`;
+    case 2:
+      return `<g fill="${hair}" stroke-width="3">${both('<path d="M100 121C89 109 78 133 65 119Q70 140 100 126Z"/>')}</g>`;
+    case 3:
+      return `<path fill="${hair}" d="M100 120Q84 113 78 128L82 140L78 138Q80 151 100 162Q120 151 122 138L118 140L122 128Q116 113 100 120Z" stroke-width="3"/>
+        <path d="M87 128Q100 121 113 128Q112 137 100 137Q88 137 87 128Z" fill="#382436" stroke="none"/>
+        <path d="M93 131H107" stroke="#ffd9ad" stroke-width="2.3"/>`;
+    case 4:
+    case 5: {
+      const long = beard === 5;
+      const chin = long
+        ? 'L145 146L133 142Q126 161 100 179Q74 161 67 142L55 146Z'
+        : 'L149 134L122 153L100 159L78 153L51 134Z';
+      return `<path fill="${hair}" d="M46 106L74 129Q87 112 100 120Q113 112 126 129L154 106${chin}"/>
+        <path d="M86 129Q100 124 114 129Q112 138 100 138Q88 138 86 129Z" fill="#352438" stroke="none"/>
+        <path d="M92 131Q100 133 108 131" stroke="#ffe0bd" stroke-width="2.7" fill="none"/>
+        ${both('<path d="M63 129L78 141" stroke="#fff9dc" opacity=".37" stroke-width="3"/>')}
+        ${long ? '<path d="M81 143L95 161L91 143M120 144L107 158L110 149" opacity=".38" stroke-width="2"/>' : ''}`;
+    }
+    default:
+      return '';
+  }
+}
+
 let serial = 0;
 export function avatar(person, standing = false) {
-  const { mask: m, skin, hair, coat, hat } = profile(person);
+  const { mask: m, skin, hair, coat, hat, eyes: style, beard, iris, details } = profile(person);
   const key = 'portrait' + ++serial;
   const fill = (n) => 'url(#' + key + n + ')';
   const gradient = (
@@ -45,7 +136,6 @@ export function avatar(person, standing = false) {
     light,
   ) => `<linearGradient id="${key + n}" x1=".26" y1="0" x2=".63" y2="1">
  <stop stop-color="${light}"/><stop offset=".24" stop-color="${base}"/><stop offset=".82" stop-color="${base}"/><stop offset="1" stop-color="${shade}"/></linearGradient>`;
-  const both = (mark) => mark + '<g transform="translate(200) scale(-1 1)">' + mark + '</g>';
   const h = fill('h'),
     c = fill('c'),
     f = fill('f');
@@ -69,10 +159,9 @@ export function avatar(person, standing = false) {
       12: both(repeat(4, (i) => `<circle cx="${30 + i * 3}" cy="${81 + i * 22}" r="16"/>`)),
       14: '<path d="M78 42C42 -18 13 22 12 61L24 48L19 89Q59 87 78 42Z"/>',
     }[m] || '';
-  const beard = [5, 9, 13, 15].includes(m);
-  const brow = [1, 5, 7, 9, 13, 15].includes(m)
-    ? 'M56 78L87 85Q79 75 56 78'
-    : 'M58 84Q66 73 86 79Q72 80 58 84';
+  const eye = eyes[style];
+  const jaw =
+    beard || m % 2 ? 'L151 128L123 146L100 152L77 146L49 128L46 108' : 'Q151 138 100 151Q49 138 46 108';
   const mouth = [
     'M90 123Q100 135 111 122',
     'M92 124Q101 128 110 122',
@@ -86,6 +175,20 @@ export function avatar(person, standing = false) {
     `<g transform="translate(49 61)">${repeat(5, (i) => `<ellipse fill="#ff9bb5" cy="-13" rx="9" ry="13" transform="rotate(${72 * i})"/>`)}<circle r="10" fill="#ffd871"/></g>`,
     `<path d="M89 97Q99 92 111 97" fill="none"/>${both('<circle cx="70" cy="99" r="21" fill="#a0eaff" fill-opacity=".12"/><path d="M49 97L37 92M55 97Q57 86 67 85" fill="none" stroke="#fdd181"/>')}`,
     '<path d="M37 70L158 107" fill="none"/><path d="M104 87Q126 84 145 94Q141 119 121 113Q110 111 104 87Z" fill="#332544"/><path d="M126 91L129 99L135 101L127 104L125 111L122 103L116 99L123 98Z" fill="#ffcb69" stroke="none"/>',
+    `<path fill="#317c66" d="M27 67Q16 30 88 20Q137 10 182 54L139 52L143 67Q84 50 27 67Z"/>
+     <path fill="#79bd79" d="M23 60Q91 32 156 59L147 72Q92 48 32 73Z"/>
+     <path fill="#ffdc9b" d="M52 54Q46 17 96 4L88 18L100 13Q85 42 52 54Z"/>
+     <path d="M52 53L77 24" fill="none" stroke="#a46342" stroke-width="2.5"/><circle cx="52" cy="57" r="8"/>`,
+    `<path fill="${c}" d="M32 52Q92 66 164 49L161 68Q97 84 35 71Z"/>
+     <path fill="#ffcf71" d="M81 72L100 57L119 70L100 81Z"/><path d="M91 70L100 62L109 69L100 76Z" stroke-width="2"/>
+     <path fill="${c}" d="M157 61Q180 42 193 64L171 68Q186 75 182 103L173 94L169 99Q169 77 157 70Z"/>`,
+    `<path d="M28 66Q30 19 96 13Q169 13 171 66L151 91L143 65H57L49 91Z" fill="#838aa8"/>
+     ${both('<path d="M43 69C11 63 3 35 16 6Q20 36 51 39Z" fill="#fff1d2"/><path d="M19 48L42 52L39 63Z" stroke="none" fill="#d99665"/>')}
+     <path d="M30 56Q100 36 170 56V70Q100 51 30 70Z" fill="#ffd47a"/>
+     <path d="M89 13H111L118 57L100 76L82 57Z" fill="#dce8f6"/><path d="M91 52L100 34L109 52L100 64Z"/>`,
+    `<path d="M29 36Q52 55 100 56Q148 55 171 36Q158 67 100 68Q42 67 29 36Z" fill="#ffdb88"/>
+     <path d="M103 51Q76 34 95 14Q67 17 69 44Q71 70 103 69Q135 70 137 44Q139 17 111 14Q130 34 103 51Z" fill="#fff2b0" transform="translate(-3)"/>
+     <path d="M100 48L112 62L100 80L88 62Z"/>`,
   ];
   const outfits = [
     both(
@@ -125,6 +228,7 @@ export function avatar(person, standing = false) {
  ${gradient('h', hairBase, '#412248', ['#ffbd68', '#675789', '#d4894f', '#fff2ab', '#dfbaff', '#fffbee', '#76ece0', '#ffaa91'][hair])}
  ${gradient('f', skinBase, ['#e8826c', '#aa5141', '#462436', '#efa881', '#7d3634', '#bf6957'][skin], skinBase)}
  ${gradient('c', colors[coat], '#242341', '#dfceff')}
+ <clipPath id="${key}eye"><path d="${eye.lens}"/></clipPath>
  </defs>
  <g stroke="${dark}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
  ${body}
@@ -132,27 +236,30 @@ export function avatar(person, standing = false) {
  <path fill="${c}" d="M13 180Q21 152 67 142L84 133H116L137 142Q175 147 187 180Q101 211 13 180Z"/>
  <path fill="${f}" d="M82 130H118V155L100 172L82 155Z"/>
  ${outfits[m % 5]}
- ${both(`<path fill="${f}" d="M53 98C13 66 21 133 55 122"/><circle fill="#ffd26b" cx="39" cy="121" r="6" stroke-width="2"/>`)}
- <path fill="${f}" d="M43 76Q47 27 100 31Q155 31 157 81L154 109Q151 138 ${beard ? '116 148L100 152L84 148' : '100 151'}Q49 138 46 108Z"/>
+ ${both(`<path fill="${f}" d="M53 98C13 66 21 133 55 122"/>`)}
+ <path fill="${f}" d="M43 76Q47 27 100 31Q155 31 157 81L154 109${jaw}Z"/>
  <path fill="#8f344a" opacity=".19" stroke="none" d="M42 84Q101 100 142 67L152 104L158 66L118 41L43 55Z"/>
- ${both(`<ellipse cx="63" cy="116" rx="13" ry="6" fill="#e44b56" opacity=".32" stroke="none"/><path d="${brow}" fill="${dark}" stroke-width="2"/>`)}
+ ${faceDetail(details, gem)}
+ ${both(`<path d="${eye.brow}" fill="${dark}" stroke-width="1.8"/>`)}
  <g class="eyes">
- ${both(`<g transform="translate(73 99) scale(1 ${beard ? '.78' : m % 3 === 0 ? '1.10' : '1'})">
- <path fill="#fff5df" stroke-width="2.2" d="M-15 0Q-12-16 0-13Q15-12 14 3Q10 15-3 13Q-16 13-15 0Z"/>
- <ellipse rx="11" ry="13" cx="2" fill="${gem}" stroke-width="2"/>
- <ellipse fill="${dark}" rx="7" ry="8" cx="2" cy="-3"/><circle r="4.3" fill="white" cx="-2" cy="-6" stroke="none"/><circle r="1.8" fill="white" cx="6" cy="6" stroke="none"/>
- <path fill="${dark}" stroke-width="2" d="M-14 3Q-9-21 13-5Q3-19-13-11L-21-13Z"/></g>`)}
+ ${both(`<path fill="#fff7ec" stroke-width="2.5" d="${eye.lens}"/>
+ <g clip-path="${fill('eye')}">
+ <circle cx="75" cy="99" r="${eye.radius}" fill="${irisColors[iris]}" stroke-width="2"/>
+ <circle cx="75" cy="97" r="${eye.radius * 0.62}" fill="${dark}" stroke="none"/>
+ <circle cx="72" cy="96" r="${style <= 1 ? 3.8 : 2}" fill="white" stroke="none"/>
+ ${style <= 1 ? '<circle cx="79" cy="104" r="1.8" fill="white" stroke="none"/>' : ''}
  </g>
- ${[0, 3, 7, 8, 14].includes(m) ? both('<path d="M59 113h.2M66 118h.2M73 114h.2" opacity=".5" stroke-width="3"/>') : ''}
- ${beard ? `<path fill="${h}" d="M46 107L72 129Q100 107 128 129L154 104L147 137L128 151L116 151L100 ${m === 13 ? 175 : 161}L89 154L69 150L50 134Z"/>` : ''}
+ <path fill="${dark}" stroke-width="1.5" d="${eye.lid}"/>`)}
+ </g>
  <path d="M100 107L96 113L101 115" stroke="#88393b" opacity=".56" stroke-width="2.7" fill="none"/>
- <path d="${mouth}" fill="${m % 4 === 3 ? '#ae4856' : 'none'}" stroke-width="3"/>
+ ${beard <= 1 ? `<path d="${mouth}" fill="${m % 4 === 3 ? '#ae4856' : 'none'}" stroke-width="3"/>` : ''}
  <path fill="${h}" d="${fringes[m]}"/>
  <path d="M51 53Q66 34 89 35L75 44L81 44Q65 44 51 53" fill="#fffadc" opacity=".33" stroke="none"/>
  <path d="M127 33Q150 37 153 60" fill="none" stroke="#ffeabe" opacity=".3" stroke-width="4"/>
- <g fill="${gem}" stroke-width="3.6">${accessories[hat]}</g>
  <path d="M100 156L116 173L100 191L84 173Z" fill="#ffd070"/>
  <path d="M100 164L107 173L100 181L93 173Z" fill="${gem}" stroke-width="2"/>
+ ${facialHair(beard, h)}
+ <g fill="${gem}" stroke-width="3.6">${accessories[hat]}</g>
  </g></svg>`;
 }
 // Layered paper-cut landscape. Generate once, using a fixed seed so hills and homes stay put.
