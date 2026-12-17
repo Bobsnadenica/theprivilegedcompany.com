@@ -370,8 +370,9 @@
   /* Make room for a readable chat, retaining the role glyph on each label. */
   .seat.known small {
     position: absolute;
+    width: 1px;
+    height: 1px;
     clip-path: inset(50%);
-    white-space: nowrap;
   }
   .seat.known .nameplate {
     padding-block: 1px;
@@ -390,8 +391,9 @@
 @media (min-width: 650px) and (max-height: 520px) {
   .seat.known small {
     position: absolute;
+    width: 1px;
+    height: 1px;
     clip-path: inset(50%);
-    white-space: nowrap;
   }
   .seat b {
     font-size: 0.73rem;
