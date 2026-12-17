@@ -6,6 +6,11 @@ const titles = {
   guard: 'doc|doctor|лекар|лекарят|доктор|док',
   bodyguard: 'bodyguard|body guard|bg|телохранител|телохранителят|бодигард',
   tracker: 'sheriff|шериф|шерифът',
+  detective: 'detective|det|детектив|детективът|детектива',
+  flower: 'flower child|fc|дете на цветята|дете на цветя',
+  beast: 'beast hunter|bh|ловец на зверове',
+  gunner: 'gunner|стрелец|стрелецът|стрелеца',
+  witch: 'witch|вещица|вещицата',
   medium: 'medium|med|медиум|медиумът',
   loud: 'loudmouth|loud|lm|бъбривец|бъбривецът',
   twin: 'villager|villi|селянин|селянинът',
@@ -13,6 +18,7 @@ const titles = {
   briar: 'tough guy|toughguy|tg|корав тип|коравият тип',
   alpha: 'alpha|alpha wolf|alpha ww|alpha werewolf|алфа|алфа вълк|алфа върколак',
   wolfseer: 'wolf seer|wolfseer|ww seer|wws|вълк провидец|вълк-провидец',
+  shadow: 'shadow wolf|shadow werewolf|shadow ww|sww|вълк сянка|вълк-сянка|вълкът сянка|сенчест вълк',
   junior: 'junior|junior werewolf|junior wolf|jww|млад върколак|млад вълк',
   wolf: 'werewolf|върколак|върколакът',
   fool: 'fool|jester|шут|шутът',
@@ -24,6 +30,7 @@ const teams = {
   pack: 'pack|wolf pack|wolf|ww|evil|bad|вълк|глутница|глутницата|зъл|лош|лоша',
   village: 'village|vill|town|good|innocent|село|селото|добър|добра|невинен|невинна',
   solo: 'solo|самотник|самотникът|соло',
+  unknown: 'unk|unk (unknown)|unknown|unknown aura|неясна аура|неизвестна аура',
 };
 const aliases = (entries) =>
   new Map(Object.entries(entries).flatMap(([key, names]) => names.split('|').map((name) => [name, key])));
@@ -41,6 +48,24 @@ function claim(phrase) {
   return roles.get(title) || (['wolf', 'ww', 'вълк'].includes(title) ? 'wolf' : undefined);
 }
 
+// A comparison is an allegation about two seats. Never infer either player's role.
+function comparison(line, players) {
+  const pair = line
+    // A compact "9#13" means different teams. "9 #13" is just two mentions.
+    .replace(/(^| )([1-9]\d?)#(?=[1-9])/, '$1$2≠')
+    .replace(/!+$/, '')
+    .match(/^(?:(.+?) )?#?([1-9]\d?) *(!?=|≠) *#?([1-9]\d?)(?: (.+))?$/);
+  if (!pair) return null;
+  const [, before, first, operator, second, after] = pair;
+  const speaker = before || after;
+  if ((before && after) || (speaker && claim(speaker) !== 'detective')) return null;
+  const target = Number(first) - 1;
+  const other = Number(second) - 1;
+  if (target === other || !players.some((p) => p.id === target) || !players.some((p) => p.id === other))
+    return null;
+  return { kind: 'compare', target, other, same: operator === '=' };
+}
+
 function addressed(before, after, target, question) {
   // A name can come first or last in a direct question ("role 4", "4 role").
   const direct = (before && after ? '' : before || after).replace(
@@ -48,18 +73,21 @@ function addressed(before, after, target, question) {
     '',
   );
   if (
-    (before === 'who did' && /^(?:check|see|scan)(?: last night)?$/.test(after)) ||
-    /^(?:who did (?:you|u) (?:check|see|scan)(?: last night)?|what did you find|checks|results?)$/.test(
+    (before === 'who did' && /^(?:check|see|scan|compare)(?: last night)?$/.test(after)) ||
+    /^(?:who (?:did )?(?:you|u) (?:check|see|scan|compare)(?: last night)?|what did you find|any info|checks|results?)$/.test(
       direct,
     ) ||
-    /^(?:кого провери|кого видя|какво видя|проверки|резултат)(?: снощи)?$/.test(direct)
+    (!before && /^(?:info|инфо)$/.test(direct)) ||
+    /^(?:кого провери|кого видя|кого сравни|кои сравни|какво видя|какво откри|имаш ли инфо|проверки|резултат)(?: снощи)?$/.test(
+      direct,
+    )
   )
     return { kind: 'askCheck', target };
   if (
-    /^(?:role|claim|your role|what's your role|what is your role|what are you|what role are you|who are you)$/.test(
+    /^(?:role|claim|claim role|claim your role|can you claim|(?:your|ur) role|(?:what's|what is) (?:your|ur) role|what are you|what role are you|who are you)$/.test(
       direct,
     ) ||
-    /^(?:роля|ролята|каква ти е ролята|каква е ролята ти|каква роля имаш|каква е ролята на|кой си|коя си|какъв си|каква си|какъв|каква)$/.test(
+    /^(?:роля|ролята|кажи си ролята|каква ти е ролята|каква е ролята ти|каква роля имаш|каква е ролята на|кой си|коя си|какъв си|каква си|какъв|каква)$/.test(
       direct,
     ) ||
     (before === 'can' && after === 'claim') ||
@@ -69,11 +97,13 @@ function addressed(before, after, target, question) {
   if (question) return null;
   if (
     (!after &&
-      /^(?:i suspect|i accuse|vote|vote for|sus|подозирам|обвинявам|гласувайте за|гласувам за)$/.test(
+      /^(?:i suspect|i accuse|(?:i )?vote(?: for)?|lynch|sus|sus on|подозирам|обвинявам|вот за|гласувайте за|гласувам за)$/.test(
         before,
       )) ||
     (!before &&
-      /^(?:(?:is )?(?:sus|suspicious|lying)|(?:е )?(?:подозрителен|подозрителна)|лъже)$/.test(after))
+      /^(?:(?:(?:is|looks) )?(?:sus|suspicious)|(?:is )?lying|lied|(?:е |изглежда )?(?:подозрителен|подозрителна|съмнителен|съмнителна)|лъже)$/.test(
+        after,
+      ))
   )
     return { kind: 'accuse', target };
 
@@ -101,6 +131,9 @@ export function parseChat(text, players = []) {
   if (typeof text !== 'string' || text.length > 160) return null;
   const normalized = text.normalize('NFKC').toLowerCase().replaceAll('’', "'");
   const question = normalized.includes('?');
+  // Parse pairs before other punctuation so the '!' in '!=' is significant.
+  if (/[=≠]|\d#\d/.test(normalized))
+    return question ? null : comparison(normalized.replace(/[\s.,;:]+/g, ' ').trim(), players);
   const line = normalized
     .replace(/[.,!?;:–—]+|\s+-\s+/g, ' ')
     .replace(/\s+/g, ' ')

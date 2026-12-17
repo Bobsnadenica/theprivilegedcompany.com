@@ -87,3 +87,27 @@ test('the notebook records both parts of a bluff without giving either player a 
   assert(sheet.includes('Says #' + (target.id + 1) + ' · Alpha Werewolf'));
   for (const p of [speaker, target]) assert.equal(ledger.view.players[p.id].role, null);
 });
+
+test('the notebook records comparison claims and keeps eclipsed vote history empty', () => {
+  ledger.reset();
+  const g = new Game(
+    Array.from({ length: 16 }, () => ({})),
+    0,
+    { lineup: 'eclipse' },
+  );
+  const as = (role) => g.players.find((p) => p.role === role);
+  const witness = as('oracle'),
+    actor = as('detective');
+  g.enter('day', 0);
+  g.announcePair(actor, { target: as('gunner').id, other: as('guard')?.id ?? as('witch').id, same: true });
+  g.eclipse(as('shadow'));
+  g.enter('vote', 60000);
+  for (const p of g.living) if (p.side === 'pack') p.choice = actor.id;
+  ledger.record(g.view(witness.id));
+  assert.deepEqual(ledger.claims.get(actor.id), ['detective']);
+  assert.equal(ledger.reports[0].same, true);
+  g.advance(90000);
+  ledger.record(g.view(witness.id));
+  assert.equal(ledger.ballots[0].hidden, true);
+  assert.deepEqual(ledger.ballots[0].groups, []);
+});

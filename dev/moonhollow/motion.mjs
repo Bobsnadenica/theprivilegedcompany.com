@@ -1,15 +1,24 @@
-import { avatar } from './art.mjs?v=7';
-import { team } from './game.mjs?v=7';
-import { clean } from './copy.mjs?v=7';
+import { avatar } from './art.mjs?v=8';
+import { team } from './game.mjs?v=8';
+import { clean } from './copy.mjs?v=8';
 
 const symbols = {
+  flower:
+    '<circle cx="12" cy="12" r="3"/><path d="M9 9C-1 11 2 1 8 6C8 0 16 0 16 6C22 1 25 11 15 9M9 15C-1 13 2 23 8 18C8 24 16 24 16 18C22 23 25 13 15 15M6 9Q0 12 6 15M18 9Q24 12 18 15"/>',
+  beast: '<path d="M2 5L8 10L10 6L12 12L15 6L17 10L22 5L20 16L12 22L4 16ZM4 16L9 14L12 18L15 14L20 16"/>',
   aura: '<circle cx="12" cy="12" r="3"/><path d="M7 6Q1 12 7 18M17 6Q23 12 17 18M8 3Q12 1 16 3M8 21Q12 23 16 21"/>',
   bodyguard: '<path d="M3 4L12 2L21 4V10Q21 17 12 22Q3 17 3 10ZM12 3V21M4 8L12 12L20 8"/>',
   medium: '<path d="M4 21V10A8 8 0 0 1 20 10V21L16 18L12 21L8 18Z M9 10V12M15 10V12"/>',
   loud: '<path d="M3 10H8L17 4V18L8 14H3ZM7 14L9 21H12L10 15M21 8V13"/>',
+  detective:
+    '<circle cx="10" cy="10" r="7.5"/><path d="M15.5 15.5L22 22M6 11Q6 6 10 6Q15 6 13 13M10 10Q10 13 8 14"/>',
+  gunner: '<path d="M3 8H22V12H10Q7 14 7 20H2Q2 15 5 11H3ZM9 13Q14 19 15 12M7 8V5L4 4M19 6V12"/>',
+  witch: '<path d="M8 3H16V6H8ZM10 6V9A7 7 0 1 0 14 9V6M5 15Q8 13 12 15T19 15M20 3V7M18 5H22"/>',
   wolfseer:
     '<path d="M3 3L9 7H15L21 3L20 15L12 22L4 15ZM5 13Q12 5 19 13Q12 20 5 13Z"/><circle cx="12" cy="13" r="2"/>',
   junior: '<path d="M3 4L8 7H16L21 4L19 15L12 21L5 15ZM7 11L9 12M17 11L15 12M12 14V18M10 16H14"/>',
+  shadow:
+    '<path d="M3 8L9 12H15L21 8L19 17L12 22L5 17ZM7 8A5 5 0 1 1 17 8M9 15L10 16M15 15L14 16M2 4L4 5M22 4L20 5"/>',
 
   oracle: '<path d="M2 12Q12 -2 22 12Q12 26 2 12ZM12 2V4M12 20V22"/><circle cx="12" cy="12" r="3"/>',
   guard: '<path d="M12 2L21 6V12Q20 18 12 22Q4 18 3 12V6ZM12 7V16M8 11H16"/>',
@@ -141,7 +150,7 @@ function transition(prev, s, text) {
   if (changed.length) {
     const multi = changed.length > 1;
     const title =
-      prev.phase === 'vote'
+      prev.phase === 'vote' || prev.phase === 'day'
         ? L('Eliminated', multi ? 'Отпаднали' : 'Отпада')
         : changed.some((p) => p.alive)
           ? L('At dawn', 'На разсъмване')
@@ -188,15 +197,23 @@ function updateTokens(prev, s) {
   const reCount = new Set();
   if (s.checked && !prev.checked) {
     const seat = tiles[s.choice];
-    seat
-      ?.querySelector('.avatar')
-      ?.animate([{ scale: 1 }, { scale: 1.14, offset: 0.36 }, { scale: 1 }], {
-        duration: 500,
-        easing: 'ease-out',
-      });
+    seat?.querySelector('.avatar')?.animate([{ scale: 1 }, { scale: 1.14, offset: 0.36 }, { scale: 1 }], {
+      duration: 500,
+      easing: 'ease-out',
+    });
   }
   for (const p of s.players) {
     const was = prev.players[p.id];
+    if (was.alive && !p.alive) {
+      tiles[p.id].animate(
+        [
+          { opacity: 1, transform: 'scale(1)' },
+          { opacity: 0.35, transform: 'scale(.7)', filter: 'brightness(3)' },
+          { opacity: 1, transform: 'scale(1)' },
+        ],
+        { duration: 540, easing: 'ease-out' },
+      );
+    }
     if (p.role && !was.role) {
       tiles[p.id].querySelector('.seat-name .emblem')?.animate(
         [

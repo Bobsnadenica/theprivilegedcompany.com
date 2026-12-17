@@ -41,7 +41,7 @@ test('one to sixteen humans, unique seat IDs, fifteen roles and exactly three si
   }
   assert.throws(() => new Game([]));
   assert.throws(() => new Game([...people, {}]));
-  assert.equal(new Set(roles).size, 18);
+  assert.equal(new Set(roles).size, 24);
 });
 test('private actions, role briefs, old turns, known allies and pack-only messages', () => {
   const g = table(),
@@ -65,7 +65,9 @@ test('private actions, role briefs, old turns, known allies and pack-only messag
   assert(!g.act(oracle.id, { kind: 'ready', turn: 1 }));
   assert(g.view(oracle.id).logs.some((e) => e.type === 'read' && e.side === 'pack'));
   assert(!g.view(guard.id).logs.some((e) => e.type === 'read'));
-  assert(!move(g, guard, 'say', { text: 'eliminated' }));
+  assert(move(g, guard, 'say', { text: 'eliminated' }));
+  assert(!g.view(oracle.id).logs.some((e) => e.text === 'eliminated'));
+  assert(!g.view(as(g, 'medium').id).logs.some((e) => e.text === 'eliminated'));
   assert.equal(g.view(oracle.id).players[guard.id].role, 'guard');
 });
 test('the Doctor can protect the same seat twice and blocks both wolf and solo attacks', () => {
@@ -154,7 +156,7 @@ test('an injured Tough Guy learns the attacker, casts a decisive vote and then d
     );
   }
 });
-test('the Alpha has two hunt votes and cannot break a weighted tie', () => {
+test('the Alpha has two hunt votes, a tied hunt picks one leader', () => {
   for (const tie of [false, true]) {
     const g = table(),
       first = as(g, 'oracle'),
@@ -163,8 +165,8 @@ test('the Alpha has two hunt votes and cannot break a weighted tie', () => {
     assert(select(g, as(g, 'wolf'), second));
     if (tie) assert(select(g, as(g, 'junior'), second));
     g.advance();
-    assert.equal(first.alive, tie);
-    assert(second.alive);
+    if (!tie) assert(!first.alive);
+    assert.notEqual(first.alive, second.alive);
   }
 });
 test('only a revealed Mayor can turn seven voters into eight votes', () => {
@@ -491,7 +493,7 @@ test('a public Mayor reveal requires the real power, survives the next phase and
   assert.equal(g.view(bystander.id).players[wolf.id].role, null);
   g.advance(1);
   assert.equal(g.view(bystander.id).players[mayor.id].role, 'bell');
-  assert.equal(g.view(bystander.id).logs.filter((e) => e.type === 'confirmed').length, 1);
+  assert.equal(g.view(bystander.id).logs.filter((e) => e.type === 'mayor').length, 1);
 });
 test('the game and public share page use one playable shell and a crawler-accessible cover', async () => {
   const { readFile } = await import('node:fs/promises');

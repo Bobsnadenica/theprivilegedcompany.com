@@ -1579,3 +1579,64 @@ aside:not(:has(#chat)) .latest {
     display: none;
   }
 }
+
+#actions .power-btn {
+  color: var(--gold);
+  border-color: #efbb6e88;
+  background: linear-gradient(180deg, #513c61, #302144);
+}
+.power-btn .emblem {
+  width: 18px;
+  height: 18px;
+}
+.power-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+.power-list button {
+  font-size: 0.92rem;
+  padding: 6px;
+  overflow-wrap: anywhere;
+}
+.power-list button[aria-pressed='true'] {
+  color: var(--gold);
+  border-color: currentColor;
+}
+#log .addressed {
+  border-inline-start: 3px solid var(--gold);
+  padding-inline-start: 7px;
+  background: #ffc75a1c;
+  border-radius: 4px;
+}
+#board .speaking .talk.addressed {
+  box-shadow:
+    0 0 0 2px #ffd078,
+    0 4px 16px #2b1d52aa;
+  background: #ffefb5;
+}
+.eclipsed .phase {
+  background: linear-gradient(110deg, #16142f, #49255b 57%, #110f2b);
+  border-color: #d6a5ff;
+}
+.eclipsed #identity {
+  color: #f8d6ff;
+  background: #21112ff2;
+}
+.eclipsed #board {
+  background: radial-gradient(closest-side, #201032aa, #20103200);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .eclipsed .phase {
+    animation: moon-cover 1.1s ease-out;
+  }
+  @keyframes moon-cover {
+    from {
+      box-shadow: 0 0 60px #dfbcff;
+      filter: brightness(1.7);
+    }
+    to {
+      filter: brightness(1);
+    }
+  }
+}

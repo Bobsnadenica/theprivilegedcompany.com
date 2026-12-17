@@ -1,4 +1,5 @@
-import { voice } from './personalities.mjs?v=7';
+import { response } from './talk.mjs?v=8';
+import { voice } from './personalities.mjs?v=8';
 export const clean = (value) =>
   String(value ?? '').replace(
     /[&<>"']/g,
@@ -17,6 +18,9 @@ export function words(bg) {
     pack: L('Wolf attack', 'Нападение на глутницата'),
     killer: L('Serial Killer', 'Сериен убиец'),
     arsonist: L('Fire', 'Пожар'),
+    gunner: L('Gunner’s shot', 'Изстрел на Стрелеца'),
+    trap: L('Trap', 'Капан'),
+    poison: L('Poison', 'Отрова'),
     junior: L('Junior’s mark', 'Белег на младия върколак'),
     vote: L('Village vote', 'Вот на селото'),
     wound: L('Injuries', 'Наранявания'),
@@ -47,8 +51,43 @@ export function words(bg) {
     aura: [
       L('Aura Seer', 'Провидец на аури'),
       L(
-        'Tap a player to read their aura. Good means village and evil means pack. The Alpha, Medium and solo players have unknown auras.',
-        'Нощем проверяваш една аура. Добрата означава село, а злата – глутница. Алфата, Медиумът и самотниците имат неясна аура.',
+        'Read one aura each night. Good means village and evil means pack. The Alpha, Medium, Witch, Gunner, Beast Hunter and solo players have unknown auras.',
+        'Нощем проверяваш една аура. Добрата означава село, а злата – глутница. Алфата, Медиумът, Вещицата, Стрелецът, Ловецът на зверове и самотниците имат неясна аура.',
+      ),
+    ],
+    flower: [
+      L('Flower Child', 'Дете на цветята'),
+      L(
+        'Choose someone, including yourself, to save from the village vote. You can change your choice until voting closes. Only a successful rescue spends your power.',
+        'Избери кого да спасиш от вота, включително себе си. Можеш да смениш избора до края на гласуването. Силата се изразходва само при успешно спасение.',
+      ),
+    ],
+    beast: [
+      L('Beast Hunter', 'Ловец на зверове'),
+      L(
+        'Place a trap on anyone, including yourself. It arms next night. Leave it in place to block one attack and catch an attacking wolf. Moving it delays it by one night.',
+        'Сложи капан на избран играч или на себе си. Той се задейства от следващата нощ и спира една атака. Ако нападне вълк, попада в капана. Преместването го забавя с една нощ.',
+      ),
+    ],
+    detective: [
+      L('Detective', 'Детектив'),
+      L(
+        'Compare two other living players each night. You learn only whether they share a team. Each solo player counts as a separate team.',
+        'Всяка нощ сравняваш двама други живи играчи. Научаваш само дали са от един отбор. Всеки самотник се брои за отделен отбор.',
+      ),
+    ],
+    witch: [
+      L('Witch', 'Вещица'),
+      L(
+        'You have one protection potion and one poison. Protection is spent only if it saves someone. From night two, you can poison a player. The poison takes effect as soon as you confirm.',
+        'Имаш една защитна отвара и една отрова. Отварата се изразходва само ако спаси някого. От втората нощ можеш да отровиш играч. Отровата действа веднага щом потвърдиш.',
+      ),
+    ],
+    gunner: [
+      L('Gunner', 'Стрелец'),
+      L(
+        'You have two shots. Starting with the first vote, you can shoot once per day during discussion or voting. Firing reveals your role to everyone.',
+        'Имаш два изстрела. Можеш да стреляш за първи път при първото гласуване, а след това при обсъждането или вота. Имаш право на един изстрел на ден. Щом стреляш, всички научават ролята ти.',
       ),
     ],
     guard: [
@@ -68,8 +107,8 @@ export function words(bg) {
     tracker: [
       L('Sheriff', 'Шериф'),
       L(
-        'Watch one player. If they die in a night attack, you learn two suspects. One led the attack.',
-        'Наблюдаваш играч. Ако отпадне при нощно нападение, научаваш двама заподозрени. Единият е нападателят.',
+        'Watch up to two players each night. For each one killed in a night attack, you get two suspects. One is the attacker.',
+        'Наблюдаваш до двама играчи всяка нощ. За всеки от тях, убит при нощно нападение, получаваш две имена. Едното е на нападателя.',
       ),
     ],
     medium: [
@@ -96,8 +135,8 @@ export function words(bg) {
     bell: [
       L('Mayor', 'Кмет'),
       L(
-        'Reveal your role during discussion. From then on your vote counts twice.',
-        'Разкрий ролята си при обсъждането. От този момент гласът ти се брои два пъти.',
+        'Activate your double vote during discussion or voting. This reveals your role. If someone else reveals you first, you still need to activate it.',
+        'Включи двойния вот при обсъждането или гласуването. Така разкриваш ролята си. Дори друг да те е разкрил, пак трябва да включиш двойния вот.',
       ),
     ],
     briar: [
@@ -110,8 +149,15 @@ export function words(bg) {
     alpha: [
       L('Alpha Werewolf', 'Алфа върколак'),
       L(
-        'Your night vote counts twice. During discussion you can send private messages to your pack.',
-        'Нощем гласът ти тежи двойно. При обсъждането можеш да изпращаш тайни съобщения до глутницата.',
+        'Your night vote counts twice. During discussion and voting you can send private messages to your pack.',
+        'Нощем гласът ти тежи двойно. При обсъждането и гласуването можеш да изпращаш тайни съобщения до глутницата.',
+      ),
+    ],
+    shadow: [
+      L('Shadow Wolf', 'Вълк сянка'),
+      L(
+        'Hunt with the pack at night. Once per match, call an eclipse during discussion or voting. It hides all ballots and doubles the pack’s votes for that day.',
+        'Нощем ловуваш с глутницата. Веднъж в играта можеш да предизвикаш затъмнение при обсъждането или вота. За този ден гласуването става тайно и гласовете на вълците се удвояват.',
       ),
     ],
     wolfseer: [
@@ -166,12 +212,23 @@ export function words(bg) {
     end: L('Final roles', 'Край на играта'),
   };
   const action = {
+    flower: L('You can save one player from a vote.', 'Можеш да спасиш един играч от вота.'),
+    beast: L('Set a trap for next night.', 'Постави капан за следващата нощ.'),
     oracle: L(
       'Tap a player to see their role now. One check per night.',
       'Докосни играч, за да видиш ролята му. Една проверка на нощ.',
     ),
     guard: L('Protect a player', 'Защити играч'),
-    tracker: L('Watch a potential victim', 'Наблюдавай възможна жертва'),
+    tracker: L('Watch up to two players.', 'Наблюдавай до двама играчи.'),
+    detective: L(
+      'Tap two players to compare their teams.',
+      'Докосни двама играчи, за да сравниш отборите им.',
+    ),
+    witch: L('Choose a potion and a player.', 'Избери отвара и играч.'),
+    gunner: L(
+      'No night action. You can shoot from the first vote.',
+      'Нямаш нощно действие. Можеш да стреляш от първия вот.',
+    ),
     aura: L(
       'Tap a player to read their aura now. One check per night.',
       'Докосни играч, за да видиш аурата му. Една проверка на нощ.',
@@ -187,9 +244,10 @@ export function words(bg) {
     ),
     wolf: L('Choose a pack target', 'Избери жертва'),
     alpha: L('Choose a pack target', 'Избери жертва'),
+    shadow: L('Choose a pack target', 'Избери жертва'),
     bell: L(
-      'Reveal yourself during discussion for a double vote.',
-      'Разкрий се при обсъждането, за да имаш два гласа.',
+      'Activate your double vote during discussion or voting.',
+      'Включи двойния вот при обсъждането или гласуването.',
     ),
     twin: L(
       'You know the other Villager. No night action.',
@@ -223,7 +281,32 @@ export function words(bg) {
     const target = who(e.target),
       r = role(e.role),
       visit = who(e.visit);
-    if (e.text && ['ask', 'askCheck', 'claim', 'repeat', 'accuse', 'report'].includes(e.type)) return e.text;
+    if (e.text && ['ask', 'askCheck', 'claim', 'repeat', 'accuse', 'report', 'compare'].includes(e.type))
+      return e.text;
+    if (e.type === 'response') return response(e, L);
+    if (Number.isInteger(e.persona)) {
+      const seat = '#' + (e.target + 1);
+      if (e.type === 'compare')
+        return (
+          (e.persona % 2 ? L('Det · ', 'Детектив · ') : '') +
+          seat +
+          (e.same ? ' = ' : ' ≠ ') +
+          '#' +
+          (e.other + 1)
+        );
+      if (e.type === 'report') {
+        const read = e.finding
+          ? role(e.finding)
+          : {
+              village: L('good', 'добър'),
+              pack: L('wolf', 'вълк'),
+              unknown: L('unknown aura', 'неясна аура'),
+              solo: L('solo', 'самотник'),
+            }[e.side];
+        const prefix = e.claim ? role(e.claim) + ' · ' : '';
+        return prefix + seat + (e.persona % 2 ? ' → ' : ' ') + read;
+      }
+    }
     const speech = voice(e.persona, e.type, target, r, bg);
     if (speech && Number.isInteger(e.denies)) {
       return who(e.denies) + L(', that’s wrong. ', ', грешиш. ') + speech;
@@ -255,6 +338,27 @@ export function words(bg) {
         return target + L(' has joined the hunt.', ' вече участва в лова.');
       case 'revived':
         return target + L(' returned at dawn.', ' се завърна на разсъмване.');
+      case 'snared':
+        return L('Your trap stopped an attack on ', 'Капанът ти спря нападение срещу ') + target + '.';
+      case 'pardoned':
+        return (
+          L('The Flower Child saved ', 'Детето на цветята спаси ') +
+          target +
+          L(' from the vote.', ' от вота.')
+        );
+      case 'eclipse':
+        return L(
+          'Eclipse! Ballots are secret and wolf votes count twice today.',
+          'Затъмнение! Днес вотът е таен и гласовете на вълците се броят двойно.',
+        );
+      case 'shot':
+        return target + L(' (Gunner) shot ', ' (Стрелец) стреля по ') + visit + '.';
+      case 'protected':
+        return L('You saved ', 'Спаси ') + target + L(' from an attack.', ' от нападение.');
+      case 'poisoned':
+        return L('You poisoned ', 'Отрови ') + target + '.';
+      case 'mayor':
+        return target + L(' activated the Mayor’s double vote.', ' включи двойния вот на Кмета.');
       case 'injured':
         return L(
           'You were injured. You have until the end of the vote.',
@@ -277,6 +381,24 @@ export function words(bg) {
         );
       case 'noLead':
         return L('No lead from watching ', 'Няма улики от наблюдението на ') + target + '.';
+      case 'comparison':
+        return (
+          target +
+          ' ↔ ' +
+          who(e.other) +
+          ' · ' +
+          (e.same ? L('Same team', 'Един отбор') : L('Different teams', 'Различни отбори'))
+        );
+      case 'compare':
+        return (
+          L('I’m the Detective. ', 'Аз съм детектив. ') +
+          target +
+          L(' and ', ' и ') +
+          who(e.other) +
+          (e.same
+            ? L(' are on the same team.', ' са в един отбор.')
+            : L(' are on different teams.', ' са в различни отбори.'))
+        );
       case 'aura':
         return (
           target +
@@ -424,6 +546,7 @@ export function words(bg) {
       case 'tie':
         return L('No clear vote. Nobody leaves.', 'Няма победител във вота. Никой не отпада.');
       case 'results':
+        if (e.hidden) return L('The eclipse hid the ballots.', 'Затъмнението скри гласовете.');
         return L('Votes  ', 'Гласове  ') + e.ballots.map(([a, b]) => a + 1 + '→' + (b + 1)).join('  ·  ');
       case 'quiet':
         return L('Everyone survived the night.', 'Всички оцеляха през нощта.');

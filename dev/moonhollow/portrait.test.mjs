@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Game, profile } from './game.mjs?v=7';
-import { avatar } from './art.mjs?v=7';
+import { Game, profile } from './game.mjs?v=8';
+import { avatar } from './art.mjs?v=8';
 
 const sizes = { eyes: 6, iris: 6, beard: 6, details: 6, hat: 10 };
 

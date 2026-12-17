@@ -1,9 +1,9 @@
-import { defaults, validSettings, choices } from './settings.mjs?v=7';
-import { Game, profile, roles } from './game.mjs?v=7';
+import { defaults, validSettings, choices } from './settings.mjs?v=8';
+import { Game, profile, roles } from './game.mjs?v=8';
 
 const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 export const validCode = (code) => /^[A-HJ-NP-Z2-9]{7}$/.test(code);
-const roomId = (code) => 'moonhollow-v7-' + code;
+const roomId = (code) => 'moonhollow-v8-' + code;
 const code = () => Array.from(crypto.getRandomValues(new Uint8Array(7)), (v) => alphabet[v % 32]).join('');
 let library;
 function loadPeer() {
@@ -173,13 +173,13 @@ export class Room {
       settings.size <= this.members.size
     )
       return false;
-    this.settings = { ...settings };
+    this.settings = { ...settings, lineup: settings.size < 10 ? 'classic' : settings.lineup };
     if (this.connected) this.sync();
     return true;
   }
   start() {
     if (!this.host || this.game || this.closed) return;
-    const { size, fill, night, day, vote, voting, killer } = this.settings;
+    const { size, fill, night, day, vote, lineup, voting, killer } = this.settings;
     if (!fill && this.members.size + 1 !== size) return;
     this.interrupted = false;
     const people = [this.person];
@@ -190,6 +190,7 @@ export class Room {
     this.game = new Game(people, Date.now(), {
       size,
       fill,
+      lineup,
       timings: { night, day, vote },
       voting: voting === 'random' ? undefined : voting,
       killer: killer === 'random' ? undefined : killer,

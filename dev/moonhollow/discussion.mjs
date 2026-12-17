@@ -1,7 +1,7 @@
-import { clean } from './copy.mjs?v=7';
-import { avatar } from './art.mjs?v=7';
-import { emblem } from './motion.mjs?v=7';
-import { activeTeams, roles } from './game.mjs?v=7';
+import { clean } from './copy.mjs?v=8';
+import { avatar } from './art.mjs?v=8';
+import { emblem } from './motion.mjs?v=8';
+import { activeTeams, roles } from './game.mjs?v=8';
 
 // Only a personal village check can prefill the form. Never suggest disclosing a pack read.
 export function recentCheck(s) {

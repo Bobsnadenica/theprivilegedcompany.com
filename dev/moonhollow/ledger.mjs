@@ -1,7 +1,7 @@
-import { clean } from './copy.mjs?v=7';
-import { avatar } from './art.mjs?v=7';
-import { emblem } from './motion.mjs?v=7';
-import { team, voteWeight } from './game.mjs?v=7';
+import { clean } from './copy.mjs?v=8';
+import { avatar } from './art.mjs?v=8';
+import { emblem } from './motion.mjs?v=8';
+import { team, voteWeight } from './game.mjs?v=8';
 
 const number = (id) => '#' + (id + 1);
 const name = (player) => number(player.id) + ' ' + clean(player.name);
@@ -12,13 +12,14 @@ const labels = (L) => ({
 });
 
 // Keep only public statements and final village ballots from the rolling chat.
-// Take weights at voting time, before a later Mayor reveal could change the tally.
-function countVotes(ballots, players) {
+// A public role by itself never doubles a vote. Freeze the mandate at the count.
+function countVotes({ ballots, mayor }, players) {
   const groups = new Map();
   for (const [by, target] of ballots) {
     if (!Number.isInteger(by) || !Number.isInteger(target) || !players[by] || !players[target]) continue;
     const voter = players[by];
-    const weight = voteWeight(voter.role, 'vote', voter.revealed);
+    const active = mayor === undefined ? voter.mandate : mayor === by;
+    const weight = voteWeight(mayor === by ? 'bell' : voter.role, 'vote', active);
     if (!groups.has(target)) groups.set(target, { target, total: 0, voters: [] });
     const row = groups.get(target);
     row.voters.push({ by, weight });
@@ -47,13 +48,27 @@ class Notebook {
     for (const [index, e] of s.logs.entries()) {
       if (e.seq <= this.last) continue;
       this.last = e.seq;
-      const claim = e.type === 'report' ? e.claim : ['claim', 'repeat', 'noCheck'].includes(e.type) && e.role;
+      const comparison = e.type === 'compare' && Number.isInteger(e.by);
+      const claim = comparison
+        ? 'detective'
+        : e.type === 'report'
+          ? e.claim
+          : ['claim', 'repeat', 'noCheck'].includes(e.type) && e.role;
       if (claim) {
         const history = this.claims.get(e.by) || [];
         if (history.at(-1) !== claim) history.push(claim);
         this.claims.set(e.by, history);
       }
-      if (e.type === 'report') {
+      if (comparison) {
+        this.reports.push({
+          type: e.type,
+          by: e.by,
+          target: e.target,
+          other: e.other,
+          same: e.same,
+          text: e.text,
+        });
+      } else if (e.type === 'report') {
         this.reports.push({ by: e.by, target: e.target, side: e.side, finding: e.finding });
       } else if (e.type === 'results') {
         // Results and their outcome arrive together, before the next phase.
@@ -61,7 +76,8 @@ class Notebook {
         this.ballots.unshift({
           round: this.view?.round ?? (s.phase === 'night' ? s.round - 1 : s.round),
           out: outcome?.type === 'out' ? outcome.target : null,
-          groups: countVotes(e.ballots, this.view?.players || s.players),
+          hidden: !!e.hidden,
+          groups: e.hidden ? [] : countVotes(e, s.players),
         });
       }
     }
@@ -166,7 +182,17 @@ class Notebook {
     const status = [];
     if (s.contract != null) status.push(text.line({ type: 'contract', target: s.contract }, s.players));
     if (s.allied) status.push(text.line({ type: 'allied' }, s.players));
-    if (s.spent)
+    if (me.role === 'witch') {
+      const protection = s.spent
+        ? L('Protection used', 'Защитата е използвана')
+        : L('Protection ready', 'Имаш защита');
+      const poison = s.poison ? L('Poison ready', 'Имаш отрова') : L('Poison used', 'Отровата е използвана');
+      status.push(protection + ' · ' + poison);
+    } else if (me.role === 'gunner') {
+      status.push(L('Bullets left', 'Оставащи патрони') + ' · ' + s.bullets);
+    } else if (me.role === 'shadow' && s.spent) {
+      status.push(L('Secret ballot used.', 'Тайният вот е използван.'));
+    } else if (s.spent)
       status.push(
         me.role === 'medium'
           ? L('Revival used.', 'Връщането е използвано.')
@@ -197,7 +223,11 @@ class Notebook {
         .join('')}`;
   }
 
-  players({ L, role, teams }) {
+  players({ L, role, teams, line }) {
+    const report = (r) =>
+      r.type === 'compare'
+        ? clean(line(r, this.view.players))
+        : clean(number(r.target)) + ' · ' + clean(r.finding ? role(r.finding) : teams[r.side]);
     return (
       `<p>${L('Choose a player to write a private note for this match.', 'Избери играч за лична бележка до края на играта.')}</p>` +
       this.view.players
@@ -208,7 +238,7 @@ class Notebook {
           ${avatar(p)}<span>${name(p)} · ${p.bot ? L('Bot', 'Бот') : p.id === this.view.id ? L('You', 'Ти') : L('Player', 'Играч')}
           ${p.role ? `<strong data-team="${team(p.role)}">${emblem(p.role)} ${L('Known', 'Роля')} · ${clean(role(p.role))}</strong>` : ''}
           ${claims ? `<small>${L('Claimed', 'Заявява')} · ${claims.map((r) => clean(role(r))).join(' → ')}</small>` : ''}
-          ${reports.map((r) => `<small>${L('Says', 'Твърди')} ${clean(number(r.target))} · ${clean(r.finding ? role(r.finding) : teams[r.side])}</small>`).join('')}
+          ${reports.map((r) => `<small>${L('Says', 'Твърди')} ${report(r)}</small>`).join('')}
           </span><span class="ledger-mark" data-mark="${this.mark(p.id)}">${this.label(p.id, L)}</span>
         </button>`;
         })
@@ -233,14 +263,16 @@ class Notebook {
           v,
         ) => `<h3>${L('Day', 'Ден')} ${clean(v.round)} · ${v.out === null ? L('No one voted out', 'Никой не отпадна') : name(people[v.out]) + L(' voted out', ' отпада')}</h3>
       ${
-        v.groups.length
-          ? v.groups
-              .map(
-                (g) => `<button type="button" data-find="${g.target}"><span>${name(people[g.target])}
+        v.hidden
+          ? '<p>' + L('Secret ballot. Votes are hidden.', 'Таен вот. Гласовете са скрити.') + '</p>'
+          : v.groups.length
+            ? v.groups
+                .map(
+                  (g) => `<button type="button" data-find="${g.target}"><span>${name(people[g.target])}
         <small>${L('Voted by', 'Гласували против')} · ${g.voters.map(({ by, weight }) => number(by) + (weight === 2 ? ' ×2' : '')).join(', ')}</small></span><b>${g.total}</b></button>`,
-              )
-              .join('')
-          : '<p>' + L('No votes cast.', 'Няма подадени гласове.') + '</p>'
+                )
+                .join('')
+            : '<p>' + L('No votes cast.', 'Няма подадени гласове.') + '</p>'
       }`,
       )
       .join('');

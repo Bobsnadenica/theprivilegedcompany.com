@@ -1,9 +1,12 @@
+import { mentioned } from './talk.mjs?v=8';
 // Display only new speech from this player's filtered log. Anonymous spirits have no seat.
 export function showSpeech(board, state, last, text) {
-  const spoken = new Map();
+  const spoken = new Map(),
+    addressed = new Set();
   for (const e of state.logs) {
     if (e.seq <= last || !Number.isInteger(e.by) || e.type === 'hunt') continue;
     const line = text.line(e, state.players);
+    if (mentioned(e, state.id)) addressed.add(e.by);
     if (line) spoken.set(e.by, [spoken.get(e.by), line].filter(Boolean).join(' '));
   }
   for (const [id, message] of spoken) {
@@ -11,6 +14,7 @@ export function showSpeech(board, state, last, text) {
     if (!seat || !seat.offsetWidth) continue;
     const bubble = seat.querySelector('.talk');
     bubble.textContent = message;
+    bubble.classList.toggle('addressed', addressed.has(id));
     bubble.classList.toggle('long', message.length > 78);
     seat.classList.add('speaking');
     place(seat, bubble, board);

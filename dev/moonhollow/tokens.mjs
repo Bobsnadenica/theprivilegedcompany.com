@@ -1,5 +1,5 @@
-import { colors, complexions } from './art.mjs?v=7';
-import { emblem } from './motion.mjs?v=7';
+import { colors, complexions } from './art.mjs?v=8';
+import { emblem } from './motion.mjs?v=8';
 
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 

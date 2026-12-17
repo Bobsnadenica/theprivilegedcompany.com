@@ -1,5 +1,25 @@
-import { choices, defaults, composition } from './settings.mjs?v=7';
-import { emblem } from './motion.mjs?v=7';
+import { choices, defaults, composition } from './settings.mjs?v=8';
+import { emblem } from './motion.mjs?v=8';
+
+function setLabel(key, L) {
+  if (key === 'rotate') return L('Random each match', 'Случаен за всяка игра');
+  if (key === 'eclipse') return L('Eclipse', 'Затъмнение');
+  return L('Classic', 'Класически');
+}
+
+function setPreview(key, size, { L, role }) {
+  if (key === 'rotate')
+    return L(
+      'Classic or Eclipse, chosen when the match starts.',
+      'При старта се избира „Класически“ или „Затъмнение“.',
+    );
+  if (key === 'classic') return L('The original Moonhollow roles.', 'Първоначалните роли в Moonhollow.');
+  const featured = ['detective', 'witch', 'shadow'];
+  if (size >= 11) featured.push('gunner');
+  if (size >= 14) featured.push('flower');
+  if (size === 16) featured.push('beast');
+  return featured.map(role).join(' · ');
+}
 
 export function lineup(size, text) {
   return `<div class="lineup">${Object.entries(composition(size))
@@ -32,20 +52,26 @@ export function setup(text, dialog, save, lobby) {
       ${select('size', L('Total players', 'Общо играчи'), (n) => n)}
       ${select('fill', L('Empty seats', 'Свободни места'), (on) => (on ? L('Fill with bots', 'Добави ботове') : L('Friends only', 'Само приятели')))}
     </div>
-    <output id="room-lineup"></output>
     <p class="fine" id="room-hint"></p>
+    <output id="room-lineup"></output>
+    <div id="solo-options">
+    <div id="lineup-options">
+      <div class="room-row">
+        ${select('lineup', L('Role set', 'Набор от роли'), (key) => setLabel(key, L))}
+      </div>
+      <p class="fine" id="lineup-preview" aria-live="polite"></p>
+    </div>
+    <h3>${L('Solo roles', 'Самостоятелни роли')}</h3>
+    <div class="room-row">
+    ${select('voting', L('Vote objective', 'Цел при вота'), solo)}
+    ${select('killer', L('Solo killer', 'Убиец'), solo)}
+    </div></div>
     <h3>${L('Phase timers', 'Време за игра')}</h3>
     <div class="room-row clocks">
     ${select('night', L('Night', 'Нощ'), time)}
     ${select('day', L('Discussion', 'Разговор'), time)}
     ${select('vote', L('Voting', 'Вот'), time)}
     </div>
-    <div id="solo-options">
-    <h3>${L('Solo roles', 'Самостоятелни роли')}</h3>
-    <div class="room-row">
-    ${select('voting', L('Vote objective', 'Цел при вота'), solo)}
-    ${select('killer', L('Solo killer', 'Убиец'), solo)}
-    </div></div>
     <button class="primary full" type="submit">${lobby ? L('Save changes', 'Запази промените') : L('Create room', 'Създай стая')}</button>
   </form>`,
   );
@@ -67,6 +93,9 @@ export function setup(text, dialog, save, lobby) {
               ' играчи. Ако гост напусне по време на играта, всички се връщат в стаята.',
           );
     document.getElementById('solo-options').hidden = n < 5;
+    document.getElementById('lineup-options').hidden = n < 10;
+    document.getElementById('lineup-preview').textContent =
+      n < 10 ? '' : setPreview(get('lineup').value, n, text);
     get('killer').closest('label').hidden = n < 10;
   }
   form.addEventListener('change', update);
@@ -75,7 +104,10 @@ export function setup(text, dialog, save, lobby) {
     const settings = Object.fromEntries(
       Object.entries(choices).map(([key, values]) => [key, values.find((v) => String(v) === get(key).value)]),
     );
-    if (settings.size < 10) settings.killer = 'random';
+    if (settings.size < 10) {
+      settings.lineup = 'classic';
+      settings.killer = 'random';
+    }
     if (settings.size < 5) settings.voting = 'random';
     save(settings);
   });
@@ -83,7 +115,7 @@ export function setup(text, dialog, save, lobby) {
 }
 
 export function lobbyDetails(s, text, host) {
-  const { size, fill, night, day, vote, voting, killer } = s.settings;
+  const { size, fill, night, day, vote, lineup: set, voting, killer } = s.settings;
   const { L, role } = text;
   const count = s.people.length;
   const open = size - count;
@@ -93,6 +125,7 @@ export function lobbyDetails(s, text, host) {
     ${s.interrupted ? `<p role="status">${L('A guest left. Invite them back to start a new deal.', 'Гост напусна. Покани го отново за ново раздаване.')}</p>` : ''}
     <strong>${L('Players', 'Играчи')} ${count}/${size} · ${fill ? L('Bots', 'Ботове') + ' ' + open : L('Friends only', 'Само приятели')}</strong>
     ${lineup(size, text)}
+    <small><b>${setLabel(set, L)}</b>${size >= 10 ? ' · ' + setPreview(set, size, text) : ''}</small><br>
     ${solo.length ? `<small>${solo.map(role).join(' · ')}</small><br>` : ''}
     <small>${L('Night', 'Нощ')} ${night}${sec} · ${L('Discussion', 'Разговор')} ${day}${sec} · ${L('Vote', 'Вот')} ${vote}${sec}</small>
     ${
