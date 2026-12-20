@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 310 58" role="img" aria-label="Wreckshift">
+ <defs>
+  <path id="wreck" fill-rule="evenodd" d="M1 2H11V30L17 14H23L29 30V2H39V35L34 44H25L20 30L15 44H6L1 35Z M43 2H67L73 8V24L68 29L74 44H62L57 31H54V44H43ZM54 12V21H62V12Z M77 2H104V12H88V18H101V27H88V34H104V44H77Z M108 8L114 2H132L137 7V18H126V12H119V34H126V28H137V39L132 44H114L108 38Z M141 2H152V18L160 2H172L161 22L172 44H159L152 28V44H141Z"/>
+  <path id="shift" d="M175 8L181 2H203V12H186V18H198L204 24V38L198 44H175V34H193V28H181L175 22Z M208 2H219V18H227V2H238V44H227V28H219V44H208Z M242 2H253V44H242Z M257 2H281V12H268V19H279V29H268V44H257Z M284 2H309V12H302V44H291V12H284Z"/>
+  <linearGradient id="gold" x2="0" y2="1"><stop stop-color="#ffe468"/><stop offset="1" stop-color="#ffac0b"/></linearGradient>
+  <linearGradient id="white" x2="0" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#d6edff"/></linearGradient>
+ </defs>
+ <g transform="translate(13 5) skewX(-10) scale(.94 1)">
+  <g stroke="#0a1a2e" stroke-linejoin="round" stroke-width="9">
+   <g transform="translate(0 4)"><use href="#wreck"/><use href="#shift"/></g>
+   <use href="#wreck"/><use href="#shift"/>
+  </g>
+  <use href="#wreck" fill="url(#white)"/><use href="#shift" fill="url(#gold)"/>
+ </g>
+</svg>

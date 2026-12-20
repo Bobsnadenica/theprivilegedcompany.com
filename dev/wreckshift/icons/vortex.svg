@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs>
+    <linearGradient id="ring" x2="1" y2=".6">
+      <stop stop-color="#65f0ff"/>
+      <stop offset=".34" stop-color="#589bff"/>
+      <stop offset=".62" stop-color="#8951ff"/>
+      <stop offset="1" stop-color="#ec87ff"/>
+    </linearGradient>
+  </defs>
+  <g transform="translate(32 32) rotate(-23)" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M-19-6C-30-4-34-1-31 4C-28 9 23 10 31 2C35-3 25-7 19-7" fill="#7150ed" stroke="#0a152c" stroke-width="3"/>
+    <circle r="23" fill="url(#ring)" stroke="#0a152c" stroke-width="2.8"/>
+    <circle r="19.5" fill="#5626cb"/>
+    <path d="M-20 4A21 21 0 0 1 4-21Q-17-18-20 4M20-3Q21 22-6 21Q14 19 20-3" fill="#b6ffff"/>
+    <circle r="17" fill="#090d26" stroke="#c699ff" stroke-width="2.5"/>
+    <path d="M-16 0A16 16 0 0 1 16-2" stroke="#f8f2ff" stroke-width="2.6" fill="none"/>
+    <path d="M-15-3Q-7-20 8-11Q-6-13-15-3M-10 10Q3 18 13 6Q4 21-10 10" fill="#5228a2"/>
+    <path d="M-22-7C-39-5-38 10-1 10C32 10 42-4 22-7L23-4C35-1 24 2 0 2C-22 2-36-1-23-4Z" fill="url(#ring)" stroke="#0a152c" stroke-width="2.2"/>
+    <path d="M-30-1Q-28 6 0 6Q24 6 31-1Q24 3 0 3Q-24 3-30-1" fill="#fff"/>
+    <path d="M-28 6Q-15 13 4 11Q-17 16-28 6" fill="#5accff"/>
+  </g>
+  <path d="M10 5L12 11L18 13L12 15L10 21L8 15L2 13L8 11ZM52 41L54 48L61 50L54 52L52 59L50 52L43 50L50 48Z" fill="#a5faff" stroke="#0a152c" stroke-width="1.6" stroke-linejoin="round"/>
+  <path d="M39 1L41 5L45 6L41 7L39 11L38 7L34 6L38 5ZM16 50L18 54L22 55L18 56L16 61L15 56L10 55L15 54Z" fill="#dd9eff"/>
+</svg>

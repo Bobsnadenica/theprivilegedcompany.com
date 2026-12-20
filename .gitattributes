@@ -5,3 +5,4 @@ portal/assets/main-*.js whitespace=-blank-at-eol
 # Three.js embeds upstream GLSL strings with intentional shader indentation.
 dev/nest-quest/assets/three.module-*.js whitespace=-blank-at-eol,-space-before-tab
 dev/Russian-roulette/play/assets/BarScene-*.js whitespace=-blank-at-eol,-space-before-tab
+dev/wreckshift/vendor/three.*.min.js whitespace=-blank-at-eol,-space-before-tab

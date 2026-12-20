@@ -2,11 +2,13 @@ User-agent: facebookexternalhit
 User-agent: Facebot
 User-agent: meta-externalfetcher
 Allow: /dev/moonhollow/
+Allow: /dev/wreckshift/
 Allow: /dev/bg/
 Disallow: /dev/
 
 User-agent: *
 Allow: /
+Allow: /dev/wreckshift/
 Allow: /dev/bg/
 Disallow: /dev/
 Sitemap: https://www.theprivilegedcompany.com/sitemap.xml
