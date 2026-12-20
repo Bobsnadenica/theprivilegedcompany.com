@@ -1,5 +1,5 @@
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { io, type Socket } from "socket.io-client";
 import type { GameEvent, PrivatePlayerState, RoomState, VoicePeerState } from "@rrld/shared";
 
@@ -7,10 +7,11 @@ const SERVER_PORT = 3101;
 const SERVER_URL = `http://127.0.0.1:${SERVER_PORT}`;
 
 let server: ChildProcessWithoutNullStreams;
+const sockets = new Set<Socket>();
 
 beforeAll(async () => {
-  server = spawn("npm", ["run", "serve:test", "--workspace", "@rrld/server"], {
-    cwd: new URL("../../..", import.meta.url).pathname,
+  server = spawn(process.execPath, ["--import", "tsx", "src/index.ts"], {
+    cwd: new URL("../", import.meta.url),
     env: {
       ...process.env,
       PORT: String(SERVER_PORT),
@@ -23,6 +24,11 @@ beforeAll(async () => {
 
   await waitForHealth();
 }, 20_000);
+
+afterEach(() => {
+  for (const socket of sockets) socket.disconnect();
+  sockets.clear();
+});
 
 afterAll(() => {
   server?.kill("SIGTERM");
@@ -119,7 +125,7 @@ describe("Socket.IO room flow", () => {
     await guestPrivatePromise;
 
     host.emit("game:playCards", { roomCode: created.code, cardIds: [hostPrivate.hand[0].id] });
-    await waitForSocketEvent<RoomState>(guest, "room:state", (state) => state.game?.currentTurnPlayerId === guestPlayerId && state.game.previousPlay?.playerId === hostPlayerId);
+    await waitForSocketEvent<RoomState>(guest, "room:state", (state) => state.game?.currentTurnPlayerId === guestPlayerId && state.game?.previousPlay?.playerId === hostPlayerId);
 
     guest.emit("game:callLiar", { roomCode: created.code });
     const lockedState = await waitForSocketEvent<RoomState>(
@@ -218,6 +224,114 @@ describe("Socket.IO room flow", () => {
     outsider.disconnect();
   }, 15_000);
 
+  it("rejects duplicate starts and early rematches without replacing the current deal", async () => {
+    const { host, guest, roomCode } = await lobby();
+    host.emit("room:start", { roomCode });
+    const mine = await waitForSocketEvent<PrivatePlayerState>(host, "game:privateState");
+    host.emit("room:start", { roomCode });
+    await expect(waitForSocketEvent(host, "game:error")).resolves.toMatchObject({ message: "This room has already started." });
+    host.emit("game:restart", { roomCode });
+    await expect(waitForSocketEvent(host, "game:error")).resolves.toMatchObject({
+      message: "Finish the current game before restarting."
+    });
+    host.emit("game:playCards", { roomCode, cardIds: [mine.hand[0].id] });
+    const played = await waitForSocketEvent<RoomState>(guest, "room:state", (state) => Boolean(state.game?.previousPlay));
+    expect(played.game?.pileCount).toBe(1);
+  });
+
+  it("maintains one seat per connection, including after leaving and creating again", async () => {
+    const { guest, roomCode } = await lobby();
+    guest.emit("room:join", { name: "Guest", roomCode });
+    await expect(waitForSocketEvent(guest, "game:error")).resolves.toMatchObject({ message: "Leave your current room first." });
+    guest.emit("room:create", { name: "Second" });
+    await expect(waitForSocketEvent(guest, "game:error")).resolves.toMatchObject({ message: "Leave your current room first." });
+    guest.emit("room:leave", { roomCode });
+    guest.emit("room:create", { name: "Second" });
+    const fresh = await waitForSocketEvent<RoomState>(guest, "room:state");
+    expect(fresh.players.map((p) => p.name)).toEqual(["Second"]);
+  });
+
+  it("gives a connected player host controls after everyone dropped offline", async () => {
+    const { host, guest, roomCode, guestView } = await lobby();
+    host.disconnect();
+    await waitForSocketEvent<RoomState>(guest, "room:state", (s) => s.hostId === s.you?.playerId);
+    guest.disconnect();
+    const resumed = await connectSocket();
+    resumed.emit("room:reconnect", { roomCode, ...guestView.you });
+    const restored = await waitForSocketEvent<RoomState>(resumed, "room:state");
+    expect(restored.hostId).toBe(guestView.you?.playerId);
+    expect(restored.players.filter((p) => p.isHost)).toMatchObject([{ connected: true }]);
+  });
+
+  it("keeps the transferred host when the original host reconnects and play begins", async () => {
+    const { host, guest, roomCode, hostView } = await lobby();
+    host.disconnect();
+    const transferred = await waitForSocketEvent<RoomState>(guest, "room:state", (s) => s.hostId === s.you?.playerId);
+    const resumed = await connectSocket();
+    resumed.emit("room:reconnect", { roomCode, ...hostView.you });
+    await waitForSocketEvent<RoomState>(guest, "room:state", (s) => s.players.every((p) => p.connected));
+    guest.emit("room:start", { roomCode });
+    const playing = await waitForSocketEvent<RoomState>(guest, "room:state");
+    expect(playing.hostId).toBe(transferred.hostId);
+    expect(playing.game?.currentTurnPlayerId).toBe(hostView.you?.playerId);
+  });
+
+  it("an old connection closing after a refresh cannot disconnect its replacement", async () => {
+    const { host, guest, roomCode, guestView } = await lobby();
+    const resumed = await connectSocket();
+    resumed.emit("room:reconnect", { roomCode, ...guestView.you });
+    await waitForSocketEvent<RoomState>(resumed, "room:state");
+    guest.disconnect();
+    const observer = await connectSocket();
+    observer.emit("room:join", { roomCode, name: "Observer" });
+    const joined = await waitForSocketEvent<RoomState>(host, "room:state", (s) => s.players.length === 3);
+    expect(joined.players.find((p) => p.id === guestView.you?.playerId)?.connected).toBe(true);
+  });
+
+  it("preserves a disconnected hand but ends a two-player game when one seat explicitly leaves", async () => {
+    const { host, guest, roomCode, guestView } = await lobby();
+    host.emit("room:start", { roomCode });
+    const mine = await waitForSocketEvent<PrivatePlayerState>(guest, "game:privateState");
+    guest.disconnect();
+    const disconnected = await waitForSocketEvent<RoomState>(host, "room:state", (s) => !s.players[1].connected);
+    expect(disconnected.phase).toBe("playing");
+    const resumed = await connectSocket();
+    const restored = waitForSocketEvent<RoomState>(resumed, "room:state");
+    resumed.emit("room:reconnect", { roomCode, ...guestView.you });
+    await expect(waitForSocketEvent(resumed, "game:privateState")).resolves.toEqual(mine);
+    resumed.emit("room:leave", { roomCode });
+    const finished = await waitForSocketEvent<RoomState>(host, "room:state", (s) => !s.players[1].connected);
+    expect(finished.phase).toBe("gameOver");
+    expect(finished.game?.winnerId).toBe(finished.you?.playerId);
+    expect(finished.players[1].eliminated).toBe(true);
+    resumed.emit("room:reconnect", { roomCode, ...(await restored).you });
+    await expect(waitForSocketEvent(resumed, "game:error")).resolves.toMatchObject({ message: "Reconnect token was not accepted." });
+  });
+
+  it("keeps a claim and its deadline on reconnect, then transfers a forfeited turn", async () => {
+    const { host, guest, roomCode, guestView } = await lobby();
+    const third = await connectSocket();
+    third.emit("room:join", { roomCode, name: "Third" });
+    const thirdView = await waitForSocketEvent<RoomState>(third, "room:state");
+    host.emit("room:start", { roomCode });
+    const hand = await waitForSocketEvent<PrivatePlayerState>(host, "game:privateState");
+    host.emit("game:playCards", { roomCode, cardIds: [hand.hand[0].id] });
+    const claim = await waitForSocketEvent<RoomState>(guest, "room:state", (s) => Boolean(s.game?.previousPlay));
+    guest.disconnect();
+    await waitForSocketEvent<RoomState>(host, "room:state", (s) => !s.players[1].connected);
+    const resumed = await connectSocket();
+    resumed.emit("room:reconnect", { roomCode, ...guestView.you });
+    const restored = await waitForSocketEvent<RoomState>(resumed, "room:state");
+    expect(restored.game).toEqual(claim.game);
+    resumed.emit("room:leave", { roomCode });
+    const transferred = await waitForSocketEvent<RoomState>(third, "room:state", (s) => Boolean(s.players[1].eliminated));
+    expect(transferred.game?.currentTurnPlayerId).toBe(thirdView.you?.playerId);
+    expect(transferred.game?.previousPlay).toEqual(claim.game?.previousPlay);
+    third.emit("game:callLiar", { roomCode });
+    const reveal = await waitForSocketEvent<RoomState>(host, "room:state", (s) => Boolean(s.game?.lastChallenge));
+    expect(reveal.game?.lastChallenge).toMatchObject({ callerId: thirdView.you?.playerId, accusedId: claim.game?.previousPlay?.playerId });
+  });
+
   it("only emits CORS headers for configured origins", async () => {
     const allowed = await fetch(`${SERVER_URL}/health`, { headers: { Origin: "http://127.0.0.1:5173" } });
     expect(allowed.headers.get("access-control-allow-origin")).toBe("http://127.0.0.1:5173");
@@ -227,8 +341,20 @@ describe("Socket.IO room flow", () => {
   });
 });
 
+async function lobby() {
+  const host = await connectSocket();
+  const guest = await connectSocket();
+  host.emit("room:create", { name: "Host" });
+  const hostView = await waitForSocketEvent<RoomState>(host, "room:state");
+  const roomCode = hostView.code;
+  guest.emit("room:join", { roomCode, name: "Guest" });
+  const guestView = await waitForSocketEvent<RoomState>(guest, "room:state");
+  return { host, guest, roomCode, hostView, guestView };
+}
+
 async function connectSocket(): Promise<Socket> {
   const socket = io(SERVER_URL, { transports: ["websocket"] });
+  sockets.add(socket);
   await waitForSocketEvent(socket, "connect");
   return socket;
 }

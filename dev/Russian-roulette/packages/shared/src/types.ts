@@ -48,6 +48,9 @@ export interface PlayedSet {
 }
 
 export interface ChallengeResult {
+  /** The claim belongs to the previous deal when a challenge starts a new round. */
+  roundNumber?: number;
+  tableRank?: TableRank;
   callerId: string;
   accusedId: string;
   revealedCards: Card[];

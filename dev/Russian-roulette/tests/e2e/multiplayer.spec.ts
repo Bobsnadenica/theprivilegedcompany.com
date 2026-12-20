@@ -31,29 +31,36 @@ test("solo bot demo starts without opening a Socket.IO backend connection", asyn
   await expect.poll(() => backendRequests.length).toBe(0);
 
   await page.getByTestId("play-solo-demo").click();
-  await expect(page.getByTestId("solo-mode-pill")).toBeVisible();
+  await expect(page.locator(".game-cockpit")).toHaveAttribute("data-mode", "solo");
+  const journal = page.getByTestId("solo-dock-toggle");
+  await expect(journal).toHaveAttribute("aria-expanded", "false");
+  await expect(page.getByTestId("solo-demo-panel")).toHaveCount(0);
+  await journal.click();
+  await expect(journal).toHaveAttribute("aria-expanded", "true");
+  await expect(page.locator(".round-strip .paused")).toHaveText("Paused");
+  await expect(page.getByTestId("play-selected")).toBeDisabled();
+  await expect(page.locator(".playing-card").first()).toBeDisabled();
   await expect(page.getByTestId("solo-demo-panel")).toBeVisible();
   await expect(page.getByTestId("solo-demo-panel")).toContainText(/Your move|thinking|Resolving|Spectating/i);
   await expect(page.getByTestId("solo-quick-row")).toBeVisible();
   await expect(page.getByTestId("solo-status-grid")).toBeHidden();
   await expect(page.getByTestId("solo-sound-toggle")).toBeVisible();
-  await expect(page.getByTestId("solo-dock-toggle")).toContainText("Minimize");
-  await expect(page.getByTestId("history-panel")).toBeVisible();
-  await page.getByTestId("solo-dock-toggle").click();
-  await expect(page.getByTestId("solo-demo-panel")).toHaveCount(0);
-  await expect(page.getByTestId("solo-dock-toggle")).toContainText("Open status");
-  await page.getByTestId("solo-dock-toggle").click();
-  await expect(page.getByTestId("solo-demo-panel")).toBeVisible();
+  await expect(journal).toHaveAccessibleName("Minimize");
+  await expect(page.getByTestId("history-panel").locator(".event-log")).toBeVisible();
   await page.getByTestId("solo-details-toggle").click();
   await expect(page.getByTestId("solo-status-grid")).toBeVisible();
   await page.getByTestId("solo-details-toggle").click();
   await expect(page.getByTestId("solo-status-grid")).toBeHidden();
+  await page.keyboard.press("Escape");
+  await expect(journal).toHaveAttribute("aria-expanded", "false");
+  await expect(journal).toHaveAccessibleName("History");
+  await expect(page.getByTestId("solo-demo-panel")).toHaveCount(0);
   await expect(page.getByTestId("voice-panel")).toHaveCount(0);
   await expect(page.getByTestId("bottom-action-tray")).toBeVisible({ timeout: 10000 });
   await expect.poll(() => sceneSnapshot(page).then((snapshot) => (snapshot.seatNameplates ?? []).map((plate: { name: string }) => plate.name).sort()), { timeout: 10000 }).toEqual([
-    "Anduin Wrynn",
-    "Gordon Freeman",
-    "Master Chief",
+    "Flint",
+    "Rook",
+    "Vale",
     "You"
   ]);
   await expect.poll(() => sceneSnapshot(page).then((snapshot) => snapshot.soloPhase), { timeout: 10000 }).toBe("humanTurn");
@@ -71,17 +78,25 @@ test("solo bot demo starts without opening a Socket.IO backend connection", asyn
 
   const firstCard = page.locator('[data-testid^="hand-card-"]:not(:disabled)').first();
   await expect(firstCard).toBeVisible({ timeout: 10000 });
+  await page.keyboard.press("1");
+  await expect(firstCard).toHaveAttribute("aria-pressed", "true");
+  const matches = (await firstCard.getAttribute("data-match")) === "true";
+  await expect(page.getByTestId("action-hint")).toContainText(matches ? "Honest play" : "Bluff");
+  await page.keyboard.press("Escape");
+  await expect(firstCard).toHaveAttribute("aria-pressed", "false");
   await firstCard.click();
   await expect(firstCard).toHaveAttribute("data-selected", "true");
   await expect.poll(() => sceneSnapshot(page).then((snapshot) => snapshot.selectedHandVisualCount), { timeout: 10000 }).toBeGreaterThanOrEqual(1);
   await expect(page.getByTestId("play-selected")).toBeEnabled();
   await page.getByTestId("play-selected").click();
   await expect.poll(() => sceneSnapshot(page).then((snapshot) => ["botThinking", "resolvingChallenge", "humanTurn", "spectating"].includes(snapshot.soloPhase)), { timeout: 10000 }).toBe(true);
-  await expect
-    .poll(() => page.getByTestId("event-ticker").innerText(), { timeout: 8000 })
-    .toMatch(/Master Chief|Anduin Wrynn|Gordon Freeman|LIAR|played/i);
+  await expect(page.getByTestId("pile-count")).toHaveAttribute("data-pile", "1");
   await expect.poll(() => sceneSnapshot(page).then((snapshot) => Boolean(snapshot.speechBubbleVisible || snapshot.botThinkingPlayerId)), { timeout: 10000 }).toBe(true);
   await expect.poll(() => sceneSnapshot(page).then((snapshot) => snapshot.visibleQuoteCount <= 1), { timeout: 10000 }).toBe(true);
+  await journal.click();
+  await expect(page.getByTestId("history-panel").locator(".event-log")).toContainText(/You played/i);
+  await journal.click();
+  await expect(page.getByTestId("solo-demo-panel")).toHaveCount(0);
   expect(backendRequests).toEqual([]);
 });
 
@@ -98,7 +113,7 @@ test("solo bot demo autostarts and responds to generic Play controls", async ({ 
 
   await page.goto("/?autostart=1");
   await expect(page.getByTestId("entry-cockpit")).toHaveCount(0);
-  await expect(page.getByTestId("solo-mode-pill")).toBeVisible({ timeout: 10000 });
+  await expect(page.locator(".game-cockpit")).toHaveAttribute("data-mode", "solo", { timeout: 10000 });
   await expect(page.getByTestId("bottom-action-tray")).toBeVisible({ timeout: 10000 });
   await expect(page.getByTestId("play-selected")).toBeEnabled({ timeout: 10000 });
   await expect(page.getByTestId("action-hint")).toContainText(/auto-play one card/i);
@@ -109,6 +124,54 @@ test("solo bot demo autostarts and responds to generic Play controls", async ({ 
     .toBeGreaterThan(0);
 
   expect(backendRequests).toEqual([]);
+});
+
+test("solo bot demo in Bulgarian remains playable on mobile without WebGL", async ({ browser }) => {
+  test.skip(process.env.E2E_STATIC_SOLO_ONLY !== "true", "The public welcome screen is part of the static build.");
+  const page = await browser.newPage({ viewport: { width: 360, height: 640 }, hasTouch: true, isMobile: true });
+  const errors: Error[] = [];
+  page.on("pageerror", error => errors.push(error));
+  await page.addInitScript(() => {
+    HTMLCanvasElement.prototype.getContext = new Proxy(HTMLCanvasElement.prototype.getContext, {
+      apply(target, canvas, args) {
+        return /webgl/i.test(args[0]) ? null : Reflect.apply(target, canvas, args);
+      }
+    });
+  });
+  await page.goto("/?lang=bg");
+  await expect(page.getByRole("heading", { name: "Тесте на блъфа" })).toBeVisible();
+  await page.getByRole("button", { name: "Играй с ботове" }).tap();
+  await expect(page.locator(".scene-flat-table")).toBeVisible();
+  await expect(page.locator(".scene-seat")).toHaveCount(3);
+  await expect.poll(() => activeLayoutFitsViewport(page)).toBe(true);
+  await page.getByTestId("open-rules").tap();
+  const rules = page.getByRole("dialog");
+  await expect(rules).toContainText("Как се играе");
+  await rules.getByRole("button", { name: "Дама + Жокер" }).tap();
+  await expect(rules.getByRole("status")).toContainText("Жокерът замества дамата.");
+  await rules.getByRole("button", { name: "Дама + Асо" }).tap();
+  await expect(rules.getByRole("status")).toContainText("Точно така.");
+  await page.getByTestId("close-rules").tap();
+  const card = page.locator(".playing-card").first();
+  await card.tap();
+  await expect(card).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByTestId("action-hint")).toContainText(/Блъф|Честен ход/);
+  await page.getByTestId("open-rules").tap();
+  await expect(rules.getByRole("status")).toBeEmpty();
+  await expect(page.getByTestId("play-selected")).toBeDisabled();
+  await page.getByTestId("close-rules").tap();
+  await expect(card).toHaveAttribute("aria-pressed", "true");
+  await page.getByTestId("play-selected").tap();
+  await expect(page.locator(".scene-flat-table i").first()).toBeVisible();
+  const leave = page.getByRole("button", { name: "Напусни стаята" });
+  await leave.tap();
+  await page.getByRole("button", { name: "Продължи", exact: true }).tap();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await leave.tap();
+  await page.getByRole("dialog").getByRole("button", { name: "Изход" }).tap();
+  await expect(page.getByTestId("entry-cockpit")).toBeVisible();
+  expect(errors).toEqual([]);
+  await page.close();
 });
 
 test("two real browser players can complete a play and LIAR challenge", async ({ browser }) => {
@@ -252,6 +315,8 @@ test("two real browser players can complete a play and LIAR challenge", async ({
   await expect.poll(() => challengePanelFitsViewport(host), { timeout: 5000 }).toBe(true);
   await host.setViewportSize({ width: 1280, height: 720 });
   await expect(host.getByTestId("toy-roulette-readout")).toBeVisible();
+  await expect(host.getByTestId("winner-banner")).toHaveCount(0);
+  await expect(host.locator(".playing-card")).toHaveCount(0);
   await expect(host.getByTestId("toy-roulette-readout")).toHaveAttribute("data-result-unlocked", "false");
   await expect(host.getByTestId("toy-roulette-readout")).not.toContainText(/Dry chamber|Hit: eliminated/i);
   await expect(host.getByTestId("event-ticker")).not.toContainText(/got hit|dry click|was eliminated|wins the table/i);
@@ -333,9 +398,11 @@ test("two real browser players can complete a play and LIAR challenge", async ({
   }).toBe(true);
   await expect.poll(() => sceneSnapshot(host).then((snapshot) => snapshot.queuedTimelineCount), { timeout: 10000 }).toBe(0);
   await expect(host.getByTestId("history-panel")).toHaveAttribute("data-open", "false");
-  await host.getByTestId("history-toggle").click();
+  await host.getByTestId("online-history").click();
   await expect(host.getByTestId("history-panel")).toHaveAttribute("data-open", "true");
   await expect(host.getByTestId("history-panel").locator(".event-log")).toBeVisible();
+  await host.getByTestId("history-toggle").click();
+  await expect(host.getByTestId("voice-dock")).toBeHidden();
   await expect(host.getByTestId("seat-status-strip")).toHaveCount(0);
   await expect(host.getByTestId("open-rules")).toBeEnabled();
   await host.getByTestId("open-rules").click();
@@ -1042,7 +1109,7 @@ async function playFirstEnabledCards(page: import("@playwright/test").Page, coun
 
 async function installVoiceMocks(page: import("@playwright/test").Page) {
   await page.addInitScript(() => {
-    const RealAudioContext = window.AudioContext || window.webkitAudioContext;
+    const RealAudioContext = window.AudioContext;
     const realAudioContext = RealAudioContext ? new RealAudioContext() : undefined;
     const stream = realAudioContext?.createMediaStreamDestination().stream ?? new MediaStream();
     const remoteStream = realAudioContext?.createMediaStreamDestination().stream ?? stream;
@@ -1136,7 +1203,7 @@ async function installVoiceMocks(page: import("@playwright/test").Page) {
       signalingState: RTCSignalingState = "stable";
       connectionState: RTCPeerConnectionState = "connected";
       onicecandidate: ((event: RTCPeerConnectionIceEvent) => void) | null = null;
-      ontrack: ((event: RTCTrackEvent) => void) | null = null;
+      ontrack: ((event: Pick<RTCTrackEvent, "streams" | "track">) => void) | null = null;
       private readonly senders: RTCRtpSender[] = [];
       private trackEmitted = false;
 
@@ -1169,7 +1236,7 @@ async function installVoiceMocks(page: import("@playwright/test").Page) {
         if (!this.trackEmitted && remoteTrack) {
           this.trackEmitted = true;
           window.setTimeout(() => {
-            this.ontrack?.({ streams: [remoteStream], track: remoteTrack } as RTCTrackEvent);
+            this.ontrack?.({ streams: [remoteStream], track: remoteTrack });
           }, 0);
         }
         return undefined;

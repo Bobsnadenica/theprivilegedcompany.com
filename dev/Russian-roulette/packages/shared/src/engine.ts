@@ -28,6 +28,8 @@ export interface EngineContext {
   rng?: RandomSource;
   now?: () => number;
   forceRouletteResult?: RouletteKind;
+  challengeLockMs?: number;
+  challengeGraceMs?: number;
 }
 
 export interface EngineResult {
@@ -73,7 +75,15 @@ export function createRevolverDeck(playerId: string, rng: RandomSource = Math.ra
   return shuffle(chambers, rng);
 }
 
-export function startGame(players: PlayerInput[], context: EngineContext = {}): EngineResult {
+export function startGame(players: PlayerInput[], context: EngineContext & { rematchOf?: GameState } = {}): EngineResult {
+  const { rng, now } = defaultContext(context);
+  if (context.rematchOf) {
+    if (context.rematchOf.phase !== "gameOver") {
+      throw new GameRuleError("Finish the current game before restarting.");
+    }
+    assertActionsUnlocked(context.rematchOf, now());
+  }
+
   if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) {
     throw new GameRuleError(`Game requires ${MIN_PLAYERS}-${MAX_PLAYERS} players.`);
   }
@@ -83,7 +93,6 @@ export function startGame(players: PlayerInput[], context: EngineContext = {}): 
     throw new GameRuleError("Player ids must be unique.");
   }
 
-  const { rng, now } = defaultContext(context);
   const enginePlayers: Player[] = players.map((player) => ({
     id: player.id,
     name: player.name,
@@ -102,7 +111,8 @@ export function startGame(players: PlayerInput[], context: EngineContext = {}): 
     pile: [],
     turnStartedAt: now(),
     turnEndsAt: now() + TURN_SECONDS * 1000,
-    eventSequence: 0
+    // Clients deduplicate animations by event ID for the lifetime of the room.
+    eventSequence: context.rematchOf?.eventSequence ?? 0
   };
 
   return startRound(initial, players[0].id, context);
@@ -177,8 +187,9 @@ export function playCards(
 
 export function callLiar(state: GameState, callerId: string, context: EngineContext = {}): EngineResult {
   const { rng, now } = defaultContext(context);
+  const actionNow = now();
   assertPlaying(state);
-  assertActionsUnlocked(state, now());
+  assertActionsUnlocked(state, actionNow);
   assertCurrentTurn(state, callerId);
 
   if (!state.previousPlay) {
@@ -206,9 +217,12 @@ export function callLiar(state: GameState, callerId: string, context: EngineCont
 
   if (eliminatedPlayerId) {
     roulettePlayer.eliminated = true;
+    roulettePlayer.hand = [];
   }
 
   const challenge: ChallengeResult = {
+    roundNumber: next.roundNumber,
+    tableRank: next.tableRank,
     callerId: caller.id,
     accusedId: accused.id,
     revealedCards: previousPlay.cards,
@@ -258,25 +272,52 @@ export function callLiar(state: GameState, callerId: string, context: EngineCont
     );
   }
 
-  const winner = getWinner(next);
-  if (winner) {
-    next.phase = "gameOver";
-    next.winnerId = winner.id;
-    next.currentTurnPlayerId = undefined;
-    next.turnStartedAt = now();
-    next.turnEndsAt = now();
-    events.push(
-      createEvent(next, "winner", `${winner.name} wins the table.`, now(), {
-        kind: "winner",
-        playerId: winner.id
-      })
-    );
-    return { state: next, events };
+  // Both a manual call and a forced timeout come through this point.
+  const firstPlayerId = getNextRoundStarter(next, roulettePlayer.id);
+  const roundResult = startRound(next, firstPlayerId, { rng, now });
+  const lock = Math.max(0, context.challengeLockMs ?? 0);
+  roundResult.state.actionsLockedUntil = lock > 0 ? actionNow + lock : undefined;
+  if (roundResult.state.phase === "playing") {
+    const grace = Math.max(lock, context.challengeGraceMs ?? 0);
+    roundResult.state.turnStartedAt += grace;
+    roundResult.state.turnEndsAt += grace;
+  }
+  return { state: roundResult.state, events: [...events, ...roundResult.events] };
+}
+
+// Only a deliberate departure forfeits a seat. A disconnected player keeps their hand.
+export function forfeitPlayer(state: GameState, playerId: string, context: EngineContext = {}): EngineResult {
+  assertPlaying(state);
+  const next = cloneState(state);
+  const player = requirePlayer(next, playerId);
+  if (player.eliminated) {
+    return { state, events: [] };
   }
 
-  const firstPlayerId = getRoundStarterAfterRoulette(next, roulettePlayer.id);
-  const roundResult = startRound(next, firstPlayerId, { rng, now });
-  return { state: roundResult.state, events: [...events, ...roundResult.events] };
+  const { now } = defaultContext(context);
+  const departure = now();
+  player.eliminated = true;
+  player.hand = [];
+  const event = createEvent(next, "elimination", `${player.name} left the table.`, departure, {
+    kind: "elimination",
+    playerId
+  });
+  if (next.previousPlay?.playerId === playerId) {
+    next.previousPlay = undefined;
+  }
+
+  // Keep the deal whenever a legal move remains. Never force a player to challenge themselves.
+  const holders = getActiveCardHolders(next);
+  const stranded = holders.length === 0 ||
+    (holders.length === 1 && (!next.previousPlay || next.previousPlay.playerId === holders[0].id));
+  if (getWinner(next) || stranded) {
+    const result = startRound(next, getNextRoundStarter(next, playerId), context);
+    return { state: result.state, events: [event, ...result.events] };
+  }
+  if (next.currentTurnPlayerId === playerId) {
+    setNextTurnAfterPlay(next, playerId, Math.max(departure, next.turnStartedAt));
+  }
+  return { state: next, events: [event] };
 }
 
 export function autoAdvanceTurn(state: GameState, context: EngineContext = {}): EngineResult {
@@ -481,8 +522,8 @@ function nextPlayerWithCards(state: GameState, afterPlayerId: string): Player | 
   return undefined;
 }
 
-function getRoundStarterAfterRoulette(state: GameState, roulettePlayerId: string): string {
-  const nextActive = nextNonEliminatedPlayer(state, roulettePlayerId);
+function getNextRoundStarter(state: GameState, afterPlayerId: string): string {
+  const nextActive = nextNonEliminatedPlayer(state, afterPlayerId);
   if (!nextActive) {
     throw new GameRuleError("No active player can start the round.");
   }

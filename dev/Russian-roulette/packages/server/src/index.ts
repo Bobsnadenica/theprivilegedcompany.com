@@ -8,6 +8,7 @@ import { Server, type Socket } from "socket.io";
 import {
   autoAdvanceTurn,
   callLiar,
+  forfeitPlayer,
   GameRuleError,
   playCards,
   startGame,
@@ -37,9 +38,11 @@ const RECONNECT_TOKEN_TTL_MS = Number(process.env.RECONNECT_TOKEN_TTL_MS ?? 30 *
 const MAX_ROOMS = Number(process.env.MAX_ROOMS ?? 250);
 const MAX_LOG_EVENTS = 80;
 const MAX_SOCKET_PAYLOAD_BYTES = 16 * 1024;
-const POST_CHALLENGE_TURN_GRACE_MS = Number(process.env.POST_CHALLENGE_TURN_GRACE_MS ?? 18_000);
-const POST_CHALLENGE_ACTION_LOCK_MS = Number(process.env.POST_CHALLENGE_ACTION_LOCK_MS ?? 6_500);
-const E2E_FORCE_ROULETTE_RESULT = !IS_PRODUCTION ? parseRouletteKind(process.env.E2E_FORCE_ROULETTE_RESULT) : undefined;
+const challengeContext = {
+  challengeGraceMs: Number(process.env.POST_CHALLENGE_TURN_GRACE_MS ?? 18_000),
+  challengeLockMs: Number(process.env.POST_CHALLENGE_ACTION_LOCK_MS ?? 6_500),
+  forceRouletteResult: !IS_PRODUCTION ? parseRouletteKind(process.env.E2E_FORCE_ROULETTE_RESULT) : undefined
+};
 
 if (IS_PRODUCTION && CLIENT_ORIGINS.length === 0) {
   throw new Error("CLIENT_ORIGIN must be set in production.");
@@ -122,6 +125,7 @@ io.on("connection", (socket) => {
     tryAction(socket, "room:create", () => {
       assertSocketRate(socket, "room:create", 5, 60_000);
       assertGlobalRate(socket, "room:create", 20, 60_000);
+      requireFreeSocket(socket);
       if (rooms.size >= MAX_ROOMS) {
         throw new GameRuleError("Room capacity has been reached. Try again later.");
       }
@@ -151,9 +155,12 @@ io.on("connection", (socket) => {
       assertGlobalRate(socket, "room:join", 30, 60_000);
       const payload = asPayload(rawPayload);
       const room = requireRoom(payload.roomCode);
+      requireFreeSocket(socket);
       if (room.game) {
         throw new GameRuleError("This room has already started.");
       }
+      // An expired reservation can never reconnect. Free it before checking capacity.
+      room.players = room.players.filter((seat) => seat.connected || seat.reconnectTokenExpiresAt > Date.now());
       if (room.players.length >= 4) {
         throw new GameRuleError("Room is full.");
       }
@@ -175,6 +182,7 @@ io.on("connection", (socket) => {
       const room = requireRoom(payload.roomCode);
       const playerId = requireString(payload.playerId, "playerId", 80);
       const reconnectToken = requireString(payload.reconnectToken, "reconnectToken", 128);
+      requireFreeSocket(socket);
       const player = room.players.find((candidate) => candidate.id === playerId);
       if (!player || player.reconnectToken !== reconnectToken || player.reconnectTokenExpiresAt < Date.now()) {
         throw new GameRuleError("Reconnect token was not accepted.");
@@ -194,6 +202,9 @@ io.on("connection", (socket) => {
       const payload = asPayload(rawPayload);
       const { room, player } = requirePlayerForAction(socket, payload.roomCode);
       requireHost(room, player);
+      if (room.game) {
+        throw new GameRuleError("This room has already started.");
+      }
 
       const connectedPlayers = room.players.filter((candidate) => candidate.connected);
       if (connectedPlayers.length < 2) {
@@ -203,11 +214,7 @@ io.on("connection", (socket) => {
         throw new GameRuleError("A game supports up to four players.");
       }
 
-      room.players = connectedPlayers.map((candidate, index) => ({
-        ...candidate,
-        isHost: index === 0
-      }));
-      room.hostId = room.players[0].id;
+      room.players = connectedPlayers;
       const result = startGame(room.players.map(({ id, name }) => ({ id, name })));
       room.game = result.state;
       appendEvents(room, result.events);
@@ -253,10 +260,8 @@ io.on("connection", (socket) => {
         throw new GameRuleError("Game has not started.");
       }
 
-      const result = callLiar(room.game, player.id, { forceRouletteResult: E2E_FORCE_ROULETTE_RESULT });
+      const result = callLiar(room.game, player.id, challengeContext);
       room.game = result.state;
-      applyPostChallengeTurnGrace(room.game);
-      applyPostChallengeActionLock(room.game);
       appendEvents(room, result.events);
       touchRoom(room);
       emitRoom(room);
@@ -270,13 +275,15 @@ io.on("connection", (socket) => {
       const payload = asPayload(rawPayload);
       const { room, player } = requirePlayerForAction(socket, payload.roomCode);
       requireHost(room, player);
-
+      if (!room.game) {
+        throw new GameRuleError("Game has not started.");
+      }
       const connectedPlayers = room.players.filter((candidate) => candidate.connected);
       if (connectedPlayers.length < 2) {
         throw new GameRuleError("At least two connected players are required.");
       }
 
-      const result = startGame(connectedPlayers.map(({ id, name }) => ({ id, name })));
+      const result = startGame(connectedPlayers.map(({ id, name }) => ({ id, name })), { rematchOf: room.game });
       room.players = connectedPlayers;
       room.game = result.state;
       room.events = [];
@@ -359,7 +366,7 @@ io.on("connection", (socket) => {
 
     const room = rooms.get(roomCode);
     const player = room?.players.find((candidate) => candidate.id === playerId);
-    if (!room || !player) {
+    if (!room || !player || player.socketId !== socket.id) {
       return;
     }
 
@@ -410,13 +417,47 @@ function createRoomCode(): string {
   let code = "";
   do {
     code = randomBytes(4).toString("base64url").replace(/[^A-Z0-9]/gi, "").slice(0, 5).toUpperCase();
-  } while (!code || rooms.has(code));
-  return code.padEnd(5, "X");
+  } while (code.length !== 5 || rooms.has(code));
+  return code;
+}
+
+function requireFreeSocket(socket: Socket) {
+  if (socket.data.roomCode) {
+    throw new GameRuleError("Leave your current room first.");
+  }
+}
+
+function ensureConnectedHost(room: Room) {
+  if (room.players.some((seat) => seat.isHost && seat.connected)) {
+    return;
+  }
+  const successor = room.players.find((seat) => seat.connected);
+  if (!successor) {
+    return;
+  }
+  room.hostId = successor.id;
+  room.players.forEach((seat) => {
+    seat.isHost = seat.id === successor.id;
+  });
+}
+
+function detachSocket(socket: Socket, room: Room) {
+  socket.leave(room.code);
+  socket.data.roomCode = undefined;
+  socket.data.playerId = undefined;
 }
 
 function attachSocket(socket: Socket, room: Room, player: RoomPlayer) {
+  // A refresh can reconnect before the old transport reports its disconnect.
+  const previous = player.socketId && io.sockets.sockets.get(player.socketId);
+  if (previous) {
+    detachSocket(previous, room);
+    removeVoicePeer(room, player.id);
+    previous.emit("room:closed", { roomCode: room.code });
+  }
   player.connected = true;
   player.socketId = socket.id;
+  ensureConnectedHost(room);
   socket.data.roomCode = room.code;
   socket.data.playerId = player.id;
   socket.join(room.code);
@@ -426,15 +467,21 @@ function leaveRoom(socket: Socket, room: Room, player: RoomPlayer, explicitLeave
   player.connected = false;
   player.socketId = undefined;
   removeVoicePeer(room, player.id);
-  socket.leave(room.code);
-  socket.data.roomCode = undefined;
-  socket.data.playerId = undefined;
+  detachSocket(socket, room);
 
-  if (explicitLeave && !room.game) {
+  if (explicitLeave) {
     clearReconnectToken(player);
-    room.players = room.players.filter((candidate) => candidate.id !== player.id);
-  } else if (explicitLeave) {
-    clearReconnectToken(player);
+    if (!room.game) {
+      room.players = room.players.filter((candidate) => candidate.id !== player.id);
+    } else if (room.game.phase === "playing") {
+      const result = forfeitPlayer(room.game, player.id);
+      room.game = result.state;
+      appendEvents(room, result.events);
+      scheduleTurnTimer(room);
+    }
+  } else {
+    // Let long-running matches recover from a temporary network outage.
+    player.reconnectTokenExpiresAt = Date.now() + RECONNECT_TOKEN_TTL_MS;
   }
 
   if (room.players.length === 0) {
@@ -442,13 +489,7 @@ function leaveRoom(socket: Socket, room: Room, player: RoomPlayer, explicitLeave
     return;
   }
 
-  if (player.isHost && !room.players.some((candidate) => candidate.isHost && candidate.connected)) {
-    const nextHost = room.players.find((candidate) => candidate.connected) ?? room.players[0];
-    room.players.forEach((candidate) => {
-      candidate.isHost = candidate.id === nextHost.id;
-    });
-    room.hostId = nextHost.id;
-  }
+  ensureConnectedHost(room);
 
   if (!room.players.some((candidate) => candidate.connected)) {
     scheduleCleanup(room);
@@ -561,7 +602,7 @@ function scheduleTurnTimer(room: Room) {
         scheduleTurnTimer(room);
         return;
       }
-      const result = autoAdvanceTurn(room.game);
+      const result = autoAdvanceTurn(room.game, challengeContext);
       room.game = result.state;
       appendEvents(room, [
         {
@@ -586,22 +627,6 @@ function scheduleTurnTimer(room: Room) {
       emitRoom(room);
     }
   }, delay);
-}
-
-function applyPostChallengeTurnGrace(game: GameState) {
-  if (game.phase !== "playing" || !game.currentTurnPlayerId || POST_CHALLENGE_TURN_GRACE_MS <= 0) {
-    return;
-  }
-  game.turnStartedAt += POST_CHALLENGE_TURN_GRACE_MS;
-  game.turnEndsAt += POST_CHALLENGE_TURN_GRACE_MS;
-}
-
-function applyPostChallengeActionLock(game: GameState) {
-  if (!game.lastChallenge || POST_CHALLENGE_ACTION_LOCK_MS <= 0) {
-    game.actionsLockedUntil = undefined;
-    return;
-  }
-  game.actionsLockedUntil = Date.now() + POST_CHALLENGE_ACTION_LOCK_MS;
 }
 
 function isGameActionLocked(game: GameState) {
@@ -631,6 +656,10 @@ function closeRoom(room: Room) {
     clearTimeout(room.idleTimer);
   }
   io.to(room.code).emit("room:closed", { roomCode: room.code });
+  for (const seat of room.players) {
+    const socket = seat.socketId && io.sockets.sockets.get(seat.socketId);
+    if (socket) detachSocket(socket, room);
+  }
   rooms.delete(room.code);
 }
 
@@ -785,7 +814,7 @@ function scheduleIdleCleanup(room: Room) {
   room.idleTimer = setTimeout(() => {
     const idleFor = Date.now() - room.lastActivityAt;
     const hasConnectedPlayers = room.players.some((player) => player.connected);
-    if (!hasConnectedPlayers || (!room.game && idleFor >= ROOM_IDLE_MS)) {
+    if (!hasConnectedPlayers || (room.game?.phase !== "playing" && idleFor >= ROOM_IDLE_MS)) {
       closeRoom(room);
       return;
     }

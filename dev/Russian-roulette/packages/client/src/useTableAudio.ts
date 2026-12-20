@@ -74,13 +74,13 @@ export function getTableAudioEventForRoulette(result: RouletteKind): TableAudioE
 
 export function getCharacterVoiceProfile(playerId: string, speaker = ""): CharacterVoiceProfile {
   const normalized = `${playerId} ${speaker}`.toLowerCase();
-  if (normalized.includes("bot-1") || normalized.includes("master chief")) {
+  if (normalized.includes("bot-1") || normalized.includes("rook")) {
     return "tactical";
   }
-  if (normalized.includes("bot-2") || normalized.includes("anduin")) {
+  if (normalized.includes("bot-2") || normalized.includes("vale")) {
     return "noble";
   }
-  if (normalized.includes("bot-3") || normalized.includes("gordon")) {
+  if (normalized.includes("bot-3") || normalized.includes("flint")) {
     return "scientist";
   }
   return "neutral";

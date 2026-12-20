@@ -1,19 +1,25 @@
 import { X } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { t } from "./i18n";
 
 const RULES = [
-  ["Read the table", "The table shows King, Queen, or Ace. Matching cards and Jokers count as honest plays."],
-  ["Play or bluff", "Choose 1–3 cards and play them face down. You can bluff with a different rank."],
+  ["Read the table", "The table sets the rank. Starred cards match it. Jokers always match."],
+  ["Play or bluff", "Play 1–3 cards face down. Even one wrong rank makes the whole play a bluff."],
   ["Call a bluff", "Challenge the previous play. If they lied, they take the risk. If they told the truth, you do."],
-  ["Stay at the table", "Five dry chambers, one splash. A splash knocks a player out. The last player wins."]
+  ["Stay at the table", "One splash in six. Every dry click raises the risk. A splash knocks you out. Last player wins."]
 ];
 
 export function RulesOverlay({ open, onClose }: { open: boolean; onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const [answer, setAnswer] = useState<"Joker" | "Ace">();
   useEffect(() => {
-    if (open && !dialog.current?.open) dialog.current?.showModal();
-    else if (!open) dialog.current?.close();
+    if (open && !dialog.current?.open) {
+      dialog.current?.showModal();
+      dialog.current?.scrollTo(0, 0);
+    } else if (!open) {
+      dialog.current?.close();
+      setAnswer(undefined);
+    }
   }, [open]);
   return (
     <dialog ref={dialog} className="rules-dialog" data-testid="rules-overlay" aria-labelledby="rules-title" onCancel={onClose} onClick={event => { if (event.target === dialog.current) onClose(); }}>
@@ -22,7 +28,16 @@ export function RulesOverlay({ open, onClose }: { open: boolean; onClose: () => 
         <p className="eyebrow">{t("A minute to learn")}</p>
         <h2 id="rules-title">{t("How to play")}</h2>
         <ol className="rules-list">{RULES.map(([title, body]) => <li key={title}><strong>{t(title)}</strong><p>{t(body)}</p></li>)}</ol>
-        <p className="rules-note">{t("Only one player still holding cards? They must challenge. This is a fictional card game with water effects.")}</p>
+        <div className="rules-practice" role="group" aria-labelledby="practice-question">
+          <strong id="practice-question">{t("On a Queen table, which play is a bluff?")}</strong>
+          <div>
+            <button type="button" aria-pressed={answer === "Joker"} onClick={() => setAnswer("Joker")}>{t("Queen + Joker")}</button>
+            <button type="button" aria-pressed={answer === "Ace"} onClick={() => setAnswer("Ace")}>{t("Queen + Ace")}</button>
+          </div>
+          <p role="status">{answer && t(answer === "Ace" ? "Correct. The Ace breaks the claim." : "The Joker counts as a Queen. Try the other pair.")}</p>
+        </div>
+        <p className="rules-note">{t("After 30 seconds, a random card is played for you. If only you have cards, you must challenge instead.")}</p>
+        <p className="rules-keys">{t("Solo shortcuts")} · {t("Card keys 1–5 · Enter to play · L to challenge")}</p>
         <button className="primary-button" type="button" onClick={onClose}>{t("Got it")}</button>
       </div>
     </dialog>

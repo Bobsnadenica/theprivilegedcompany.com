@@ -11,8 +11,9 @@ describe("game language", () => {
   it("translates dynamic public gameplay without changing names or revealing a pending result", () => {
     expect(t("Mira played 1 card face down.", "bg")).toBe("Mira играе 1 карта с лицето надолу.");
     expect(t("Round 3: table card is QUEEN.", "bg")).toBe("Рунд 3: на масата е ДАМА.");
-    expect(t("Spectating: Gordon Freeman is thinking...", "bg")).toBe("Наблюдавате: Gordon Freeman обмисля хода си…");
+    expect(t("Spectating: Flint is thinking...", "bg")).toBe("Наблюдавате: Flint обмисля хода си…");
     expect(t("Mira faces the roulette gun...", "bg")).toBe("Mira чака резултата…");
+    expect(t("Ива left the table.", "bg")).toBe("Ива напусна масата.");
     expect(t("Mira wins the table", "bg")).toBe("Mira печели играта!");
   });
   it("keeps singular and plural card counts readable in Bulgarian", () => {

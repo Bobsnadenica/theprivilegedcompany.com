@@ -340,6 +340,7 @@ export function getChallengeKey(challenge?: ChallengeState): string | undefined 
     return undefined;
   }
   return [
+    challenge.roundNumber ?? 0,
     challenge.callerId,
     challenge.accusedId,
     challenge.roulettePlayerId,
@@ -354,40 +355,12 @@ export function shouldShowPlayerEliminated(player: PublicPlayer, concealedElimin
   return player.eliminated && player.id !== concealedEliminatedPlayerId;
 }
 
-export function maskSuspenseEvents(
-  events: GameEvent[],
-  challenge: ChallengeState | undefined,
-  conceal: boolean,
-  players: PublicPlayer[],
-  winnerId?: string
-): GameEvent[] {
-  if (!challenge || !conceal) {
-    return events;
-  }
-  const roulettePlayerName = players.find((player) => player.id === challenge.roulettePlayerId)?.name ?? "Player";
-  return events.map((event) => {
-    if (event.animation?.kind === "roulette" && event.animation.playerId === challenge.roulettePlayerId) {
-      return {
-        ...event,
-        message: `${roulettePlayerName} faces the roulette gun...`
-      };
-    }
-    if (event.animation?.kind === "elimination" && event.animation.playerId === challenge.eliminatedPlayerId) {
-      return {
-        ...event,
-        kind: "system",
-        message: "Outcome still hidden..."
-      };
-    }
-    if (event.animation?.kind === "winner" && event.animation.playerId === winnerId) {
-      return {
-        ...event,
-        kind: "system",
-        message: "Table outcome still hidden..."
-      };
-    }
-    return event;
-  });
+// The journal is newest first. Show the call itself, but withhold all of
+// its consequences together (even the next round would disclose survival).
+export function maskSuspenseEvents(events: GameEvent[], conceal: boolean): GameEvent[] {
+  if (!conceal) return events;
+  const call = events.findIndex(event => event.kind === "challenge");
+  return call === -1 ? [] : events.slice(call);
 }
 
 export function eventToAnimationBeat(event: GameEvent): AnimationBeat | undefined {

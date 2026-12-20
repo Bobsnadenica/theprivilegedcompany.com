@@ -113,52 +113,19 @@ describe("deriveAnimationBeats", () => {
   });
 
   it("masks current roulette, elimination, and winner log spoilers before reveal", () => {
-    const challenge = {
-      callerId: "p2",
-      accusedId: "p1",
-      revealedCards: [{ id: "card-1", rank: "KING" as const }],
-      liarCardIds: ["card-1"],
-      roulettePlayerId: "p1",
-      rouletteResult: "LETHAL" as const,
-      eliminatedPlayerId: "p1"
-    };
-    const players = [
-      { id: "p1", name: "Host", eliminated: true, connected: true, isHost: true, handCount: 0, revolverRemaining: 5, blanksSpent: 0, rouletteShotsTaken: 1 },
-      { id: "p2", name: "Guest", eliminated: false, connected: true, isHost: false, handCount: 5, revolverRemaining: 6, blanksSpent: 0, rouletteShotsTaken: 0 }
-    ];
+    const previous: GameEvent = { id: "1", kind: "roulette", message: "Host got a dry click.", createdAt: 1 };
+    const call: GameEvent = { id: "2", kind: "challenge", message: "Guest called LIAR on Host.", createdAt: 2 };
     const events: GameEvent[] = [
-      {
-        id: "event-1",
-        kind: "roulette",
-        message: "Host got hit.",
-        createdAt: 1,
-        animation: { kind: "roulette", playerId: "p1", result: "LETHAL", shotNumber: 2, remainingAfter: 4 }
-      },
-      {
-        id: "event-2",
-        kind: "elimination",
-        message: "Host was eliminated.",
-        createdAt: 2,
-        animation: { kind: "elimination", playerId: "p1" }
-      },
-      {
-        id: "event-3",
-        kind: "winner",
-        message: "Guest wins the table.",
-        createdAt: 3,
-        animation: { kind: "winner", playerId: "p2" }
-      }
+      { id: "5", kind: "winner", message: "Guest wins the table.", createdAt: 5 },
+      { id: "4", kind: "elimination", message: "Host was eliminated.", createdAt: 4 },
+      { id: "3", kind: "roulette", message: "Host got hit.", createdAt: 3 },
+      call, previous
     ];
-
-    const masked = maskSuspenseEvents(events, challenge, true, players, "p2");
-    expect(masked.map((event) => event.message)).toEqual([
-      "Host faces the roulette gun...",
-      "Outcome still hidden...",
-      "Table outcome still hidden..."
-    ]);
-    expect(masked.map((event) => event.kind)).toEqual(["roulette", "system", "system"]);
-    expect(JSON.stringify(masked)).not.toMatch(/got hit|eliminated|wins/);
-    expect(maskSuspenseEvents(events, challenge, false, players, "p2")).toEqual(events);
+    expect(maskSuspenseEvents(events, true)).toEqual([call, previous]);
+    expect(maskSuspenseEvents(events, false)).toEqual(events);
+    expect(maskSuspenseEvents(events.slice(0, 3), true)).toEqual([]);
+    const nextDeal: GameEvent = { id: "5", kind: "round", message: "Round 3: table card is King.", createdAt: 5 };
+    expect(maskSuspenseEvents([nextDeal, call, previous], true)).toEqual([call, previous]);
   });
 
   it("conceals only the active unresolved eliminated player styling", () => {

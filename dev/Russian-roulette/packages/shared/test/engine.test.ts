@@ -3,6 +3,7 @@ import {
   autoAdvanceTurn,
   callLiar,
   createLiarDeck,
+  forfeitPlayer,
   GameRuleError,
   isForcedCall,
   playCards,
@@ -128,6 +129,7 @@ describe("Liar's roulette engine", () => {
 
     expect(challenged.state.phase).toBe("gameOver");
     expect(challenged.state.winnerId).toBe("p2");
+    expect(toPrivatePlayerState(challenged.state, "p1").hand).toEqual([]);
     expect(challenged.state.players.find((player) => player.id === "p1")?.eliminated).toBe(true);
   });
 
@@ -234,6 +236,100 @@ describe("Liar's roulette engine", () => {
     expect(() => autoAdvanceTurn(state, lockedContext)).toThrow("Challenge is resolving.");
     expect(() => toPublicGameState(state)).not.toThrow();
     expect(toPublicGameState(state).actionsLockedUntil).toBe(2_000);
+  });
+
+  it("preserves the challenged rank when a fresh round starts", () => {
+    const state = preparedState();
+    const played = playCards(state, "p1", ["p1-king"], fixedContext);
+    const challenged = callLiar(played.state, "p2", fixedContext);
+    expect(challenged.state.lastChallenge).toMatchObject({ tableRank: "KING", roundNumber: 1 });
+    expect(challenged.state).toMatchObject({ tableRank: "QUEEN", roundNumber: 2 });
+  });
+
+  it("uses the same challenge lock and grace for a forced timeout as a manual challenge", () => {
+    const state = preparedState();
+    const played = playCards(state, "p1", ["p1-king", "p1-queen"], fixedContext);
+    const context = {
+      ...fixedContext,
+      now: () => played.state.turnEndsAt,
+      challengeLockMs: 6_500,
+      challengeGraceMs: 8_000
+    };
+    expect(isForcedCall(played.state)).toBe(true);
+    const timeout = autoAdvanceTurn(played.state, context);
+    expect(timeout).toEqual(callLiar(played.state, "p2", context));
+    expect(timeout.state.actionsLockedUntil).toBe(context.now() + 6_500);
+    expect(timeout.state.turnStartedAt).toBe(context.now() + 8_000);
+    expect(timeout.state.turnEndsAt).toBe(context.now() + 38_000);
+    expect(() => autoAdvanceTurn(timeout.state, context)).toThrow("Challenge is resolving.");
+    const next = autoAdvanceTurn(timeout.state, { ...context, now: () => timeout.state.turnEndsAt });
+    expect(next.state.turnStartedAt).toBe(timeout.state.turnEndsAt);
+    expect(next.state.actionsLockedUntil).toBeUndefined();
+  });
+
+  it("passes a departed seat's turn clockwise and preserves the pending challenge", () => {
+    const { state } = startGame([...players, { id: "p3", name: "Vale" }], fixedContext);
+    const played = playCards(state, "p1", [state.players[0].hand[0].id], fixedContext);
+    const left = forfeitPlayer(played.state, "p2", fixedContext);
+    expect(left.state.currentTurnPlayerId).toBe("p3");
+    expect(left.state.previousPlay?.playerId).toBe("p1");
+    expect(left.state.players[1]).toMatchObject({ eliminated: true, hand: [] });
+    expect(left.events).toMatchObject([{ kind: "elimination", message: "Noah left the table." }]);
+    expect(played.state.players[1].eliminated).toBe(false);
+    expect(() => callLiar(left.state, "p3", fixedContext)).not.toThrow();
+  });
+
+  it("keeps the reveal lock and full turn time if the next player leaves mid-reveal", () => {
+    const { state } = startGame([...players, { id: "p3", name: "Vale" }], fixedContext);
+    state.tableRank = "KING";
+    state.players[0].hand = [card("p1-king", "KING")];
+    const played = playCards(state, "p1", ["p1-king"], fixedContext);
+    const reveal = callLiar(played.state, "p2", {
+      ...fixedContext, forceRouletteResult: "BLANK", challengeLockMs: 6_500, challengeGraceMs: 8_000
+    });
+    expect(reveal.state.currentTurnPlayerId).toBe("p3");
+    const midReveal = { ...fixedContext, now: () => 2_000 };
+    const left = forfeitPlayer(reveal.state, "p3", midReveal);
+    expect(left.state).toMatchObject({
+      currentTurnPlayerId: "p1", actionsLockedUntil: 7_500, turnStartedAt: 9_000, turnEndsAt: 39_000
+    });
+    expect(() => autoAdvanceTurn(left.state, midReveal)).toThrow("Challenge is resolving.");
+    expect(forfeitPlayer(left.state, "p3", midReveal)).toEqual({ state: left.state, events: [] });
+  });
+
+  it("protects the final reveal and keeps event IDs unique across a rematch", () => {
+    const played = playCards(preparedState(), "p1", ["p1-king"], fixedContext);
+    const finale = callLiar(played.state, "p2", {
+      ...fixedContext, forceRouletteResult: "LETHAL", challengeLockMs: 6_500
+    });
+    expect(finale.state.phase).toBe("gameOver");
+    const rematch = (time: number) => startGame(players, { ...fixedContext, rematchOf: finale.state, now: () => time });
+    expect(() => rematch(7_499)).toThrow("Challenge is resolving.");
+    const fresh = rematch(7_500);
+    expect(fresh.state).toMatchObject({ phase: "playing", roundNumber: 1, turnStartedAt: 7_500 });
+    expect(fresh.state.lastChallenge).toBeUndefined();
+    expect(fresh.state.players.every((player) => !player.eliminated && player.hand.length === 5)).toBe(true);
+    expect(fresh.events).toMatchObject([{ id: `event-${finale.state.eventSequence + 1}`, kind: "round" }]);
+  });
+
+  it("preserves a deal after the last claimant leaves, unless that strands the next seat", () => {
+    const { state } = startGame([...players, { id: "p3", name: "Vale" }], fixedContext);
+    const played = playCards(state, "p1", [state.players[0].hand[0].id], fixedContext);
+    const left = forfeitPlayer(played.state, "p1", fixedContext);
+    expect(left.state.roundNumber).toBe(1);
+    expect(left.state.previousPlay).toBeUndefined();
+    expect(left.state.currentTurnPlayerId).toBe("p2");
+    expect(() => callLiar(left.state, "p2", fixedContext)).toThrow("There is no previous play");
+
+    played.state.players[2].hand = [];
+    for (const id of ["p1", "p2"]) {
+      const resumed = forfeitPlayer(played.state, id, fixedContext);
+      expect(resumed.state.roundNumber).toBe(2);
+      expect(resumed.events.map((event) => event.kind)).toEqual(["elimination", "round"]);
+      expect(resumed.state.currentTurnPlayerId).toBe(id === "p1" ? "p2" : "p3");
+      expect(resumed.state.previousPlay).toBeUndefined();
+      expect(isForcedCall(resumed.state)).toBe(false);
+    }
   });
 
   it("guarantees the sixth roulette draw hits after five dry chambers are spent", () => {

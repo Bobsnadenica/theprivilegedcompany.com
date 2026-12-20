@@ -18,10 +18,12 @@ import {
   Volume2,
   VolumeX
 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { io, type Socket } from "socket.io-client";
 import type { Card, GameEvent, PrivatePlayerState, PublicPlayer, RoomState, RouletteKind } from "@rrld/shared";
-import { BarScene } from "./BarScene";
+import { LanguageSwitch, Welcome } from "./Welcome";
+import { isLiarCard } from "@rrld/shared";
+const BarScene = lazy(() => import("./BarScene").then(scene => ({default:scene.BarScene})));
 import {
   getChallengeKey,
   maskSuspenseEvents,
@@ -46,7 +48,7 @@ const SESSION_KEY = "rrld-session";
 const RULES_DISMISSED_KEY = "rrld-rules-dismissed";
 const SOUND_ENABLED_KEY = "rrld-table-sounds-enabled";
 const CHALLENGE_RESULT_DISPLAY_MS = 3800;
-const SOLO_CHALLENGE_RESULT_DISPLAY_MS = 6200;
+const SOLO_CHALLENGE_RESULT_DISPLAY_MS = 2400;
 const AUTO_START_PARAM = "autostart";
 
 type CockpitPhase = "entry" | "lobby" | "playing" | "challenge" | "roulette" | "gameOver";
@@ -68,7 +70,7 @@ interface SavedSession {
 }
 
 export function App() {
-  const [language, setLanguage] = useLanguage();
+  const [language] = useLanguage();
   const [playMode, setPlayMode] = useState<PlayMode>("entry");
   const [socket, setSocket] = useState<Socket | null>(null);
   const [onlineRoom, setOnlineRoom] = useState<RoomState | null>(null);
@@ -80,7 +82,6 @@ export function App() {
   const [selectedCardIds, setSelectedCardIds] = useState<string[]>([]);
   const [rulesOpen, setRulesOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
-  const [soloDockCollapsed, setSoloDockCollapsed] = useState(true);
   const [dismissedChallengeKey, setDismissedChallengeKey] = useState<string | undefined>(undefined);
   const [rouletteSpoiler, setRouletteSpoiler] = useState<RouletteSpoilerState>({ displayPhase: "hidden", resultUiUnlocked: false });
   const [lockNow, setLockNow] = useState(() => Date.now());
@@ -97,7 +98,10 @@ export function App() {
   const lastThinkingQuoteKeyRef = useRef<string | undefined>(undefined);
   const lastQuoteAtRef = useRef(0);
   const autoStartedRef = useRef(false);
-  const solo = useSoloGame();
+  const [leaving, setLeaving] = useState(false);
+  const exitDialog = useRef<HTMLDialogElement>(null);
+  const paused = playMode === "solo" && (rulesOpen || leaving || historyOpen);
+  const solo = useSoloGame(paused);
   const tableAudio = useTableAudio(soundEnabled);
 
   useEffect(() => {
@@ -157,6 +161,12 @@ export function App() {
     });
     nextSocket.on("game:eventLog", (payload: GameEvent[]) => setOnlineEvents(payload));
     nextSocket.on("game:error", (payload: { message: string }) => {
+      if (payload.message === "Reconnect token was not accepted." || payload.message === "Room not found.") {
+        clearSavedSession();
+        setOnlineRoom(null);
+        setOnlinePrivateState(null);
+        setOnlineEvents([]);
+      }
       setError(payload.message);
       window.setTimeout(() => setError(null), 3500);
     });
@@ -204,18 +214,13 @@ export function App() {
   const isSoloMode = playMode === "solo";
   const soloScheduler = solo.scheduler;
 
-  useEffect(() => {
-    if (!privateState) {
-      setSelectedCardIds([]);
-    }
-  }, [privateState]);
-
   const myPlayerId = room?.you?.playerId;
   const publicPlayers = (room?.players ?? []) as PublicPlayer[];
   const me = publicPlayers.find((player) => player.id === myPlayerId);
   const game = room?.game;
+  const connectedCount = publicPlayers.filter(player => player.connected).length;
   const isHost = Boolean(myPlayerId && room?.hostId === myPlayerId);
-  const isMyTurn = Boolean(game?.currentTurnPlayerId && game.currentTurnPlayerId === myPlayerId);
+  const isMyTurn = Boolean((isSoloMode || connectionLabel === "Online") && game?.currentTurnPlayerId && game.currentTurnPlayerId === myPlayerId);
   const humanEliminated = Boolean(isSoloMode && publicPlayers.find((player) => player.id === SOLO_HUMAN_ID)?.eliminated);
   const { voice, joinVoice, leaveVoice, toggleMute, resetVoice, retryAudioPlayback, testSpeaker, testMicLoopback } = useVoiceChat(isSoloMode ? null : socket, room, myPlayerId);
   const sceneVoiceStates = useMemo(
@@ -239,16 +244,17 @@ export function App() {
   const currentChallengeKey = useMemo(() => getChallengeKey(game?.lastChallenge), [game?.lastChallenge]);
   currentChallengeKeyRef.current = currentChallengeKey;
   const serverActionsLocked = Boolean(game?.actionsLockedUntil && game.actionsLockedUntil > lockNow);
-  const serverLockExpired = Boolean(game?.actionsLockedUntil && game.actionsLockedUntil <= lockNow);
   const sceneResultUnlocked = Boolean(rouletteSpoiler.resultUiUnlocked && rouletteSpoiler.challengeKey === currentChallengeKey);
-  const sceneStillResolving = rouletteSpoiler.displayPhase !== "hidden" && rouletteSpoiler.displayPhase !== "revealed";
-  const resultConcealed = Boolean(game?.lastChallenge && !sceneResultUnlocked && (!serverLockExpired || sceneStillResolving));
+  // A lost WebGL context cannot be allowed to lock a turn forever.
+  const sceneStillResolving = rouletteSpoiler.challengeKey === currentChallengeKey && rouletteSpoiler.displayPhase !== "hidden" && rouletteSpoiler.displayPhase !== "revealed"
+    && lockNow < (game?.actionsLockedUntil ?? 0) + 3600;
+  const resultConcealed = Boolean(game?.lastChallenge && !sceneResultUnlocked && (serverActionsLocked || sceneStillResolving));
   const concealedEliminatedPlayerId = resultConcealed ? game?.lastChallenge?.eliminatedPlayerId : undefined;
-  const showChallengePanel = Boolean(game?.lastChallenge && dismissedChallengeKey !== currentChallengeKey);
+  const showChallengePanel = Boolean(game?.lastChallenge && game.actionsLockedUntil && lockNow < game.actionsLockedUntil + 8500 && dismissedChallengeKey !== currentChallengeKey && (game.phase !== "gameOver" || resultConcealed));
   const challengeVisualActive = showChallengePanel || resultConcealed;
   const controlsBlocked = Boolean(game && (challengeVisualActive || serverActionsLocked));
-  const canPlay = Boolean(!controlsBlocked && isMyTurn && game?.phase === "playing" && !game.forcedCall && (selectedCardIds.length > 0 || hasPlayableSoloCard));
-  const canCall = Boolean(!controlsBlocked && isMyTurn && game?.phase === "playing" && game.previousPlay);
+  const canPlay = Boolean(!paused && !controlsBlocked && isMyTurn && game?.phase === "playing" && !game.forcedCall && (selectedCardIds.length > 0 || hasPlayableSoloCard));
+  const canCall = Boolean(!paused && !controlsBlocked && isMyTurn && game?.phase === "playing" && game.previousPlay);
   const visibleWinner = resultConcealed ? undefined : winner;
   const showEndGameActions = Boolean(game?.phase === "gameOver" && !resultConcealed);
   const cockpitPhase = room ? getCockpitPhase(room, game, resultConcealed, showEndGameActions, challengeVisualActive) : "entry";
@@ -272,10 +278,23 @@ export function App() {
     humanEliminated
   });
 
-  const sortedEvents = useMemo(() => [...events].reverse().slice(0, 12), [events]);
+  // The engine deals immediately. Keep the last visible hand, pile and seat
+  // counters in place until the challenge has played out on this device.
+  const deal = useRef<{ room: string; players: PublicPlayer[]; cards: Card[]; pile: number } | undefined>(undefined);
+  useEffect(() => {
+    if (!room?.game) deal.current = undefined;
+    else if (!challengeVisualActive && room.phase === "playing") {
+      deal.current = { room: room.code, players: publicPlayers, cards: privateState?.hand ?? [], pile: room.game.pileCount };
+    }
+  }, [room, publicPlayers, privateState, challengeVisualActive]);
+  const lastDeal = challengeVisualActive && deal.current?.room === room?.code ? deal.current : undefined;
+  const scenePlayers = resultConcealed && lastDeal ? lastDeal.players : publicPlayers;
+  const scenePile = lastDeal?.pile ?? game?.pileCount ?? 0;
+
+  const sortedEvents = useMemo(() => [...events].reverse(), [events]);
   const displayEvents = useMemo(
-    () => maskSuspenseEvents(sortedEvents, game?.lastChallenge, resultConcealed, publicPlayers, game?.winnerId),
-    [sortedEvents, game?.lastChallenge, resultConcealed, publicPlayers, game?.winnerId]
+    () => maskSuspenseEvents(sortedEvents, resultConcealed),
+    [sortedEvents, resultConcealed]
   );
   const latestEvent = displayEvents[0];
   const latestRawEvent = events[events.length - 1];
@@ -295,15 +314,15 @@ export function App() {
   }, [latestRawEvent, resultConcealed, soundEnabled, tableAudio]);
 
   useEffect(() => {
-    if (!soundEnabled || !currentChallengeKey || lastChallengeSoundKeyRef.current === currentChallengeKey) {
+    if (!soundEnabled || !resultConcealed || !currentChallengeKey || lastChallengeSoundKeyRef.current === currentChallengeKey) {
       return;
     }
     lastChallengeSoundKeyRef.current = currentChallengeKey;
     void tableAudio.playChallenge();
-  }, [currentChallengeKey, soundEnabled, tableAudio]);
+  }, [currentChallengeKey, resultConcealed, soundEnabled, tableAudio]);
 
   useEffect(() => {
-    if (!soundEnabled || !game?.lastChallenge || !currentChallengeKey || resultConcealed) {
+    if (!soundEnabled || !game?.lastChallenge || !currentChallengeKey || resultConcealed || lastChallengeSoundKeyRef.current !== currentChallengeKey) {
       return;
     }
     if (lastResultSoundKeyRef.current === currentChallengeKey) {
@@ -314,25 +333,28 @@ export function App() {
   }, [currentChallengeKey, game?.lastChallenge, resultConcealed, soundEnabled, tableAudio]);
 
   useEffect(() => {
-    if (!isSoloMode || !latestRawEvent || resultConcealed) {
-      return;
-    }
-    const quote =
-      getSoloResultQuote(game?.lastChallenge, currentChallengeKey, publicPlayers, resultConcealed, lastQuoteKeyRef.current) ??
-      getSoloEventQuote(latestRawEvent, publicPlayers, myPlayerId);
-    if (!quote) {
-      return;
-    }
+    if (!isSoloMode || !latestRawEvent) return;
+    // The engine keeps lastChallenge until the following challenge. React to
+    // the event at the head of the journal, never a stale result on a new play.
+    const event = resultConcealed ? latestEvent : latestRawEvent;
+    if (!event) return;
+    const quote = event.kind === "round"
+      ? getSoloResultQuote(game?.lastChallenge, currentChallengeKey, publicPlayers, resultConcealed, lastQuoteKeyRef.current)
+      : getSoloEventQuote(event, publicPlayers, myPlayerId);
+    if (!quote || lastQuoteKeyRef.current === quote.key) return;
     const now = Date.now();
-    if (quote.quote.tone === "play" && now - lastQuoteAtRef.current < 1800) {
-      return;
-    }
+    if (quote.quote.tone === "play" && now - lastQuoteAtRef.current < 1300) return;
     lastQuoteKeyRef.current = quote.key;
     lastQuoteAtRef.current = now;
     setTableQuote(quote.quote);
-    const timeout = window.setTimeout(() => setTableQuote(null), quote.durationMs);
+  }, [currentChallengeKey, game?.lastChallenge, isSoloMode, latestRawEvent, latestEvent, myPlayerId, publicPlayers, resultConcealed]);
+
+  // A bubble expires even if the next turn produces no new quote.
+  useEffect(() => {
+    if (!tableQuote) return;
+    const timeout = window.setTimeout(() => setTableQuote(null), tableQuote.tone === "thinking" ? 1400 : 2100);
     return () => window.clearTimeout(timeout);
-  }, [currentChallengeKey, game?.lastChallenge, isSoloMode, latestRawEvent, myPlayerId, publicPlayers, resultConcealed]);
+  }, [tableQuote]);
 
   useEffect(() => {
     if (!tableQuote) {
@@ -374,22 +396,16 @@ export function App() {
         tone: "thinking"
       });
     }, 520);
-    const clearTimeoutId = window.setTimeout(() => setTableQuote(null), 3300);
     return () => {
       window.clearTimeout(quoteTimeout);
-      window.clearTimeout(clearTimeoutId);
     };
   }, [game?.pileCount, game?.roundNumber, isSoloMode, publicPlayers, resultConcealed, soloScheduler.botId, soloScheduler.phase]);
 
   useAnimationDirector({
     sceneRef,
     room,
-    privateState,
     events,
-    selectedCardIds,
-    localPlayerId: myPlayerId,
-    concealedEliminatedPlayerId,
-    hasChallenge: challengeVisualActive
+    selectedCardIds
   });
 
   useEffect(() => {
@@ -401,7 +417,11 @@ export function App() {
       return;
     }
     setLockNow(Date.now());
-    const interval = window.setInterval(() => setLockNow(Date.now()), 200);
+    const stop = game.actionsLockedUntil + 3800;
+    const interval = window.setInterval(() => {
+      setLockNow(Date.now());
+      if (Date.now() >= stop) window.clearInterval(interval);
+    }, 160);
     return () => window.clearInterval(interval);
   }, [game?.actionsLockedUntil]);
 
@@ -424,7 +444,7 @@ export function App() {
   }, [currentChallengeKey]);
 
   useEffect(() => {
-    if (!currentChallengeKey || !game?.lastChallenge || resultConcealed || dismissedChallengeKey === currentChallengeKey) {
+    if (!currentChallengeKey || !showChallengePanel || resultConcealed) {
       return;
     }
 
@@ -433,7 +453,7 @@ export function App() {
     }, isSoloMode ? SOLO_CHALLENGE_RESULT_DISPLAY_MS : CHALLENGE_RESULT_DISPLAY_MS);
 
     return () => window.clearTimeout(timeout);
-  }, [currentChallengeKey, dismissedChallengeKey, game?.lastChallenge, isSoloMode, resultConcealed]);
+  }, [currentChallengeKey, showChallengePanel, isSoloMode, resultConcealed]);
 
   const handleRouletteStageChange = useCallback(
     (stage: { displayPhase: RouletteDisplayPhase; resultUiUnlocked: boolean }) => {
@@ -479,6 +499,8 @@ export function App() {
   }
 
   function startSolo(name?: string) {
+    resetOverlays();
+    if(soundEnabled)void tableAudio.warm();
     leaveVoice();
     setError(null);
     clearSavedSession();
@@ -494,7 +516,27 @@ export function App() {
     socket?.emit("room:start", { roomCode: room?.code });
   }
 
+  function requestExit() {
+    if (!resultConcealed && (room?.phase !== "playing" || me?.eliminated)) { leaveRoom(); return; }
+    setLeaving(true);
+    exitDialog.current?.showModal();
+  }
+
+  function resetOverlays() {
+    setLeaving(false);
+    exitDialog.current?.close();
+    setHistoryOpen(false);
+    setRulesOpen(false);
+    setTableQuote(null);
+    lastChallengeSoundKeyRef.current = undefined;
+    lastResultSoundKeyRef.current = undefined;
+    lastEventSoundIdRef.current = undefined;
+    lastQuoteKeyRef.current = undefined;
+    lastQuoteAtRef.current = 0;
+    lastThinkingQuoteKeyRef.current=undefined;
+  }
   function leaveRoom() {
+    resetOverlays();
     if (isSoloMode) {
       solo.exit();
       setPlayMode("entry");
@@ -516,6 +558,7 @@ export function App() {
   }
 
   function restartGame() {
+    resetOverlays();
     if (isSoloMode) {
       solo.restart();
       setSelectedCardIds([]);
@@ -552,7 +595,10 @@ export function App() {
     if (!canPlay) {
       return;
     }
-    const cardIdsToPlay = selectedCardIds.length > 0 ? selectedCardIds : isSoloMode ? privateState?.hand.slice(0, 1).map((card) => card.id) ?? [] : selectedCardIds;
+    // A quick play uses a matching card first, saving the wild for later.
+    const hand = privateState?.hand ?? [];
+    const quick = hand.find(card=>card.rank===game?.tableRank) ?? hand.find(card=>card.rank==="JOKER") ?? hand[0];
+    const cardIdsToPlay = selectedCardIds.length ? selectedCardIds : isSoloMode && quick ? [quick.id] : [];
     if (cardIdsToPlay.length === 0) {
       return;
     }
@@ -576,7 +622,7 @@ export function App() {
   }
 
   function toggleCard(cardId: string) {
-    if (!isMyTurn || game?.forcedCall || controlsBlocked) {
+    if (paused || !isMyTurn || game?.forcedCall || controlsBlocked) {
       return;
     }
 
@@ -592,17 +638,23 @@ export function App() {
   }
 
   useEffect(() => {
-    if (!isSoloMode) {
-      return;
-    }
+    if (leaving || rulesOpen) return;
 
     function handleKeyDown(event: KeyboardEvent) {
       const target = event.target as HTMLElement | null;
       const tagName = target?.tagName.toLowerCase();
-      if (rulesOpen || tagName === "input" || tagName === "textarea" || target?.isContentEditable || target?.closest('button, a, select, summary, dialog')) {
+      if (event.key === "Escape" && historyOpen) { setHistoryOpen(false); return; }
+      if (!isSoloMode || event.repeat || event.isComposing || event.altKey || event.ctrlKey || event.metaKey || paused) return;
+      if (tagName === "input" || tagName === "textarea" || target?.isContentEditable || target?.closest("select, dialog")) return;
+      // Preserve native button activation without disabling number shortcuts after a click.
+      if ((event.key === " " || event.key === "Enter") && target?.closest("button, a, summary")) return;
+
+      if (/^[1-5]$/.test(event.key)) {
+        const card=privateState?.hand[Number(event.key)-1];
+        if(card)toggleCard(card.id);
         return;
       }
-
+      if(event.key==="Escape"){setSelectedCardIds([]);return;}
       if ((event.key === "Enter" || event.key === " ") && canPlay) {
         event.preventDefault();
         playSelected();
@@ -616,33 +668,48 @@ export function App() {
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [canCall, canPlay, isSoloMode, privateState?.hand, selectedCardIds, rulesOpen]);
+  }, [canCall, canPlay, isSoloMode, privateState?.hand, selectedCardIds, rulesOpen, leaving, paused, historyOpen, game]);
+
+  const selected=(privateState?.hand??[]).filter(card=>selectedCardIds.includes(card.id));
+  const bluffing=Boolean(game && selected.some(card=>isLiarCard(card,game.tableRank)));
+  const visibleRank=challengeVisualActive && game?.lastChallenge?.tableRank || game?.tableRank;
+  const visibleRound=challengeVisualActive && game?.lastChallenge?.roundNumber || game?.roundNumber;
+  const entry= !room && STATIC_SOLO_ONLY;
+  const hideNextDeal = Boolean(game?.lastChallenge && challengeVisualActive);
+  const out = Boolean(me?.eliminated && !resultConcealed);
+  const risk=me?.revolverRemaining??6;
+  if(entry) return <main className="app-shell" data-game-ui="entry">
+    <Welcome onStart={()=>startSolo()} onRules={openRules}/>
+    <RulesOverlay open={rulesOpen} onClose={closeRules}/>
+    {error && <div className="toast" role="alert">{t(error)}</div>}
+  </main>;
 
   return (
-    <main className="app-shell" data-game-ui={game && (game.phase !== "gameOver" || resultConcealed) ? "active" : room ? "room" : "entry"}>
-      <BarScene
+    <main className="app-shell" data-game-ui={game && (game.phase !== "gameOver" || resultConcealed) ? "active" : room ? "room" : "entry"} data-screen={game?"game":room?"lobby":"online"}>
+      {room && <BarScene
         ref={sceneRef}
         language={language}
-        players={publicPlayers}
-        currentTurnPlayerId={game?.currentTurnPlayerId}
+        players={scenePlayers}
+        tableRank={visibleRank}
+        currentTurnPlayerId={challengeVisualActive ? undefined : game?.currentTurnPlayerId}
         winnerId={visibleWinner?.id}
-        phase={room?.phase}
-        pileCount={game?.pileCount}
+        phase={resultConcealed ? "playing" : room.phase}
+        pileCount={scenePile}
         hasChallenge={challengeVisualActive}
         resultConcealed={resultConcealed}
         concealedEliminatedPlayerId={concealedEliminatedPlayerId}
         voiceStates={sceneVoiceStates}
         localPlayerId={myPlayerId}
-        localHand={privateState?.hand ?? []}
+        localHand={lastDeal?.cards ?? privateState?.hand ?? []}
         selectedCardIds={selectedCardIds}
-        actionsLocked={controlsBlocked}
+        actionsLocked={controlsBlocked || paused}
         soloPhase={isSoloMode ? soloScheduler.phase : undefined}
         botThinkingPlayerId={isSoloMode ? soloScheduler.botId : undefined}
         tableQuote={tableQuote}
         onLocalCardToggle={toggleCard}
         onRouletteStageChange={handleRouletteStageChange}
-      />
-      <div className="noise" aria-hidden="true" />
+      />}
+
       <header className="topbar" data-compact={Boolean(room)}>
         <div className="brand-lockup">
           <a className="studio-link" href={`https://www.theprivilegedcompany.com/?lang=${language}`}>{t("← The Privileged Company")}</a>
@@ -650,23 +717,25 @@ export function App() {
           {room ? <span className="phase-chip">{t(phaseLabel(cockpitPhase))}</span> : null}
         </div>
         <div className="topbar-actions">
-          <div className="language-switch" role="group" aria-label={t("Language")}>
-            <button type="button" lang="en" aria-pressed={language === "en"} onClick={() => setLanguage("en")}><span aria-hidden="true">🇬🇧</span> {t("EN")}</button>
-            <button type="button" lang="bg" aria-pressed={language === "bg"} onClick={() => setLanguage("bg")}><span aria-hidden="true">🇧🇬</span> БГ</button>
-          </div>
+          <LanguageSwitch/>
+          {game && <button className="journal-button" type="button" aria-expanded={historyOpen} title={t("History")}
+            aria-label={t(isSoloMode && historyOpen?"Minimize":"History")}
+            data-testid={isSoloMode?"solo-dock-toggle":"online-history"}
+            onClick={() => setHistoryOpen(open => !open)}>
+            <History size={18}/></button>}
           {room ? (
             <RoomHeader
               room={room}
               soundEnabled={soundEnabled}
-              onLeave={leaveRoom}
+              onLeave={requestExit}
               onRules={openRules}
               onToggleSound={toggleTableSound}
             />
           ) : null}
-          <div className="status-pill" data-status={connectionLabel.toLowerCase()}>
+          {!isSoloMode && <div className="status-pill" data-status={connectionLabel.toLowerCase()}>
             <span />
             {t(connectionLabel)}
-          </div>
+          </div>}
         </div>
       </header>
 
@@ -678,7 +747,7 @@ export function App() {
       ) : null}
 
       {!room ? (
-        <EntryPanel onCreate={createRoom} onJoin={joinRoom} onStartSolo={startSolo} onRules={openRules} soloOnly={STATIC_SOLO_ONLY} />
+        <EntryPanel onCreate={createRoom} onJoin={joinRoom} onStartSolo={startSolo} onRules={openRules} />
       ) : (
         <section
           className="game-cockpit"
@@ -697,40 +766,18 @@ export function App() {
             {game ? (
               <>
                 <div className="round-strip">
-                  <div>
-                    <span>{t("Round")} {game.roundNumber}</span>
-                    <strong>{t("Table")}: {t(displayRank(game.tableRank))}</strong>
+                  <div className="rank-field" key={visibleRound}>
+                    <span className="rank-tile" aria-hidden="true">{rankGlyph(visibleRank!)}</span>
+                    <div><small>{t("Round")} {visibleRound}</small><strong>{t("Table")}: {t(displayRank(visibleRank!))}</strong></div>
                   </div>
-                  <TimerBar turnEndsAt={game.turnEndsAt} turnStartedAt={game.turnStartedAt} running={game.phase === "playing" && !controlsBlocked} />
-                </div>
-
-                <div className="table-center" data-has-play={Boolean(game.previousPlay)}>
-                  <div className="table-card">
-                    <span>{rankGlyph(game.tableRank)}</span>
-                    <strong>{t(displayRank(game.tableRank))}</strong>
+                  <div className="last-play" aria-live="polite" aria-atomic="true">
+                    <small data-testid="pile-count" data-pile={scenePile}>{t("Face down")} · {scenePile}</small>
+                    <strong>{hideNextDeal ? t("Challenge") : previousPlayer && game.previousPlay ?
+                      t(previousPlayer.name)+" · "+t(`${game.previousPlay.cardCount} card${game.previousPlay.cardCount===1?"":"s"}`)
+                      : t("Opening turn")}</strong>
                   </div>
-                  <div className="pile-stack" data-testid="pile-count" data-pile={game.pileCount}>
-                    {game.pileCount > 0 ? <div className="card-back" /> : null}
-                    <div>
-                      <span>{game.pileCount}</span>
-                      <p>{t("Face down")}</p>
-                    </div>
-                  </div>
-                  <div className="previous-play" data-claimed={Boolean(previousPlayer && game.previousPlay)}>
-                    {previousPlayer && game.previousPlay ? (
-                      <>
-                        <span>{t(previousPlayer.name)}</span>
-                        <strong>
-                          {t(`${game.previousPlay.cardCount} card${game.previousPlay.cardCount === 1 ? "" : "s"}`)}
-                        </strong>
-                      </>
-                    ) : (
-                      <>
-                        <span>{t("Opening turn")}</span>
-                        <strong>{t("No claim yet")}</strong>
-                      </>
-                    )}
-                  </div>
+                  {paused ? <strong className="paused">{t("Paused")}</strong> :
+                   <TimerBar turnEndsAt={game.turnEndsAt} turnStartedAt={game.turnStartedAt} running={game.phase === "playing" && !controlsBlocked} />}
                 </div>
 
                 {showChallengePanel ? <ChallengePanel game={game} players={publicPlayers} spoiler={rouletteSpoiler} resultConcealed={resultConcealed} /> : null}
@@ -740,38 +787,33 @@ export function App() {
                     {t(`${visibleWinner.name} wins the table`)}
                   </div>
                 ) : null}
-                {showEndGameActions ? <EndGameActions isHost={isHost} onPlayAgain={restartGame} onExit={leaveRoom} /> : null}
+                {showEndGameActions ? <EndGameActions isHost={isHost} locked={paused || serverActionsLocked || connectedCount < 2} onPlayAgain={restartGame} onExit={leaveRoom} /> : null}
               </>
             ) : (
               <div className="waiting-table">
-                <Users size={28} />
+                <p className="eyebrow"><Users size={17} /> {t("Players")} · {connectedCount} / 4</p>
                 <h2>{t("Room is open")}</h2>
-                <p>{t(isHost ? "Invite players with the code above, then start when at least two seats are filled." : "Waiting for the host to start.")}</p>
-                <LobbyCommand isHost={isHost} playerCount={publicPlayers.length} onStart={startRoom} />
+                <ul className="roster">
+                  {publicPlayers.map(player => (
+                    <li key={player.id} data-connected={player.connected}>
+                      <strong>{player.name}</strong>
+                      <small>{!player.connected ? t("Offline") : player.isHost ? t("Host") : player.id === myPlayerId ? t("You") : t("Ready")}</small>
+                    </li>
+                  ))}
+                </ul>
+                <LobbyCommand isHost={isHost} playerCount={connectedCount} onStart={startRoom} />
               </div>
             )}
           </section>
 
-          <aside className="voice-dock cockpit-panel" data-collapsed={isSoloMode && soloDockCollapsed} data-testid={isSoloMode ? "solo-dock" : "voice-dock"}>
-            {isSoloMode ? (
-              <button
-                className="dock-toggle"
-                type="button"
-                onClick={() => setSoloDockCollapsed((collapsed) => !collapsed)}
-                aria-expanded={!soloDockCollapsed}
-                data-testid="solo-dock-toggle"
-              >
-                {soloDockCollapsed ? <ChevronLeft size={16} /> : <ChevronRight size={16} />}
-                <span>{t(soloDockCollapsed ? "Open status" : "Minimize")}</span>
-              </button>
-            ) : null}
-            {!(isSoloMode && soloDockCollapsed) ? (
+          <aside className="voice-dock cockpit-panel" data-open={historyOpen} data-testid={isSoloMode ? "solo-dock" : "voice-dock"}>
+            {!isSoloMode || historyOpen ? (
               <>
                 {isSoloMode ? (
                   <SoloDemoPanel
-                    scheduler={soloScheduler}
-                    players={publicPlayers}
-                    humanEliminated={humanEliminated}
+                    scheduler={resultConcealed ? { phase: "resolvingChallenge", fastForward: solo.fastForward } : soloScheduler}
+                    players={scenePlayers}
+                    humanEliminated={out}
                     soundEnabled={soundEnabled}
                     onToggleSound={toggleTableSound}
                     onToggleFastForward={() => solo.setFastForward(!solo.fastForward)}
@@ -791,23 +833,31 @@ export function App() {
                     onTestMicLoopback={testMicLoopback}
                   />
                 )}
-                <EventTicker latestEvent={latestEvent} historyOpen={historyOpen} onToggleHistory={() => setHistoryOpen((open) => !open)} />
+                <EventTicker latestEvent={latestEvent} historyOpen={historyOpen} onToggleHistory={() => setHistoryOpen(open => !open)} />
                 <HistoryPanel events={displayEvents} open={historyOpen} onToggle={() => setHistoryOpen((open) => !open)} />
               </>
             ) : null}
           </aside>
 
-          {game && game.phase !== "gameOver" ? (
-            <section className="bottom-action-tray" data-testid="bottom-action-tray">
+          {game && !hideNextDeal && !showEndGameActions && out ? (
+            <section className="bottom-action-tray spectator" inert={paused}>
+              <strong>{t("Spectating")}</strong>
+              {isSoloMode && <><button className="secondary-button" onClick={()=>solo.setFastForward(!solo.fastForward)}>{t(solo.fastForward?"Normal pace":"Fast forward")}</button>
+              <button className="primary-button" onClick={restartGame}>{t("Play again")}</button></>}
+              {!isSoloMode && <button className="secondary-button" onClick={leaveRoom}>{t("Exit")}</button>}
+            </section>
+          ) : game && game.phase !== "gameOver" ? (
+            <section className="bottom-action-tray" inert={paused} data-testid="bottom-action-tray" data-turn={isMyTurn} hidden={hideNextDeal}>
+
               <div className="bottom-status">
-                <p className="eyebrow">{t("Seat")}</p>
-                <h2>{t(me?.name ?? "Joining")}</h2>
-                <p>{t(bottomStatusLine)}</p>
+                <strong aria-live="polite">{t(bottomStatusLine)}</strong>
+                <span data-danger={risk<=2}>{t("Your risk")} · 1 / {risk}</span>
               </div>
               <Hand
-                cards={privateState?.hand ?? []}
+                tableRank={game.tableRank}
+                cards={hideNextDeal ? [] : privateState?.hand ?? []}
                 selectedCardIds={selectedCardIds}
-                disabled={!isMyTurn || Boolean(game?.forcedCall) || controlsBlocked}
+                disabled={paused || !isMyTurn || Boolean(game?.forcedCall) || controlsBlocked}
                 onToggle={toggleCard}
               />
               <div className="action-cluster">
@@ -821,7 +871,9 @@ export function App() {
                     {t("Call bluff")}
                   </button>
                 </div>
-                <p className="action-hint" data-testid="action-hint">{t(actionHint)}</p>
+                <p className="action-hint" role="status" data-testid="action-hint" data-bluff={bluffing}>
+                  {selected.length ? t(bluffing?"Bluff":"Honest play")+" · "+t(`${selected.length} card${selected.length===1?"":"s"}`) : t(actionHint)}
+                </p>
               </div>
             </section>
           ) : null}
@@ -829,6 +881,14 @@ export function App() {
         </section>
       )}
       <RulesOverlay open={rulesOpen} onClose={closeRules} />
+      <dialog className="rules-dialog" ref={exitDialog} onClose={()=>setLeaving(false)} aria-labelledby="exit-title">
+        <form method="dialog" className="rules-card">
+          <h2 id="exit-title">{t("Leave this game?")}</h2>
+          <p>{t(isSoloMode?"Leaving ends this match.":"You will give up your seat.")}</p>
+          <div className="action-row"><button type="submit" className="primary-button">{t("Keep playing")}</button>
+          <button type="button" className="secondary-button" onClick={leaveRoom}>{t("Exit")}</button></div>
+        </form>
+      </dialog>
     </main>
   );
 }
@@ -838,13 +898,11 @@ function EntryPanel({
   onJoin,
   onStartSolo,
   onRules,
-  soloOnly = false
 }: {
   onCreate: (name: string) => void;
   onJoin: (name: string, roomCode: string) => void;
   onStartSolo: (name?: string) => void;
   onRules: () => void;
-  soloOnly?: boolean;
 }) {
   const [mode, setMode] = useState<"create" | "join">("create");
   const [name, setName] = useState("");
@@ -854,36 +912,14 @@ function EntryPanel({
     <section className="entry-grid" data-mode={mode} data-testid="entry-cockpit">
       <div className="entry-panel entry-cockpit-panel">
         <div className="entry-copy">
-          <p className="eyebrow">{t(soloOnly ? "Free browser demo" : "Private table")}</p>
-          <h2>{t(soloOnly ? "Good cards. Better bluffs." : mode === "create" ? "Host a table" : "Join a table")}</h2>
+          <p className="eyebrow">{t("Private table")}</p>
+          <h2>{t(mode === "create" ? "Host a table" : "Join a table")}</h2>
           <p>
-            {t(soloOnly
-              ? "A quick game of nerve against three bots. Play your cards, spot the bluff, and be the last one at the table."
-              : mode === "create"
+            {t(mode === "create"
                 ? "Create a room code, share it, and start once two players are seated."
                 : "Enter a room code from the host and take a seat at the table.")}
           </p>
         </div>
-        {soloOnly ? <div className="entry-card-fan" aria-hidden="true"><span>{t("K")}<small>♠</small></span><span>{t("Q")}<small>♦</small></span><span>{t("A")}<small>♣</small></span></div> : null}
-        <button className="solo-demo-button" type="button" onClick={() => onStartSolo(name)} data-testid="play-solo-demo">
-          <Play size={19} />
-          <span>
-            {t("Play against bots")}<small>{t("Free · No account or install")}</small>
-          </span>
-        </button>
-        <button className="text-button" type="button" onClick={onRules}><HelpCircle size={16} /> {t("How to play")}</button>
-        {soloOnly ? <>
-          <p className="quick-rule">{t("Play 1–3 cards. Match the table rank, or bluff. Jokers always count.")}</p>
-          <details className="friends-download">
-            <summary><Users size={17} /> {t("Play with friends")}</summary>
-            <p>{t("Download the free game for 2–4 players on the same Wi-Fi. One computer hosts; friends join from their browsers.")}</p>
-            <ol><li>{t("Install Node.js 22 or newer on the host computer.")}</li><li>{t("Unzip the game and run start.command (Mac), start.bat (Windows), or bash start.sh (Linux).")}</li><li>{t("Share the network address and room code shown by the host.")}</li></ol>
-            <p>{t("Setup needs an internet connection. Keep the host running. Voice chat needs localhost or HTTPS.")}</p>
-            <a className="secondary-button download-game" href="../download/liars-deck.zip" download>{t("Download free game")}</a>
-            <small>{t("Found the treasure. Your friends owe you a rematch.")}</small>
-          </details>
-        </> : null}
-        {!soloOnly ? (
           <div className="entry-segment" role="tablist" aria-label={t("Entry mode")}>
             <button type="button" role="tab" aria-selected={mode === "create"} data-active={mode === "create"} onClick={() => setMode("create")} data-testid="entry-mode-create">
               <Users size={17} />
@@ -892,9 +928,8 @@ function EntryPanel({
               <DoorOpen size={17} />
               {t("Join")}</button>
           </div>
-        ) : null}
 
-        {!soloOnly && mode === "create" ? (
+        {mode === "create" ? (
           <form
             className="entry-form"
             onSubmit={(event) => {
@@ -909,7 +944,7 @@ function EntryPanel({
               <Users size={18} />
               {t("Create room")}</button>
           </form>
-        ) : !soloOnly ? (
+        ) : (
           <form
             className="entry-form"
             onSubmit={(event) => {
@@ -923,7 +958,10 @@ function EntryPanel({
             <label>
               {t("Code")}<input
                 value={roomCode}
-                onChange={(event) => setRoomCode(event.target.value.toUpperCase())}
+                autoCapitalize="characters"
+                autoComplete="off"
+                spellCheck={false}
+                onChange={(event) => setRoomCode(event.target.value.trim().toUpperCase())}
                 maxLength={5}
                 placeholder="A1B2C"
                 data-testid="join-code"
@@ -933,7 +971,11 @@ function EntryPanel({
               <DoorOpen size={18} />
               {t("Join room")}</button>
           </form>
-        ) : null}
+        )}
+        <div className="entry-shortcuts">
+          <button className="text-button" type="button" onClick={() => onStartSolo(name)} data-testid="play-solo-demo"><Play size={16} />{t("Play against bots")}</button>
+          <button className="text-button" type="button" onClick={onRules}><HelpCircle size={16} />{t("How to play")}</button>
+        </div>
       </div>
     </section>
   );
@@ -1002,7 +1044,7 @@ function RoomHeader({
           <span>{t("Exit")}</span>
         </button>
       </div>
-      {copyStatus ? <small role="status">{t(copyStatus)}</small> : null}
+      {showInviteCode && copyStatus ? <small role="status">{t(copyStatus)}</small> : null}
     </section>
   );
 }
@@ -1011,14 +1053,12 @@ function LobbyCommand({ isHost, playerCount, onStart }: { isHost: boolean; playe
   const ready = isHost && playerCount >= 2;
   return (
     <section className="lobby-command" data-ready={ready} data-testid="lobby-command">
-      <div>
-        <p className="eyebrow">{t("Next move")}</p>
-        <strong>{t(playerCount < 2 ? "Need one more player" : isHost ? "Ready to start" : "Waiting for host")}</strong>
-        <span>{t(playerCount < 2 ? "Share the room code with someone on this network or online server." : "Rules are available anytime from the top bar.")}</span>
-      </div>
-      <button className="primary-button" type="button" disabled={!ready} onClick={onStart}>
-        <Play size={18} />
-        {t("Start")}</button>
+      <p role="status">{t(!isHost ? "Waiting for the host to start." : playerCount < 2
+        ? "Share the room code with a friend on the same network."
+        : "Ready to start")}</p>
+      {isHost && <button className="primary-button" type="button" disabled={!ready} onClick={onStart}>
+        <Play size={18} />{t("Start")}
+      </button>}
     </section>
   );
 }
@@ -1231,10 +1271,12 @@ function HistoryPanel({ events, open, onToggle }: { events: GameEvent[]; open: b
 }
 
 function EndGameActions({
+  locked,
   isHost,
   onPlayAgain,
   onExit
 }: {
+  locked: boolean;
   isHost: boolean;
   onPlayAgain: () => void;
   onExit: () => void;
@@ -1247,7 +1289,7 @@ function EndGameActions({
         {!isHost ? <p>{t("Waiting for the host to restart, or you can exit the room.")}</p> : <p>{t("Start a fresh game with the same seated players, or leave the room.")}</p>}
       </div>
       <div className="endgame-buttons">
-        <button className="primary-button" type="button" disabled={!isHost} onClick={onPlayAgain} data-testid="play-again">
+        <button className="primary-button" type="button" disabled={!isHost || locked} onClick={onPlayAgain} data-testid="play-again">
           <RefreshCcw size={18} />
           {t("Play again")}</button>
         <button className="secondary-button" type="button" onClick={onExit} data-testid="exit-room">
@@ -1259,11 +1301,12 @@ function EndGameActions({
 }
 
 function Hand({
-  cards,
+  tableRank, cards,
   selectedCardIds,
   disabled,
   onToggle
 }: {
+  tableRank: NonNullable<RoomState["game"]>["tableRank"];
   cards: Card[];
   selectedCardIds: string[];
   disabled: boolean;
@@ -1273,10 +1316,14 @@ function Hand({
     <section className="hand" aria-label={t("Your hand")}>
       {cards.length === 0 ? <p className="empty-hand">{t("No cards in hand")}</p> : null}
       <div className="hand-cards">
-        {cards.map((card) => (
+        {cards.map((card,index) => (
           <button
             type="button"
             className="playing-card"
+            data-match={!isLiarCard(card,tableRank)}
+            data-rank={card.rank}
+            aria-label={t(displayRank(card.rank))+", "+t(isLiarCard(card,tableRank)?"Bluff":"Matches the table")}
+            title={t(displayRank(card.rank))+" · "+t(isLiarCard(card,tableRank)?"Bluff":"Matches the table")+" · "+(index+1)}
             data-selected={selectedCardIds.includes(card.id)}
             aria-pressed={selectedCardIds.includes(card.id)}
             disabled={disabled}
@@ -1315,10 +1362,12 @@ function ChallengePanel({
   const displayPhase = resultConcealed ? spoiler.displayPhase : "revealed";
 
   return (
-    <section className="challenge-panel" data-result-unlocked={!resultConcealed} data-testid="challenge-panel">
-      <div className="liar-stamp">{t("LIAR CALLED")}</div>
+    <section className="challenge-panel" data-result-unlocked={!resultConcealed} data-testid="challenge-panel" role="status">
+      <div className="liar-stamp" data-lied={challenge.liarCardIds.length>0}>
+        {t(challenge.liarCardIds.length?"Bluff caught":"Honest play")}
+      </div>
       <div>
-        <p className="eyebrow">{t("Challenge")}</p>
+        <p className="eyebrow">{t("Table")} · {t(displayRank(challenge.tableRank??game.tableRank))}</p>
         <h2>
           {t(caller?.name ?? "Player")} {t("vs")} {t(accused?.name === "You" ? "you" : accused?.name ?? "Player")}
         </h2>
@@ -1351,15 +1400,16 @@ function ChallengePanel({
 }
 
 function TimerBar({ turnStartedAt, turnEndsAt, running }: { turnStartedAt: number; turnEndsAt: number; running: boolean }) {
-  const [now, setNow] = useState(Date.now());
+  const [now, setNow] = useState(Date.now);
 
   useEffect(() => {
     if (!running) {
       return;
     }
+    setNow(Date.now());
     const interval = window.setInterval(() => setNow(Date.now()), 250);
     return () => window.clearInterval(interval);
-  }, [running]);
+  }, [running, turnEndsAt]);
 
   const total = Math.max(1, turnEndsAt - turnStartedAt);
   const remaining = Math.max(0, turnEndsAt - now);
@@ -1367,12 +1417,12 @@ function TimerBar({ turnStartedAt, turnEndsAt, running }: { turnStartedAt: numbe
   const seconds = Math.min(Math.ceil(total / 1000), Math.ceil(remaining / 1000));
 
   return (
-    <div className="timer-wrap" title={t("Turn timer")}>
+    <div className="timer-wrap" data-urgent={running && seconds<=6} title={t("Turn timer")}>
       <Timer size={16} />
       <div className="timer-track">
         <span style={{ width: `${percent}%` }} />
       </div>
-      <strong>{seconds}{t("s")}</strong>
+      <strong>{running ? seconds+t("s") : "—"}</strong>
     </div>
   );
 }
@@ -1480,7 +1530,7 @@ function soloPhaseDescription(scheduler: SoloSchedulerState, botName = "Bot"): s
   if (scheduler.phase === "gameOver") {
     return "Use Play again or Exit when you are ready.";
   }
-  return "You are playing locally against Master Chief, Anduin Wrynn, and Gordon Freeman. No server, clone, install, room code, or voice channel is needed.";
+  return "You are playing locally against Rook, Vale, and Flint. No server, clone, install, room code, or voice channel is needed.";
 }
 
 function getCockpitPhase(
@@ -1554,11 +1604,11 @@ function getActionHint({
     return "Watch the table and prepare your next bluff.";
   }
   if (game.forcedCall) {
-    return canCall ? "Forced challenge: call LIAR to continue." : "Waiting for a previous play to challenge.";
+    return canCall ? "Only you have cards. Call bluff." : "Waiting for a previous play to challenge.";
   }
   if (canPlay) {
     if (isSoloMode && selectedCount === 0) {
-      return "Press Play, Enter, or Space to auto-play one card.";
+      return "Pick up to 3 or auto-play one card.";
     }
     return `Ready to play ${selectedCount} card${selectedCount === 1 ? "" : "s"} face down.`;
   }
@@ -1599,7 +1649,7 @@ function getBottomStatusLine({
     return `${soloScheduler.botName} is thinking`;
   }
   if (isMyTurn) {
-    return game.forcedCall ? "Forced LIAR" : "Your move";
+    return game.forcedCall ? "Call bluff" : "Your move";
   }
   return "Waiting for turn";
 }
@@ -1620,35 +1670,32 @@ const SOLO_QUOTE_BANK: Record<TableQuoteTone | "rouletteDry" | "rouletteHit", st
 
 const SOLO_PERSONALITY_QUOTES: Record<string, Partial<Record<keyof typeof SOLO_QUOTE_BANK, string[]>>> = {
   "bot-1": {
-    thinking: ["Assessing the table.", "Hold the line.", "Reading the target.", "No wasted moves."],
-    play: ["Card deployed.", "Move made.", "Keeping formation.", "Clean and quiet."],
-    challenge: ["That story breaks. LIAR.", "I am calling it.", "Reveal the claim.", "No cover there."],
-    roulette: ["Brace.", "Steady.", "One pull."],
-    rouletteDry: ["Dry chamber. Continue.", "Still mission-ready.", "Missed. Reset."],
-    rouletteHit: ["Hit confirmed. I'm out.", "Armor soaked.", "Leaving the table."],
-    winner: ["Table secured.", "Mission complete.", "Last seat standing."]
+    thinking: ["Feeling lucky?", "Do I call it?", "Let’s see…"],
+    play: ["Try me.", "Your call.", "Go on, call it."],
+    challenge: ["I’m calling it.", "Show me.", "No way."],
+    rouletteDry: ["Still here!", "Knew it.", "That’s one less."],
+    rouletteHit: ["Pushed it too far.", "You got me.", "Worth a shot."],
+    winner: ["Should’ve called me.", "Next round?", "Lucky me."]
   },
   "bot-2": {
-    thinking: ["Patience first.", "The room has a rhythm.", "Choose with care.", "A calm hand wins."],
-    play: ["A measured move.", "Let this stand.", "With steady hands.", "No need to rush."],
-    challenge: ["Truth has a shape. LIAR.", "I cannot accept that.", "Show us the cards.", "This claim bends."],
-    roulette: ["Hold steady.", "Let chance speak.", "No fear, only resolve."],
-    rouletteDry: ["A mercy of chance.", "Still at the table.", "That was close."],
-    rouletteHit: ["I yield this hand.", "The table has judged.", "I am out."],
-    winner: ["A steady hand prevails.", "The last seat is mine.", "Calm carried the table."]
+    thinking: ["One second…", "Let me count.", "That’s interesting."],
+    play: ["Call if you like.", "I’ll risk it.", "Over to you."],
+    challenge: ["Something’s off.", "I’d like to see those.", "I don’t buy it."],
+    rouletteDry: ["That was close.", "Phew.", "Still dry."],
+    rouletteHit: ["Fair enough.", "Well played.", "You read me."],
+    winner: ["Good game.", "Patience pays.", "Well played."]
   },
   "bot-3": {
-    thinking: ["...", "Silent calculation.", "He adjusts his glasses.", "The math is loud enough."],
-    play: ["No comment.", "A quiet play.", "The card speaks.", "..."],
-    challenge: ["He taps the table: LIAR.", "The numbers disagree.", "Silent doubt.", "Reveal it."],
-    roulette: ["...", "Variable unknown.", "Testing chance."],
-    rouletteDry: ["The apparatus clicks dry.", "A close variable.", "Still silent."],
-    rouletteHit: ["Experiment concluded.", "A wet variable.", "He exits without a word."],
-    winner: ["No speech. Just results.", "Observation complete.", "The quiet one remains."]
+    thinking: ["Let’s do the math.", "How many’s that now?", "Hmm…"],
+    play: ["Straight face.", "Trust me. Or don’t.", "All yours."],
+    challenge: ["Those odds? No.", "Nice try.", "Let’s check."],
+    rouletteDry: ["Dry as a bone.", "Still in it.", "Could be worse."],
+    rouletteHit: ["Pass the towel.", "Who ordered rain?", "I’ll dry off."],
+    winner: ["Last one here.", "Who’s dealing next?", "I’ll take it."]
   }
 };
 
-function getSoloEventQuote(event: GameEvent, players: PublicPlayer[], localPlayerId?: string): { key: string; quote: TableQuote; durationMs: number } | null {
+function getSoloEventQuote(event: GameEvent, players: PublicPlayer[], localPlayerId?: string): { key: string; quote: TableQuote } | null {
   const animation = event.animation;
   if (!animation) {
     return null;
@@ -1686,10 +1733,11 @@ function getSoloEventQuote(event: GameEvent, players: PublicPlayer[], localPlaye
     quote: {
       playerId: player.id,
       speaker: player.name,
-      text: pickDeterministic(getSoloQuoteLines(player.id, quoteKey), event.id),
+      text: animation.kind === "play" && !player.handCount
+        ? "I’m out of cards."
+        : pickDeterministic(getSoloQuoteLines(player.id, quoteKey), event.id),
       tone
-    },
-    durationMs: tone === "challenge" ? 3200 : 2800
+    }
   };
 }
 
@@ -1699,7 +1747,7 @@ function getSoloResultQuote(
   players: PublicPlayer[],
   resultConcealed: boolean,
   lastQuoteKey?: string
-): { key: string; quote: TableQuote; durationMs: number } | null {
+): { key: string; quote: TableQuote } | null {
   if (!challenge || !challengeKey || resultConcealed) {
     return null;
   }
@@ -1722,8 +1770,7 @@ function getSoloResultQuote(
       speaker: player.name,
       text: pickDeterministic(getSoloQuoteLines(player.id, hit ? "rouletteHit" : "rouletteDry"), key),
       tone: "roulette"
-    },
-    durationMs: 3600
+    }
   };
 }
 

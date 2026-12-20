@@ -46,18 +46,15 @@ A free browser bluffing game in English and Bulgarian. Play 1–3 hidden cards, 
 
 ## What You Control
 
-- **Play Solo Demo:** Starts a local browser-only game against Master Chief, Anduin Wrynn, and Gordon Freeman. No server or room code is needed. Bots have different bluffing styles, speak above their seats, and slow down after you are eliminated so the table remains watchable.
-- **Create / Join mode:** Use the entry cockpit switch to host a new table or join with a room code.
-- **Rules:** Open the rules overlay from the top room bar.
-- **3D seat labels:** Read player name, voice state, and roulette chamber status above each character during play.
-- **Voice dock:** Join voice, mute/unmute, test speakers, and inspect peer audio diagnostics.
-- **History:** The latest event stays visible; the full event history opens from the History button.
-- **Start / Play again:** Host-only controls to begin the first game or restart after the winner is shown.
-- **Cards:** Select up to 3 cards from the bottom action tray.
-- **Play:** Submit selected cards face down from the bottom action tray.
-- **LIAR:** Challenge the previous play from the bottom action tray.
-- **Voice:** Join room voice, leave voice, mute/unmute.
-- **Exit / Leave room:** Exit the current room and clear the local reconnect session.
+- **Play against bots** starts a match against Rook, Vale and Flint. Each weighs your previous reveals and the cards they can account for. They never inspect the ranks in another hand or a face-down play.
+- **How to play** includes a practice hand. Try both answers to see why a Joker can save a play.
+- **Your hand** lets you select up to three cards. A star marks each match. The private preview tells you whether the full selection is a bluff.
+- **Play** submits the selection. With nothing selected in solo play, the game chooses a matching rank first, then a Joker, then another card. The 30-second timeout plays a random card or makes a mandatory challenge.
+- **Call bluff** challenges only the most recent play. After a challenge the journal withholds the outcome and the next round until the draw resolves.
+- **Keyboard in solo** uses 1–5 to select cards, Enter or Space to play, L to challenge and Escape to clear a selection or close the journal. Native buttons keep normal Enter and Space controls when focused.
+- **History** opens the latest actions. Opening history or rules, confirming an exit or switching to another tab pauses solo turns. In a room, the server clock keeps running for everyone.
+- **Play with friends** explains the free download. Create or join a room in the downloaded game. The roster shows connected seats. Use the history button during a match to reach voice controls.
+- **Leave** gives up your seat. A disconnected player can reconnect with their existing browser session. **Play again** lets the host start a rematch after the result.
 
 ## What To Watch
 
@@ -68,7 +65,7 @@ A free browser bluffing game in English and Bulgarian. Play 1–3 hidden cards, 
 - **Chamber dots:** Each seat shows six dots. Spent chambers dim, remaining chambers glow, and the final known chamber warns as **Last chamber**.
 - **Turn timer:** The server auto-advances timed-out turns.
 - **Clockwise order:** Seats move in join order around the table, skipping eliminated or empty-hand players when needed.
-- **Forced challenge:** If only one player still has cards, they must call `LIAR`.
+- **Forced challenge:** If only one player still has cards, they must call the previous bluff.
 - **Challenge panel:** Reveals cards and shows the roulette result briefly after the animation resolves.
 - **Resolution lock:** During the LIAR gun/result beat, cards and LIAR controls are locked for everyone until the server lock expires and the panel settles.
 - **Cinematic focus:** Normal HUD panels recede during LIAR, roulette, and winner beats so the table scene is easier to read. The solo demo keeps the camera calm and waits for challenge resolution before bots or the player can continue.
@@ -168,10 +165,12 @@ The static build is playable directly from the README and runs solo against bots
 To build the static artifact locally:
 
 ```bash
-VITE_BASE_PATH=/dev/Russian-roulette/play/ VITE_STATIC_SOLO_ONLY=true npm run build:pages
+npm run build:static
 ```
 
-Copy `packages/client/dist/` into the committed `play/` directory after this build. The main website repository publishes that committed artifact through GitHub Pages. The ordinary client build is for the downloadable server and must use `/` as its base.
+This command sets the static solo flag and the base path `/dev/Russian-roulette/play/`. It synchronizes `play/` and the matching `share/russian-roulette/index.html` entry. Both load the same bundles and honor `?lang=bg` or `?lang=en`. Build the downloadable game first because the two modes share a build directory.
+
+To refresh the social preview after changing the illustration, serve the repository locally and run `node scripts/share-cover.mjs http://127.0.0.1:5330/dev/Russian-roulette/play/`. The script takes a 1200×630 screenshot of the lobby art without interactive controls. Set `E2E_BROWSER_CHANNEL=chrome` for an installed Chrome in place of Playwright Chromium.
 
 The static demo disables room codes, WebRTC voice, and Socket.IO. It uses a local solo scheduler for bot turns, bot quotes, challenge pacing, and lightweight table sounds. The `?autostart=1` URL starts the bot demo immediately for hosted dashboard monitors; the in-game **Play** button also auto-plays one card in solo mode when no card is selected. For human-vs-human multiplayer, run the local/LAN/private Node server instructions above.
 
@@ -264,7 +263,7 @@ Known limits:
 - No multi-server Socket.IO adapter.
 - A server restart closes active rooms.
 - Voice over the open internet needs HTTPS plus STUN/TURN.
-- The cinematic client bundle is large; future production polish should lazy-load or split the Three.js scene.
+- The 3D scene loads when you enter a room or start a solo match. Browsers without WebGL use the flat table and the same controls.
 
 ## Assets
 
@@ -308,7 +307,7 @@ scripts/    Cinematic GLB and texture asset generators
 
 ## September 2026 UI and bilingual release
 
-The entry screen has one primary **Play against bots** action, concise rules in a keyboard-accessible native dialog, and an expandable friends-download guide. EN / БГ works without restarting the game, updates the URL and document language, and shares the website's language preference. Game rules, feedback, bot dialogue, card labels, and canvas nameplates are translated. Gameplay/protocol values stay unchanged.
+The entry screen has one primary **Play against bots** action, concise rules in a keyboard-accessible native dialog, and an expandable friends-download guide. EN / БГ works without restarting the game, updates the URL and document language, and shares the website's language preference. Game rules, feedback, bot dialogue, card labels, and seat labels are translated. Gameplay/protocol values stay unchanged.
 
 Larger card and action controls remain available on phones. The portrait camera keeps more of the table in view. Menu buttons no longer accidentally trigger the Play keyboard shortcut. The downloaded client connects to its own server origin, so friends can use the host's LAN address.
 
@@ -323,4 +322,6 @@ This command requires Python 3 on the build machine, builds the normal multiplay
 
 ### Validation boundaries
 
-TypeScript and 50 unit/integration tests cover game rules, hidden hands, socket rooms, token rotation, action locks, audio helpers, solo scheduling, and language selection/dynamic translation. Manual browser checks cover English/Bulgarian entry, rules, card selection, bot turns, phone controls, two-player LAN joining, challenge/winner/replay, and refresh recovery. The extracted ZIP's first-launch install and subsequent start are checked on macOS with Node 22.22.2. Windows launcher execution, physical phone performance, and real microphone calls are not claimed as tested.
+Run the unit and integration suite, then the dry, hit and solo Playwright suites. Each configuration skips the cases that require another mode. Check the compiled entry points separately from Vite development mode. Extract the ZIP and use two independent browser sessions to verify the packaged client and server.
+
+Phone viewport tests use browser emulation. Voice tests use simulated media. Test physical phones, live microphones and platform launchers separately before claiming coverage.

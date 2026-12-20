@@ -1,4 +1,5 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
+import "./seatLabels.css";
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { t, type Language } from "./i18n";
@@ -33,6 +34,7 @@ import {
 
 interface BarSceneProps {
   language?: Language;
+  tableRank?: Card["rank"];
   players: PublicPlayer[];
   currentTurnPlayerId?: string;
   winnerId?: string;
@@ -98,22 +100,11 @@ interface SeatRig {
   rightArm?: THREE.Object3D;
   leftHand?: THREE.Object3D;
   rightHand?: THREE.Object3D;
-  chamberIndicator: THREE.Group;
-  chamberDots: Array<THREE.Mesh<THREE.SphereGeometry, THREE.MeshBasicMaterial>>;
-  nameplate: SeatNameplateRig;
   baseRotation: number;
   baseY: number;
   baseX: number;
   baseZ: number;
   baseScale: THREE.Vector3;
-}
-
-interface SeatNameplateRig {
-  group: THREE.Group;
-  panel: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
-  quotePanel: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
-  lastKey: string;
-  lastQuoteKey: string;
 }
 
 interface ToyRig {
@@ -142,7 +133,6 @@ interface CharacterBillboardRig {
   imageRoot: THREE.Group;
   bodyPlane: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
   rimPlane: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
-  eyeGlintPlane: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
   shadowPlane: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
   glow: THREE.PointLight;
   baseImageY: number;
@@ -190,7 +180,7 @@ const ASSET_PATHS: Record<CinematicAssetId, string> = {
 };
 
 const ASSET_IDS = Object.keys(ASSET_PATHS) as CinematicAssetId[];
-const CHARACTER_ATLAS_PATH = publicAssetPath("assets/cinematic/characters/noir-persona-atlas-alpha.png");
+const CHARACTER_ATLAS_PATH = publicAssetPath("assets/cinematic/characters/noir-gambler-atlas-alpha.png");
 const WATER_STREAM_PATH = publicAssetPath("assets/cinematic/effects/water-stream.png");
 const WATER_SPLASH_PATH = publicAssetPath("assets/cinematic/effects/water-splash.png");
 const WATER_MIST_PATH = publicAssetPath("assets/cinematic/effects/water-mist.png");
@@ -199,8 +189,61 @@ const CARD_FACE_SIZE = { width: 256, height: 384 };
 const rankTextureCache = new Map<string, THREE.CanvasTexture>();
 let cardBackTextureCache: THREE.CanvasTexture | undefined;
 
+// Render readable labels at CSS resolution even when the 3D surface uses fewer pixels.
+function SeatLabels({ state, anchors }: { state: BarSceneProps; anchors: Array<HTMLDivElement | null> }) {
+  const local = Math.max(0, state.players.findIndex((player) => player.id === state.localPlayerId));
+  return (
+    <div className="scene-seats">
+      {state.players.map((player, index) => {
+        if (state.phase === "playing" && player.id === state.localPlayerId) return null;
+        const concealed = state.resultConcealed && state.concealedEliminatedPlayerId === player.id;
+        const visual = concealed ? { ...player, eliminated: false } : player;
+        const chambers = getSeatChamberIndicator(visual);
+        const status = state.winnerId === player.id ? "WINNER" : visual.eliminated ? "LOSER" : undefined;
+        const active = player.id === state.currentTurnPlayerId && !state.hasChallenge;
+        const quote = state.tableQuote?.playerId === player.id ? state.tableQuote : undefined;
+        const voice = state.voiceStates?.[player.id];
+        const cards = t(`${player.handCount} card${player.handCount === 1 ? "" : "s"}`);
+        const label = status ? t(status) : cards;
+        const name = state.soloPhase ? t(player.name) : player.name;
+        const remaining = t(`${chambers.remaining} shot${chambers.remaining === 1 ? "" : "s"} left`);
+        return (
+          <div
+            key={player.id}
+            ref={(anchor) => { anchors[index] = anchor; }}
+            className="scene-seat"
+            data-side={tableSide(index, local, state.players.length)}
+            data-index={index}
+            data-current={active}
+            data-result={status}
+            data-voice={getSceneVoiceState(voice)}
+          >
+            <div className="seat-portrait" style={{ backgroundImage: `url("${CHARACTER_ATLAS_PATH}")` }} />
+            <div className="seat-label">
+              <div className="seat-line">
+                {voice?.connected && <span className="seat-voice" aria-label={t(getSceneVoiceLabel(voice))} role="img" />}
+                <b>{name}</b>
+                {state.phase === "playing" && !status && <span className="seat-count" aria-label={cards}>{player.handCount}</span>}
+              </div>
+              {status || !player.connected ? (
+                <small>{!player.connected && !status ? t("Offline") : label}</small>
+              ) : (
+                <span className="seat-dots" role="img" aria-label={remaining}>
+                  {chambers.dots.map((state, index) => <i key={index} data-dot={state} />)}
+                </span>
+              )}
+            </div>
+            {quote && <span key={quote.text} className="seat-quote" data-tone={quote.tone}>{t(quote.text)}</span>}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 export const BarScene = forwardRef<BarSceneHandle, BarSceneProps>(function BarScene(props, ref) {
   const hostRef = useRef<HTMLDivElement | null>(null);
+  const labelRefs = useRef<Array<HTMLDivElement | null>>([]);
   const runtimeRef = useRef<Runtime | null>(null);
   const rouletteStageCallbackRef = useRef(props.onRouletteStageChange);
   const [sceneReady, setSceneReady] = useState(false);
@@ -303,7 +346,7 @@ export const BarScene = forwardRef<BarSceneHandle, BarSceneProps>(function BarSc
     let runtime: Runtime;
     try {
       runtime = createRuntime(
-        host,
+        host, labelRefs.current,
         {
           ...DEFAULT_PROPS,
           ...props,
@@ -355,6 +398,7 @@ export const BarScene = forwardRef<BarSceneHandle, BarSceneProps>(function BarSc
   }, [
     props.players,
     props.language,
+    props.tableRank,
     props.currentTurnPlayerId,
     props.winnerId,
     props.phase,
@@ -377,25 +421,24 @@ export const BarScene = forwardRef<BarSceneHandle, BarSceneProps>(function BarSc
     <div
       className="bar-scene"
       ref={hostRef}
-      aria-hidden={!sceneFailed}
       data-testid="bar-scene"
       data-scene-ready={sceneReady}
       data-scene-failed={sceneFailed}
       data-active-beat={activeBeat}
       data-quality={quality}
     >
-      {!sceneReady ? (
-        <div className="scene-loading">
-          {!sceneFailed ? <span /> : null}
-          {sceneFailed ? t("3D graphics are unavailable. Enable WebGL or try another browser.") : t("Loading table…")}
-        </div>
-      ) : null}
+      {sceneReady || sceneFailed ? <SeatLabels state={props} anchors={labelRefs.current} /> : null}
+      {!sceneReady && !sceneFailed && <div className="scene-loading" role="status"><span />{t("Loading table…")}</div>}
+      {!sceneReady && sceneFailed && <div className="scene-flat-table" aria-hidden="true">
+        {Array.from({ length: Math.min(props.pileCount ?? 0, 7) }, (_, i) => <i key={i} />)}
+      </div>}
     </div>
   );
 });
 
-function createRuntime(host: HTMLDivElement, initialProps: ScenePropsSnapshot, callbacks: SceneCallbacks): Runtime {
+function createRuntime(host: HTMLDivElement, labels: Array<HTMLDivElement | null>, initialProps: ScenePropsSnapshot, callbacks: SceneCallbacks): Runtime {
   let props = initialProps;
+  let disposed = false;
   let ready = false;
   let failed = false;
   let quality = detectQuality(host);
@@ -437,6 +480,10 @@ function createRuntime(host: HTMLDivElement, initialProps: ScenePropsSnapshot, c
   let animationGeneration = 0;
   let shakeUntil = 0;
   let assetsPromise: Promise<void> | undefined;
+  let viewWidth = 0;
+  let viewHeight = 0;
+  let needsFrame = true;
+  let movingUntil = 0;
 
   const loader = new GLTFLoader();
   const textureLoader = new THREE.TextureLoader();
@@ -455,10 +502,12 @@ function createRuntime(host: HTMLDivElement, initialProps: ScenePropsSnapshot, c
   const raycaster = new THREE.Raycaster();
   const pointerNdc = new THREE.Vector2();
 
-  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+  // Only the development pixel probes need to sample the previous frame.
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: import.meta.env.DEV });
+  renderer.domElement.setAttribute("aria-hidden", "true");
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.setClearColor(0x030101, 0);
   host.appendChild(renderer.domElement);
 
@@ -486,13 +535,15 @@ function createRuntime(host: HTMLDivElement, initialProps: ScenePropsSnapshot, c
   const handCards: THREE.Group[] = [];
   const seatHandGroups: THREE.Group[] = [];
   let tableRankCard: THREE.Group | undefined;
+  let currentRank: Card["rank"] | undefined;
   let toy: ToyRig | undefined;
   const seats: SeatRig[] = [];
+  const positions = seatDefinitions();
   const tableRankCardScale = 0.84;
 
   const amberLight = new THREE.PointLight(0xffb35d, 4.4, 13, 1.8);
   amberLight.position.set(-2.8, 5.2, 2.1);
-  amberLight.castShadow = true;
+  // The overhead spot casts one table shadow. A shadowed point light needs six extra passes.
   scene.add(amberLight);
 
   const tableSpot = new THREE.SpotLight(0xffcf86, 5.2, 13, Math.PI / 4.1, 0.7, 1.05);
@@ -508,18 +559,23 @@ function createRuntime(host: HTMLDivElement, initialProps: ScenePropsSnapshot, c
   const cyanLight = new THREE.PointLight(0x36d7ff, 1.15, 8, 2);
   cyanLight.position.set(-4.2, 2.7, -2.8);
   scene.add(cyanLight);
-  scene.add(new THREE.HemisphereLight(0x593923, 0x080503, 1.35));
+  scene.add(new THREE.HemisphereLight(0xc8d7c3, 0x240e08, 1.1));
 
-  const resizeObserver = new ResizeObserver(() => {
-    resize();
-    setQualityProfile(detectQuality(host));
-  });
+  const refreshQuality = () => setQualityProfile(detectQuality(host));
+  const options = { signal: pointerAbort.signal };
+  window.matchMedia("(prefers-reduced-motion: reduce)").addEventListener("change", refreshQuality, options);
+  renderer.domElement.addEventListener("webglcontextlost", () => callbacks.onReady(false, true), options);
+  renderer.domElement.addEventListener("webglcontextrestored", () => {
+    needsFrame = true;
+    callbacks.onReady(ready, failed);
+  }, options);
+  const resizeObserver = new ResizeObserver(refreshQuality);
   resizeObserver.observe(host);
   setQualityProfile(quality);
   callbacks.onActiveBeat(activeBeat);
 
-  window.__RRLD_CINEMATIC_SCENE__ = () => getSceneSnapshot();
-  if (import.meta.env.MODE !== "production") {
+  if (import.meta.env.DEV) {
+    window.__RRLD_CINEMATIC_SCENE__ = () => getSceneSnapshot();
     window.__RRLD_CINEMATIC_SCENE_TEST__ = {
       async playRouletteVisual(result: "BLANK" | "LETHAL") {
         await preloadAssets();
@@ -544,6 +600,7 @@ function createRuntime(host: HTMLDivElement, initialProps: ScenePropsSnapshot, c
         const atlasLoad = textureLoader
           .loadAsync(CHARACTER_ATLAS_PATH)
           .then((texture) => {
+            if (disposed) return texture.dispose();
             texture.colorSpace = THREE.SRGBColorSpace;
             texture.minFilter = THREE.LinearMipmapLinearFilter;
             texture.magFilter = THREE.LinearFilter;
@@ -562,11 +619,14 @@ function createRuntime(host: HTMLDivElement, initialProps: ScenePropsSnapshot, c
           loadWaterTexture("mist", WATER_MIST_PATH)
         ]);
 
-        await Promise.all(ASSET_IDS.map((id) => loadCinematicAsset(id)));
+        const assets = await Promise.allSettled(ASSET_IDS.map((id) => loadCinematicAsset(id)));
         await Promise.all([atlasLoad, waterTextureLoad]);
+        if (disposed) return;
+        if (assets.some((asset) => asset.status === "rejected")) throw new Error("Missing scene asset");
         installLoadedScene();
         failed = false;
       } catch {
+        if (disposed) return;
         characterSceneState = "fallback";
         failed = true;
         installFallbackScene();
@@ -584,6 +644,7 @@ function createRuntime(host: HTMLDivElement, initialProps: ScenePropsSnapshot, c
   async function loadWaterTexture(id: "stream" | "splash" | "mist", url: string) {
     try {
       const texture = await textureLoader.loadAsync(url);
+      if (disposed) return texture.dispose();
       texture.colorSpace = THREE.SRGBColorSpace;
       texture.minFilter = THREE.LinearFilter;
       texture.magFilter = THREE.LinearFilter;
@@ -591,7 +652,7 @@ function createRuntime(host: HTMLDivElement, initialProps: ScenePropsSnapshot, c
       texture.wrapT = THREE.ClampToEdgeWrapping;
       waterTextures.set(id, texture);
     } catch {
-      waterTextures.set(id, createFallbackWaterTexture(id));
+      if (!disposed) waterTextures.set(id, createFallbackWaterTexture(id));
     }
   }
 
@@ -603,6 +664,7 @@ function createRuntime(host: HTMLDivElement, initialProps: ScenePropsSnapshot, c
       try {
         const gltf = await loader.loadAsync(path);
         const root = gltf.scene;
+        if (disposed) return releaseObjects([root]);
         root.name = id;
         root.userData.assetSource = "generated";
         prepareObject(root);
@@ -625,6 +687,17 @@ function createRuntime(host: HTMLDivElement, initialProps: ScenePropsSnapshot, c
     const table = cloneAsset("card-table");
     table.name = "LoadedCardTable";
     tableMeshNames = collectObjectNames(table);
+    table.traverse((part) => {
+      if (!(part instanceof THREE.Mesh) || !(part.material instanceof THREE.MeshStandardMaterial)) return;
+      if (part.name === "FeltInset") {
+        part.material.color.setHex(0x1d624c);
+        part.material.emissive.setHex(0x071b12);
+      } else if (part.name.includes("Brass") || part.name === "RaisedInnerFeltBevel") {
+        part.material.color.setHex(0xeac57c);
+        part.material.emissive.setHex(0x583315);
+        part.material.metalness = 0.42;
+      }
+    });
     tableRoot.add(table);
 
     tableRankCard = createCard("KING", true);
@@ -763,22 +836,6 @@ function createRuntime(host: HTMLDivElement, initialProps: ScenePropsSnapshot, c
     bodyPlane.renderOrder = 6;
     imageRoot.add(bodyPlane);
 
-    const eyeGlintPlane = new THREE.Mesh(
-      new THREE.PlaneGeometry(0.24, 0.04),
-      new THREE.MeshBasicMaterial({
-        map: createEyeGlintTexture(),
-        color: 0xffe4a6,
-        transparent: true,
-        opacity: index === 1 ? 0.24 : 0.12,
-        depthWrite: false,
-        blending: THREE.AdditiveBlending
-      })
-    );
-    eyeGlintPlane.name = `CharacterEyeGlints_${assetId}`;
-    eyeGlintPlane.position.copy(characterEyeGlintPosition(index));
-    eyeGlintPlane.renderOrder = 8;
-    imageRoot.add(eyeGlintPlane);
-
     const shadowMaterial = new THREE.MeshBasicMaterial({
       color: 0x090201,
       transparent: true,
@@ -796,10 +853,6 @@ function createRuntime(host: HTMLDivElement, initialProps: ScenePropsSnapshot, c
     glow.name = `CharacterGlow_${assetId}`;
     glow.position.set(0, 1.32, 0.24);
     group.add(glow);
-    const chamberIndicator = createSeatChamberIndicatorGroup(index);
-    group.add(chamberIndicator.group);
-    const nameplate = createSeatNameplateRig(index);
-    group.add(nameplate.group);
 
     return {
       group,
@@ -808,15 +861,11 @@ function createRuntime(host: HTMLDivElement, initialProps: ScenePropsSnapshot, c
         imageRoot,
         bodyPlane,
         rimPlane,
-        eyeGlintPlane,
         shadowPlane,
         glow,
         baseImageY: imageRoot.position.y,
         baseImageZ: imageRoot.position.z
       },
-      chamberIndicator: chamberIndicator.group,
-      chamberDots: chamberIndicator.dots,
-      nameplate,
       pose: "idle",
       baseRotation: definition.rotation,
       baseY: group.position.y,
@@ -847,6 +896,11 @@ function createRuntime(host: HTMLDivElement, initialProps: ScenePropsSnapshot, c
   }
 
   function syncSceneState(next: ScenePropsSnapshot) {
+    if (disposed) return;
+    if (props.currentTurnPlayerId !== next.currentTurnPlayerId || props.selectedCardIds !== next.selectedCardIds) {
+      movingUntil = performance.now() + 430;
+    }
+    needsFrame = true;
     if (next.language !== props.language) {
       for (const texture of rankTextureCache.values()) {
         createRankTexture(texture.userData.rank, texture.userData.danger, true);
@@ -860,21 +914,26 @@ function createRuntime(host: HTMLDivElement, initialProps: ScenePropsSnapshot, c
       localPlayerId: next.localPlayerId ?? props.localPlayerId,
       localHand: next.localHand ?? props.localHand ?? [],
       selectedCardIds: next.selectedCardIds ?? props.selectedCardIds ?? [],
-      soloPhase: next.soloPhase ?? props.soloPhase,
-      botThinkingPlayerId: next.botThinkingPlayerId ?? props.botThinkingPlayerId,
       onLocalCardToggle: next.onLocalCardToggle ?? props.onLocalCardToggle
     };
     if (!ready) {
       return;
     }
+    // A LAN guest sees the same composition as the host. Rotate the seats
+    // around the viewer, keeping names, artwork and cards with their owners.
+    seats.forEach((seat, index) => {
+      const spot = seatWorld(index);
+      seat.group.position.x = seat.baseX = spot.x;
+      seat.group.position.z = seat.baseZ = spot.z;
+      seat.baseRotation = spot.rotation;
+    });
+    if (props.tableRank && activeTimeline === "idle" && currentRank !== props.tableRank) setRankCard(props.tableRank);
     if (!pileAnimationInFlight) {
       syncLocalHandVisuals();
       syncSeatHandVisuals();
-    }
-    if (!pileAnimationInFlight) {
       refreshPile();
     }
-    focusPlayer(props.currentTurnPlayerId);
+    if (activeTimeline === "idle") focusPlayer(props.currentTurnPlayerId);
   }
 
   async function playBeat(beat: CinematicBeat) {
@@ -1444,7 +1503,7 @@ function createRuntime(host: HTMLDivElement, initialProps: ScenePropsSnapshot, c
     }
     direction.normalize();
     const tangent = new THREE.Vector3(direction.z, 0, -direction.x).normalize();
-    const soloView = Boolean(props.soloPhase);
+    const soloView = Boolean(props.soloPhase) || viewWidth < 760;
     const distance = soloView ? (kind === "cardPlay" ? 7.65 : 8.45) : kind === "cardPlay" ? 5.15 : 7.25;
     const height = soloView ? (kind === "cardPlay" ? 3.42 : 3.62) : kind === "cardPlay" ? 2.42 : 3.18;
     const targetHeight = soloView ? (kind === "cardPlay" ? 1.12 : 1.22) : kind === "cardPlay" ? 1.04 : 1.24;
@@ -1928,8 +1987,7 @@ function createRuntime(host: HTMLDivElement, initialProps: ScenePropsSnapshot, c
 
   function setQualityProfile(next: CinematicQualityProfile) {
     quality = next;
-    renderer.setPixelRatio(quality === "desktop" ? Math.min(window.devicePixelRatio, 1.85) : Math.min(window.devicePixelRatio, 1.2));
-    renderer.shadowMap.enabled = quality !== "mobile";
+    renderer.shadowMap.enabled = quality === "desktop";
     resize();
     callbacks.onQuality(quality);
   }
@@ -1973,7 +2031,8 @@ function createRuntime(host: HTMLDivElement, initialProps: ScenePropsSnapshot, c
     );
     const stopDrag = (event: PointerEvent) => {
       isCameraDragging = false;
-      if (event.target === canvas) {
+      movingUntil = performance.now() + 420;
+      if (event.target === canvas && canvas.hasPointerCapture?.(event.pointerId)) {
         canvas.releasePointerCapture?.(event.pointerId);
       }
     };
@@ -1995,6 +2054,7 @@ function createRuntime(host: HTMLDivElement, initialProps: ScenePropsSnapshot, c
         targetUserCameraYaw = 0;
         targetUserCameraPitch = 0;
         cameraUserControlled = false;
+        movingUntil = performance.now() + 550;
       },
       { signal: pointerAbort.signal }
     );
@@ -2075,7 +2135,7 @@ function createRuntime(host: HTMLDivElement, initialProps: ScenePropsSnapshot, c
       cameraUserControlled,
       actionsLocked: Boolean(props.actionsLocked),
       localSeatIndex: props.localPlayerId ? props.players.findIndex((player) => player.id === props.localPlayerId) : -1,
-      visibleNameplateCount: seats.filter((seat) => seat.nameplate.group.visible).length,
+      visibleNameplateCount: props.players.filter((player) => !shouldHideLocalSeatOverlay(player)).length,
       characterMotionStates: seats
         .filter((seat) => seat.group.visible)
         .map((seat) => {
@@ -2129,9 +2189,15 @@ function createRuntime(host: HTMLDivElement, initialProps: ScenePropsSnapshot, c
   }
 
   function dispose() {
+    disposed = true;
+    cancelAnimations();
     window.cancelAnimationFrame(frame);
     pointerAbort.abort();
     resizeObserver.disconnect();
+    releaseObjects([scene, ...loadedAssets.values()]);
+    tableSpot.shadow.dispose();
+    characterAtlas?.dispose();
+    waterTextures.forEach((texture) => texture.dispose());
     renderer.dispose();
     if (renderer.domElement.parentElement === host) {
       host.removeChild(renderer.domElement);
@@ -2248,8 +2314,17 @@ function createRuntime(host: HTMLDivElement, initialProps: ScenePropsSnapshot, c
     return { position, rotation, scale };
   }
 
+  function seatSide(index: number) {
+    const local = props.localPlayerId ? findPlayerIndex(props.localPlayerId) : 0;
+    return tableSide(index, Math.max(0, local), props.players.length);
+  }
+
+  function seatWorld(index: number) {
+    return positions[seatSide(index)] ?? positions[0];
+  }
+
   function seatHandCardTransform(seatIndex: number, cardIndex: number, total: number) {
-    const visual = getSeatHandVisualTransform(seatIndex, cardIndex, total);
+    const visual = getSeatHandVisualTransform(seatSide(seatIndex), cardIndex, total);
     return {
       position: new THREE.Vector3(visual.x, visual.y + 0.58, visual.z),
       rotation: new THREE.Euler(visual.rotationX, visual.rotationY, visual.rotationZ),
@@ -2261,6 +2336,7 @@ function createRuntime(host: HTMLDivElement, initialProps: ScenePropsSnapshot, c
     if (!tableRankCard) {
       return;
     }
+    currentRank = rank;
     applyCardFace(tableRankCard, rank, false);
     if (syncTransform) {
       syncTableRankCardTransform();
@@ -2497,89 +2573,10 @@ function createRuntime(host: HTMLDivElement, initialProps: ScenePropsSnapshot, c
     });
   }
 
-  function createSeatChamberIndicatorGroup(index: number) {
-    const group = new THREE.Group();
-    group.name = `SeatChambers_${index}`;
-    group.position.set(0, 2.55, 0.1);
-    group.scale.setScalar(1.0);
-
-    const dots: Array<THREE.Mesh<THREE.SphereGeometry, THREE.MeshBasicMaterial>> = [];
-    const geometry = new THREE.SphereGeometry(0.035, 16, 10);
-    for (let dotIndex = 0; dotIndex < 6; dotIndex += 1) {
-      const material = new THREE.MeshBasicMaterial({
-        color: 0xffcf68,
-        transparent: true,
-        opacity: 0.92,
-        depthWrite: false
-      });
-      const dot = new THREE.Mesh(geometry, material);
-      dot.name = `SeatChamber_${index}_${dotIndex}`;
-      dot.position.set((dotIndex - 2.5) * 0.105, 0, 0);
-      dot.renderOrder = 12;
-      group.add(dot);
-      dots.push(dot);
-    }
-
-    const backplate = new THREE.Mesh(
-      new THREE.PlaneGeometry(0.74, 0.14),
-      new THREE.MeshBasicMaterial({
-        color: 0x090504,
-        transparent: true,
-        opacity: 0.54,
-        depthWrite: false
-      })
-    );
-    backplate.name = `SeatChambersBackplate_${index}`;
-    backplate.position.set(0, 0, -0.025);
-    backplate.renderOrder = 11;
-    group.add(backplate);
-
-    return { group, dots };
-  }
-
-  function createSeatNameplateRig(index: number): SeatNameplateRig {
-    const group = new THREE.Group();
-    group.name = `SeatNameplate_${index}`;
-    group.position.set(0, 2.82, 0.12);
-    const material = new THREE.MeshBasicMaterial({
-      map: createSeatNameplateTexture("Open seat", "0 cards left", "Waiting", "Voice off", "off") ?? null,
-      transparent: true,
-      opacity: 0.96,
-      depthWrite: false,
-      depthTest: false,
-      side: THREE.DoubleSide
-    });
-    const panel = new THREE.Mesh(new THREE.PlaneGeometry(1.34, 0.46), material);
-    panel.name = `SeatNameplatePanel_${index}`;
-    panel.renderOrder = 30;
-    group.add(panel);
-
-    const quoteMaterial = new THREE.MeshBasicMaterial({
-      map: null,
-      transparent: true,
-      opacity: 0,
-      depthWrite: false,
-      depthTest: false,
-      side: THREE.DoubleSide
-    });
-    const quotePanel = new THREE.Mesh(new THREE.PlaneGeometry(1.34, 0.34), quoteMaterial);
-    quotePanel.name = `SeatQuotePanel_${index}`;
-    quotePanel.position.set(0, 0.56, 0.012);
-    quotePanel.visible = false;
-    quotePanel.renderOrder = 32;
-    group.add(quotePanel);
-
-    return { group, panel, quotePanel, lastKey: "", lastQuoteKey: "" };
-  }
-
   function makeSeatRig(group: THREE.Group, baseRotation: number): SeatRig {
     const index = Number(group.name.split("_").pop() ?? 0);
     const body = findMesh(group, `Torso_${index}`) ?? findFirstMesh(group);
     const head = findMesh(group, `Head_${index}`);
-    const chamberIndicator = createSeatChamberIndicatorGroup(index);
-    group.add(chamberIndicator.group);
-    const nameplate = createSeatNameplateRig(index);
-    group.add(nameplate.group);
     return {
       group,
       bodyMaterial: body ? ensureMaterial(body) : undefined,
@@ -2589,9 +2586,6 @@ function createRuntime(host: HTMLDivElement, initialProps: ScenePropsSnapshot, c
       rightArm: group.getObjectByName(`RightArm_${index}`),
       leftHand: group.getObjectByName(`LeftHand_${index}`),
       rightHand: group.getObjectByName(`RightHand_${index}`),
-      chamberIndicator: chamberIndicator.group,
-      chamberDots: chamberIndicator.dots,
-      nameplate,
       baseRotation,
       baseY: group.position.y,
       baseX: group.position.x,
@@ -2945,7 +2939,6 @@ function createRuntime(host: HTMLDivElement, initialProps: ScenePropsSnapshot, c
     if (seat.character) {
       seat.character.bodyPlane.material.uniforms.opacity.value = opacity;
       seat.character.rimPlane.material.uniforms.opacity.value = Math.max(0, opacity * 0.08);
-      seat.character.eyeGlintPlane.material.opacity = Math.max(0, opacity * 0.18);
       seat.character.shadowPlane.material.opacity = Math.max(0, opacity * 0.38);
       seat.character.glow.intensity = Math.max(0, seat.character.glow.intensity * opacity);
     }
@@ -2960,40 +2953,7 @@ function createRuntime(host: HTMLDivElement, initialProps: ScenePropsSnapshot, c
     }
     seat.character.bodyPlane.material.uniforms.brightness.value = 1.03 + amount * 0.32;
     seat.character.rimPlane.material.uniforms.opacity.value = 0.04 + amount * 0.09;
-    seat.character.eyeGlintPlane.material.opacity = 0.08 + amount * 0.05;
     seat.character.glow.intensity = 0.22 + amount * 0.72;
-  }
-
-  function updateSeatChamberIndicator(seat: SeatRig, player: PublicPlayer | undefined, elapsed: number) {
-    if (!player || shouldHideLocalSeatOverlay(player)) {
-      seat.chamberIndicator.visible = false;
-      return;
-    }
-    const indicator = getSeatChamberIndicator(visualPlayerState(player));
-    seat.chamberIndicator.visible = true;
-    seat.chamberDots.forEach((dot, index) => {
-      const state = indicator.dots[index] ?? "remaining";
-      const pulse = state === "last" ? 0.5 + Math.sin(elapsed * 8.5) * 0.5 : 0;
-      if (state === "spent") {
-        dot.material.color.setHex(0x3a3024);
-        dot.material.opacity = 0.42;
-        dot.scale.setScalar(0.72);
-      } else if (state === "last") {
-        dot.material.color.setHex(0xff5842);
-        dot.material.opacity = 0.82 + pulse * 0.18;
-        dot.scale.setScalar(1.08 + pulse * 0.28);
-      } else if (state === "eliminated") {
-        dot.material.color.setHex(0x45201c);
-        dot.material.opacity = 0.26;
-        dot.scale.setScalar(0.58);
-      } else {
-        dot.material.color.setHex(0xffcf68);
-        dot.material.opacity = 0.88;
-        dot.scale.setScalar(0.9);
-      }
-    });
-    const lift = indicator.isLastChamber ? Math.sin(elapsed * 6.5) * 0.018 : 0;
-    seat.chamberIndicator.position.y = 2.55 + lift;
   }
 
   function getPlayerResultStatus(player: PublicPlayer): "WINNER" | "LOSER" | undefined {
@@ -3029,91 +2989,23 @@ function createRuntime(host: HTMLDivElement, initialProps: ScenePropsSnapshot, c
     };
   }
 
-  function updateSeatNameplate(seat: SeatRig, player: PublicPlayer | undefined, elapsed: number) {
-    const nameplate = seat.nameplate;
-    if (!player || shouldHideLocalSeatOverlay(player)) {
-      nameplate.group.visible = false;
-      return;
-    }
-
-    const visualPlayer = visualPlayerState(player);
-    const indicator = getSeatChamberIndicator(visualPlayer);
-    const voice = props.voiceStates?.[player.id];
-    const voiceLabel = getSceneVoiceLabel(voice);
-    const voiceState = getSceneVoiceState(voice);
-    const resultStatus = getPlayerResultStatus(player);
-    const cardsLabel = `${player.handCount} card${player.handCount === 1 ? "" : "s"} left`;
-    const shotsLabel =
-      resultStatus === "WINNER"
-        ? "Last player standing"
-        : resultStatus === "LOSER"
-          ? "Eliminated"
-          : `${indicator.remaining} shot${indicator.remaining === 1 ? "" : "s"} left`;
-    const key = `${props.language}|${player.name}|${cardsLabel}|${shotsLabel}|${voiceLabel}|${voiceState}|${player.connected}|${visualPlayer.eliminated}|${resultStatus ?? "playing"}`;
-    if (key !== nameplate.lastKey) {
-      const oldMap = nameplate.panel.material.map;
-      nameplate.panel.material.map = createSeatNameplateTexture(player.name, cardsLabel, shotsLabel, voiceLabel, voiceState, resultStatus, player.id) ?? null;
-      nameplate.panel.material.needsUpdate = true;
-      oldMap?.dispose();
-      nameplate.lastKey = key;
-    }
-
-    const activeLift = player.id === props.currentTurnPlayerId ? 0.06 + Math.sin(elapsed * 4.2) * 0.012 : 0;
-    nameplate.group.visible = true;
-    nameplate.group.position.y = 2.84 + activeLift;
-    nameplate.group.scale.setScalar(resultStatus === "WINNER" ? 1.08 : resultStatus === "LOSER" ? 0.92 : 1);
-    nameplate.panel.material.opacity = resultStatus === "LOSER" ? 0.56 : 0.96;
-    updateSeatQuote(nameplate, props.tableQuote?.playerId === player.id ? props.tableQuote : undefined, resultStatus);
+  // The text stays upright and legible while the camera orbits around the table.
+  const projected = new THREE.Vector3();
+  function placeSeatLabel(seat: SeatRig, index: number) {
+    const label = labels[index];
+    if (!label) return;
+    projected.set(seat.baseX, seat.baseY + 2.32, seat.baseZ).project(camera);
+    const x = Math.round((1 + projected.x) * viewWidth / 2);
+    const y = Math.round((1 - projected.y) * viewHeight / 2);
+    label.style.setProperty("--seat-x", `${x}px`);
+    label.style.setProperty("--seat-y", `${y}px`);
   }
 
-  function updateSeatQuote(nameplate: SeatNameplateRig, quote: SceneTableQuote | undefined | null, resultStatus?: "WINNER" | "LOSER") {
-    const quoteKey = quote ? `${props.language}|${quote.playerId}|${quote.tone}|${quote.text}|${resultStatus ?? "playing"}` : "";
-    if (quoteKey !== nameplate.lastQuoteKey) {
-      const oldMap = nameplate.quotePanel.material.map;
-      nameplate.quotePanel.material.map = quote ? createSeatQuoteTexture(t(quote.text), quote.tone, quote.playerId) ?? null : null;
-      nameplate.quotePanel.material.needsUpdate = true;
-      oldMap?.dispose();
-      nameplate.lastQuoteKey = quoteKey;
-    }
-
-    nameplate.quotePanel.visible = Boolean(quote);
-    nameplate.quotePanel.material.opacity = quote ? (resultStatus === "LOSER" ? 0.66 : 0.95) : 0;
-  }
-
-  function faceReadableSeatLayersTowardCamera(seat: SeatRig) {
-    if (seat.nameplate.group.visible) {
-      faceObjectYawTowardCamera(seat.nameplate.group);
-    }
-    if (seat.chamberIndicator.visible) {
-      faceObjectYawTowardCamera(seat.chamberIndicator);
-    }
-    if (seat.character?.imageRoot.visible) {
-      faceCharacterImageYawTowardCamera(seat.character.imageRoot);
-    }
-  }
-
-  function faceObjectYawTowardCamera(object: THREE.Object3D) {
-    const worldPosition = new THREE.Vector3();
-    object.getWorldPosition(worldPosition);
-    object.lookAt(camera.position.x, worldPosition.y, camera.position.z);
-  }
-
-  function faceCharacterImageYawTowardCamera(object: THREE.Object3D) {
-    if (!object.parent) {
-      return;
-    }
-    const worldPosition = new THREE.Vector3();
-    const localCameraTarget = new THREE.Vector3(camera.position.x, 0, camera.position.z);
-    object.getWorldPosition(worldPosition);
-    localCameraTarget.y = worldPosition.y;
-    object.parent.worldToLocal(localCameraTarget);
-    const directionX = localCameraTarget.x - object.position.x;
-    const directionZ = localCameraTarget.z - object.position.z;
-    if (Math.abs(directionX) < 0.001 && Math.abs(directionZ) < 0.001) {
-      return;
-    }
-    const targetYaw = THREE.MathUtils.clamp(Math.atan2(directionX, directionZ), -0.5, 0.5);
-    object.rotation.y += (targetYaw - object.rotation.y) * 0.1;
+  const localView = new THREE.Vector3();
+  function faceCharacterTowardCamera(object: THREE.Object3D) {
+    if (!object.parent) return;
+    object.parent.worldToLocal(localView.copy(camera.position));
+    object.rotation.y = Math.atan2(localView.x - object.position.x, localView.z - object.position.z);
   }
 
   function animateThrowArm(seat?: SeatRig) {
@@ -3289,7 +3181,7 @@ function createRuntime(host: HTMLDivElement, initialProps: ScenePropsSnapshot, c
   function removeBackgroundShelfClutter(root: THREE.Object3D) {
     const removable: THREE.Object3D[] = [];
     root.traverse((child) => {
-      if (/^(Shelf|Bottle|BottleCap|Neon|BackShelf|WallShelf|Glass|Mirror|Poster|Picture|Frame|Cabinet|Crate|BarBack|CounterDecor)/.test(child.name)) {
+      if (/^(Pendant|BackWall|LeftWall|RightWall|Floor|Shelf|Bottle|Neon|BackShelf|WallShelf|Glass|Mirror|Poster|Picture|Frame|Cabinet|Crate|BarBack|CounterDecor)/.test(child.name)) {
         removable.push(child);
       }
     });
@@ -3313,20 +3205,27 @@ function createRuntime(host: HTMLDivElement, initialProps: ScenePropsSnapshot, c
   }
 
   function setActiveBeat(next: string) {
+    if (disposed) return;
+    needsFrame = true;
     activeBeat = next;
     callbacks.onActiveBeat(next);
   }
 
   function resize() {
-    const width = Math.max(1, host.clientWidth);
-    const height = Math.max(1, host.clientHeight);
-    camera.aspect = width / height;
-    // Keep the other seats in view on portrait screens.
-    camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(20)) * Math.max(1, 1.75 / camera.aspect)));
-    if (camera.aspect < 0.9) camera.setViewOffset(width, height, 0, height * 0.16, width, height);
-    else camera.clearViewOffset();
-    camera.updateProjectionMatrix();
-    renderer.setSize(width, height);
+    viewWidth = Math.max(1, host.clientWidth);
+    viewHeight = Math.max(1, host.clientHeight);
+    const short = viewHeight <= 500 && viewWidth > viewHeight;
+    const portrait = viewWidth < 760 && !short;
+    const top = short ? 56 : viewWidth < 480 ? 100 : 74;
+    const bottom = short ? 96 : portrait ? 160 : 135;
+    const middle = (viewHeight + top - bottom) / 2;
+    const playable = Math.max(150, viewHeight - top - bottom);
+    const focal = Math.min(viewWidth * 0.75, (playable - 46) * 1.88);
+    camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(viewHeight / (2 * focal)));
+    camera.setViewOffset(viewWidth, viewHeight, 0, viewHeight / 2 - middle - 12, viewWidth, viewHeight);
+    const ratio = Math.min(window.devicePixelRatio, quality === "desktop" ? 1.65 : 1.45, Math.sqrt(3200000 / (viewWidth * viewHeight)));
+    renderer.setDrawingBufferSize(viewWidth, viewHeight, ratio);
+    needsFrame = true;
   }
 
   function getDesiredCameraPosition() {
@@ -3354,20 +3253,26 @@ function createRuntime(host: HTMLDivElement, initialProps: ScenePropsSnapshot, c
     return cameraMode;
   }
 
-  const clock = new THREE.Clock();
+  const started = performance.now();
   let frame = 0;
-  let lastRenderTime = performance.now();
+  let lastRenderTime = started;
   function render() {
-    const elapsed = clock.getElapsedTime();
-    const now = performance.now();
-    const delta = Math.min(0.05, Math.max(0.001, (now - lastRenderTime) / 1000));
-    lastRenderTime = now;
     frame = window.requestAnimationFrame(render);
+    if (!ready || document.hidden) return;
+    const now = performance.now();
+    const reduce = quality === "reduced-motion";
+    const interacting = isCameraDragging || now < movingUntil || tweens.length > 0;
+    // Leave the table still for reduced motion. Ordinary idle breathing only needs 30 fps.
+    if (!needsFrame && !interacting && (reduce || now - lastRenderTime < 1000 / 30 - 1)) return;
+    needsFrame = false;
+    const elapsed = reduce ? 0 : (now - started) / 1000;
+    const delta = Math.min(0.08, Math.max(0.001, (now - lastRenderTime) / 1000));
+    lastRenderTime = now;
 
     for (let index = tweens.length - 1; index >= 0; index -= 1) {
       const tween = tweens[index];
       const progress = Math.min(1, (now - tween.startedAt) / tween.duration);
-      tween.update(progress);
+      tween.update(reduce ? 1 : progress);
       if (progress >= 1) {
         tween.complete?.();
         tween.resolve?.();
@@ -3378,9 +3283,9 @@ function createRuntime(host: HTMLDivElement, initialProps: ScenePropsSnapshot, c
     tableRoot.rotation.y += (0 - tableRoot.rotation.y) * dampFactor(delta, 5.4);
     tableRoot.rotation.z += (0 - tableRoot.rotation.z) * dampFactor(delta, 5.4);
     pileGroup.rotation.y += (0 - pileGroup.rotation.y) * dampFactor(delta, 6.2);
-    if (toy) {
+    if (toy?.group.visible) {
       const chamberDrift = rouletteState === "spinning" ? 0.024 : rouletteState === "trigger" || rouletteState === "aiming" ? 0.006 : 0.0025;
-      toy.chamber.rotation.z += chamberDrift;
+      if (!reduce) toy.chamber.rotation.z += chamberDrift * delta * 60;
       toy.burst.lookAt(camera.position);
       toy.waterMist.lookAt(camera.position);
       toy.waterSplash.lookAt(camera.position);
@@ -3392,23 +3297,26 @@ function createRuntime(host: HTMLDivElement, initialProps: ScenePropsSnapshot, c
     }
 
     const handFrame = localHandSeatFrame();
+    const handEase = reduce ? 1 : dampFactor(delta, 8);
+    const liftEase = reduce ? 1 : dampFactor(delta, 12);
     handCards.forEach((card, index) => {
+      if (!card.visible) return;
       const base = card.userData.basePosition as THREE.Vector3;
       const baseRotation = card.userData.baseRotation as THREE.Euler;
       const cardId = typeof card.userData.cardId === "string" ? card.userData.cardId : undefined;
       const selected = card.visible && (cardId ? selectedCardIdSet.has(cardId) : index < selectedCount);
       const selectedIndex = cardId ? selectedCardOrder.get(cardId) ?? index : index;
       const selectedFan = selected ? (selectedIndex - (Math.max(1, selectedCount) - 1) / 2) * 0.08 : 0;
-      const targetPosition = base
-        .clone()
-        .add(handFrame.tangent.clone().multiplyScalar(selectedFan))
-        .add(handFrame.direction.clone().multiplyScalar(selected ? 0.14 : 0));
-      card.position.x += (targetPosition.x - card.position.x) * 0.12;
-      card.position.z += (targetPosition.z - card.position.z) * 0.12;
-      card.position.y += (targetPosition.y + (selected ? 0.56 : 0) + Math.sin(elapsed * 1.7 + index) * (selected ? 0.01 : 0.018) - card.position.y) * 0.18;
-      card.rotation.x += (baseRotation.x + (selected ? -0.34 : 0) - card.rotation.x) * 0.14;
-      card.rotation.y += (baseRotation.y - card.rotation.y) * 0.12;
-      card.rotation.z += (baseRotation.z + (selected ? 0.15 + selectedFan * 0.52 : 0) - card.rotation.z) * 0.12;
+      const lift = selected ? 0.14 : 0;
+      const targetX = base.x + handFrame.tangent.x * selectedFan + handFrame.direction.x * lift;
+      const targetZ = base.z + handFrame.tangent.z * selectedFan + handFrame.direction.z * lift;
+      const sway = reduce ? 0 : Math.sin(elapsed * 1.7 + index) * (selected ? 0.01 : 0.018);
+      card.position.x += (targetX - card.position.x) * handEase;
+      card.position.z += (targetZ - card.position.z) * handEase;
+      card.position.y += (base.y + (selected ? 0.56 : 0) + sway - card.position.y) * liftEase;
+      card.rotation.x += (baseRotation.x + (selected ? -0.34 : 0) - card.rotation.x) * handEase;
+      card.rotation.y += (baseRotation.y - card.rotation.y) * handEase;
+      card.rotation.z += (baseRotation.z + (selected ? 0.15 + selectedFan * 0.52 : 0) - card.rotation.z) * handEase;
     });
 
     seats.forEach((seat, index) => {
@@ -3416,8 +3324,7 @@ function createRuntime(host: HTMLDivElement, initialProps: ScenePropsSnapshot, c
       const isActive = player?.id === props.currentTurnPlayerId;
       const isEliminated = isPlayerVisuallyEliminated(player);
       seat.group.visible = index < props.players.length;
-      updateSeatChamberIndicator(seat, player, elapsed);
-      updateSeatNameplate(seat, player, elapsed);
+      if (!player) return;
       if (seat.character) {
         seat.group.rotation.y += (seat.baseRotation - seat.group.rotation.y) * dampFactor(delta, 10);
       } else {
@@ -3426,7 +3333,7 @@ function createRuntime(host: HTMLDivElement, initialProps: ScenePropsSnapshot, c
       seat.group.position.y += (seat.baseY + Math.sin(elapsed * 1.2 + index) * 0.035 - seat.group.position.y) * 0.08;
       const pose = characterRenderPose(seat, isActive, isEliminated);
       updateCharacterBillboard(seat, pose, elapsed, index);
-      faceReadableSeatLayersTowardCamera(seat);
+      if (seat.character) faceCharacterTowardCamera(seat.character.imageRoot);
       updateLocalAvatarVisibility(seat, player);
       if (!seat.character) {
         setEmissive(seat.bodyMaterial, seat.bodyMaterial ? seat.bodyMaterial.emissiveIntensity + ((isActive ? 0.62 : 0.08) - seat.bodyMaterial.emissiveIntensity) * 0.08 : 0);
@@ -3441,17 +3348,14 @@ function createRuntime(host: HTMLDivElement, initialProps: ScenePropsSnapshot, c
     tableSpot.intensity += (5.2 - tableSpot.intensity) * 0.04;
     cyanLight.intensity = 1.1 + Math.sin(elapsed * 1.9) * 0.12;
 
-    if (!props.currentTurnPlayerId && tweens.length === 0) {
-      focusPlayer(undefined);
-    }
 
-    const orbitEase = dampFactor(delta, isCameraDragging ? 18 : 9.5);
+    const orbitEase = reduce ? 1 : dampFactor(delta, isCameraDragging ? 18 : 9.5);
     userCameraYaw += (targetUserCameraYaw - userCameraYaw) * orbitEase;
     userCameraPitch += (targetUserCameraPitch - userCameraPitch) * orbitEase;
 
     const shake = quality === "reduced-motion" ? 0 : now < shakeUntil ? (shakeUntil - now) / 1400 : 0;
-    const cameraEase = dampFactor(delta, 7.2);
-    const targetEase = dampFactor(delta, 8.4);
+    const cameraEase = reduce ? 1 : dampFactor(delta, 7.2);
+    const targetEase = reduce ? 1 : dampFactor(delta, 8.4);
     const desiredCameraPosition = getDesiredCameraPosition();
     camera.position.lerp(desiredCameraPosition, cameraEase);
     cameraLookTarget.lerp(cameraTarget, targetEase);
@@ -3461,6 +3365,7 @@ function createRuntime(host: HTMLDivElement, initialProps: ScenePropsSnapshot, c
     }
     camera.lookAt(cameraLookTarget);
     renderer.render(scene, camera);
+    seats.forEach(placeSeatLabel);
   }
 
   render();
@@ -3487,6 +3392,26 @@ function createRuntime(host: HTMLDivElement, initialProps: ScenePropsSnapshot, c
   };
 }
 
+// GLTF clones share geometry and immutable textures. Release each GPU resource once per renderer.
+function releaseObjects(roots: THREE.Object3D[]) {
+  const geometries = new Set<THREE.BufferGeometry>();
+  const materials = new Set<THREE.Material>();
+  const maps = new Set<THREE.Texture>();
+  for (const root of roots) {
+    root.traverse((object) => {
+      if (!(object instanceof THREE.Mesh)) return;
+      geometries.add(object.geometry);
+      for (const material of Array.isArray(object.material) ? object.material : [object.material]) {
+        materials.add(material);
+        if (material.map) maps.add(material.map);
+      }
+    });
+  }
+  geometries.forEach((geometry) => geometry.dispose());
+  materials.forEach((material) => material.dispose());
+  maps.forEach((map) => map.dispose());
+}
+
 function createCharacterMaterial(
   atlas: THREE.Texture,
   index: number,
@@ -3500,9 +3425,6 @@ function createCharacterMaterial(
       map: { value: atlas },
       uvOffset: { value: uvOffset },
       uvRepeat: { value: new THREE.Vector2(0.5, 0.5) },
-      keyColor: { value: new THREE.Color(0x00ff00) },
-      threshold: { value: 0.44 },
-      softness: { value: 0.12 },
       opacity: { value: options.opacity },
       brightness: { value: options.brightness },
       tint: { value: options.tint }
@@ -3519,20 +3441,15 @@ function createCharacterMaterial(
       uniform sampler2D map;
       uniform vec2 uvOffset;
       uniform vec2 uvRepeat;
-      uniform vec3 keyColor;
-      uniform float threshold;
-      uniform float softness;
       uniform float opacity;
       uniform float brightness;
       uniform vec3 tint;
       varying vec2 vUv;
 
       void main() {
-        vec2 atlasUv = uvOffset + vUv * uvRepeat;
+        vec2 atlasUv = uvOffset + clamp(vUv, vec2(0.009), vec2(0.991)) * uvRepeat;
         vec4 texel = texture2D(map, atlasUv);
-        float keyDistance = distance(texel.rgb, keyColor);
-        float chromaAlpha = smoothstep(threshold - softness, threshold + softness, keyDistance);
-        float alpha = min(texel.a, chromaAlpha) * opacity;
+        float alpha = texel.a * opacity;
 
         if (alpha < 0.035) {
           discard;
@@ -3540,6 +3457,7 @@ function createCharacterMaterial(
 
         vec3 color = texel.rgb * tint * brightness;
         gl_FragColor = vec4(color, alpha);
+        #include <colorspace_fragment>
       }
     `,
     transparent: true,
@@ -3548,185 +3466,6 @@ function createCharacterMaterial(
     side: THREE.DoubleSide
   });
   return material;
-}
-
-function createEyeGlintTexture() {
-  const canvas = document.createElement("canvas");
-  canvas.width = 128;
-  canvas.height = 32;
-  const context = canvas.getContext("2d");
-  if (context) {
-    context.clearRect(0, 0, canvas.width, canvas.height);
-    drawEyeGlint(context, 38, 16);
-    drawEyeGlint(context, 90, 16);
-  }
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  return texture;
-}
-
-function createSeatNameplateTexture(
-  name: string,
-  cards: string,
-  shots: string,
-  voice: string,
-  voiceState: "off" | "on" | "muted" | "speaking",
-  status?: "WINNER" | "LOSER",
-  playerId?: string
-) {
-  const canvas = document.createElement("canvas");
-  canvas.width = 512;
-  canvas.height = 176;
-  const context = canvas.getContext("2d");
-  if (!context) {
-    return undefined;
-  }
-
-  context.clearRect(0, 0, canvas.width, canvas.height);
-  const accent = playerVisualAccent(playerId);
-  const bg = context.createLinearGradient(0, 0, canvas.width, canvas.height);
-  bg.addColorStop(0, accent.bgStart);
-  bg.addColorStop(1, "rgba(39, 16, 9, 0.84)");
-  roundRect(context, 10, 10, canvas.width - 20, canvas.height - 20, 24);
-  context.fillStyle = bg;
-  context.fill();
-  context.lineWidth = 5;
-  context.strokeStyle = voiceState === "speaking" ? "rgba(132, 255, 189, 0.92)" : voiceState === "muted" ? "rgba(255, 197, 108, 0.74)" : accent.stroke;
-  context.stroke();
-
-  context.fillStyle = status === "WINNER" ? "#fff3ad" : status === "LOSER" ? "#ffd4c6" : "#fff1c7";
-  context.font = "900 44px Inter, Arial, sans-serif";
-  context.textAlign = "center";
-  context.textBaseline = "middle";
-  context.fillText(trimNameplateText(t(name), 15), canvas.width / 2, status ? 43 : 58);
-
-  if (status) {
-    const isWinner = status === "WINNER";
-    const badgeGradient = context.createLinearGradient(118, 63, 394, 112);
-    badgeGradient.addColorStop(0, isWinner ? "rgba(255, 224, 115, 0.3)" : "rgba(255, 89, 64, 0.27)");
-    badgeGradient.addColorStop(1, isWinner ? "rgba(255, 166, 60, 0.2)" : "rgba(122, 25, 19, 0.24)");
-    roundRect(context, 118, 65, 276, 47, 16);
-    context.fillStyle = badgeGradient;
-    context.fill();
-    context.lineWidth = 4;
-    context.strokeStyle = isWinner ? "rgba(255, 234, 133, 0.92)" : "rgba(255, 132, 95, 0.88)";
-    context.stroke();
-    context.shadowColor = isWinner ? "rgba(255, 214, 102, 0.72)" : "rgba(255, 89, 64, 0.7)";
-    context.shadowBlur = 14;
-    context.fillStyle = isWinner ? "#fff2a8" : "#ffd1c1";
-    context.font = "950 34px Inter, Arial, sans-serif";
-    context.fillText(t(status), canvas.width / 2, 90);
-    context.shadowBlur = 0;
-  } else {
-    context.fillStyle = "#ffd27a";
-    context.font = "850 24px Inter, Arial, sans-serif";
-    context.fillText(t(cards), canvas.width / 2, 93);
-    context.fillStyle = "#ffe3a4";
-    context.font = "850 22px Inter, Arial, sans-serif";
-    context.fillText(t(shots), canvas.width / 2, 116);
-  }
-
-  const dotColor = voiceState === "speaking" ? "#84ffbd" : voiceState === "on" ? "#77d8ff" : voiceState === "muted" ? "#ffc56c" : "#9a8d82";
-  context.beginPath();
-  context.arc(160, 137, 9, 0, Math.PI * 2);
-  context.fillStyle = dotColor;
-  context.fill();
-  context.fillStyle = "#d8e4df";
-  context.font = "800 22px Inter, Arial, sans-serif";
-  context.textAlign = "left";
-  context.fillText(t(voice), 180, 138);
-
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  texture.anisotropy = 4;
-  return texture;
-}
-
-function createSeatQuoteTexture(text: string, tone: SceneTableQuote["tone"], playerId?: string) {
-  const canvas = document.createElement("canvas");
-  canvas.width = 640;
-  canvas.height = 176;
-  const context = canvas.getContext("2d");
-  if (!context) {
-    return undefined;
-  }
-
-  const accent = playerVisualAccent(playerId);
-  const toneAccent =
-    tone === "challenge"
-      ? "rgba(255, 99, 78, 0.72)"
-      : tone === "winner"
-        ? "rgba(255, 222, 113, 0.82)"
-        : tone === "roulette"
-          ? "rgba(122, 202, 255, 0.74)"
-          : tone === "thinking"
-            ? accent.thinking
-            : accent.stroke;
-
-  context.clearRect(0, 0, canvas.width, canvas.height);
-  const bg = context.createLinearGradient(0, 0, canvas.width, canvas.height);
-  bg.addColorStop(0, accent.quoteBgStart);
-  bg.addColorStop(1, "rgba(48, 22, 12, 0.86)");
-  roundRect(context, 20, 18, canvas.width - 40, 116, 28);
-  context.fillStyle = bg;
-  context.fill();
-  context.lineWidth = 4;
-  context.strokeStyle = toneAccent;
-  context.stroke();
-
-  context.beginPath();
-  context.moveTo(canvas.width / 2 - 28, 132);
-  context.lineTo(canvas.width / 2, 160);
-  context.lineTo(canvas.width / 2 + 28, 132);
-  context.closePath();
-  context.fillStyle = "rgba(18, 9, 6, 0.88)";
-  context.fill();
-  context.strokeStyle = toneAccent;
-  context.stroke();
-
-  context.fillStyle = tone === "challenge" ? "#ffe5d9" : tone === "thinking" ? "#eaf4ff" : "#fff4d5";
-  context.font = "900 38px Inter, Arial, sans-serif";
-  context.textAlign = "center";
-  context.textBaseline = "middle";
-  drawWrappedCenteredText(context, `“${text}”`, canvas.width / 2, 76, 552, 42, 2);
-
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  texture.anisotropy = 4;
-  return texture;
-}
-
-function playerVisualAccent(playerId?: string) {
-  if (playerId === "bot-1") {
-    return {
-      stroke: "rgba(132, 196, 255, 0.68)",
-      thinking: "rgba(132, 196, 255, 0.74)",
-      bgStart: "rgba(9, 20, 31, 0.9)",
-      quoteBgStart: "rgba(9, 20, 31, 0.94)"
-    };
-  }
-  if (playerId === "bot-2") {
-    return {
-      stroke: "rgba(255, 118, 88, 0.7)",
-      thinking: "rgba(255, 144, 104, 0.76)",
-      bgStart: "rgba(34, 10, 8, 0.9)",
-      quoteBgStart: "rgba(36, 11, 8, 0.94)"
-    };
-  }
-  if (playerId === "bot-3") {
-    return {
-      stroke: "rgba(192, 230, 128, 0.66)",
-      thinking: "rgba(192, 230, 128, 0.72)",
-      bgStart: "rgba(15, 26, 13, 0.9)",
-      quoteBgStart: "rgba(14, 28, 14, 0.94)"
-    };
-  }
-  return {
-    stroke: "rgba(255, 226, 159, 0.55)",
-    thinking: "rgba(255, 217, 142, 0.72)",
-    bgStart: "rgba(12, 8, 6, 0.9)",
-    quoteBgStart: "rgba(18, 9, 6, 0.92)"
-  };
 }
 
 function getSceneVoiceState(voice?: VoiceSceneState): "off" | "on" | "muted" | "speaking" {
@@ -3750,48 +3489,6 @@ function getSceneVoiceLabel(voice?: VoiceSceneState) {
   return "Voice off";
 }
 
-function trimNameplateText(value: string, maxLength: number) {
-  return value.length <= maxLength ? value : `${value.slice(0, maxLength - 1)}...`;
-}
-
-function drawWrappedCenteredText(
-  context: CanvasRenderingContext2D,
-  text: string,
-  x: number,
-  y: number,
-  maxWidth: number,
-  lineHeight: number,
-  maxLines: number
-) {
-  const words = text.split(/\s+/u);
-  const lines: string[] = [];
-  let current = "";
-
-  words.forEach((word) => {
-    const candidate = current ? `${current} ${word}` : word;
-    if (context.measureText(candidate).width <= maxWidth || !current) {
-      current = candidate;
-      return;
-    }
-    lines.push(current);
-    current = word;
-  });
-  if (current) {
-    lines.push(current);
-  }
-
-  const visibleLines = lines.slice(0, maxLines);
-  if (lines.length > maxLines) {
-    const last = visibleLines[visibleLines.length - 1] ?? "";
-    visibleLines[visibleLines.length - 1] = `${last.replace(/[.”"]?$/u, "")}...`;
-  }
-
-  const firstY = y - ((visibleLines.length - 1) * lineHeight) / 2;
-  visibleLines.forEach((line, index) => {
-    context.fillText(line, x, firstY + index * lineHeight);
-  });
-}
-
 function roundRect(context: CanvasRenderingContext2D, x: number, y: number, width: number, height: number, radius: number) {
   context.beginPath();
   context.moveTo(x + radius, y);
@@ -3804,27 +3501,6 @@ function roundRect(context: CanvasRenderingContext2D, x: number, y: number, widt
   context.lineTo(x, y + radius);
   context.quadraticCurveTo(x, y, x + radius, y);
   context.closePath();
-}
-
-function drawEyeGlint(context: CanvasRenderingContext2D, x: number, y: number) {
-  const gradient = context.createRadialGradient(x - 2, y - 1, 1, x, y, 8);
-  gradient.addColorStop(0, "rgba(255,246,205,0.72)");
-  gradient.addColorStop(0.5, "rgba(239,183,99,0.24)");
-  gradient.addColorStop(1, "rgba(239,183,99,0)");
-  context.fillStyle = gradient;
-  context.beginPath();
-  context.ellipse(x, y, 8, 3, 0, 0, Math.PI * 2);
-  context.fill();
-}
-
-function characterEyeGlintPosition(index: number) {
-  const positions = [
-    new THREE.Vector3(0.08, 0.43, 0.018),
-    new THREE.Vector3(0.07, 0.37, 0.018),
-    new THREE.Vector3(-0.02, 0.6, 0.018),
-    new THREE.Vector3(0.06, 0.5, 0.018)
-  ];
-  return positions[index] ?? positions[0];
 }
 
 function createFallbackWaterTexture(kind: "stream" | "splash" | "mist") {
@@ -3861,7 +3537,7 @@ function createFallbackWaterTexture(kind: "stream" | "splash" | "mist") {
 }
 
 function characterAccentColor(index: number) {
-  return [0xb979ff, 0xff7d4d, 0x57ffc0, 0xffce5d][index] ?? 0xffce5d;
+  return [0xba8dff, 0xff7950, 0x58cc9a, 0xf3c468][index] ?? 0xffce5d;
 }
 
 function characterPoseConfig(pose: CharacterPose) {
@@ -4215,9 +3891,10 @@ function findObjectByNameIncludes(group: THREE.Object3D, tokens: string[]) {
 function ensureMaterial(mesh: THREE.Mesh) {
   if (Array.isArray(mesh.material)) {
     mesh.material = mesh.material[0]?.clone() ?? new THREE.MeshStandardMaterial();
-  } else {
+  } else if (!mesh.userData.privateMaterial) {
     mesh.material = mesh.material.clone();
   }
+  mesh.userData.privateMaterial = true;
   const material = mesh.material as THREE.MeshStandardMaterial;
   material.transparent = material.transparent || material.opacity < 1;
   return material;
@@ -4247,9 +3924,12 @@ function seatDefinitions() {
   ];
 }
 
-function seatWorld(index: number) {
-  const positions = seatDefinitions();
-  return positions[Math.max(0, index)] ?? positions[0];
+function tableSide(index: number, local: number, count: number) {
+  if (index < 0 || index >= count) return 0;
+  const offset = (index - local + count) % count;
+  if (count === 2) return offset * 2;
+  if (count === 3 && offset === 2) return 3;
+  return offset;
 }
 
 function tablePoint(name: "deck" | "pile" | "rank" | "roulette" | "rouletteCenter" | "reveal") {
@@ -4288,7 +3968,7 @@ function detectQuality(host: HTMLDivElement): CinematicQualityProfile {
   if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
     return "reduced-motion";
   }
-  return host.clientWidth < 820 || window.devicePixelRatio > 2 ? "mobile" : "desktop";
+  return host.clientWidth < 900 || host.clientHeight < 520 || window.devicePixelRatio > 2 ? "mobile" : "desktop";
 }
 
 function playerIndexFromPlayers(players: PublicPlayer[], playerId: string) {

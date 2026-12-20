@@ -5,9 +5,9 @@ import { getCharacterVoiceProfile, getTableAudioEventForGameEvent, getTableAudio
 describe("table audio event mapping", () => {
   it("maps public game events to non-spoiler audio cues", () => {
     expect(getTableAudioEventForGameEvent({ id: "round-1", kind: "round", message: "Round 1" } as GameEvent)).toBe("round");
-    expect(getTableAudioEventForGameEvent({ id: "play-1", kind: "play", message: "Master Chief played 1 card" } as GameEvent)).toBe("card");
+    expect(getTableAudioEventForGameEvent({ id: "play-1", kind: "play", message: "Rook played 1 card" } as GameEvent)).toBe("card");
     expect(getTableAudioEventForGameEvent({ id: "challenge-1", kind: "challenge", message: "LIAR called" } as GameEvent)).toBe("challenge");
-    expect(getTableAudioEventForGameEvent({ id: "winner-1", kind: "winner", message: "Master Chief wins" } as GameEvent)).toBe("winner");
+    expect(getTableAudioEventForGameEvent({ id: "winner-1", kind: "winner", message: "Rook wins" } as GameEvent)).toBe("winner");
   });
 
   it("does not map roulette outcome sounds before the visual result reveal", () => {
@@ -17,9 +17,9 @@ describe("table audio event mapping", () => {
   });
 
   it("maps solo bot speakers to distinct generated voice profiles", () => {
-    expect(getCharacterVoiceProfile("bot-1", "Master Chief")).toBe("tactical");
-    expect(getCharacterVoiceProfile("bot-2", "Anduin Wrynn")).toBe("noble");
-    expect(getCharacterVoiceProfile("bot-3", "Gordon Freeman")).toBe("scientist");
+    expect(getCharacterVoiceProfile("bot-1", "Rook")).toBe("tactical");
+    expect(getCharacterVoiceProfile("bot-2", "Vale")).toBe("noble");
+    expect(getCharacterVoiceProfile("bot-3", "Flint")).toBe("scientist");
     expect(getCharacterVoiceProfile("human", "You")).toBe("neutral");
   });
 });

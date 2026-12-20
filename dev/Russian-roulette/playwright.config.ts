@@ -27,6 +27,7 @@ export default defineConfig({
   reporter: [["list"], ["html", { open: "never", outputFolder: `playwright-report/${reportSuffix}` }]],
   use: {
     baseURL,
+    ...(process.env.E2E_BROWSER_CHANNEL ? { channel: process.env.E2E_BROWSER_CHANNEL } : {}),
     trace: "on-first-retry"
   },
   webServer: staticSoloOnly

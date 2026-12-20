@@ -1,63 +1,24 @@
 import { useEffect, useRef, type RefObject } from "react";
-import type { GameEvent, PrivatePlayerState, PublicPlayer, RoomState } from "@rrld/shared";
+import type { GameEvent, RoomState } from "@rrld/shared";
 import type { BarSceneHandle } from "./animationTypes";
 import { deriveAnimationBeats, makeCinematicTasks } from "./animationTypes";
 
 interface AnimationDirectorInput {
   sceneRef: RefObject<BarSceneHandle | null>;
   room: RoomState | null;
-  privateState: PrivatePlayerState | null;
   events: GameEvent[];
   selectedCardIds: string[];
-  localPlayerId?: string;
-  concealedEliminatedPlayerId?: string;
-  hasChallenge?: boolean;
 }
 
 export function useAnimationDirector({
   sceneRef,
   room,
-  privateState,
   events,
-  selectedCardIds,
-  localPlayerId,
-  concealedEliminatedPlayerId,
-  hasChallenge = false
+  selectedCardIds
 }: AnimationDirectorInput) {
-  const players = (room?.players ?? []) as PublicPlayer[];
-  const game = room?.game;
   const processedEventIds = useRef(new Set<string>());
   const queueRef = useRef(Promise.resolve());
   const epochRef = useRef(0);
-
-  useEffect(() => {
-    const scene = sceneRef.current;
-    if (!scene) {
-      return;
-    }
-    scene.syncSceneState({
-      players,
-      currentTurnPlayerId: game?.currentTurnPlayerId,
-      phase: room?.phase,
-      pileCount: game?.pileCount ?? 0,
-      hasChallenge,
-      localPlayerId,
-      concealedEliminatedPlayerId,
-      localHand: privateState?.hand ?? [],
-      selectedCardIds
-    });
-  }, [
-    sceneRef,
-    players,
-    game?.currentTurnPlayerId,
-    game?.pileCount,
-    hasChallenge,
-    localPlayerId,
-    concealedEliminatedPlayerId,
-    privateState?.hand,
-    room?.phase,
-    selectedCardIds
-  ]);
 
   useEffect(() => {
     epochRef.current += 1;
@@ -67,31 +28,25 @@ export function useAnimationDirector({
   }, [room?.code, sceneRef]);
 
   useEffect(() => {
-    const scene = sceneRef.current;
-    if (!scene) {
-      return;
-    }
-    scene.focusPlayer(game?.currentTurnPlayerId);
-  }, [game?.currentTurnPlayerId, sceneRef]);
-
-  useEffect(() => {
     sceneRef.current?.setSelectedCards(selectedCardIds.length);
   }, [sceneRef, selectedCardIds.length]);
 
   useEffect(() => {
-    if (!privateState) {
-      sceneRef.current?.setSelectedCards(0);
-    }
-  }, [privateState, sceneRef]);
-
-  useEffect(() => {
     const scene = sceneRef.current;
     if (!scene) {
       return;
     }
 
-    const beats = deriveAnimationBeats(events, processedEventIds.current);
-    beats.forEach((beat) => processedEventIds.current.add(beat.id));
+    const seen = processedEventIds.current;
+    // A reconnect delivers the whole public journal in one batch. The scene
+    // already has the current deal, so don't replay every prior hand.
+    if (!seen.size && events.length > 1) {
+      for (const event of events) seen.add(event.id);
+      return;
+    }
+    const beats = deriveAnimationBeats(events, seen);
+    for (const event of events) seen.add(event.id);
+    if (!beats.length) return;
     const tasks = makeCinematicTasks(beats, epochRef.current);
     let queuedCount = tasks.length;
     scene.setQueuedTimelineCount(queuedCount);
@@ -125,9 +80,4 @@ export function useAnimationDirector({
       sceneRef.current?.resetRoundVisuals();
     }
   }, [room?.phase, sceneRef]);
-
-  return {
-    players,
-    game
-  };
 }
