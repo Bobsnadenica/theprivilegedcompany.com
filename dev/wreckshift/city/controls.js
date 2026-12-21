@@ -5,11 +5,12 @@ const words={
         swipe:'Drag to aim · Hold the arrows to fly',drag:'Drag to aim · Click to fire',lock:'Hold Space to fly · Esc for controls',
         slow:'Slow motion (Q)',pause:'Pause',audio:'Sound (M)',jump:'Jump or fly',fire:'Fire',resume:'Resume',
         respawn:'Back to street',reset:'Rebuild city',confirm:'Confirm reset',sensitivity:'Look sensitivity',
-        islands:'Islands mode',hub:'All games',tools:['Rocket launcher','Shredder','Remote charges','Gravity cannon'],
+        islands:'Islands mode',hub:'All games',tools:['Rocket launcher','Shredder','Remote charges','Gravity cannon','Plasma cutter','Breach shotgun','Cluster launcher','Orbital strike'],
+        hint4:'Hold fire and trace an opening · 32 m',hint5:'Close-range spread · 27 m',hint6:'Splits into five projectiles in flight',hint7:'Mark a surface for a strike from above',
         grab:'Grab',throw:'Throw',gripHint:'F to grab a car or rubble · F again to throw',empty:'Aim at a vehicle, rubble or a loose fixture within 40 m',
         detonate:'Detonate',miss:'Aim at a surface',limit:'Detonate your charges first',
         collapse:'Structural failure',result:'Buildings destabilized',complete:'City leveled',place:'Fire to plant a charge',
-        desktop:[['Walk / sprint','WASD / Shift'],['Look / fire','Mouse / click'],['Jump / fly','Tap / hold Space'],['Tool','1–4 / wheel'],['Grab / throw','F'],['Districts','L'],['Detonate','E / right click'],['Slow motion / sound','Q / M']],
+        desktop:[['Walk / sprint','WASD / Shift'],['Look / fire','Mouse / click'],['Jump / fly','Tap / hold Space'],['Tool','1–8 / wheel'],['Grab / throw','F'],['Districts','L'],['Detonate','E / right click'],['Slow motion / sound','Q / M']],
         mobile:[['Move / aim','Stick / drag'],['Jump / fly','Tap / hold ↑'],['Fire / place charge','Crosshair'],['Grab / throw','Gravity cannon'],['Slow motion','Stopwatch']]
     },
     bg:{
@@ -17,11 +18,12 @@ const words={
         swipe:'Плъзни за прицелване · Задръж стрелките за полет',drag:'Плъзни за прицелване · Кликни за изстрел',lock:'Задръж интервала за полет · Esc за меню',
         slow:'Забавен каданс (Q)',pause:'Пауза',audio:'Звук (M)',jump:'Скок или полет',fire:'Стрелба',resume:'Продължи',
         respawn:'На улицата',reset:'Нов град',confirm:'Потвърди',sensitivity:'Чувствителност',
-        islands:'Острови',hub:'Всички игри',tools:['Ракетомет','Картечница','Заряди','Гравитационно оръдие'],
+        islands:'Острови',hub:'Всички игри',tools:['Ракетомет','Картечница','Заряди','Гравитационно оръдие','Плазмен резак','Разбиваща пушка','Касетъчен гранатомет','Орбитален удар'],
+        hint4:'Задръж и изрежи отвор · до 32 м',hint5:'Разпръснат изстрел · до 27 м',hint6:'Разделя се на пет снаряда във въздуха',hint7:'Посочи място за удар от орбита',
         grab:'Хвани',throw:'Хвърли',gripHint:'F за захват на кола или отломка · F за хвърляне',empty:'Прицели се в автомобил, отломка или предмет до 40 м',
         detonate:'Взриви',miss:'Прицели се в повърхност',limit:'Първо взриви зарядите',
         collapse:'Срутване',result:'Сгради със срутени етажи',complete:'Градът е разрушен',place:'Стреляй, за да заложиш заряд',
-        desktop:[['Движение / спринт','WASD / Shift'],['Прицел / изстрел','Мишка / клик'],['Скок / полет','Интервал / задръж'],['Оръжие','1–4 / колелце'],['Хвани / хвърли','F'],['Квартали','L'],['Взривяване','E / десен бутон'],['Забавяне / звук','Q / M']],
+        desktop:[['Движение / спринт','WASD / Shift'],['Прицел / изстрел','Мишка / клик'],['Скок / полет','Интервал / задръж'],['Оръжие','1–8 / колелце'],['Хвани / хвърли','F'],['Квартали','L'],['Взривяване','E / десен бутон'],['Забавяне / звук','Q / M']],
         mobile:[['Ходене / прицел','Стик / плъзгане'],['Скок / полет','Докосни / задръж ↑'],['Изстрел / заряд','Мерник'],['Хвани / хвърли','Оръдие 4'],['Забавяне','Хронометър']]
     }
 };
@@ -60,6 +62,7 @@ export function controls(lang,actions){
         get('tool').textContent=text.tools[i];
         updateCharges(charges);
         actions.select(i);
+        if(i>=4)tell('hint'+i,2100);
         if(i===2)tell('place');
         if(i===3&&!touch)tell('gripHint',2900);
         if(active&&!menu.open)canvas.focus({preventScroll:true});
@@ -165,7 +168,7 @@ export function controls(lang,actions){
         if(k==='KeyL'){pause(true);return;}
         if(k==='KeyF'&&!e.repeat){if(!active)enter(false);grip();return;}
         if(!active&&k==='Space'&&document.activeElement?.tagName==='BUTTON')return;
-        if(!['KeyW','KeyS','KeyA','KeyD','ShiftLeft','ShiftRight','Space','KeyQ','KeyM','KeyE','Digit1','Digit2','Digit3','Digit4'].includes(k))return;
+        if(!['KeyW','KeyS','KeyA','KeyD','ShiftLeft','ShiftRight','Space','KeyQ','KeyM','KeyE','Digit1','Digit2','Digit3','Digit4','Digit5','Digit6','Digit7','Digit8'].includes(k))return;
         e.preventDefault();
         if(e.repeat)return;
         if(k==='KeyQ'){slow();return;}
@@ -180,7 +183,7 @@ export function controls(lang,actions){
     canvas.onwheel=e=>{
         if(menu.open)return;
         e.preventDefault();
-        select((state.tool+4+Math.sign(e.deltaY))%4);
+        select((state.tool+buttons.length+Math.sign(e.deltaY))%buttons.length);
     };
     canvas.oncontextmenu=e=>e.preventDefault();
     canvas.onpointerdown=e=>{
@@ -238,5 +241,11 @@ export function controls(lang,actions){
         span.textContent=['N','NE','E','SE','S','SW','W','NW'][(i+4)%8];tape.append(span);
     }
     localize();select(0);
-    return {state,menu,tell,motion,updateCharges,updateGrip,refresh:()=>updateCharges(charges)};
+    function cooldowns(waits,cycle){
+        buttons.forEach((b,i)=>{
+            if(waits[i]>0)b.style.setProperty('--wait',Math.min(1,waits[i]/cycle(i)));
+            else if(b.style.length)b.style.removeProperty('--wait');
+        });
+    }
+    return {state,menu,tell,motion,updateCharges,updateGrip,cooldowns,refresh:()=>updateCharges(charges)};
 }

@@ -128,8 +128,8 @@ export function board(run,city){
         let improved=false;
         if(run.free)return false;
         const cranes=level===1?mission.targets.filter(s=>s.fallen).length:0;
-        if(lastCount!==sim.count||cranes!==lastCranes){
-            lastCount=sim.count;lastCranes=cranes;
+        if(lastCount!==sim.damage||cranes!==lastCranes){
+            lastCount=sim.damage;lastCranes=cranes;
             latest=mission.update(sim.percentage);
             const {left,earned,reward}=latest;
             const count=mission.targets.length;

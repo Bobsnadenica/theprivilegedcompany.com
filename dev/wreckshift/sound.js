@@ -96,6 +96,40 @@ export class Sound {
       }
     };
     switch (name) {
+      case 'strain':
+        voice('triangle', 118, 29, 1.15, .31, 0, .13);
+        voice('bandpass', 890, 120, .97, .35, 0, .06);
+        voice('sine', 336, 135, .69, .08, .04, .1);
+        voice('lowpass', 410, 88, 1.19, .81, .02, .08);
+        rubble(6, .18);
+        break;
+      case 'cut':
+        voice('sine', 620 * pitch, 350, .14, .064);
+        voice('bandpass', 4300 * pitch, 1200, .115, .19);
+        break;
+      case 'breach':
+        voice('triangle', 151, 34, .42, .41);
+        voice('lowpass', 11400, 380, .31, .75);
+        voice('bandpass', 1980, 3600, .09, .27, .33);
+        voice('bandpass', 910, 290, .13, .32, .44);
+        break;
+      case 'lob':
+        voice('sine', 310, 63, .28, .32);
+        voice('lowpass', 1780, 400, .32, .46);
+        break;
+      case 'split':
+        voice('highpass', 6800, 1660, .25, .26);
+        for (let i=0;i<5;i++) voice('sine', 1320 * Math.pow(.86,i), 251, .45, .05, i*.02);
+        break;
+      case 'lock':
+        for(const t of [0,.45,.82,1.11,1.32,1.46,1.55]) voice('sine', 540+t*360, 470+t*320, .116, .14, t);
+        voice('bandpass', 290, 6500, 1.57, .2, 0, 1.15);
+        break;
+      case 'lance':
+        voice('sine', 1500, 46, .71, .17);
+        voice('triangle', 174, 28, 1.5, .47);
+        voice('bandpass', 4700, 130, 1.06, .55);
+        break;
       case 'select':
         voice('sine', 680, 960, .085, .11);
         voice('bandpass', 2400, 900, .045, .12);

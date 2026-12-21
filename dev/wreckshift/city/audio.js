@@ -1,4 +1,4 @@
-import {Sound} from '../sound.js';
+import {Sound} from '../sound.js?v=4';
 
 // Mix wind, nearby engines and footfalls on the same limited bus as the tools.
 // No audio or network activity is needed before the player enters the city.

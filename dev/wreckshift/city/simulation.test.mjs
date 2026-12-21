@@ -158,3 +158,56 @@ test('all sixteen buildings can come down, including the last one, with bounded 
     assert.equal(sim.percentage,100);
     assert.ok(sim.rubble>0&&sim.rubble<=186);
 });
+
+test('cutting a channel changes ray hits inside the channel but leaves its edges solid',t=>{
+    const {sim,tick}=setup(t);
+    const down=x=>sim.cast(v(x,8,1),v(0,-1,0));
+    tick(2);
+    const street=down(1);
+    assert.equal(street.item.role,'ground');
+    sim.perforate([street],'cutter');
+    tick(2);
+    assert.ok(sim.cutBoxes>0);
+    assert.ok(down(1.2).p.y<-.6);
+    assert.ok(Math.abs(down(1.85).p.y)<.01);
+    sim.explode(street.p,4,'rocket');
+    tick(2);
+    assert.equal(sim.cutBoxes,0);
+});
+
+function damageColumns(city,sim,indices){
+    const tower=city.structures.find(s=>s.name==='ORBIT');
+    for(const i of indices){
+        const {x,y,z}=tower.floors[0].columns[i];
+        sim.explode(v(x,y,z),1.25,'impact');
+    }
+    return tower;
+}
+
+test('evenly distributed support damage leaves the tower standing',t=>{
+    const {sim,city,tick,events}=setup(t);
+    const tower=damageColumns(city,sim,[0,4,5]);
+    tick(130);
+    assert.equal(tower.floors[0].columns.filter(b=>!b.gone).length,5);
+    assert.ok(!tower.fallen);
+    assert.ok(!events.some(e=>e.kind==='stress'));
+});
+
+test('a corner overload cracks a pier, then the tower splits and its sections break on impact',t=>{
+    const {sim,city,tick,events}=setup(t);
+    const tower=damageColumns(city,sim,[0,1,3]);
+    assert.ok(events.some(e=>e.kind==='stress'));
+    tick(20);
+    assert.ok(!tower.fallen);
+    tick(60);
+    assert.ok(tower.fallen);
+    let peak=0;
+    for(let i=0;i<60;i++){
+        tick(4);
+        peak=Math.max(peak,sim.sections);
+    }
+    assert.ok(peak>1&&peak<=48);
+    assert.ok(events.some(e=>e.kind==='crash'));
+    assert.ok(events.some(e=>e.kind==='impact'));
+    assert.ok(sim.rubble>0&&sim.rubble<=186);
+});

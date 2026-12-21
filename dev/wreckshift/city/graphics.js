@@ -107,7 +107,8 @@ function finishMaterial(signAtlas,level,mask){
           vec3 n=abs(wsNorm);
           vec2 uv0=n.y>.6?wsPoint.xz:vec2(n.z>.6?wsPoint.x:wsPoint.z,wsPoint.y);
           float detail=texture2D(noiseMap, uv0*.39).r;
-          float id=styleId.x;
+          float power=1.-step(9.,styleId.x);
+          float id=mod(styleId.x,10.);
           if(id==7.){
             diffuseColor.rgb=n.y>.65?texture2D(street,wsPoint.xz/140.+.5).rgb:vec3(.09,.083,.073);
             float grime=texture2D(soot,wsPoint.xz/140.+.5).r;
@@ -131,14 +132,15 @@ function finishMaterial(signAtlas,level,mask){
             float rim=smoothstep(.004,.023,min(edge.x,edge.y));
             diffuseColor.rgb*=mix(.53,1.,rim);
             totalEmissiveRadiance+=diffuseColor.rgb*.14;
-            totalEmissiveRadiance+=night*smoothstep(.70,.77,pane)*rim*mix(vec3(.3,.72,1.),vec3(1.,.51,.13),step(.88,pane))*.91;
+            totalEmissiveRadiance+=power*night*smoothstep(.70,.77,pane)*rim*mix(vec3(.3,.72,1.),vec3(1.,.51,.13),step(.88,pane))*.91;
           }else if(id==4.){
-            totalEmissiveRadiance=diffuseColor.rgb*(1.65+night*1.9);
+            diffuseColor.rgb*=mix(.12,1.,power);
+            totalEmissiveRadiance=power*diffuseColor.rgb*(1.65+night*1.9);
           }else if(id==6.){
             vec2 tile=vec2(mod(styleId.y,4.),floor(styleId.y/4.));
             float ink=texture2D(ads,(tile+vec2(labelUV.x,1.-labelUV.y))/vec2(4.,32.)).r;
             diffuseColor.rgb=mix(diffuseColor.rgb,vec3(1.),ink);
-            totalEmissiveRadiance+=diffuseColor.rgb*(.25+night*.61);
+            totalEmissiveRadiance+=power*diffuseColor.rgb*(.25+night*.61);
           }else{
             diffuseColor.rgb*=.72+.40*detail;
             if(id==2.){

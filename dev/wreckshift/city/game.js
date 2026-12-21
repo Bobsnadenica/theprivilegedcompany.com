@@ -1,20 +1,23 @@
 import * as T from '../vendor/three.module.min.js';
-import {initialize,simulation} from './simulation.js?v=3';
-import {graphics,cityMeshes,low} from './graphics.js?v=3';
+import {initialize,simulation} from './simulation.js?v=4';
+import {graphics,cityMeshes,low} from './graphics.js?v=4';
 import {district} from './district.js?v=3';
 import {traffic} from './traffic.js';
 import {effects} from './fx.js?v=3';
-import {arsenal} from './arsenal.js';
-import {StreetSound} from './audio.js';
-import {controls} from './controls.js?v=3';
+import {arsenal} from './arsenal.js?v=4';
+import {StreetSound} from './audio.js?v=4';
+import {controls} from './controls.js?v=4';
 
+import {specialWeapons} from './special.js';
+import {weaponFX} from './weapon-fx.js';
+import {fractures} from './fractures.js';
 import {career} from './career.js';
-import {board} from './board.js';
+import {board} from './board.js?v=4';
 
 const get=id=>document.getElementById(id);
 const v=(x=0,y=0,z=0)=>new T.Vector3(x,y,z);
 const step=1/60;
-const cooldown=[.81,.074,.4,1.14];
+const cooldown=[.81,.074,.4,1.14,.085,.68,1.52,5.8];
 export async function start(lang){
     const init=initialize();
     const run=career(new URLSearchParams(location.search));
@@ -35,8 +38,12 @@ export async function start(lang){
     const roof=city.structures.find(s=>s.name==='HALL');
     const spawn=level===3?v(roof.cx+4.8,roof.height+1,roof.cz-4.9):undefined;
     const sim=simulation(scene,city,fleet.actors,feedback,spawn);
+    const details=fractures(scene);
+    const special=specialWeapons(scene,sim,sound,fx,weaponFX(scene,camera));
+    const muzzle=()=>guns.muzzle(camera).applyQuaternion(camera.quaternion).add(camera.position);
+    const waits=cooldown.map(()=>0);
     const motion=!matchMedia('(prefers-reduced-motion: reduce)').matches;
-    let shake=0,hit=0,wait=0,shadowTime=0,shadowTick=0,walk=0,score=-1,delay=0;
+    let shake=0,hit=0,shadowTime=0,shadowTick=0,walk=0,score=-1,delay=0;
     const charges=[],rockets=[];
     const lastEye=sim.eye.clone();
     const rocket=new T.Mesh(new T.SphereGeometry(.14,8,6),new T.MeshBasicMaterial({color:0xffe674}));
@@ -61,6 +68,8 @@ export async function start(lang){
     const {state}=ui;
 
     function feedback(kind,p,a,b,material){
+        if(kind==='stress'){sound.play('strain',.55);fx.event('shards',p,0xa39a8b,11,'concrete');return;}
+        if(kind==='scar'){details.imprint(b,a);return;}
         fx.event(kind,p,a,b,material);
         if(kind==='shards'||kind==='hydrant')return;
         marks.impact(kind,p,a);
@@ -69,7 +78,7 @@ export async function start(lang){
         shadowTime=small?Math.max(.4,shadowTime):3.5;
         if(!small){
             shake=Math.max(shake,force*(kind==='collapse'?.5:1));
-            sound.play(kind==='collapse'||kind==='crash'?'crumble':'blast',force);
+            sound.play(kind==='collapse'?'strain':kind==='crash'||kind==='impact'?'crumble':'blast',force);
         }
         if(kind==='collapse')ui.tell('collapse',1150);
         if(b>0||small)hit=.085;
@@ -88,10 +97,13 @@ export async function start(lang){
         const i=state.tool;
         const dir=camera.getWorldDirection(v());
         const from=camera.position.clone();
-        const muzzle=v(.24,-.12,-1).applyQuaternion(camera.quaternion).add(from);
+        if(i>=4){
+            if(!special.fire(i,from,dir,muzzle())){ui.tell('miss');return;}
+            guns.fire();waits[i]=cycle(i);return;
+        }
         const target=i===0?null:sim.cast(from,dir);
         if(i===3&&sim.grapple){
-            sim.grip(dir);guns.fire();sound.play('vortex');wait=.2;return;
+            sim.grip(dir);guns.fire();sound.play('vortex');waits[i]=.2;return;
         }
         if(i===2){
             if(!target){ui.tell('miss');return;}
@@ -118,14 +130,18 @@ export async function start(lang){
             sound.play('rocket');
         }else{
             const kind=i===1?'shot':'pulse';
-            fx.tracer(muzzle,target?.p||from.addScaledVector(dir,150),kind);
-            if(target)sim.explode(target.p,i===1?.92:11.2,kind);
+            fx.tracer(muzzle(),target?.p||from.addScaledVector(dir,150),kind);
+            if(target){
+                if(i===1)sim.perforate([target],'shot');
+                else sim.explode(target.p,11.2,kind);
+            }
             sound.play(i===1?'shot':'vortex');
         }
         guns.fire();
-        wait=cycle(i);
+        waits[i]=cycle(i);
     }
     function advance(input){
+        special.step(step);
         for(let i=rockets.length-1;i>=0;i--){
             const ball=rockets[i],p=ball.node.position;
             const target=sim.cast(p,ball.dir,66*step);
@@ -155,12 +171,13 @@ export async function start(lang){
         if(jobs.update(sim,camera)){sound.play('clear');ui.refresh();}
         ui.updateGrip(Boolean(sim.grapple));
         get('aim').classList.toggle('hit',hit>0);
-        get('ready').style.transform='scaleX('+Math.max(0,1-wait/cycle(state.tool))+')';
+        get('ready').style.transform='scaleX('+Math.max(0,1-waits[state.tool]/cycle(state.tool))+')';
+        ui.cooldowns(waits,cycle);
         const degrees=((-state.yaw*180/Math.PI)%360+360)%360;
         get('tape').style.transform='translateX('+(-405-degrees*2)+'px)';
-        if(sim.count!==score){
-            score=sim.count;
-            get('score').textContent=sim.count>0&&sim.percentage<.1?'<0.1%':(Math.floor(sim.percentage*10)/10).toFixed(1)+'%';
+        if(sim.damage!==score){
+            score=sim.damage;
+            get('score').textContent=score>0&&sim.percentage<.1?'<0.1%':(Math.floor(sim.percentage*10)/10).toFixed(1)+'%';
             get('fill').style.transform='scaleX('+sim.percentage/100+')';
             if(sim.percentage>=100){ui.tell('complete',5000);sound.play('clear');}
         }
@@ -189,17 +206,19 @@ export async function start(lang){
             camera.position.lerpVectors(lastEye,sim.eye,delay/step);
             if(motion)camera.position.y+=Math.sin(walk)*gait*.029;
             camera.rotation.set(state.pitch+tremor*Math.sin(ms*.08),state.yaw+tremor*Math.cos(ms*.048),tremor*.36,'YXZ');
-            wait=Math.max(0,wait-dt);hit-=dt;
-            if(wait===0&&(state.tap||(state.fire&&state.tool!==2)))fire();
+            for(let i=0;i<waits.length;i++)waits[i]=Math.max(0,waits[i]-dt);
+            hit-=dt;
+            if(waits[state.tool]===0&&(state.tap||(state.fire&&state.tool!==2&&state.tool!==7)))fire();
             state.tap=false;
             sim.draw();
             guns.update(dt,motion?gait:0,Math.tanh(state.dx*.027),Math.tanh(state.dy*.027));
             state.dx=state.dy=0;
             if(sim.grapple){
-                const muzzle=v(.24,-.12,-1).applyQuaternion(camera.quaternion).add(camera.position);
-                fx.tracer(muzzle,sim.grapple,'pulse');
+                fx.tracer(muzzle(),sim.grapple,'pulse');
                 shadowTime=1;
             }
+            details.update(dt);
+            special.draw(dt,muzzle(),camera.getWorldDirection(v()));
             fx.update(dt);
             if(shadowTime>0){
                 shadowTime-=dt;shadowTick-=dt;

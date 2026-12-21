@@ -1,7 +1,9 @@
 import * as T from '../vendor/three.module.min.js';
+import {sections,rubbleMeshes} from './breakup.js';
+import {carving} from './carving.js';
 import {detach} from './support.js';
 import R from '../vendor/rapier.mjs';
-import {hide,recolor,low} from './graphics.js?v=3';
+import {hide,recolor,low} from './graphics.js?v=4';
 
 const v=(x=0,y=0,z=0)=>new T.Vector3(x,y,z);
 const vec=p=>v().copy(p);
@@ -22,6 +24,10 @@ export function simulation(scene,city,actors,feedback,spawn=v(1,1,37)){
         const col=world.createCollider(shape,body);
         owners.set(col.handle,owner);return col;
     };
+    const scars=carving(scene,
+        (p,owner)=>register(box(p.w,p.h,p.d).setTranslation(p.x,p.y,p.z).setFriction(.74),owner),
+        col=>{owners.delete(col.handle);world.removeCollider(col,true);}
+    );
     const pieces=city.blocks;
     let total=0,lost=0,towers=0,age=0,ns=-1,gripped=null;
     const buildings=city.structures.filter(s=>s.kind==='building');
@@ -92,10 +98,8 @@ export function simulation(scene,city,actors,feedback,spawn=v(1,1,37)){
         capsule.setNextKinematicTranslation(vec(p).add(motion));
     }
     const maxDebris=low?104:186;
-    const rubble=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshLambertMaterial(),maxDebris);
-    rubble.count=0;rubble.frustumCulled=false;rubble.receiveShadow=true;rubble.castShadow=true;
-    scene.add(rubble);
-    const transform=new T.Object3D(),color=new T.Color(),local=new T.Matrix4(),mat=new T.Matrix4();
+    const drawStones=rubbleMeshes(scene,maxDebris);
+    const transform=new T.Object3D(),local=new T.Matrix4(),mat=new T.Matrix4();
     const stones=[];
     function erase(obj){
         if(obj.removed)return;
@@ -105,13 +109,19 @@ export function simulation(scene,city,actors,feedback,spawn=v(1,1,37)){
         world.removeRigidBody(obj.body);
         moving.delete(obj);
     }
-    function debris(p,size,c,kick){
+    function debris(p,size,c,kick,shape=0,rotation){
         if(stones.length>=maxDebris)erase(stones.shift());
         const body=world.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(p.x,p.y,p.z)
             .setLinvel(kick.x,kick.y,kick.z).setAngvel(v(spread()*5,spread()*4,spread()*5))
             .setLinearDamping(.21).setAngularDamping(.65).setSoftCcdPrediction(.55));
-        const stone={body,size,c,p:p.clone()};
+        if(rotation)body.setRotation(rotation,true);
+        const stone={body,size,c,p:p.clone(),shape};
         stone.col=register(box(size.x,size.y,size.z).setDensity(480).setRestitution(.15).setFriction(.76),stone,body);
+        if(shape===1){
+            stone.col.setActiveEvents(R.ActiveEvents.CONTACT_FORCE_EVENTS);
+            stone.col.setContactForceEventThreshold(48000);
+            stone.heavy=true;
+        }
         stones.push(stone);return stone;
     }
     function eject(p,c,r,at,force){
@@ -123,8 +133,7 @@ export function simulation(scene,city,actors,feedback,spawn=v(1,1,37)){
     function remove(b,vanish=true){
         if(b.gone)return;
         b.gone=true;
-        owners.delete(b.col.handle);
-        world.removeCollider(b.col,true);
+        scars.cleanup(b);
         if(vanish)hide(b);
         if(solid(b)){lost++;b.s.lost=(b.s.lost||0)+1;}
         if(b.hydrant)feedback('hydrant',vec(b));
@@ -166,6 +175,15 @@ export function simulation(scene,city,actors,feedback,spawn=v(1,1,37)){
         }
         if(axis.lengthSq()<.001)axis.set(.85,0,.53);
         const bottom=level.columns[0].y-level.columns[0].h/2;
+        // Chipped components shed their remaining material on separation.
+        // Never restore a complete wall over an existing cut-out.
+        let shed=0;
+        for(const b of s.parts)if(b.cuts&&b.floor>=start){
+            for(const chip of b.cuts)if(shed++<9){
+                eject(vec(chip),b.c,Math.min(.95,Math.cbrt(chip.w*chip.h*chip.d)),at,2.1);
+            }
+            remove(b);
+        }
         const failed=s.parts.filter(b=>!b.gone&&b.floor>=start);
         if(!failed.length)return;
         if(!s.fallen){s.fallen=true;if(!s.crane)towers++;}
@@ -174,7 +192,7 @@ export function simulation(scene,city,actors,feedback,spawn=v(1,1,37)){
         const body=world.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(center.x,center.y,center.z)
             .setLinvel(-axis.x*.75,-1.7,-axis.z*.75).setAngvel(v(-axis.z*.38,.015,axis.x*.38))
             .setAngularDamping(.08).setAdditionalSolverIterations(2));
-        const stack={body,center,parts:failed,started:age,height:top-bottom,damage:0,crane:s.crane};
+        const stack={body,center,parts:failed,started:age,height:top-bottom,damage:0,crane:s.crane,nextPeel:age+.16};
         const desc=(w,h,d,x,y,z)=>box(w,h,d).setTranslation(x-center.x,y-center.y,z-center.z)
             .setActiveEvents(R.ActiveEvents.CONTACT_FORCE_EVENTS).setContactForceEventThreshold(80000)
             .setDensity(430).setFriction(.55);
@@ -196,10 +214,17 @@ export function simulation(scene,city,actors,feedback,spawn=v(1,1,37)){
             }
         }
         if(!body.numColliders())register(desc(12,.6,12,s.cx,top-.5,s.cz),stack,body);
+        const styles=failed[0].mesh.geometry?.getAttribute('part');
         for(const b of failed){
+            // The detached floors lose power during the fall. The mask keeps
+            // the original glazing and sign textures but switches off emission.
+            if(styles&&(b.m==='light'||b.m==='sign'||b.m==='glass')){
+                styles.setX(b.slot,styles.getX(b.slot)+10);
+            }
             remove(b,false);
             b.rest=new T.Matrix4().makeScale(b.w,b.h,b.d).setPosition(b.x-center.x,b.y-center.y,b.z-center.z);
         }
+        if(styles)styles.needsUpdate=true;
         moving.add(stack);
         feedback('collapse',v(s.cx,bottom+1,s.cz),stack.height);
     }
@@ -228,41 +253,85 @@ export function simulation(scene,city,actors,feedback,spawn=v(1,1,37)){
             if(columns.length<=floor.columns.length*.5||eccentric>4.65||remaining<floor.slabs.length*.25){
                 release(s,i,at);break;
             }
+            // A marginal load path can survive a balanced hit. Model a
+            // one-sided overload on the nearest surviving pier under weight.
+            const load=columns.length===5?s.floors.slice(i).filter(f=>f.slabs.some(b=>!b.gone)).length:0;
+            if(columns.length===5&&load>=3&&eccentric>2.65&&!floor.buckling){
+                const lost=floor.columns.filter(b=>b.gone);
+                const weight=b=>lost.reduce((n,other)=>n+1/Math.max(1,vec(b).distanceTo(other)),0);
+                const pier=columns.sort((a,b)=>weight(b)-weight(a))[0];
+                floor.buckling=true;
+                const duration=clamp(1.34-.045*load,.45,1.2);
+                for(const n of [v(1,0,0),v(-1,0,0),v(0,0,1),v(0,0,-1)]){
+                    const face=vec(pier).addScaledVector(n,n.x?pier.w/2:pier.d/2);
+                    mark(pier,face,n,'shot');
+                }
+                feedback('stress',vec(pier),duration);
+                for(let j=1;j<=3;j++)pending.push({time:age+duration*j/3,pier,stage:j});
+            }
         }
         detach(s,groundedPart,b=>{remove(b);broken.push(b);});
     }
-    // A tower striking the street sheds its foundation first. Remaining
-    // decks inherit the velocity of their own point on the tilting tower,
-    // then fall independently until their next impact.
+    // On the first hard impact, divide the supported stack along slab seams.
+    // The local point velocity includes angular motion, so a leaning building's
+    // crown keeps travelling farther sideways than the floors at its base.
     function separate(obj,q){
-        const layers=new Map();
-        for(const b of obj.parts){
-            if(!layers.has(b.floor))layers.set(b.floor,[]);
-            layers.get(b.floor).push(b);
-        }
-        const bottom=Math.min(...layers.keys());
-        const loose=[];
-        for(const [floor,parts] of layers){
-            const slab=parts.find(b=>b.role==='slab');
-            if(floor===bottom||!slab||moving.size>(low?14:28)){loose.push(...parts);continue;}
-            const center=v(obj.center.x,slab.y,obj.center.z);
-            const p=center.clone().sub(obj.center).applyQuaternion(q).add(obj.body.translation());
-            const speed=obj.body.velocityAtPoint(p),spin=obj.body.angvel();
+        const {sections:groups,loose}=sections(obj,(low?24:48)-moving.size);
+        const origin=vec(obj.body.translation()),spin=vec(obj.body.angvel());
+        for(const {parts,center,size} of groups){
+            const offset=center.clone().sub(obj.center).applyQuaternion(q);
+            const p=offset.clone().add(origin);
+            const velocity=vec(obj.body.velocityAtPoint(p));
+            const outward=v(offset.x,0,offset.z).normalize();
+            velocity.addScaledVector(outward,1.3).clampLength(0,39);
+            velocity.y=Math.min(-1.3,velocity.y);
+            const roll=spin.clone().add(v(outward.z*.48+spread()*.3,spread()*.13,-outward.x*.48+spread()*.3));
             const body=world.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(p.x,p.y,p.z).setRotation(q)
-                .setLinvel(speed.x+spread()*2,Math.min(-2,speed.y),speed.z+spread()*2)
-                .setAngvel(v(spin.x+spread()*.49,spin.y+spread()*.15,spin.z+spread()*.49)));
-            const deck={body,center,parts,started:age,height:3.5,damage:0,deck:true};
-            const width=Math.max(...parts.filter(b=>b.role==='slab').map(b=>Math.abs(b.x-center.x)+b.w*.5))*2;
-            register(box(width,.36,width).setDensity(520).setFriction(.67)
-                .setActiveEvents(R.ActiveEvents.CONTACT_FORCE_EVENTS).setContactForceEventThreshold(48000),deck,body);
-            for(const b of parts)b.rest.setPosition(b.x-center.x,b.y-center.y,b.z-center.z);
+                .setLinvel(velocity.x,velocity.y,velocity.z).setAngvel(roll)
+                .setAngularDamping(.16).setSoftCcdPrediction(.6));
+            const deck={body,center,parts,started:age,height:size.y+3,damage:0,deck:true,nextPeel:age+.11};
+            const collider=(w,h,d,x,y,z)=>register(box(w,h,d).setTranslation(x,y,z).setDensity(475)
+                .setFriction(.67).setActiveEvents(R.ActiveEvents.CONTACT_FORCE_EVENTS)
+                .setContactForceEventThreshold(26000),deck,body);
+            // Hollow groups of storeys keep the air gaps between their floors.
+            const decks=new Set();
+            for(const b of parts){
+                const x=b.x-center.x,y=b.y-center.y,z=b.z-center.z;
+                if(b.role==='slab'&&!decks.has(b.floor)){
+                    decks.add(b.floor);collider(size.x*.97,.32,size.z*.97,0,y,0);
+                }else if(b.role==='column'&&b.y>center.y-size.y*.5){
+                    collider(b.w*.87,b.h*.9,b.d*.87,x,y,z);
+                }
+                b.rest.setPosition(x,y,z);
+            }
             moving.add(deck);
         }
         obj.parts=loose;
     }
-    function shatter(obj){
+    function peel(stack){
+        if(stack.crane||stack.parts.length<8||age<stack.nextPeel)return;
+        stack.nextPeel=age+(stack.deck?.26:.105);
+        const q=new T.Quaternion().copy(stack.body.rotation());
+        const pos=vec(stack.body.translation());
+        const count=stack.deck?1:low?3:6;
+        for(let i=0;i<count;i++){
+            // Keep the frame while individual panes fall away under load.
+            const j=Math.floor(Math.random()*stack.parts.length);
+            const b=stack.parts[j];
+            if(b.role==='column'||b.role==='slab'||b.m==='metal')continue;
+            stack.parts[j]=stack.parts.at(-1);stack.parts.pop();hide(b);
+            const p=vec(b).sub(stack.center).applyQuaternion(q).add(pos);
+            feedback('shards',p,b.c,b.m==='glass'?8:4,b.m);
+            if(!stack.deck&&i===0&&b.m!=='glass'){
+                const kick=vec(stack.body.velocityAtPoint(p)).clampLength(0,22);
+                debris(p,v(Math.min(2,b.w),Math.min(1,b.h),Math.min(2,b.d)),b.c,kick,2,q);
+            }
+        }
+    }
+    function shatter(obj,contact){
         if(obj.removed)return;
         const pos=vec(obj.body.translation()),q=new T.Quaternion().copy(obj.body.rotation());
+        const drift=vec(obj.body.linvel()).clampLength(0,11);
         if(obj.parts&&!obj.deck&&!obj.crane)separate(obj,q);
         erase(obj);
         if(obj.car){
@@ -271,33 +340,123 @@ export function simulation(scene,city,actors,feedback,spawn=v(1,1,37)){
             explode(pos,4.6,'fuel');return;
         }
         const {parts}=obj;
-        const stride=Math.ceil(parts.length/(low?6:11));
+        const stride=Math.max(1,Math.ceil(parts.length/(obj.deck?(low?3:5):(low?9:15))));
         for(let i=0;i<parts.length;i++){
             const b=parts[i];hide(b);
             if(i%stride!==0)continue;
             const p=vec(b).sub(obj.center).applyQuaternion(q).add(pos);
             if(p.y<-.9)continue;
             if(i%(3*stride)===0){
-                const kick=p.clone().sub(pos).normalize().multiplyScalar(2.4);
-                debris(p,v(2.1+Math.random(),.36,1.3+Math.random()),b.c,kick);
+                const kick=p.clone().sub(pos).normalize().multiplyScalar(2.4).add(drift);
+                if(obj.crane)debris(p,v(3.1,.38,.48),b.c,kick,2,q);
+                else debris(p,v(2.2+Math.random()*1.7,.34+Math.random()*.2,1.4+Math.random()),0xb4a799,kick,1,q);
             }else eject(p,b.c,.5+Math.random()*.91,pos,3);
             feedback('shards',p,b.c,4,b.m);
         }
         pos.y=Math.max(.4,pos.y-obj.height*.4);
-        feedback(obj.deck?'impact':'crash',pos,obj.height);
+        feedback(obj.deck?'impact':'crash',contact||pos,obj.deck?Math.min(5,obj.height):obj.height);
+    }
+    function mark(b,p,n,kind){
+        feedback('scar',p,kind,{p,n,item:b});
+    }
+    function finishPane(b,at){
+        if(b.gone)return;
+        remove(b);
+        evaluate(b.s,at,[]);
+        feedback('shards',at,b.c,19,'glass');
+    }
+    // A volley modifies nearby material once, then rechecks structural
+    // support once per touched building, rather than once per pellet.
+    function perforate(hits,kind){
+        const touched=new Set(),broken=[];
+        let first;
+        for(const hit of hits){
+            const {item:b,p,n}=hit;
+            if(!b||b.gone||b.removed)continue;
+            first??=p;
+            if(b.actor){destroyActor(b,p,3.8);continue;}
+            if(b.size){
+                b.body.setLinvel(vec(n).multiplyScalar(-6).add(v(0,3,0)),true);
+                feedback('shards',p,b.c,5,'concrete');
+                continue;
+            }
+            if(b.body){
+                if(b.car)shatter(b);
+                else b.body.applyImpulseAtPoint(vec(n).multiplyScalar(-b.body.mass()*.14),p,true);
+                continue;
+            }
+            if(b.m==='glass'&&kind!=='cutter'){
+                mark(b,p,n,'glass');
+                if(!b.cracked){
+                    b.cracked=true;
+                    pending.push({time:age+(kind==='pellet'?.085:.14),pane:b,p});
+                }
+                continue;
+            }
+            if(!b.cuts)mark(b,p,n,kind);
+            feedback('shards',p,b.c,kind==='cutter'?5:3,b.m);
+            const pier=b.role==='column',ground=b.role==='ground';
+            if(ground&&kind!=='cutter')continue;
+            const tough=pier||b.role==='slab'||b.m==='metal'&&Math.min(b.w,b.h,b.d)>.3;
+            if(tough&&kind!=='cutter'&&((b.hits=(b.hits||0)+1)%3!==0))continue;
+            const radius=kind==='cutter'?.435:kind==='pellet'?.32:.235;
+            const target=vec(p).addScaledVector(n,-radius*.82);
+            if((b.s.kind==='building'||ground||b.s.crane)&&Math.max(b.w,b.h,b.d)>.7&&scars.carve(b,target,radius)){
+                const axis=Math.abs(n.x)>.5?'x':Math.abs(n.y)>.5?'y':'z';
+                const length=axis==='x'?'w':axis==='y'?'h':'d';
+                for(const piece of b.cuts){
+                    if(distance(p,piece)>radius+.18)continue;
+                    const face=piece[axis]+n[axis]*piece[length]/2;
+                    if(Math.abs(p[axis]-face)<.04)mark(piece,p,n,kind);
+                }
+                if(kind!=='pellet')eject(p,b.c,.11,target,2.4);
+                continue;
+            }
+            if(b.fuel)pending.push({time:age+.14,p:vec(b)});
+            remove(b);broken.push(b);touched.add(b.s);
+        }
+        if(!first)return;
+        for(const s of touched)evaluate(s,first,broken);
+        for(const b of broken.slice(0,low?4:8)){
+            feedback('shards',vec(b),b.c,6,b.m);
+            if(b.m!=='glass')eject(vec(b),b.c,clamp(Math.cbrt(b.w*b.h*b.d)*.43,.16,.68),first,3.2);
+        }
+        feedback('shot',first,kind==='pellet'?.95:.55,broken.length);
     }
     function explode(at,r,kind='rocket'){
         const touched=new Set(),broken=[];
         const pull=kind==='pulse',micro=kind==='shot';
         const before=lost;
         const fragments=[];
+        let chips=0,stains=0;
         for(const s of city.structures){
             if(s.kind==='building' && (Math.abs(s.cx-at.x)>12+r*1.25||Math.abs(s.cz-at.z)>12+r*1.25))continue;
             for(const b of s.parts){
                 if(b.gone||Math.abs(b.x-at.x)>r*1.4+b.w*.5||Math.abs(b.z-at.z)>r*1.4+b.d*.5)continue;
                 const d=distance(at,b);
                 const reach=b.m==='glass'?1.25:b.role==='ground'?.51:b.role==='column'?.91:b.role==='slab'?.83:1;
-                if(d>r*reach)continue;
+                // On the rim of a blast only the exposed edge is torn off.
+                // Limit surface work per explosion, including chain reactions.
+                const range=r*reach;
+                if(d>range){
+                    if(!micro&&d<range+1.5&&stains<9&&b.s.kind==='building'&&b.role!=='trim'){
+                        const extent=v(b.w,b.h,b.d).multiplyScalar(.5);
+                        const contact=vec(at).sub(b).clamp(extent.clone().negate(),extent).add(b);
+                        const normal=vec(at).sub(contact);
+                        const major=['x','y','z'].sort((a,b)=>Math.abs(normal[b])-Math.abs(normal[a]))[0];
+                        const n=v();n[major]=Math.sign(normal[major]);
+                        mark(b,contact,n,b.m==='glass'?'glass':'blast');stains++;
+                    }
+                    continue;
+                }
+                if(!micro&&b.s.kind==='building'&&d>range-.53&&
+                    (b.role==='wall'||b.role==='slab')&&chips<6&&Math.max(b.w,b.h,b.d)>1.3){
+                    const extent=v(b.w,b.h,b.d).multiplyScalar(.5);
+                    const contact=vec(at).sub(b).clamp(extent.clone().negate(),extent).add(b);
+                    if(scars.carve(b,contact,.54+range-d)){
+                        feedback('shards',contact,b.c,5,b.m);chips++;continue;
+                    }
+                }
                 if(micro&&b.role==='ground')continue;
                 if(micro&&['slab','column'].includes(b.role)&&((b.hits=(b.hits||0)+1)<3)){
                     recolor(b,b.hits===1?0x927c70:0x4c3b39);
@@ -382,7 +541,7 @@ export function simulation(scene,city,actors,feedback,spawn=v(1,1,37)){
             const at=vec(hit);
             remove(hit);
             evaluate(hit.s,at,[]);
-            gripped=debris(at,v(hit.w,hit.h,hit.d).multiplyScalar(.86),hit.c,vec(dir).multiplyScalar(-4));
+            gripped=debris(at,v(hit.w,hit.h,hit.d).multiplyScalar(.86),hit.c,vec(dir).multiplyScalar(-4),2);
             feedback('shards',at,hit.c,6,hit.m);
         }
         if(!gripped)return false;
@@ -402,7 +561,19 @@ export function simulation(scene,city,actors,feedback,spawn=v(1,1,37)){
         age+=STEP;
         for(let i=pending.length-1;i>=0;i--){
             if(pending[i].time>age)continue;
-            const {obj,p}=pending.splice(i,1)[0];if(obj)shatter(obj);else explode(p,6.5,'fuel');
+            const {obj,p,pane,pier,stage}=pending.splice(i,1)[0];
+            if(pier){
+                if(pier.gone)continue;
+                const at=vec(pier);
+                at.y+=pier.h*(.45-.18*stage);
+                feedback('shards',at,pier.c,9,pier.m);
+                if(stage===3){
+                    remove(pier);
+                    evaluate(pier.s,at,[]);
+                }
+            }else if(pane)finishPane(pane,p);
+            else if(obj)shatter(obj);
+            else explode(p,6.5,'fuel');
         }
         const phase=Math.floor(age/8)%2*2+(age%8>=6.7?1:0);
         if(phase!==ns){
@@ -431,7 +602,7 @@ export function simulation(scene,city,actors,feedback,spawn=v(1,1,37)){
         world.step(queue);
         eye.copy(capsule.translation());eye.y+=.76;
         // Only shatter a stack after a collision. Impact force is normalised by mass.
-        const impacts=new Map(), crushed=new Set(),projectiles=new Set();
+        const impacts=new Map(), crushed=new Set(),projectiles=new Set(),slams=new Map();
         queue.drainContactForceEvents(e=>{
             const a=e.collider1(),b=e.collider2(),force=e.totalForceMagnitude();
             for(const id of [a,b]){
@@ -441,16 +612,34 @@ export function simulation(scene,city,actors,feedback,spawn=v(1,1,37)){
                     if(force*STEP/stack.body.mass()>1.4)projectiles.add(stack);
                     continue;
                 }
-                if(!stack.parts)continue;
                 const hit=owners.get(id===a?b:a);
+                if(stack.heavy&&hit?.s?.kind==='building'&&force*STEP/stack.body.mass()>5){
+                    slams.set(stack,hit);continue;
+                }
+                if(!stack.parts)continue;
                 if(hit?.s?.kind==='prop'||hit?.actor){crushed.add(hit);continue;}
                 if(hit?.size||age-stack.started<(stack.deck?.12:.36))continue;
                 const dv=force*STEP/stack.body.mass();
                 if(dv<.48||dv<(impacts.get(stack)?.dv||0))continue;
                 const other=world.getCollider(id===a?b:a);
-                if(other)impacts.set(stack,{dv,pos:vec(other.translation())});
+                if(other)impacts.set(stack,{dv,a,b,pos:vec(other.translation()),hit});
             }
         });
+        // Resolve real contact points before any body is deleted. Manifold
+        // access is deliberately outside Rapier's event queue callback.
+        for(const impact of impacts.values()){
+            world.contactPair(world.getCollider(impact.a),world.getCollider(impact.b),m=>{
+                if(m.numSolverContacts()){
+                    const p=m.solverContactPoint(0);
+                    if(p)impact.pos.copy(p);
+                }
+            });
+        }
+        for(const [stone,hit] of slams){
+            if(stone.removed||hit.gone)continue;
+            stone.heavy=false;
+            explode(vec(stone.body.translation()),2.4,'impact');
+        }
         for(const obj of projectiles){
             if(obj.removed)continue;
             if(obj.car){shatter(obj);continue;}
@@ -467,15 +656,16 @@ export function simulation(scene,city,actors,feedback,spawn=v(1,1,37)){
         }
         for(const [stack,impact] of impacts){
             if(stack.removed)continue;
-            shatter(stack);
-            if(impact.pos.y>-.1&&(!stack.deck||impact.dv>2.8)){
+            shatter(stack,impact.pos);
+            if(impact.hit?.s?.kind==='building'&&(!stack.deck||impact.dv>2.1)){
                 explode(impact.pos,clamp(impact.dv*1.15,2,stack.deck?4.7:8),'impact');
             }
         }
         for(const obj of stones)obj.p.copy(obj.body.translation());
         for(const stack of moving){
             if(!stack.parts)continue;
-            if(stack.body.isSleeping()||stack.body.translation().y< -12||age-stack.started>(stack.deck?5.5:7.5))shatter(stack);
+            peel(stack);
+            if(stack.body.isSleeping()||stack.body.translation().y< -12||age-stack.started>(stack.deck?7:9))shatter(stack);
         }
     }
     function draw(){
@@ -489,16 +679,10 @@ export function simulation(scene,city,actors,feedback,spawn=v(1,1,37)){
                 obj.parts[0].mesh.instanceMatrix.needsUpdate=true;
             }
         }
-        rubble.count=stones.length;
-        stones.forEach(({body,size,c},i)=>{
-            transform.position.copy(body.translation());transform.quaternion.copy(body.rotation());
-            transform.scale.copy(size);transform.updateMatrix();
-            rubble.setMatrixAt(i,transform.matrix);rubble.setColorAt(i,color.setHex(c));
-        });
-        if(stones.length){rubble.instanceMatrix.needsUpdate=true;rubble.instanceColor.needsUpdate=true;}
+        drawStones(stones);
     }
     world.step(queue);
-    return {eye,step,cast,explode,draw,blocked,respawn,grip,get grapple(){return gripped?vec(gripped.body.translation()):null;},get grounded(){return grounded;},get towers(){return towers;},
-        get rubble(){return stones.length;},get count(){return lost;},get percentage(){return 100*lost/total;},
+    return {eye,step,cast,explode,perforate,get cutBoxes(){return scars.count;},draw,blocked,respawn,grip,get grapple(){return gripped?vec(gripped.body.translation()):null;},get grounded(){return grounded;},get towers(){return towers;},
+        get sections(){let n=0;for(const o of moving)if(o.deck)n++;return n;},get rubble(){return stones.length;},get count(){return lost;},get damage(){return Math.min(total,lost+scars.damage);},get percentage(){return 100*this.damage/total;},
         dispose(){queue.free();world.free();}};
 }

@@ -194,3 +194,47 @@ input{max-width:46%;accent-color:var(--gold)}
  .planTop h1{font-size:22px}
  #mapHelp{font-size:11px}
 }
+
+/* Keep every tool accessible with one key or one tap. */
+#belt{gap:4px}
+#belt button{width:53px;height:53px;overflow:hidden}
+#belt img{width:38px}
+#belt button:after{content:'';position:absolute;inset:0;background:#030d21a6;transform-origin:bottom;transform:scaleY(var(--wait,0))}
+#belt small{z-index:1;top:2px;left:4px}
+#belt button[aria-pressed=true]:after{background:#a461006e}
+body:not(.playing):not(.touch) #entry{left:58%}
+@media(min-width:1200px){body:not(.playing):not(.touch) #entry{left:54%}}
+@media(max-width:1100px){
+ #belt button{width:44px;height:46px}
+ #belt img{width:33px}
+ #belt small{font-size:9px}
+ body:not(.playing):not(.touch) #entry{left:62%}
+}
+@media(max-width:860px){
+ body:not(.playing):not(.touch) #entry{left:50%;bottom:calc(var(--bottom) + 108px)}
+}
+.touch #belt{gap:3px}
+.touch #belt button{width:clamp(35px,10.6vw,48px);height:46px}
+.touch #belt img{width:85%}
+.touch #entry{bottom:calc(var(--bottom) + 92px)}
+@media(max-width:450px){
+ .touch #gear{width:min(94vw,390px)}
+ .touch #belt button{flex:1}
+}
+@media(max-width:395px){
+ #belt{gap:2px}
+ #belt button{width:calc((100vw - 47px)/8);height:44px}
+ #belt img{width:90%}
+}
+@media(min-width:561px) and (max-width:760px) and (max-height:520px){
+ .touch #belt button{width:clamp(30px,calc((100vw - 352px)/8),46px);height:40px}
+ .touch #boost{right:var(--right);bottom:calc(var(--bottom) + 89px)}
+ .touch #grab{right:var(--right);bottom:calc(var(--bottom) + 152px)}
+ .touch #entry{bottom:calc(var(--bottom) + 81px)}
+}
+@media(min-width:561px) and (max-width:760px) and (min-height:521px){
+ .touch #belt button{width:clamp(34px,calc((100vw - 293px)/8),46px)}
+}
+@media(min-width:561px) and (max-height:520px){
+ .touch #trigger{left:75%;top:28%}
+}
