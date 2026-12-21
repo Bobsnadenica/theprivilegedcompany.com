@@ -3,98 +3,89 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#122439">
-  <title>Wreckshift · 3D Demolition Sandbox</title>
-  <meta name="description" content="Knock down a lighthouse, cut a bridge in half or drop a meteor. Play Wreckshift, a free 3D demolition sandbox with three breakable islands.">
+  <meta name="theme-color" content="#101b29">
+  <title>Wreckshift · First-person city demolition</title>
+  <meta name="description" content="Explore a bustling 3D city, blast through walls and bring down towers in a free first-person destruction sandbox. Play in your browser.">
   <link rel="canonical" href="https://www.theprivilegedcompany.com/dev/wreckshift/">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="Wreckshift · 3D Demolition Sandbox">
-  <meta property="og:description" content="Three islands. Five tools. Every block can break. Play free in your browser.">
+  <meta property="og:title" content="Wreckshift · First-person city demolition">
+  <meta property="og:description" content="Four demolition tools. Sixteen towers. One city to bring down.">
   <meta property="og:url" content="https://www.theprivilegedcompany.com/dev/wreckshift/">
-  <meta property="og:image" content="https://www.theprivilegedcompany.com/dev/wreckshift/cover.jpg">
+  <meta property="og:image" content="https://www.theprivilegedcompany.com/dev/wreckshift/city/cover.jpg">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:image" content="https://www.theprivilegedcompany.com/dev/wreckshift/cover.jpg">
+  <meta name="twitter:image" content="https://www.theprivilegedcompany.com/dev/wreckshift/city/cover.jpg">
   <link rel="icon" href="icons/rocket.svg">
   <link rel="stylesheet" href="../../assets/fonts/site.css">
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="city/city.css">
   <link rel="modulepreload" href="vendor/three.module.min.js">
   <link rel="modulepreload" href="vendor/three.core.min.js">
+  <link rel="modulepreload" href="vendor/rapier.mjs">
 </head>
 <body>
-  <svg class="defs" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
-    <symbol id="i-sound" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3z" fill="currentColor"/><path d="M16 8q3.5 4 0 8m3-11q6 7 0 14"/></symbol>
-    <symbol id="i-mute" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3z" fill="currentColor"/><path d="m16 9 6 6m0-6-6 6"/></symbol>
-    <symbol id="i-reset" viewBox="0 0 24 24"><path d="M4 10a8.3 8.3 0 1 1 1 7M3.5 4v6h6"/></symbol>
-    <symbol id="i-pause" viewBox="0 0 24 24"><path d="M7.5 5v14m9-14v14" stroke-width="5" stroke-linecap="square"/></symbol>
-    <symbol id="i-map" viewBox="0 0 24 24"><path d="M2 5l7-2 6 3 7-2v15l-7 2-6-3-7 2zM9 3v15m6-12v15"/></symbol>
-    <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" stroke-width="3"/></symbol>
-    <symbol id="i-time" viewBox="0 0 24 24"><path d="M9 2h6m-3 0v3m6 2 2-2M6 8a8 8 0 1 1 0 10M2 11h5m-6 4h5m6-6v4l3 2"/></symbol>
-    <symbol id="i-point" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2" fill="currentColor"/><path d="M12 1v5m0 12v5M1 12h5m12 0h5"/></symbol>
-    <symbol id="i-x" viewBox="0 0 24 24"><path d="m5 5 14 14m0-14L5 19"/></symbol>
-    <symbol id="i-hand" viewBox="0 0 24 24"><path d="M12 18V4m-3 3 3-3 3 3m-3 13-3-3m3 3 3-3M4 12h16M7 9l-3 3 3 3m10-6 3 3-3 3"/></symbol>
-    <symbol id="i-shot" viewBox="0 0 24 24"><path d="M5 3l14 10-7 1-4 6Z" fill="currentColor"/><path d="m12 14 5 7"/></symbol>
-    <symbol id="i-zoom" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m16 16 6 6M7 10h6m-3-3v6"/></symbol>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="sound" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3z" fill="currentColor"/><path d="M16 8q3.5 4 0 8m3-11q6 7 0 14"/></symbol>
+    <symbol id="mute" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3z" fill="currentColor"/><path d="m16 9 6 6m0-6-6 6"/></symbol>
+    <symbol id="time" viewBox="0 0 24 24"><path d="M9 2h6m-3 0v3m6 2 2-2M6 8a8 8 0 1 1 0 10M2 11h5m-6 4h5m6-6v4l3 2"/></symbol>
+    <symbol id="bars" viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke-width="4"/></symbol>
+    <symbol id="blast" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/><path d="M12 1v6m0 10v6M1 12h6m10 0h6"/></symbol>
+    <symbol id="jump" viewBox="0 0 24 24"><path d="m4 12 8-8 8 8M4 20l8-8 8 8"/></symbol>
   </svg>
   <main>
     <canvas id="world" tabindex="0" aria-label="Wreckshift"></canvas>
-    <div id="aim" hidden></div>
-    <div id="labels" aria-hidden="true"></div>
-    <div class="top">
-      <section id="score">
-        <h1><img src="logo.svg" alt="Wreckshift"></h1>
-        <div class="damage"><span data-t="damage">Destruction</span><strong id="percent">0%</strong></div>
-        <div class="gauge" role="progressbar" aria-label="Destruction" aria-valuenow="0"><div id="fill"></div></div>
+    <header>
+      <section id="progress">
+        <img src="logo.svg" alt="Wreckshift">
+        <div><span data-t="damage"></span> <b id="score">0%</b></div>
+        <div class="bar"><i id="fill"></i></div>
       </section>
-      <button id="island" class="plate" aria-haspopup="dialog">
-        <svg class="gold"><use href="#i-map"/></svg><span id="place">Breakwater Bay</span><svg><use href="#i-down"/></svg>
-      </button>
-      <div class="group">
-        <button id="sound" class="plate square"><svg><use href="#i-sound"/></svg></button>
-        <button id="reset" class="plate square"><svg><use href="#i-reset"/></svg></button>
-        <button id="pause" class="plate square"><svg><use href="#i-pause"/></svg></button>
+      <div id="compass" aria-hidden="true"><div id="tape"></div></div>
+      <div id="options">
+        <button id="slow" data-label="slow" aria-pressed="false"><svg><use href="#time"/></svg></button>
+        <button id="audio" data-label="audio" aria-pressed="true"><svg><use href="#sound"/></svg></button>
+        <button id="pause" data-label="pause"><svg><use href="#bars"/></svg></button>
       </div>
-    </div>
-    <div id="toast" role="status" hidden></div>
-    <div class="bottom">
-      <button id="slow" class="plate" aria-pressed="false"><svg><use href="#i-time"/></svg><span data-t="slow">Slow motion</span></button>
-      <section id="inventory">
-        <div id="help">
-          <span><svg><use href="#i-shot"/></svg><b id="shoot">Click to fire</b></span>
-          <span><svg><use href="#i-hand"/></svg><b data-t="drag">Drag to orbit</b></span>
-          <span><svg><use href="#i-zoom"/></svg><b id="zoom">Scroll to zoom</b></span>
-        </div>
-        <div id="hint" role="status" hidden></div>
-        <button id="boom" class="plate" hidden></button>
-        <button id="next" class="plate" hidden></button>
-        <div id="tools" role="group"></div>
-      </section>
-      <div class="group view">
-        <button id="minus" class="plate square">−</button>
-        <button id="plus" class="plate square">+</button>
-        <button id="center" class="plate square"><svg><use href="#i-point"/></svg></button>
+    </header>
+    <div id="aim" aria-hidden="true"><i></i></div>
+    <div id="caption" role="status"></div>
+    <div id="gear">
+      <div class="tool"><span id="tool"></span> <span id="ammo">∞</span></div>
+      <div id="belt">
+        <button><small>1</small><img src="icons/rocket.svg" alt=""></button>
+        <button><small>2</small><img src="icons/shredder.svg" alt=""></button>
+        <button><small>3</small><img src="icons/tnt.svg" alt=""></button>
+        <button><small>4</small><img src="icons/vortex.svg" alt=""></button>
       </div>
+      <div class="bar"><i id="ready"></i></div>
     </div>
-    <dialog id="panel" aria-labelledby="heading">
-      <header><h2 id="heading"></h2><button id="close" class="square"><svg><use href="#i-x"/></svg></button></header>
-      <section id="levels"></section>
-      <section id="settings">
-        <p data-t="intro"></p>
-        <div id="guide"></div>
-        <p id="controls"></p>
-        <div class="row"><button id="language" class="plate"></button><a id="hub" href="../index.html" data-t="hub"></a></div>
-      </section>
-      <section id="confirm"><p data-t="ask"></p><button class="plate" id="restart" data-t="restart"></button></section>
-      <button id="back" class="plate" data-t="back"></button>
-    </dialog>
-    <div id="loader">
-      <img src="logo.svg" alt="Wreckshift">
-      <p id="status">Building the island…</p>
-      <button class="plate" id="reload" hidden>Reload</button>
-      <noscript>Enable JavaScript to play. Включете JavaScript, за да играете.</noscript>
+    <div id="entry">
+      <button class="primary" id="start"><span data-t="play"></span><svg viewBox="0 0 24 24"><path d="m4 6 6 6-6 6m9-12 6 6-6 6" stroke-width="3"/></svg></button>
+      <div id="hint"></div>
+    </div>
+    <button id="trigger" hidden></button>
+    <div id="touch">
+      <div id="pad"><div></div></div>
+      <button id="boost" data-label="jump"><svg><use href="#jump"/></svg></button>
+      <button id="fire" data-label="fire"><svg><use href="#blast"/></svg></button>
     </div>
   </main>
-  <script type="module" src="boot.js"></script>
+  <dialog id="menu" aria-labelledby="paused">
+    <h1 id="paused" data-t="pause"></h1>
+    <p id="stat"></p>
+    <button id="resume" class="primary" data-t="resume"></button>
+    <dl id="help"></dl>
+    <label><span data-t="sensitivity"></span><input id="sens" type="range" min="40" max="200" value="100" step="5"></label>
+    <div class="row"><button id="respawn" data-t="respawn"></button><button id="reset" data-t="reset"></button></div>
+    <div class="row"><a id="islands" href="islands.html" data-t="islands"></a><a id="hub" href="../index.html" data-t="hub"></a><button id="lang"></button></div>
+  </dialog>
+  <div id="loader">
+    <img src="logo.svg" alt="Wreckshift">
+    <p id="status" role="status">Building the city…</p>
+    <button hidden id="reload" class="primary">Reload</button>
+    <a hidden id="light" href="islands.html">Play Islands</a>
+    <noscript>Enable JavaScript to play.</noscript>
+  </div>
+  <script type="module" src="city/boot.js"></script>
 </body>
 </html>

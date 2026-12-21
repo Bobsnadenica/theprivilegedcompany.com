@@ -74,6 +74,8 @@ export function start(lang){
         $('place').textContent=text.places[level];
         $('fill').parentElement.setAttribute('aria-label',text.damage);
         $('island').title=text.island;
+        $('city').href='./?lang='+lang;
+        $('city').textContent=lang==='bg'?'Градът':'City FPS';
         $('hub').href='../index.html?lang='+lang;
         $('language').textContent=text.language;
         $('controls').textContent=touch?text.touch:text.controls;
