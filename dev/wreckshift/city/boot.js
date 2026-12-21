@@ -14,7 +14,7 @@ function error(){
 }
 get('world').addEventListener('webglcontextlost',event=>{event.preventDefault();error();});
 try{
-    const {start}=await import('./game.js');
+    const {start}=await import('./game.js?v=3');
     await start(bg?'bg':'en');
     get('loader').hidden=true;
 }catch(e){console.error(e);error();}

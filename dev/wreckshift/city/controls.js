@@ -1,31 +1,33 @@
 const get=id=>document.getElementById(id);
 const words={
     en:{
-        title:'First-person city demolition',damage:'City damage',play:'Enter city',hint:'WASD to move · Mouse to aim · Click to fire',
+        title:'First-person city demolition',damage:'City damage',play:'Play',hint:'WASD to move · Mouse to aim · Click to fire',
         swipe:'Drag to aim · Hold the arrows to fly',drag:'Drag to aim · Click to fire',lock:'Hold Space to fly · Esc for controls',
         slow:'Slow motion (Q)',pause:'Pause',audio:'Sound (M)',jump:'Jump or fly',fire:'Fire',resume:'Resume',
         respawn:'Back to street',reset:'Rebuild city',confirm:'Confirm reset',sensitivity:'Look sensitivity',
         islands:'Islands mode',hub:'All games',tools:['Rocket launcher','Shredder','Remote charges','Gravity cannon'],
-        detonate:'Detonate',miss:'Aim at a surface',limit:'Detonate the six charges first',
+        grab:'Grab',throw:'Throw',gripHint:'F to grab a car or rubble · F again to throw',empty:'Aim at a vehicle, rubble or a loose fixture within 40 m',
+        detonate:'Detonate',miss:'Aim at a surface',limit:'Detonate your charges first',
         collapse:'Structural failure',result:'Buildings destabilized',complete:'City leveled',place:'Fire to plant a charge',
-        desktop:[['Walk / sprint','WASD / Shift'],['Look / fire','Mouse / click'],['Jump / fly','Tap / hold Space'],['Tool','1–4 / wheel'],['Detonate','E / right click'],['Slow motion / sound','Q / M']],
-        mobile:[['Move / aim','Stick / drag'],['Jump / fly','Tap / hold ↑'],['Fire / place charge','Crosshair'],['Slow motion','Stopwatch']]
+        desktop:[['Walk / sprint','WASD / Shift'],['Look / fire','Mouse / click'],['Jump / fly','Tap / hold Space'],['Tool','1–4 / wheel'],['Grab / throw','F'],['Districts','L'],['Detonate','E / right click'],['Slow motion / sound','Q / M']],
+        mobile:[['Move / aim','Stick / drag'],['Jump / fly','Tap / hold ↑'],['Fire / place charge','Crosshair'],['Grab / throw','Gravity cannon'],['Slow motion','Stopwatch']]
     },
     bg:{
-        title:'Разрушаване на град от първо лице',damage:'Щети',play:'Влез в града',hint:'WASD за движение · Прицели се с мишката · Кликни за изстрел',
+        title:'Разрушаване на град от първо лице',damage:'Щети',play:'Играй',hint:'WASD за движение · Прицели се с мишката · Кликни за изстрел',
         swipe:'Плъзни за прицелване · Задръж стрелките за полет',drag:'Плъзни за прицелване · Кликни за изстрел',lock:'Задръж интервала за полет · Esc за меню',
         slow:'Забавен каданс (Q)',pause:'Пауза',audio:'Звук (M)',jump:'Скок или полет',fire:'Стрелба',resume:'Продължи',
         respawn:'На улицата',reset:'Нов град',confirm:'Потвърди',sensitivity:'Чувствителност',
         islands:'Острови',hub:'Всички игри',tools:['Ракетомет','Картечница','Заряди','Гравитационно оръдие'],
-        detonate:'Взриви',miss:'Прицели се в повърхност',limit:'Първо взриви шестте заряда',
+        grab:'Хвани',throw:'Хвърли',gripHint:'F за захват на кола или отломка · F за хвърляне',empty:'Прицели се в автомобил, отломка или предмет до 40 м',
+        detonate:'Взриви',miss:'Прицели се в повърхност',limit:'Първо взриви зарядите',
         collapse:'Срутване',result:'Сгради със срутени етажи',complete:'Градът е разрушен',place:'Стреляй, за да заложиш заряд',
-        desktop:[['Движение / спринт','WASD / Shift'],['Прицел / изстрел','Мишка / клик'],['Скок / полет','Интервал / задръж'],['Оръжие','1–4 / колелце'],['Взривяване','E / десен бутон'],['Забавяне / звук','Q / M']],
-        mobile:[['Ходене / прицел','Стик / плъзгане'],['Скок / полет','Докосни / задръж ↑'],['Изстрел / заряд','Мерник'],['Забавяне','Хронометър']]
+        desktop:[['Движение / спринт','WASD / Shift'],['Прицел / изстрел','Мишка / клик'],['Скок / полет','Интервал / задръж'],['Оръжие','1–4 / колелце'],['Хвани / хвърли','F'],['Квартали','L'],['Взривяване','E / десен бутон'],['Забавяне / звук','Q / M']],
+        mobile:[['Ходене / прицел','Стик / плъзгане'],['Скок / полет','Докосни / задръж ↑'],['Изстрел / заряд','Мерник'],['Хвани / хвърли','Оръдие 4'],['Забавяне','Хронометър']]
     }
 };
 export function controls(lang,actions){
     const canvas=get('world'),menu=get('menu'),buttons=[...get('belt').children];
-    const keys=new Set(),pad=get('pad'),state={yaw:-.185,pitch:.115,dx:0,dy:0,tool:0,fire:false,tap:false,slow:false};
+    const keys=new Set(),pad=get('pad'),state={yaw:actions.view[0],pitch:actions.view[1],dx:0,dy:0,tool:0,fire:false,tap:false,slow:false};
     let text=words[lang],touch=matchMedia('(pointer:coarse)').matches;
     let active=false,muted=false,drag=null,thumb=null,up=false,jx=0,jz=0,charges=0,noticeTimer;
     const target=document.body.classList;
@@ -39,7 +41,18 @@ export function controls(lang,actions){
         charges=n;
         get('trigger').hidden=!n;
         get('trigger').textContent=(touch?'':'[E] ')+text.detonate+' × '+n;
-        get('ammo').textContent=state.tool===2?n+'/6':'∞';
+        get('ammo').textContent=state.tool===2?n+'/'+actions.capacity():'∞';
+    }
+    function updateGrip(holding){
+        const label=(touch?'':'[F] ')+(holding?text.throw:text.grab);
+        if(get('grab').textContent!==label)get('grab').textContent=label;
+        get('grab').hidden=state.tool!==3||!active;
+        get('grab').classList.toggle('loaded',holding);
+    }
+    function grip(){
+        if(state.tool!==3)select(3);
+        if(!actions.grip())tell('empty');
+        else get('caption').textContent='';
     }
     function select(i){
         state.tool=i;
@@ -48,10 +61,12 @@ export function controls(lang,actions){
         updateCharges(charges);
         actions.select(i);
         if(i===2)tell('place');
+        if(i===3&&!touch)tell('gripHint',2900);
         if(active&&!menu.open)canvas.focus({preventScroll:true});
     }
     function localize(){
         text=words[lang];
+        actions.board.localize(lang);
         document.title='Wreckshift · '+text.title;
         document.documentElement.lang=lang;
         get('lang').textContent=lang==='bg'?'EN':'БГ';
@@ -80,6 +95,7 @@ export function controls(lang,actions){
         get('entry').hidden=true;
         canvas.focus({preventScroll:true});
         actions.enable(!muted);
+        if(first)actions.board.begin();
         if(first)tell(touch?'swipe':'lock',3000);
         if(touch||!request||locked())return;
         if(!canvas.requestPointerLock){tell('drag');return;}
@@ -89,7 +105,7 @@ export function controls(lang,actions){
         jx=jz=0;thumb=null;
         pad.firstElementChild.style.transform='';
     }
-    function pause(){
+    function pause(map=false){
         if(menu.open)return;
         keys.clear();center();drag=null;
         up=state.fire=state.tap=false;
@@ -97,6 +113,7 @@ export function controls(lang,actions){
         actions.enable(false);
         get('stat').textContent=text.result+' · '+actions.stats();
         get('reset').textContent=text.reset;
+        actions.board.map(map);
         menu.showModal();
     }
     function look(x,y,pointer=false){
@@ -115,7 +132,10 @@ export function controls(lang,actions){
     get('audio').onclick=audio;
     get('slow').onclick=slow;
     get('start').onclick=get('resume').onclick=()=>enter();
-    get('pause').onclick=pause;
+    get('pause').onclick=()=>pause();
+    get('grab').onclick=grip;
+    get('districts').onclick=()=>actions.board.map(true);
+    get('objective').onclick=get('win').onclick=get('selectLevel').onclick=()=>pause(true);
     get('respawn').onclick=()=>{actions.respawn();state.yaw=-.185;state.pitch=.115;enter();};
     get('reset').onclick=()=>{
         if(get('reset').textContent===text.confirm)location.reload();
@@ -123,10 +143,15 @@ export function controls(lang,actions){
     };
     get('lang').onclick=()=>{
         lang=lang==='bg'?'en':'bg';
-        const url=new URL(location.href);url.searchParams.set('lang',lang);history.replaceState(null,'',url);
+        const url=new URL(location.href);url.searchParams.set('lang',lang);history.replaceState(history.state,'',url);
         localize();
     };
-    menu.oncancel=e=>{e.preventDefault();enter(false);};
+    menu.oncancel=e=>{
+        e.preventDefault();
+        if(!get('plans').hidden)actions.board.map(false);
+        else if(!active)menu.close();
+        else enter(false);
+    };
     get('trigger').onclick=actions.detonate;
     buttons.forEach((b,j)=>b.onclick=()=>select(j));
     document.addEventListener('pointerlockchange',()=>{if(!locked()&&active)pause();});
@@ -136,7 +161,9 @@ export function controls(lang,actions){
     window.addEventListener('keydown',e=>{
         if(e.ctrlKey||e.altKey||e.metaKey||menu.open)return;
         const k=e.code;
-        if(k==='Escape'||k==='KeyP'){pause();return;}
+        if(k==='Escape'||k==='KeyP'){e.preventDefault();pause();return;}
+        if(k==='KeyL'){pause(true);return;}
+        if(k==='KeyF'&&!e.repeat){if(!active)enter(false);grip();return;}
         if(!active&&k==='Space'&&document.activeElement?.tagName==='BUTTON')return;
         if(!['KeyW','KeyS','KeyA','KeyD','ShiftLeft','ShiftRight','Space','KeyQ','KeyM','KeyE','Digit1','Digit2','Digit3','Digit4'].includes(k))return;
         e.preventDefault();
@@ -211,5 +238,5 @@ export function controls(lang,actions){
         span.textContent=['N','NE','E','SE','S','SW','W','NW'][(i+4)%8];tape.append(span);
     }
     localize();select(0);
-    return {state,menu,tell,motion,updateCharges};
+    return {state,menu,tell,motion,updateCharges,updateGrip,refresh:()=>updateCharges(charges)};
 }

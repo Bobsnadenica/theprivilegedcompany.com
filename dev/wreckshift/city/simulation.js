@@ -1,7 +1,7 @@
 import * as T from '../vendor/three.module.min.js';
 import {detach} from './support.js';
 import R from '../vendor/rapier.mjs';
-import {hide,recolor,low} from './graphics.js';
+import {hide,recolor,low} from './graphics.js?v=3';
 
 const v=(x=0,y=0,z=0)=>new T.Vector3(x,y,z);
 const vec=p=>v().copy(p);
@@ -14,7 +14,7 @@ const STEP=1/60;
 
 export async function initialize(){await R.init();}
 
-export function simulation(scene,city,actors,feedback){
+export function simulation(scene,city,actors,feedback,spawn=v(1,1,37)){
     const world=new R.World(v(0,-9.81,0)), queue=new R.EventQueue(true);
     world.timestep=STEP;
     const owners=new Map(),moving=new Set(),pending=[];
@@ -23,7 +23,9 @@ export function simulation(scene,city,actors,feedback){
         owners.set(col.handle,owner);return col;
     };
     const pieces=city.blocks;
-    let total=0,lost=0,towers=0,age=0,ns=-1;
+    let total=0,lost=0,towers=0,age=0,ns=-1,gripped=null;
+    const buildings=city.structures.filter(s=>s.kind==='building');
+    const ceiling=Math.max(65,...buildings.map(s=>(s.height||0)+25));
     const solid=b=>b.role!=='ground' && b.s.kind==='building';
     const road=new Map();
     const tile=(x,z)=>Math.floor(x/2)+100*Math.floor(z/2);
@@ -49,7 +51,7 @@ export function simulation(scene,city,actors,feedback){
         entity.col=register(box(2*x,2*y,2*z),entity,body);
         return entity;
     });
-    const capsule=world.createRigidBody(R.RigidBodyDesc.kinematicPositionBased().setTranslation(1,1,37));
+    const capsule=world.createRigidBody(R.RigidBodyDesc.kinematicPositionBased().setTranslation(spawn.x,spawn.y,spawn.z));
     const player=world.createCollider(R.ColliderDesc.capsule(.55,.34).setFriction(.35),capsule);
     const controller=world.createCharacterController(.018);
     controller.enableAutostep(.45,.17,true);
@@ -57,7 +59,7 @@ export function simulation(scene,city,actors,feedback){
     controller.setMaxSlopeClimbAngle(Math.PI*.31);
     controller.setApplyImpulsesToDynamicBodies(true);
     controller.setCharacterMass(80);
-    const eye=v(1,1.7,37),velocity=v(),knock=v();
+    const eye=spawn.clone().add(v(0,.76,0)),velocity=v(),knock=v();
     let grounded=false,held=0;
     function respawn(){
         const sites=[[1,37],[.5,4],[-1,-31],[32,33],[-31,31],[0,62]];
@@ -78,7 +80,7 @@ export function simulation(scene,city,actors,feedback){
         velocity.z+=(input.z-velocity.z)*response;
         held=input.jump?held+STEP:0;
         if(input.jump&&grounded)velocity.y=6.9;
-        else if(held>.22 && p.y<61)velocity.y=Math.min(11,velocity.y+27*STEP);
+        else if(held>.22 && p.y<ceiling)velocity.y=Math.min(19,velocity.y+31*STEP);
         else velocity.y=Math.max(-36,velocity.y-17.8*STEP);
         const delta=velocity.clone().add(knock).multiplyScalar(STEP);
         knock.multiplyScalar(.90);
@@ -97,6 +99,7 @@ export function simulation(scene,city,actors,feedback){
     const stones=[];
     function erase(obj){
         if(obj.removed)return;
+        if(gripped===obj)gripped=null;
         obj.removed=true;
         for(let i=0;i<obj.body.numColliders();i++)owners.delete(obj.body.collider(i).handle);
         world.removeRigidBody(obj.body);
@@ -107,9 +110,9 @@ export function simulation(scene,city,actors,feedback){
         const body=world.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(p.x,p.y,p.z)
             .setLinvel(kick.x,kick.y,kick.z).setAngvel(v(spread()*5,spread()*4,spread()*5))
             .setLinearDamping(.21).setAngularDamping(.65).setSoftCcdPrediction(.55));
-        const stone={body,size,c};
-        register(box(size.x,size.y,size.z).setDensity(480).setRestitution(.15).setFriction(.76),stone,body);
-        stones.push(stone);
+        const stone={body,size,c,p:p.clone()};
+        stone.col=register(box(size.x,size.y,size.z).setDensity(480).setRestitution(.15).setFriction(.76),stone,body);
+        stones.push(stone);return stone;
     }
     function eject(p,c,r,at,force){
         const direction=vec(p).sub(at).normalize();
@@ -123,9 +126,10 @@ export function simulation(scene,city,actors,feedback){
         owners.delete(b.col.handle);
         world.removeCollider(b.col,true);
         if(vanish)hide(b);
-        if(solid(b))lost++;
+        if(solid(b)){lost++;b.s.lost=(b.s.lost||0)+1;}
+        if(b.hydrant)feedback('hydrant',vec(b));
     }
-    function destroyActor(obj,at,r){
+    function destroyActor(obj,at,r,pickup=false){
         const {actor}=obj;
         if(!actor.active)return;
         const p=actor.mesh.position.clone();
@@ -138,9 +142,11 @@ export function simulation(scene,city,actors,feedback){
             body.setLinvel(delta,true);
             const shell={body,car:actor,weight:1,started:age,base:actor.mesh.quaternion.clone()};
             const {x,y,z}=actor.half;
-            register(box(x*1.91,y*1.87,z*1.91).setDensity(140).setFriction(.8),shell,body);
+            shell.col=register(box(x*1.91,y*1.87,z*1.91).setDensity(140).setFriction(.8)
+                .setActiveEvents(R.ActiveEvents.CONTACT_FORCE_EVENTS).setContactForceEventThreshold(18000),shell,body);
             actor.mesh.visible=true;moving.add(shell);
-            pending.push({time:age+.74,obj:shell});
+            if(!pickup)pending.push({time:age+1.6,obj:shell});
+            return shell;
         }else{
             for(let i=0;i<4;i++)eject(p,actor.color,.27,at,r);
             feedback('shards',p,actor.color,14);
@@ -162,13 +168,13 @@ export function simulation(scene,city,actors,feedback){
         const bottom=level.columns[0].y-level.columns[0].h/2;
         const failed=s.parts.filter(b=>!b.gone&&b.floor>=start);
         if(!failed.length)return;
-        if(!s.fallen){s.fallen=true;towers++;}
+        if(!s.fallen){s.fallen=true;if(!s.crane)towers++;}
         const top=Math.max(...failed.map(b=>b.y+b.h*.5));
         const center=v(s.cx,(top+bottom)/2,s.cz);
         const body=world.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(center.x,center.y,center.z)
             .setLinvel(-axis.x*.75,-1.7,-axis.z*.75).setAngvel(v(-axis.z*.38,.015,axis.x*.38))
             .setAngularDamping(.08).setAdditionalSolverIterations(2));
-        const stack={body,center,parts:failed,started:age,height:top-bottom,damage:0};
+        const stack={body,center,parts:failed,started:age,height:top-bottom,damage:0,crane:s.crane};
         const desc=(w,h,d,x,y,z)=>box(w,h,d).setTranslation(x-center.x,y-center.y,z-center.z)
             .setActiveEvents(R.ActiveEvents.CONTACT_FORCE_EVENTS).setContactForceEventThreshold(80000)
             .setDensity(430).setFriction(.55);
@@ -182,6 +188,13 @@ export function simulation(scene,city,actors,feedback){
                 if(!b.gone)register(desc(b.w,b.h,b.d,b.x,b.y,b.z),stack,body);
             }
         }
+        if(s.crane){
+            // Preserve the long jib's lever arm and the upper sections of its legs.
+            for(const b of failed){
+                if(b.role==='column')register(desc(b.w,b.h*.6,b.d,b.x,b.y+b.h*.2,b.z),stack,body);
+                else if(Math.max(b.w,b.d)>3)register(desc(b.w,b.h,b.d,b.x,b.y,b.z),stack,body);
+            }
+        }
         if(!body.numColliders())register(desc(12,.6,12,s.cx,top-.5,s.cz),stack,body);
         for(const b of failed){
             remove(b,false);
@@ -192,6 +205,9 @@ export function simulation(scene,city,actors,feedback){
     }
     function evaluate(s,at,broken){
         if(s.kind==='ground')return;
+        if(s.crane&&s.floors[0].columns.some(b=>b.gone||!groundedPart(b))){
+            release(s,0,at);return;
+        }
         if(s.kind==='prop'){
             detach(s,groundedPart,b=>{remove(b);broken.push(b);});
             if(s.parts.some(b=>b.gone&&b.role==='column')){
@@ -247,7 +263,7 @@ export function simulation(scene,city,actors,feedback){
     function shatter(obj){
         if(obj.removed)return;
         const pos=vec(obj.body.translation()),q=new T.Quaternion().copy(obj.body.rotation());
-        if(obj.parts&&!obj.deck)separate(obj,q);
+        if(obj.parts&&!obj.deck&&!obj.crane)separate(obj,q);
         erase(obj);
         if(obj.car){
             obj.car.mesh.visible=false;
@@ -265,7 +281,7 @@ export function simulation(scene,city,actors,feedback){
                 const kick=p.clone().sub(pos).normalize().multiplyScalar(2.4);
                 debris(p,v(2.1+Math.random(),.36,1.3+Math.random()),b.c,kick);
             }else eject(p,b.c,.5+Math.random()*.91,pos,3);
-            feedback('shards',p,b.c,4);
+            feedback('shards',p,b.c,4,b.m);
         }
         pos.y=Math.max(.4,pos.y-obj.height*.4);
         feedback(obj.deck?'impact':'crash',pos,obj.height);
@@ -283,7 +299,10 @@ export function simulation(scene,city,actors,feedback){
                 const reach=b.m==='glass'?1.25:b.role==='ground'?.51:b.role==='column'?.91:b.role==='slab'?.83:1;
                 if(d>r*reach)continue;
                 if(micro&&b.role==='ground')continue;
-                if(micro&&['slab','column'].includes(b.role)&&((b.hits=(b.hits||0)+1)<3))continue;
+                if(micro&&['slab','column'].includes(b.role)&&((b.hits=(b.hits||0)+1)<3)){
+                    recolor(b,b.hits===1?0x927c70:0x4c3b39);
+                    feedback('shards',at,b.c,5,b.m);continue;
+                }
                 remove(b);touched.add(s);broken.push(b);
                 if(b.fuel)pending.push({time:age+.12+Math.random()*.15,p:vec(b)});
             }
@@ -291,7 +310,7 @@ export function simulation(scene,city,actors,feedback){
         for(const s of touched)evaluate(s,at,broken);
         // Detach street fixtures whose neighbours were removed by the blast.
         if(!micro)for(const s of city.structures){
-            if(s.kind!=='prop'||touched.has(s)||Math.abs(s.cx-at.x)>12+r||Math.abs(s.cz-at.z)>12+r)continue;
+            if(s.kind!=='prop'||s.crane||touched.has(s)||Math.abs(s.cx-at.x)>12+r||Math.abs(s.cz-at.z)>12+r)continue;
             if(s.parts.some(b=>!b.gone))detach(s,groundedPart,b=>{remove(b);broken.push(b);});
         }
         for(const obj of moving){
@@ -317,7 +336,7 @@ export function simulation(scene,city,actors,feedback){
         const sample=Math.max(1,Math.ceil(broken.length/(micro?3:20)));
         for(let i=0;i<broken.length;i+=sample){
             const b=broken[i],p=vec(b);
-            feedback('shards',p,b.c,b.m==='glass'?12:5);
+            feedback('shards',p,b.c,b.m==='glass'?12:5,b.m);
             if(b.role!=='ground'&&b.m!=='glass'&&b.m!=='leaf')fragments.push(b);
         }
         for(const b of fragments.slice(0,micro?1:low?8:14)){
@@ -335,11 +354,46 @@ export function simulation(scene,city,actors,feedback){
         if(!result)return null;
         return {p:vec(origin).addScaledVector(dir,result.timeOfImpact),n:vec(result.normal),item:owners.get(result.collider.handle)};
     }
+    // The gravity tool uses the existing rigid bodies. A bounded spring
+    // attracts a picked object, so it still collides with walls and the road.
+    function grip(dir){
+        if(gripped){
+            const obj=gripped;
+            gripped=null;
+            if(!dir){
+                if(obj.car)pending.push({time:age+1.6,obj});
+                return true;
+            }
+            obj.body.enableCcd(true);
+            obj.col.setActiveEvents(R.ActiveEvents.CONTACT_FORCE_EVENTS);
+            obj.col.setContactForceEventThreshold(200);
+            obj.thrown=age;
+            obj.body.setLinvel(vec(dir).multiplyScalar(obj.car?39:47).add(v(0,2,0)),true);
+            obj.body.setAngvel(v(spread()*3,spread()*4,spread()*2),true);
+            if(obj.car)pending.push({time:age+3.1,obj});
+            return true;
+        }
+        if(!dir)return false;
+        const hit=cast(eye,dir,40)?.item;
+        if(hit?.actor?.type==='car')gripped=destroyActor(hit,eye,0,true);
+        else if(hit?.size)gripped=hit;
+        else if(hit?.s&&!hit.s.crane&&hit.role!=='ground'&&hit.m!=='glass'&&
+            Math.max(hit.w,hit.h,hit.d)<=4&&Math.min(hit.w,hit.h,hit.d)>.12){
+            const at=vec(hit);
+            remove(hit);
+            evaluate(hit.s,at,[]);
+            gripped=debris(at,v(hit.w,hit.h,hit.d).multiplyScalar(.86),hit.c,vec(dir).multiplyScalar(-4));
+            feedback('shards',at,hit.c,6,hit.m);
+        }
+        if(!gripped)return false;
+        gripped.thrown=undefined;
+        gripped.body.setAngvel(v(),true);
+        return true;
+    }
     function blocked(x,y,z){
         const base=road.get(tile(x,z));
         if(base?.gone)return true;
-        for(const {body,size} of stones){
-            const p=body.translation();
+        for(const {p,size} of stones){
             if(Math.abs(p.x-x)<.6+size.x/2&&Math.abs(p.z-z)<.6+size.z/2&&Math.abs(p.y-y)<1.2)return true;
         }
         return false;
@@ -364,16 +418,30 @@ export function simulation(scene,city,actors,feedback){
             o.body.setNextKinematicTranslation(o.actor.mesh.position);
             if(!o.last||o.last.distanceTo(half)>.19){o.col.setHalfExtents(half);o.last=vec(half);}
         }
+        if(gripped&&input.aim){
+            const body=gripped.body;
+            const target=eye.clone().addScaledVector(input.aim,gripped.car?7:4);
+            target.y+=gripped.car?1.4:.6;
+            // Critically damped tracking with a finite pull speed.
+            const error=target.sub(body.translation());
+            const acceleration=error.multiplyScalar(144).addScaledVector(body.linvel(),-24);
+            body.applyImpulse(acceleration.clampLength(0,350).multiplyScalar(STEP*body.mass()),true);
+        }
         move(input);
         world.step(queue);
         eye.copy(capsule.translation());eye.y+=.76;
         // Only shatter a stack after a collision. Impact force is normalised by mass.
-        const impacts=new Map(), crushed=new Set();
+        const impacts=new Map(), crushed=new Set(),projectiles=new Set();
         queue.drainContactForceEvents(e=>{
             const a=e.collider1(),b=e.collider2(),force=e.totalForceMagnitude();
             for(const id of [a,b]){
                 const stack=owners.get(id);
-                if(!stack?.parts)continue;
+                if(!stack)continue;
+                if(stack.thrown!==undefined||stack.car&&stack!==gripped&&age-stack.started>.09){
+                    if(force*STEP/stack.body.mass()>1.4)projectiles.add(stack);
+                    continue;
+                }
+                if(!stack.parts)continue;
                 const hit=owners.get(id===a?b:a);
                 if(hit?.s?.kind==='prop'||hit?.actor){crushed.add(hit);continue;}
                 if(hit?.size||age-stack.started<(stack.deck?.12:.36))continue;
@@ -383,18 +451,31 @@ export function simulation(scene,city,actors,feedback){
                 if(other)impacts.set(stack,{dv,pos:vec(other.translation())});
             }
         });
+        for(const obj of projectiles){
+            if(obj.removed)continue;
+            if(obj.car){shatter(obj);continue;}
+            obj.thrown=undefined;
+            obj.body.enableCcd(false);
+            obj.col.setActiveEvents(R.ActiveEvents.NONE);
+            const at=vec(obj.body.translation());
+            explode(at,clamp(2+obj.body.mass()/290,2.1,5.5),'impact');
+        }
         for(const hit of crushed){
             if(hit.actor)destroyActor(hit,hit.actor.mesh.position.clone(),3);
+            else if(hit.s.crane&&!hit.gone)release(hit.s,0,vec(hit));
             else if(!hit.gone)for(const b of hit.s.parts)remove(b);
         }
         for(const [stack,impact] of impacts){
             if(stack.removed)continue;
             shatter(stack);
-            if(!stack.deck&&impact.pos.y>-.1)explode(impact.pos,clamp(impact.dv*1.3,2,6),'impact');
+            if(impact.pos.y>-.1&&(!stack.deck||impact.dv>2.8)){
+                explode(impact.pos,clamp(impact.dv*1.15,2,stack.deck?4.7:8),'impact');
+            }
         }
+        for(const obj of stones)obj.p.copy(obj.body.translation());
         for(const stack of moving){
             if(!stack.parts)continue;
-            if(stack.body.isSleeping()||stack.body.translation().y< -12||age-stack.started>(stack.deck?3.5:6))shatter(stack);
+            if(stack.body.isSleeping()||stack.body.translation().y< -12||age-stack.started>(stack.deck?5.5:7.5))shatter(stack);
         }
     }
     function draw(){
@@ -417,7 +498,7 @@ export function simulation(scene,city,actors,feedback){
         if(stones.length){rubble.instanceMatrix.needsUpdate=true;rubble.instanceColor.needsUpdate=true;}
     }
     world.step(queue);
-    return {eye,step,cast,explode,draw,blocked,respawn,get grounded(){return grounded;},get towers(){return towers;},
+    return {eye,step,cast,explode,draw,blocked,respawn,grip,get grapple(){return gripped?vec(gripped.body.translation()):null;},get grounded(){return grounded;},get towers(){return towers;},
         get rubble(){return stones.length;},get count(){return lost;},get percentage(){return 100*lost/total;},
         dispose(){queue.free();world.free();}};
 }

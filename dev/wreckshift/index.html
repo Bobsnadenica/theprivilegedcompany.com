@@ -5,20 +5,20 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#101b29">
   <title>Wreckshift · First-person city demolition</title>
-  <meta name="description" content="Explore a bustling 3D city, blast through walls and bring down towers in a free first-person destruction sandbox. Play in your browser.">
+  <meta name="description" content="Demolish towers, topple port cranes and throw cars with a gravity cannon. Unlock four districts in this free first-person browser game.">
   <link rel="canonical" href="https://www.theprivilegedcompany.com/dev/wreckshift/">
   <meta property="og:type" content="website">
   <meta property="og:title" content="Wreckshift · First-person city demolition">
-  <meta property="og:description" content="Four demolition tools. Sixteen towers. One city to bring down.">
+  <meta property="og:description" content="Four districts. A 32-storey skyline. Play contracts, unlock upgrades or tear it all down in free play.">
   <meta property="og:url" content="https://www.theprivilegedcompany.com/dev/wreckshift/">
-  <meta property="og:image" content="https://www.theprivilegedcompany.com/dev/wreckshift/city/cover.jpg">
+  <meta property="og:image" content="https://www.theprivilegedcompany.com/dev/wreckshift/city/skyline.jpg">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:image" content="https://www.theprivilegedcompany.com/dev/wreckshift/city/cover.jpg">
+  <meta name="twitter:image" content="https://www.theprivilegedcompany.com/dev/wreckshift/city/skyline.jpg">
   <link rel="icon" href="icons/rocket.svg">
   <link rel="stylesheet" href="../../assets/fonts/site.css">
-  <link rel="stylesheet" href="city/city.css">
+  <link rel="stylesheet" href="city/city.css?v=3">
   <link rel="modulepreload" href="vendor/three.module.min.js">
   <link rel="modulepreload" href="vendor/three.core.min.js">
   <link rel="modulepreload" href="vendor/rapier.mjs">
@@ -47,6 +47,13 @@
         <button id="pause" data-label="pause"><svg><use href="#bars"/></svg></button>
       </div>
     </header>
+    <button id="objective" aria-haspopup="dialog">
+      <span id="district"></span><strong id="goal"></strong><small id="pointer"></small>
+    </button>
+    <div id="marker" hidden></div>
+    <button id="win" aria-live="polite" hidden>
+      <span id="success"></span><strong id="reward"></strong><small id="next"></small>
+    </button>
     <div id="aim" aria-hidden="true"><i></i></div>
     <div id="caption" role="status"></div>
     <div id="gear">
@@ -60,10 +67,13 @@
       <div class="bar"><i id="ready"></i></div>
     </div>
     <div id="entry">
-      <button class="primary" id="start"><span data-t="play"></span><svg viewBox="0 0 24 24"><path d="m4 6 6 6-6 6m9-12 6 6-6 6" stroke-width="3"/></svg></button>
+      <div id="actions"><button class="primary" id="start"><span data-t="play"></span><svg viewBox="0 0 24 24"><path d="m4 6 6 6-6 6m9-12 6 6-6 6" stroke-width="3"/></svg></button>
+        <button id="selectLevel" data-board="map"></button>
+      </div>
       <div id="hint"></div>
     </div>
     <button id="trigger" hidden></button>
+    <button id="grab" hidden></button>
     <div id="touch">
       <div id="pad"><div></div></div>
       <button id="boost" data-label="jump"><svg><use href="#jump"/></svg></button>
@@ -71,13 +81,28 @@
     </div>
   </main>
   <dialog id="menu" aria-labelledby="paused">
+    <section id="settingsPanel">
     <h1 id="paused" data-t="pause"></h1>
     <p id="stat"></p>
     <button id="resume" class="primary" data-t="resume"></button>
+    <button id="districts" data-board="map"></button>
     <dl id="help"></dl>
     <label><span data-t="sensitivity"></span><input id="sens" type="range" min="40" max="200" value="100" step="5"></label>
     <div class="row"><button id="respawn" data-t="respawn"></button><button id="reset" data-t="reset"></button></div>
     <div class="row"><a id="islands" href="islands.html" data-t="islands"></a><a id="hub" href="../index.html" data-t="hub"></a><button id="lang"></button></div>
+    </section>
+    <section id="plans" hidden>
+      <div class="planTop">
+        <h1 id="mapTitle" data-board="map"></h1>
+        <button id="back" data-board="back"></button>
+      </div>
+      <p id="rank"></p>
+      <div id="modes">
+        <button id="jobs" data-board="career"></button><button id="free" data-board="free"></button>
+      </div>
+      <div id="districtList"></div>
+      <p id="mapHelp"></p>
+    </section>
   </dialog>
   <div id="loader">
     <img src="logo.svg" alt="Wreckshift">
@@ -86,6 +111,6 @@
     <a hidden id="light" href="islands.html">Play Islands</a>
     <noscript>Enable JavaScript to play.</noscript>
   </div>
-  <script type="module" src="city/boot.js"></script>
+  <script type="module" src="city/boot.js?v=3"></script>
 </body>
 </html>

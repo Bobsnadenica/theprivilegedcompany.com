@@ -9,8 +9,8 @@ import {initialize,simulation} from './simulation.js';
 await initialize();
 const v=(x,y,z)=>new T.Vector3(x,y,z);
 
-function setup(t,withTraffic=false){
-    const city=district(),scene=new T.Scene(),fleet=withTraffic?traffic(scene):null,events=[];
+function setup(t,{trafficEnabled=false,level=0}={}){
+    const city=district(level),scene=new T.Scene(),fleet=trafficEnabled?traffic(scene):null,events=[];
     // Stub just the instance buffers. Rapier, the controller and geometry are real.
     const mesh={instanceMatrix:{},instanceColor:{},setColorAt(){},setMatrixAt(_,m){
         assert.ok(m.elements.every(Number.isFinite));
@@ -18,10 +18,10 @@ function setup(t,withTraffic=false){
     for(const b of city.blocks)b.mesh=mesh;
     const sim=simulation(scene,city,fleet?.actors||[],(kind,p)=>events.push({kind,p}));
     t.after(()=>sim.dispose());
-    function tick(n,x=0,z=0,jump=false){
+    function tick(n,x=0,z=0,jump=false,aim=null){
         for(let i=0;i<n;i++){
             fleet?.update(1/60,sim.eye,sim.blocked);
-            sim.step({x,z,jump});
+            sim.step({x,z,jump,aim});
             if(i%4===0)sim.draw();
         }
         assert.ok(sim.eye.toArray().every(Number.isFinite));
@@ -29,16 +29,24 @@ function setup(t,withTraffic=false){
     return {sim,city,tick,fleet,events};
 }
 
-test('entire district starts supported, including street fixtures and roof signs',()=>{
-    const city=district(),buildings=city.structures.filter(s=>s.kind==='building');
-    assert.equal(buildings.length,16);
-    assert.equal(buildings.flatMap(b=>b.floors).length,107);
-    for(const s of city.structures){
-        if(s.kind!=='ground')detach(s,()=>true,b=>assert.fail('Floating '+b.m+' at '+b.x+', '+b.y+', '+b.z));
-        if(s.kind==='building')for(const floor of s.floors)assert.equal(floor.columns.length,8);
-    }
-    for(const b of city.blocks)assert.ok(b.w>0&&b.d>0&&b.h>0);
-});
+for(const [level,totalStoreys] of [145,145,178,200].entries()){
+    test('district '+level+' starts fully supported and fits the sign atlas',()=>{
+        const city=district(level),buildings=city.structures.filter(s=>s.kind==='building');
+        assert.equal(buildings.length,16);
+        assert.equal(new Set(buildings.map(b=>b.name)).size,16);
+        assert.equal(buildings.flatMap(b=>b.floors).length,totalStoreys);
+        const signs=new Set(city.blocks.map(b=>b.sign).filter(Boolean));
+        assert.ok(signs.size<=128);
+        for(const s of city.structures){
+            if(s.kind!=='ground')detach(s,()=>true,b=>assert.fail('Floating '+b.m+' at '+b.x+', '+b.y+', '+b.z));
+            if(s.kind==='building'){
+                assert.equal(s.storeys,s.floors.length);
+                for(const floor of s.floors)assert.equal(floor.columns.length,8);
+            }
+        }
+        for(const b of city.blocks)assert.ok(b.w>0&&b.d>0&&b.h>0);
+    });
+}
 
 test('walk through the south shop entrance, climb the stairs, respawn and fly',t=>{
     const {sim,tick}=setup(t);
@@ -76,7 +84,7 @@ test('glass breaks locally, then a fuel chain undermines the tower and its decks
 });
 
 test('vehicles move, can be hit and become physical wreckage before detonation',t=>{
-    const {sim,fleet,events,tick}=setup(t,true);
+    const {sim,fleet,events,tick}=setup(t,{trafficEnabled:true});
     const car=fleet.actors.find(a=>a.type==='car'&&a.speed>0);
     const p=car.mesh.position.clone();
     tick(12);
@@ -87,8 +95,56 @@ test('vehicles move, can be hit and become physical wreckage before detonation',
     assert.ok(!car.active&&car.mesh.visible);
     tick(8);
     assert.ok(car.mesh.position.y>pos.y);
-    tick(54);
+    tick(110);
     assert.ok(!car.mesh.visible&&events.some(e=>e.kind==='fuel'));
+});
+
+test('all three dock cranes can topple without crediting a tower collapse',t=>{
+    const {sim,city,tick,events}=setup(t,{level:1});
+    const cranes=city.structures.filter(s=>s.crane);
+    assert.equal(cranes.length,3);
+    for(const crane of cranes){
+        const post=crane.floors[0].columns[0];
+        sim.explode(v(post.x,post.y,post.z),2.1);
+        assert.ok(crane.fallen);
+    }
+    assert.equal(events.filter(e=>e.kind==='collapse').length,3);
+    tick(300);
+    assert.equal(events.filter(e=>e.kind==='crash').length,3);
+    assert.equal(sim.towers,0);
+    assert.equal(sim.percentage,0);
+});
+
+for(const car of [true,false]){
+    test('gravity tool pulls '+(car?'a taxi':'a loose fixture')+' across the street and smashes the opposite shop',t=>{
+        const {sim,city,tick,events,fleet}=setup(t,{trafficEnabled:car});
+        const works=city.structures.find(s=>s.name==='WORKS');
+        const source=car?fleet.actors[0].mesh.position:v(7.59,2.52,40);
+        const pickup=source.clone().sub(sim.eye).normalize();
+        const item=sim.cast(sim.eye,pickup).item;
+        if(car)assert.equal(item.actor,fleet.actors[0]);
+        else assert.equal(item.s.name,'CAFE');
+        assert.ok(sim.grip(pickup));
+        assert.ok(car ? !item.actor.active : item.gone);
+        const aim=v(-10,6,40).sub(sim.eye).normalize();
+        tick(80,0,0,false,aim);
+        assert.ok(sim.grapple.x<0&&sim.grapple.y>3);
+        assert.ok(!works.lost);
+        assert.ok(sim.grip(aim));
+        assert.equal(sim.grapple,null);
+        // Impact must happen well before a thrown vehicle's automatic fuse.
+        tick(45,0,0,false,aim);
+        assert.ok(works.lost>0);
+        assert.ok(events.some(e=>e.kind===(car?'fuel':'impact')));
+    });
+}
+
+test('boost reaches above even the tallest financial district antenna',t=>{
+    const {sim,city,tick}=setup(t,{level:3});
+    const highest=city.blocks.reduce((h,b)=>Math.max(h,b.y+b.h*.5),0);
+    assert.ok(highest>125);
+    tick(480,0,0,true);
+    assert.ok(!sim.grounded&&sim.eye.y>highest);
 });
 
 test('all sixteen buildings can come down, including the last one, with bounded rubble',t=>{

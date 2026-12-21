@@ -1,11 +1,13 @@
 import * as T from '../vendor/three.module.min.js';
 
+import {scars} from './scars.js';
+
 const materials=['concrete','metal','brick','glass','light','wood','sign','road','leaf'];
 const box=new T.BoxGeometry(1,1,1);
 const dummy=new T.Object3D(),color=new T.Color();
 export const low=globalThis.matchMedia?.('(pointer:coarse)').matches??false;
-function texture(size){
-    const c=document.createElement('canvas');c.width=c.height=size;
+function texture(size,height=size){
+    const c=document.createElement('canvas');c.width=size;c.height=height;
     const g=c.getContext('2d',{alpha:false}),t=new T.CanvasTexture(c);
     t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;
     return [g,t];
@@ -47,7 +49,7 @@ function asphalt(){
 }
 function signs(blocks){
     const names=[...new Set(blocks.filter(b=>b.sign).map(b=>b.sign))];
-    const [g,t]=texture(2048);t.flipY=false;
+    const [g,t]=texture(2048,4096);t.flipY=false;
     g.fillStyle='#000';g.fillRect(0,0,2048,2048);
     names.forEach((name,i)=>{
         const x=i%4*512,y=Math.floor(i/4)*128;
@@ -70,10 +72,12 @@ function grainTexture(){
     return t;
 }
 
-function finishMaterial(signAtlas){
+function finishMaterial(signAtlas,level,mask){
     const mat=new T.MeshLambertMaterial();
     const pavement=asphalt(),grain=grainTexture();
     mat.onBeforeCompile=shader=>{
+        shader.uniforms.night={value:[0,.13,.48,.89][level]};
+        shader.uniforms.soot={value:mask};
         shader.uniforms.street={value:pavement};shader.uniforms.noiseMap={value:grain};shader.uniforms.ads={value:signAtlas.t};
         shader.vertexShader=`
           attribute vec2 part;
@@ -81,9 +85,11 @@ function finishMaterial(signAtlas){
           varying vec3 wsPoint;
           varying vec3 wsNorm;
           varying vec2 labelUV;
+          varying float seed;
         `+shader.vertexShader.replace('#include <begin_vertex>',`
           #include <begin_vertex>
           styleId=part;
+          seed=fract(sin(float(gl_InstanceID)*152.47)*633.25);
           wsPoint=(instanceMatrix*vec4(position,1.)).xyz;
           wsNorm=normalize(mat3(instanceMatrix)*normal);
           labelUV=uv;
@@ -93,7 +99,9 @@ function finishMaterial(signAtlas){
           varying vec3 wsPoint;
           varying vec3 wsNorm;
           varying vec2 labelUV;
-          uniform sampler2D street,ads,noiseMap;
+          varying float seed;
+          uniform sampler2D street,ads,noiseMap,soot;
+          uniform float night;
         `+shader.fragmentShader.replace('#include <color_fragment>',`
           #include <color_fragment>
           vec3 n=abs(wsNorm);
@@ -102,20 +110,35 @@ function finishMaterial(signAtlas){
           float id=styleId.x;
           if(id==7.){
             diffuseColor.rgb=n.y>.65?texture2D(street,wsPoint.xz/140.+.5).rgb:vec3(.09,.083,.073);
-            diffuseColor.rgb*=.72+.38*detail;
+            float grime=texture2D(soot,wsPoint.xz/140.+.5).r;
+            diffuseColor.rgb*=mix(.72+.38*detail,.10+.23*detail,grime);
+            if(n.y<.65)diffuseColor.rgb*=.48+.92*detail;
+            vec2 streetUV=mod(wsPoint.xz+16.,32.)-16.;
+            float lane=min(abs(streetUV.x),abs(streetUV.y));
+            float tyre=abs(abs(lane-2.8)-.8);
+            diffuseColor.rgb*=.88+.12*smoothstep(.04,.31,tyre);
+            float wet=smoothstep(.65,.94,texture2D(noiseMap,wsPoint.xz*.011).r);
+            vec3 ray=normalize(wsPoint-cameraPosition);
+            float gloss=pow(1.-abs(ray.y),6.)*night*.31*wet;
+            totalEmissiveRadiance+=gloss*mix(vec3(.18,.42,.64),vec3(.73,.38,.21),smoothstep(3.,6.,lane));
           }else if(id==3.){
             vec3 R=reflect(normalize(wsPoint-cameraPosition),wsNorm);
             float stripe=step(.51,fract((R.x+R.z)*5.))*step(.54,fract(R.y*8.));
             vec3 sky=mix(vec3(.085,.17,.24),vec3(.78,.93,.97),smoothstep(.0,.79,R.y));
             diffuseColor.rgb=mix(diffuseColor.rgb,sky,.35+stripe*.10);
+            float pane=seed;
+            vec2 edge=min(labelUV,1.-labelUV);
+            float rim=smoothstep(.004,.023,min(edge.x,edge.y));
+            diffuseColor.rgb*=mix(.53,1.,rim);
             totalEmissiveRadiance+=diffuseColor.rgb*.14;
+            totalEmissiveRadiance+=night*smoothstep(.70,.77,pane)*rim*mix(vec3(.3,.72,1.),vec3(1.,.51,.13),step(.88,pane))*.91;
           }else if(id==4.){
-            totalEmissiveRadiance=diffuseColor.rgb*1.65;
+            totalEmissiveRadiance=diffuseColor.rgb*(1.65+night*1.9);
           }else if(id==6.){
             vec2 tile=vec2(mod(styleId.y,4.),floor(styleId.y/4.));
-            float ink=texture2D(ads,(tile+vec2(labelUV.x,1.-labelUV.y))/vec2(4.,16.)).r;
+            float ink=texture2D(ads,(tile+vec2(labelUV.x,1.-labelUV.y))/vec2(4.,32.)).r;
             diffuseColor.rgb=mix(diffuseColor.rgb,vec3(1.),ink);
-            totalEmissiveRadiance+=diffuseColor.rgb*.25;
+            totalEmissiveRadiance+=diffuseColor.rgb*(.25+night*.61);
           }else{
             diffuseColor.rgb*=.72+.40*detail;
             if(id==2.){
@@ -134,8 +157,9 @@ function finishMaterial(signAtlas){
 }
 
 // Grouped instancing keeps intact buildings out of the CPU animation loop.
-export function cityMeshes(scene,structures,blocks){
-    const atlas=signs(blocks),material=finishMaterial(atlas);
+export function cityMeshes(scene,structures,blocks,level=0){
+    const marks=scars(scene,blocks,low);
+    const atlas=signs(blocks),material=finishMaterial(atlas,level,marks.texture);
     const batches=[];
     for(const s of structures){
         if(s.kind==='prop')continue;
@@ -159,16 +183,27 @@ export function cityMeshes(scene,structures,blocks){
         mesh.computeBoundingSphere();mesh.boundingSphere.radius+=55;
         scene.add(mesh);
     }
+    return marks;
 }
 const gone=new T.Matrix4().makeScale(0,0,0);
 export function hide(b){b.mesh.setMatrixAt(b.slot,gone);b.mesh.instanceMatrix.needsUpdate=true;}
 export function recolor(b,hex){b.mesh.setColorAt(b.slot,color.setHex(hex));b.mesh.instanceColor.needsUpdate=true;}
 
-function skyline(scene){
+// Each contract has its own time of day, from midday to blue hour.
+const light=[
+    [0xfeeccf,0x478bd7,0xfffcf6,0xffe2b9,2.77,0xfffaff,0xd1d8ea,1.89,0xe7dcd2],
+    [0xffd5a5,0x267996,0xffe5b3,0xffcf97,2.9,0xc0eaff,0xc0bdc1,1.98,0xe5ccbb],
+    [0xff9967,0x5c539c,0xffb396,0xffab5a,3.35,0xdbcbff,0xdca59c,1.49,0xe4a2a3],
+    [0x715ba2,0x081234,0x624f8f,0x92bfff,1.33,0x91b4fe,0x9085b9,1.04,0x5d6192]
+];
+function skyline(scene,colors,sunDir){
+    const uniforms={sunDir:{value:sunDir}};
+    for(const [i,name] of ['horizon','zenith','mist'].entries())uniforms[name]={value:new T.Color(colors[i])};
     const sky=new T.Mesh(new T.SphereGeometry(480,40,18),new T.ShaderMaterial({
-        side:T.BackSide,depthWrite:false,
+        uniforms,side:T.BackSide,depthWrite:false,
         vertexShader:`varying vec3 wp;void main(){wp=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
         fragmentShader:`
+            uniform vec3 horizon,zenith,mist,sunDir;
             varying vec3 wp;
             float hash(vec2 p){return fract(sin(dot(p,vec2(34.15,78.365)))*849.17);}
             float noise(vec2 p){
@@ -177,14 +212,14 @@ function skyline(scene){
             }
             void main(){
                 vec3 d=normalize(wp-cameraPosition);
-                vec3 sun=normalize(vec3(-.72,.92,.48));
+                vec3 sun=normalize(sunDir);
                 float a=max(dot(d,sun),0.);
                 float h=max(.0,d.y);
-                vec3 col=mix(vec3(.98,.87,.7),vec3(.062,.35,.77),pow(smoothstep(.0,.93,h),.41));
+                vec3 col=mix(horizon,zenith,pow(smoothstep(.0,.93,h),.41));
                 vec2 uv=d.xz*2.7/(h+.16);
                 float clouds=noise(uv)*.54+noise(uv*2.4)*.26+noise(uv*5.2)*.14+noise(uv*11.)*.06;
-                col=mix(col,vec3(1.,.992,.96),.84*smoothstep(.51,.76,clouds)*smoothstep(.02,.4,h));
-                col+=vec3(.98,.82,.59)*(pow(a,9.)*.33+pow(a,320.)*.96);
+                col=mix(col,mist,.84*smoothstep(.51,.76,clouds)*smoothstep(.02,.4,h));
+                col+=mist*(pow(a,9.)*.33+pow(a,320.)*.96+3.*smoothstep(.9988,.9994,a));
                 gl_FragColor=vec4(col,1.);
                 #include <colorspace_fragment>
             }
@@ -204,22 +239,25 @@ function skyline(scene){
     const ocean=new T.Mesh(new T.PlaneGeometry(670,670),new T.MeshBasicMaterial({color:0x418fa7}));
     ocean.rotation.x=-Math.PI/2;ocean.position.y=-3.6;scene.add(ocean);
 }
-export function graphics(canvas){
+export function graphics(canvas,level=0){
     const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});
     const scene=new T.Scene(),camera=new T.PerspectiveCamera(73,1,.045,700);
-    scene.fog=new T.FogExp2(0xe7dcd2,.007);
-    const sun=new T.DirectionalLight(0xffe2b9,2.77);
-    sun.position.set(-78,100,52);
+    const colors=light[level];
+    scene.fog=new T.FogExp2(colors[8],.0066);
+    const sun=new T.DirectionalLight(colors[3],colors[4]);
+    sun.target.position.set(0,35,0);scene.add(sun.target);
+    const dir=new T.Vector3(...[[-78,100,52],[63,76,-53],[-58,32,-71],[36,60,-45]][level]).normalize();
+    sun.position.copy(dir).multiplyScalar(216).add(sun.target.position);
     sun.shadow.mapSize.setScalar(low?1536:3072);
-    Object.assign(sun.shadow.camera,{left:-97,right:97,bottom:-97,top:97,near:1,far:300});
+    Object.assign(sun.shadow.camera,{left:-103,right:103,bottom:-104,top:141,near:1,far:395});
     sun.shadow.bias=-.00015;sun.shadow.normalBias=.044;sun.shadow.radius=1.6;
     sun.castShadow=true;
     renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap;
     renderer.shadowMap.autoUpdate=false;
     renderer.shadowMap.needsUpdate=true;
     renderer.autoClear=false;
-    scene.add(sun,new T.HemisphereLight(0xfffaff,0xd1d8ea,1.89));
-    skyline(scene);
+    scene.add(sun,new T.HemisphereLight(colors[5],colors[6],colors[7]));
+    skyline(scene,colors,dir);
     const base=new T.Mesh(new T.BoxGeometry(140,2,140),new T.MeshLambertMaterial({color:0x615448}));
     base.position.y=-2.6;base.receiveShadow=true;scene.add(base);
     function resize(){

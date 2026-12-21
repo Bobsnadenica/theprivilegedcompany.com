@@ -1,48 +1,85 @@
-// North is -Z. Every façade consists of four replaceable bays between the
-// eight perimeter piers. Each storey owns its ceiling, not the floor below it.
+// North is -Z. Each storey owns its eight perimeter piers and the ceiling above.
 const iron = 0x253445, dark = 0x1b2532, trim = 0x465269, ivory = 0xf6e6c6;
 const brass = 0xe59a42, limestone = 0xd8c6a9, concrete = 0x979da0, wood = 0xa26242;
 const lamp = 0xffe69f, ice = 0xb9f9ff, red = 0xfb3c22, cyan = 0x35d7cc;
 const brick = 0x9d4731, white = 0xe8e6de;
 
-// Storeys, construction, shop, masonry, secondary finish, sign, evening accent.
+// Construction, shop, masonry, secondary finish, sign, evening accent.
 // Alternate heights along each axis so the streets have distinct vanishing points.
 const district = [
-    [4, 'loft',  'PRESS',   0x8e4633, iron,      0x073f50, cyan],
-    [8, 'deco',  'NORTH',   0xcfbfa0, dark,      0x193b48, lamp],
-    [10,'tower', 'AXIS',    0x94a2aa, 0x344955,  0x006580, ice],
-    [5, 'flats', 'FLORA',   0xb77956, ivory,     0x22654e, lamp],
+    ['loft',  'PRESS',   0x8e4633, iron,      0x073f50, cyan],
+    ['deco',  'NORTH',   0xcfbfa0, dark,      0x193b48, lamp],
+    ['tower', 'AXIS',    0x94a2aa, 0x344955,  0x006580, ice],
+    ['flats', 'FLORA',   0xb77956, ivory,     0x22654e, lamp],
 
-    [8, 'tower', 'TIDE',    0xbab9ad, 0x374150,  0x076970, cyan],
-    [13,'tower', 'APEX',    0xe4e7e2, 0x274159,  0x10425e, ice],
-    [6, 'loft',  'HOTEL',   0xbb6243, limestone, 0x9e2315, red],
-    [4, 'deco',  'AMBER',   0xe0c599, 0x345751,  0x136355, lamp],
+    ['tower', 'TIDE',    0xbab9ad, 0x374150,  0x076970, cyan],
+    ['tower', 'APEX',    0xe4e7e2, 0x274159,  0x10425e, ice],
+    ['loft',  'HOTEL',   0xbb6243, limestone, 0x9e2315, red],
+    ['deco',  'AMBER',   0xe0c599, 0x345751,  0x136355, lamp],
 
-    [5, 'flats', 'HALL',    0xa45740, white,     0x143756, ice],
-    [5, 'loft',  'DELI',    0xb45130, 0xf4d9af,  0xa92118, lamp],
-    [7, 'deco',  'ORBIT',   0xf5dfb6, 0x206070,  0x06606f, lamp],
-    [9, 'tower', 'VECTOR',  0xa69f9b, 0x433945,  0x782d46, 0xff9473],
+    ['flats', 'HALL',    0xa45740, white,     0x143756, ice],
+    ['loft',  'DELI',    0xb45130, 0xf4d9af,  0xa92118, lamp],
+    ['deco',  'ORBIT',   0xf5dfb6, 0x206070,  0x06606f, lamp],
+    ['tower', 'VECTOR',  0xa69f9b, 0x433945,  0x782d46, 0xff9473],
 
-    [6, 'deco',  'UNION',   0xc3b492, 0x4f4240,  0x8c362a, lamp],
-    [3, 'loft',  'WORKS',   brick,    iron,      0x8e3218, lamp],
-    [6, 'flats', 'CAFE',    0xb8805d, 0xffe0b0,  0x972d26, lamp],
-    [8, 'flats', 'ARCADE',  0x778481, 0xe3e1d4,  0x26505b, cyan]
+    ['deco',  'UNION',   0xc3b492, 0x4f4240,  0x8c362a, lamp],
+    ['loft',  'WORKS',   brick,    iron,      0x8e3218, lamp],
+    ['flats', 'CAFE',    0xb8805d, 0xffe0b0,  0x972d26, lamp],
+    ['flats', 'ARCADE',  0x778481, 0xe3e1d4,  0x26505b, cyan]
 ];
 
-export function buildings(build) {
-    district.forEach((spec, i) => {
-        const x = (i % 4) * 32 - 48, z = Math.floor(i / 4) * 32 - 48;
-        build(x, z, block => building(x, z, i, spec, block));
+// Each city has a different skyline, while shop locations remain familiar.
+// L = brick loft, D = stepped stone, T = glass curtain wall, F = apartments.
+const plans = [
+    {heights:[5,10,16,5, 8,21,6,6, 8,5,7,18, 8,5,6,11]},
+    {heights:[7,10,17,5, 8,8,19,6, 6,6,6,14, 10,4,8,11],styles:'LLTFLDTLFLFTLLLT'},
+    {heights:[7,20,11,6, 18,11,24,7, 8,9,13,16, 8,5,6,9],styles:'FDTDDDDDFDDDDLLD'},
+    {heights:[8,14,25,7, 10,32,12,10, 11,9,16,22, 6,4,6,8],styles:'DTTFTTTFTDTTTLFT'}
+];
+const styles={L:'loft',D:'deco',T:'tower',F:'flats'};
+const portBrick=[0x963c2b,0x964f35,0xc9794a,0x762e24];
+const stonework=[0xe4c598,0xf4debc,0xc5ac87,0x82766c];
+const metals=[0xbec5ce,0x778698,0x39435d,0xdbc0b5];
+const accents=[0x52fff0,0x61ceff,0xff5564,0xffb13e];
+
+export function buildings(build,level=0) {
+    const plan=plans[level];
+    district.forEach(([original,name,stone,edge,paint,neon],i)=>{
+        const x=(i%4)*32-48,z=Math.floor(i/4)*32-48;
+        const count=plan.heights[i];
+        const style=plan.styles?styles[plan.styles[i]]:original;
+        const phase=(i+(i>>2)*3)%4;
+        if(level===1){
+            stone=style==='loft'?portBrick[phase]:[0x317177,0xb5c6c7,0x538aa2,0xd39867][phase];
+            edge=phase===1?0x254652:iron;
+            paint=phase%2?0xa0391f:0x124b59;
+            neon=phase===3?cyan:0xff9743;
+        }else if(level===2){
+            stone=stonework[phase];
+            edge=phase===1?0x583128:0x23403e;
+            paint=phase===1?0x82341e:0x10514d;
+            neon=0xffd671;
+        }else if(level===3){
+            stone=metals[phase];
+            edge=phase%2?0x142636:0x242840;
+            paint=phase%2?0x083652:0x1a2537;
+            neon=accents[phase];
+        }
+        const site={cx:x,cz:z,id:i,level,count,style,name,stone,edge,paint,neon};
+        const structure=build(x,z,block=>building(site,block));
+        if(structure)Object.assign(structure,{name,storeys:count,height:1.30+count*3.5});
     });
 }
 
-function building(cx, cz, id, [count, style, name, stone, edge, paint, neon], block) {
+function building({cx,cz,id,level,count,style,name,stone,edge,paint,neon},block) {
     const loft = style === 'loft', deco = style === 'deco', tower = style === 'tower';
-    const flats = style === 'flats';
-    const masonry = loft || flats ? 'brick' : 'concrete';
+    const masonry = loft || style==='flats' ? 'brick' : 'concrete';
     const side = cx < 0 ? 1 : 3;
     const front = cz < 32 ? 0 : 2;
-    const windows = tower ? [0x36738e,0x5698b2,0x477f96,0x24526d]
+    const port=level===1, gilded=level===2, financial=level===3;
+    const windows = financial?[0x224471,0x4a6684,0x21395b,0x246e8d]
+        : port?[0x223e4d,0x274758,0x376077,0x3e5770]
+        : tower ? [0x36738e,0x5698b2,0x477f96,0x24526d]
         : deco ? [0x265a65,0x38727b,0x337481,0x204653]
         : [0x365466,0x263e50,0x4a7483,0x1c3744];
     let floor = 0, base = .16, span = 8, height = 4.64;
@@ -58,6 +95,49 @@ function building(cx, cz, id, [count, style, name, stone, edge, paint, neon], bl
         const wall = (u,y,depth,w,h,d,c,m='metal',role='trim',label) =>
             box((span+depth)*nx + u*nz,y,(span+depth)*nz - u*nx,
                 nx ? d : w,h,nx ? w : d,c,m,role,label);
+
+        // The distant storeys use wider curtain-wall panels. Every pane, fin,
+        // spandrel and slab is still a separate breakable collider.
+        if(floor>=3){
+            const width=span-.68;
+            const key=face*7+id*13+floor*19;
+            const mechanical=tower && floor%7===5;
+            const belt=mechanical || (deco && floor%5===4);
+            for(const sign of [-1,1]){
+                const u=sign*span*.5;
+                const sill=loft?1.15:deco?.93:tower?.52:.87;
+                const lit=(key+sign*7)%17===1;
+                wall(u,sill*.5,0,width,sill,.32,tower||deco?edge:stone,masonry,'wall');
+                if(mechanical){
+                    wall(u,1.86,-.05,width,2.68,.22,dark,'metal','wall');
+                    for(let n=0;n<4;n++)wall(u,.95+n*.61,.13,width,.16,.19,trim);
+                }else{
+                    const tint=windows[(key+(sign+1)/2)%4];
+                    wall(u,(3.2+sill)*.5,-.09,width,3.2-sill,.15,lit?0xffce8a:tint,lit?'light':'glass','window');
+                    const color=deco?brass:loft?iron:financial?edge:stone;
+                    wall(u,1.6,.03,loft?.46:.2,3.2,.31,color,loft?'brick':'metal','wall');
+                    if(loft||deco)wall(u,2.62,.08,width,.12,.17,color);
+                }
+                if(deco||tower){
+                    // Vertical fluting reads continuously across the podium.
+                    wall(sign*span,1.75,.41,.38,3.5,.24,deco?brass:stone);
+                }else if(!loft && face===front && sign===(floor%2?1:-1)){
+                    wall(u,.07,.63,width,.19,1.52,edge,'concrete');
+                    wall(u,.59,1.3,width,.95,.1,0x527582,'glass','window');
+                    wall(u,1.11,1.3,width,.09,.16,edge);
+                }
+            }
+            if(tower||deco)wall(0,1.75,.42,.18,3.5,.2,neon,'light');
+            if(belt||loft||financial){
+                wall(0,3.29,.19,2*span+.5,.24,.63,loft?edge:deco?brass:stone);
+                if(belt||financial)wall(0,3.3,.52,2*span+.36,.1,.04,neon,'light');
+            }
+            if(floor===count-1&&storefront){
+                wall(0,1.7,.58,span*1.27,2.3,.40,paint,'sign','trim',name);
+                wall(0,.52,.62,span*1.35,.14,.46,neon,'light');
+            }
+            return;
+        }
 
         for(let bay=0;bay<4;bay++){
             const u=(bay-1.5)*span/2;
@@ -85,7 +165,12 @@ function building(cx, cz, id, [count, style, name, stone, edge, paint, neon], bl
                     wall(u,1.46,.03,.095,2,.24,frame);
                     wall(u,.48,.06,w,.09,.5,frame);
                 }
-                if(loft && storefront){
+                if(port && storefront){
+                    wall(u,3.08,.7,span*.5,.21,1.31,iron);
+                    wall(u,2.94,1.31,span*.5,.22,.11,brass);
+                    for(let n=0;n<4;n++)wall(u+(n-1.5),2.93,1.38,.49,.21,.03,dark);
+                    wall(u,2.9,.75,1.7,.18,.19,lamp,'light');
+                } else if(loft && storefront){
                     // Canvas valance, alternating stitched strips, scalloped edge.
                     for(let stripe=0;stripe<6;stripe++){
                         const fabric=stripe%2===0 ? paint : ivory;
@@ -97,6 +182,10 @@ function building(cx, cz, id, [count, style, name, stone, edge, paint, neon], bl
                     wall(u,3.06,.76,span/2,.21,1.35,frame);
                     wall(u,3.065,1.445,span/2,.09,.04,neon,'light');
                     wall(u,2.948,.95,1.7,.03,.11,lamp,'light');
+                    if(gilded){
+                        wall(u,2.95,1.48,span*.5,.14,.19,brass);
+                        for(let i=0;i<5;i++)wall(u+(i-2)*.75,2.84,1.45,.12,.15,.12,lamp,'light');
+                    }
                 }
                 if(!storefront && bay===1){
                     wall(u,1.43,.12,w,2.2,.22,concrete,'metal','wall');
@@ -183,6 +272,27 @@ function building(cx, cz, id, [count, style, name, stone, edge, paint, neon], bl
                 if(deco)wall(k*5.36,3.92,.48,4.95,.08,.15,brass);
             }
         }
+        if(!floor && storefront){
+            // Shopfront post boxes, hours plaque, door kick plates and
+            // under-canopy lanterns stay attached to the shopfront assembly.
+            const entrance=face===front?2:cx<0?3:1;
+            const u=(entrance-1.5)*span/2;
+            wall(u-1.44,1.56,.061,.55,.69,.14,iron);
+            for(let i=0;i<3;i++)wall(u-1.44,1.72-i*.16,.144,.34-i*.054,.044,.035,ivory);
+            for(const k of [-1,1]){
+                wall(u+k*1.06,1.09,.24,.1,.83,.14,gilded?brass:edge);
+                wall(u+k*1.4,.15,.07,.85,.3,.2,edge);
+                if(gilded||financial)wall(u+k*1.02,1.26,.15,.067,2.52,.04,neon,'light');
+            }
+            if(financial||gilded){
+                for(const k of [-1,1]){
+                    const x=k*6.55;
+                    wall(x,3.75,.56,.67,.94,.18,paint);
+                    wall(x,3.76,.70,.34,.65,.13,neon,'light');
+                    wall(x,3.76,.78,.08,.91,.08,gilded?brass:edge);
+                }
+            }
+        }
         if(floor===1 && face===side && (Math.abs(cx)===16 || loft)){
             // A double-sided blade on brackets above the traffic signal.
             const u=(cx<0?-1:1)*(span-.66);
@@ -194,6 +304,22 @@ function building(cx, cz, id, [count, style, name, stone, edge, paint, neon], bl
             }
             wall(u,y,1.44,.37,h-.24,.08,neon,'light');
             for(const sign of [-1,1])wall(u,y+sign*h*.5,.88,.41,.13,1.24,brass);
+        }
+        if(floor===1 && face===front && port){
+            // Dockside hoist rails and chain above the freight bay.
+            wall(-4,2.5,1.34,.4,.43,2.72,edge);
+            wall(-4,2.32,2.53,.39,.39,.44,brass);
+            wall(-4,1.43,2.53,.085,1.91,.085,iron);
+            wall(-4,.42,2.53,.42,.23,.21,brass);
+        }
+        if(floor===1 && face===front && gilded){
+            // Stepped overdoor with a fan of brass rays.
+            for(let n=-4;n<=4;n++){
+                const h=2.7-Math.abs(n)*.42;
+                wall(2+n*.37,h*.5,.35,.29,h,.55,Math.abs(n)%2?brass:stone);
+            }
+            wall(2,.18,.45,3.72,.38,.84,edge);
+            wall(2,.3,.89,3.65,.12,.063,neon,'light');
         }
         if(loft && face===(side+2)%4 && floor>0){
             wall(-1, .05,.77,5,.12,1.25,iron);
@@ -239,6 +365,28 @@ function building(cx, cz, id, [count, style, name, stone, edge, paint, neon], bl
                 for(let k=0;k<4;k++)box(-5.3,.58+j*.54,k*.79-2.43,.32,.35,.55,
                     [paint,brass,ivory,edge][(j+k)%4],'wood');
             }
+            // The first shop window is a street-facing display case.
+            // It breaks into separate shelves and individually coloured goods.
+            const z=front===0?7.1:-7.1;
+            const x=front===0?-5.1:5.1;
+            box(x,.34,z,3.8,.68,.94,paint,'wood');
+            box(x,.74,z,3.91,.13,1.08,edge);
+            if(port){
+                for(let n=0;n<3;n++){
+                    box(x+n-1,1.24,z,.79,.9,.72,wood,'wood');
+                    for(const k of [-1,1])box(x+n-1,1.24+k*.33,z,.82,.09,.75,iron);
+                }
+            }else if(tower||financial){
+                for(const k of [-1,1]){
+                    box(x+k*.88,1.25,z,1.4,.91,.2,iron);
+                    box(x+k*.88,1.25,z+Math.sign(z)*.11,1.24,.74,.03,neon,'light');
+                }
+            }else{
+                for(let n=0;n<7;n++){
+                    const h=.34+n%3*.13;
+                    box(x+(n-3)*.51,.79+h*.5,z,.43,h,.52,[ivory,brass,paint,red][n%4],'wood');
+                }
+            }
             return;
         }
         // A numbered landing points to the return aisle. The open strip at
@@ -246,12 +394,24 @@ function building(cx, cz, id, [count, style, name, stone, edge, paint, neon], bl
         box(-2.625,1.63,.24-span,2.1,.54,.15,paint,'sign','trim',
             String(floor+1).padStart(2,'0')+'  →');
         const z=floor%2 ? 2 : -2;
-        if(tower||floor%3===0){
+        if(tower&&floor%7===5){
+            // A ventilated mechanical floor with two rows of equipment.
+            for(const sign of [-1,1]){
+                const z=sign*2.7;
+                box(3.43,1.31,z,2.4,2.62,1.34,dark,'metal','wall');
+                for(let n=0;n<6;n++)box(3.43,.34+n*.38,z-sign*.68,2.11,.12,.08,n===4?neon:trim,n===4?'light':'metal');
+            }
+            box(3.43,2.85,0,1.26,.52,6.32,trim);
+        }else if(tower||floor%3===0){
             // Workstations.
             box(3,.39,z,2.43,.78,.85,wood,'wood');
             box(3,.81,z,2.79,.11,1.03,edge,'wood');
             box(3,1.23,z,1.16,.75,.22,iron);
             box(3,1.26,z+.12,1,.56,.035,0x497ba5,'light');
+            box(3,.88,z+.35,.72,.05,.22,iron);
+            box(3,.31,z+1.16,.19,.62,.19,trim);
+            box(3,.61,z+1.16,.66,.14,.67,paint,'wood');
+            box(3,1.03,z+1.48,.69,.79,.14,paint,'wood');
         }else if(floor%3===1){
             // Upholstered bench and low table.
             box(3.92,.31,z,1.04,.62,3.54,paint,'wood');
@@ -282,15 +442,56 @@ function building(cx, cz, id, [count, style, name, stone, edge, paint, neon], bl
             for(let i=0;i<6;i++)box(2.65,y+.48+i*.39,2.52,3,.18,.18,iron);
             box(2.65,y+4.0,0,2.3,1.66,3.2,stone,'concrete','wall');
             box(2.65,y+4.92,0,2.26,.24,3.24,neon,'light');
-            box(2.65,y+7.13,0,.26,4.22,.26,iron);
-            box(2.65,y+9.32,0,.31,.32,.31,red,'light');
+            if(gilded){
+                // Three-tier lanterns mirror the stepped stonework below.
+                for(let n=0;n<3;n++){
+                    const r=2.62-.61*n;
+                    box(2.65,y+5.87+1.74*n,0,r,1.68,r,stone,'concrete');
+                    box(2.65,y+6.65+1.74*n,0,r+.12,.17,r+.12,brass);
+                    for(const k of [-1,1])box(2.65,y+5.87+1.74*n,k*r*.5,.34,1.6,.1,neon,'light');
+                }
+                for(const x of [-1,1])for(const z of [-1,1]){
+                    box(x*span,y+1.54,z*span,.87,3.08,.87,edge);
+                    box(x*span,y+3.46,z*span,.61,.8,.61,lamp,'light');
+                }
+                box(2.65,y+13,0,.25,5.75,.25,brass);
+                box(2.65,y+15.93,0,.24,.21,.24,lamp,'light');
+            }else if(count>=15){
+                // Paired antenna blades, cooling vanes and aircraft lights.
+                for(const k of [-1,1]){
+                    const h=k===-1?6.55:10.64;
+                    box(2.65,y+5+h*.5,k*1.08,.56,h,.54,stone);
+                    box(2.65,y+5+h*.5,k*1.38,.21,h,.08,neon,'light');
+                    box(2.65,y+5.13+h,k*1.08,.43,.27,.43,red,'light');
+                }
+                for(let n=0;n<5;n++)box(2.65,y+5.75+1.13*n,0,.38,.28,2.48,trim);
+                box(2.65,y+17.1,1.08,.12,3,.12,iron);
+                box(2.65,y+18.63,1.08,.19,.19,.19,red,'light');
+            }else{
+                box(2.65,y+7.13,0,.26,4.22,.26,iron);
+                box(2.65,y+9.32,0,.31,.32,.31,red,'light');
+            }
         }else{
             for(let i=0;i<2;i++){
                 box(3.55,y+.7,3-i*4,2.5,1.4,2.35,concrete);
                 box(3.55,y+1.45,3-i*4,2.15,.12,2.04,iron);
                 for(let n=0;n<6;n++)box(3.55,y+1.54,2.18-i*4+n*.32,1.88,.08,.09,trim);
             }
-            if(loft){
+            if(port){
+                // Reclaimed mill stacks, with individually breakable bands.
+                for(const sign of [-1,1]){
+                    const x=sign*4.85,z=-5.15;
+                    const courses=sign===1?7:5;
+                    box(x,y+.67,z,2.34,1.34,2.34,iron);
+                    for(let n=0;n<courses;n++){
+                        const w=1.61-n*.068;
+                        box(x,y+2.09+n*1.5,z,w,1.5,w,n%3===2?ivory:brick,'brick','wall');
+                        box(x,y+2.79+n*1.5,z,w+.14,.12,w+.14,dark);
+                    }
+                    box(x,y+1.52+courses*1.5,z,1.3,.36,1.3,iron);
+                    box(x,y+1.79+courses*1.5,z,.98,.18,.98,red,'light');
+                }
+            }else if(loft){
                 // Square timber cistern on a steel gantry.
                 for(const x of [3.7,5.9])for(const z of [-4.3,-6.5])box(x,y+1.27,z,.24,2.54,.24,iron);
                 box(4.8,y+4.2,-5.4,3.04,3.4,3.04,wood,'wood','wall');
@@ -304,6 +505,7 @@ function building(cx, cz, id, [count, style, name, stone, edge, paint, neon], bl
         height=floor===0?4.64:3.5;
         span=8;
         if(tower && floor>=3)span-=.77;
+        if(gilded && deco && floor>=4)span-=.73;
         if((tower||deco) && floor>=count-2)span-=1.09;
         for(let x=-1;x<=1;x++)for(let z=-1;z<=1;z++){
             if(!x&&!z)continue;
