@@ -1,453 +1,179 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Level 14: Kubernetes | Tech Knowledge Hub</title>
-  <meta property="og:title" content="Level 14: Kubernetes | Tech Knowledge Hub">
-  <meta property="og:description" content="ThePrivilegedCompany project page.">
-  <meta property="og:type" content="website">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#100f10">
+  <link rel="icon" href="/favicon-32.png">
+  <title>Disaster recovery · Tech Tools</title>
+  <meta name="description" content="Choose a backup, restore an online shop and test your plan against recovery time and recovery point objectives.">
+  <link rel="canonical" href="https://www.theprivilegedcompany.com/dev/Tech%20Tools/disaster-recovery.html">
   <meta property="og:url" content="https://www.theprivilegedcompany.com/dev/Tech%20Tools/disaster-recovery.html">
-  <meta name="twitter:title" content="Level 14: Kubernetes | Tech Knowledge Hub">
-  <meta name="twitter:description" content="ThePrivilegedCompany project page.">
+  <meta property="og:title" content="Disaster recovery · Tech Tools">
+  <meta property="og:description" content="Which orders could go missing? Try a shop recovery exercise and check both RPO and RTO.">
+  <meta property="og:type" content="website">
   <meta property="og:image" content="https://www.theprivilegedcompany.com/assets/logo/sharelogo.png">
-  <meta property="og:image:secure_url" content="https://www.theprivilegedcompany.com/assets/logo/sharelogo.png">
-  <meta property="og:image:type" content="image/png">
-  <meta property="og:image:width" content="4501">
-  <meta property="og:image:height" content="4500">
-  <meta property="og:image:alt" content="ThePrivilegedCompany logo">
-  <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:image" content="https://www.theprivilegedcompany.com/assets/logo/sharelogo.png">
-  <meta name="twitter:image:alt" content="ThePrivilegedCompany logo">
+  <meta property="og:image:alt" content="The Privileged Company">
+  <link rel="stylesheet" href="/assets/fonts/site.css">
   <style>
-    :root {
-      --bg-body: #0a0d12;
-      --bg-surface: #161b22;
-      --bg-card: #0d1117;
-      --border-subtle: rgba(240, 246, 252, 0.1);
-      --border-hover: rgba(56, 139, 253, 0.4);
-      --text-primary: #f0f6fc;
-      --text-secondary: #8b949e;
-      
-      --accent-k8s: #326ce5;     /* Kubernetes Blue */
-      --accent-pod: #2ea043;     /* Green (Healthy) */
-      --accent-crash: #ff7b72;   /* Red (Crash) */
-      --accent-update: #e3b341;  /* Gold (Updating) */
-      --accent-v2: #a371f7;      /* Purple (Version 2) */
-      
-      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-      --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+    :root { color-scheme: dark; --accent: #ffae38; --border: #403831; --muted: #d3c7b9; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: radial-gradient(ellipse at 85% 0, #38251166, transparent 38rem), #100f10; color: #fff8f1; font: 500 1rem/1.6 Manrope, sans-serif; }
+    header, main { width: min(57rem, 92%); margin: auto; }
+    header { display: flex; justify-content: space-between; align-items: center; gap: .75rem; padding: 1.1rem 0; border-bottom: 1px solid var(--border); }
+    main { padding: clamp(1.75rem, 4vw, 3.5rem) 0; }
+    a { color: var(--accent); text-underline-offset: .25em; }
+    header a { text-decoration: none; font-weight: 800; }
+    a:hover { color: #fff; text-decoration: underline; }
+    :focus-visible, label:has(input:focus-visible) span { outline: 3px solid #fff; outline-offset: 3px; }
+    nav { display: flex; border-radius: 2rem; background: #211f1e; padding: .2rem; }
+    button, label { cursor: pointer; font: inherit; font-weight: 800; }
+    button { border: 0; background: transparent; padding: .55rem .85rem; border-radius: 2rem; color: var(--muted); font-size: .9rem; }
+    button[aria-pressed=true], input:checked + span { background: var(--accent); color: #291908; border-color: var(--accent); }
+    h1,h2,h3,p { margin: 0; }
+    h1,h2,h3 { letter-spacing: -.035em; line-height: 1.2; text-wrap: balance; }
+    h1 { margin: .4rem 0 1rem; font-size: clamp(2rem,5vw,3.55rem); }
+    h2 { font-size: clamp(1.45rem,3vw,2rem); }
+    h3 { font-size: 1.18rem; }
+    p { color: var(--muted); }
+    .eyebrow { font-size: .8rem; letter-spacing: .12em; font-weight: 800; text-transform: uppercase; color: var(--accent); }
+    .intro { max-width: 68ch; font-size: 1.1rem; }
+    .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem; }
+    .targets { margin: 1.75rem 0 .75rem; }
+    .targets p { margin-top: .55rem; }
+    .targets strong { color: var(--accent); margin-right: .4rem; }
+    .source { font-size: .91rem; }
+    .exercise { margin: 2rem 0; background: #1b1817; border: 1px solid var(--border); border-radius: 1.4rem; padding: clamp(1rem, 4vw, 2rem); }
+    .exercise > p { margin-top: .55rem; }
+    .exercise .pair { margin: 1.5rem 0; }
+    fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
+    legend { margin-bottom: .65rem; font-weight: 800; padding: 0; }
+    .times { display: grid; grid-template-columns: repeat(3,1fr); gap: .45rem; }
+    label { position: relative; }
+    input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+    label span { background: #100f10; border: 1px solid #655448; border-radius: .65rem; padding: .7rem .2rem; display: block; text-align: center; font-variant-numeric: tabular-nums; }
+    label:hover span { border-color: var(--accent); }
+    #result { border-top: 1px solid var(--border); padding-top: 1.25rem; }
+    #result .pair { margin: 0 0 1rem; font-weight: 800; }
+    #result p { margin-top: .35rem; }
+    [data-pass=true] { color: #93dfbc; }
+    [data-pass=false] { color: #ffb59d; }
+    ol { color: var(--muted); padding-left: 1.4rem; }
+    li { padding: .35rem 0 .35rem .4rem; }
+    li::marker { font-weight: 800; color: var(--accent); }
+    @media(max-width: 43rem) {
+      .pair { grid-template-columns: minmax(0,1fr); gap: 1.15rem; }
+      #result .pair { gap: .25rem; }
     }
-
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-
-    body {
-      background-color: var(--bg-body);
-      background-image: 
-        radial-gradient(circle at 80% 10%, rgba(50, 108, 229, 0.1), transparent 25%),
-        radial-gradient(circle at 20% 90%, rgba(50, 108, 229, 0.05), transparent 25%);
-      color: var(--text-primary);
-      font-family: var(--font-sans);
-      line-height: 1.6;
-      padding-bottom: 4rem;
+    @media(forced-colors: active) {
+      input:checked + span, button[aria-pressed=true] { border: 3px solid Highlight; text-decoration: underline; }
     }
-
-    a { text-decoration: none; color: inherit; }
-
-    /* LAYOUT */
-    .container { max-width: 1200px; margin: 0 auto; padding: 0 1.5rem; }
-
-    /* HEADER */
-    header { padding: 3rem 0; border-bottom: 1px solid var(--border-subtle); margin-bottom: 3rem; }
-    .breadcrumb { color: var(--text-secondary); font-size: 0.9rem; margin-bottom: 1rem; }
-    .breadcrumb a:hover { color: var(--accent-k8s); }
-    
-    h1 {
-      font-size: 3rem; font-weight: 800; letter-spacing: -0.03em; margin-bottom: 1rem;
-      background: linear-gradient(90deg, #fff, var(--accent-k8s));
-      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
-    }
-    
-    .intro { font-size: 1.25rem; color: var(--text-secondary); max-width: 700px; }
-
-    /* CARDS */
-    .section-title { 
-      font-size: 1.75rem; margin: 4rem 0 1.5rem; color: var(--text-primary); 
-      display: flex; align-items: center; gap: 12px;
-      border-left: 4px solid var(--accent-k8s);
-      padding-left: 1rem;
-    }
-
-    .concept-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1.5rem; margin-bottom: 2rem; }
-
-    .card {
-      background: var(--bg-card); border: 1px solid var(--border-subtle);
-      border-radius: 12px; padding: 1.5rem;
-      transition: transform 0.2s; position: relative; overflow: hidden;
-    }
-    .card:hover { border-color: var(--accent-k8s); transform: translateY(-2px); }
-    .card h3 { color: var(--accent-k8s); margin-bottom: 0.5rem; font-size: 1.1rem; }
-    .card p { color: var(--text-secondary); font-size: 0.95rem; }
-
-    /* ARCHITECTURE DIAGRAM */
-    .arch-container {
-      display: grid; grid-template-columns: 1fr 1fr; gap: 2rem;
-      background: #161b22; border: 1px solid #30363d; border-radius: 12px; padding: 1.5rem;
-    }
-    @media(max-width:800px) { .arch-container { grid-template-columns: 1fr; } }
-
-    .arch-box {
-      border: 1px dashed #30363d; border-radius: 8px; padding: 1rem; position: relative;
-    }
-    .arch-title {
-      font-weight: bold; text-transform: uppercase; font-size: 0.8rem; color: #8b949e; margin-bottom: 1rem;
-      display: flex; justify-content: space-between;
-    }
-    .component {
-      background: #0d1117; padding: 8px 12px; border: 1px solid #30363d;
-      border-radius: 6px; margin-bottom: 8px; font-size: 0.9rem;
-      display: flex; align-items: center; gap: 10px;
-    }
-    .comp-icon { width: 24px; text-align: center; }
-
-    /* GAMIFICATION: CLUSTER SIMULATOR */
-    .cluster-console {
-      background: #0d1117; border: 1px solid #30363d; border-radius: 12px;
-      padding: 2rem; margin: 2rem 0; overflow: hidden;
-      display: grid; grid-template-columns: 300px 1fr; gap: 2rem;
-    }
-    @media (max-width: 900px) { .cluster-console { grid-template-columns: 1fr; } }
-
-    /* LEFT: CONTROL PANEL */
-    .controls { display: flex; flex-direction: column; gap: 1.5rem; }
-
-    .control-box {
-      background: #161b22; padding: 1.5rem; border-radius: 8px; border: 1px solid #30363d;
-    }
-    .box-title { font-weight: bold; margin-bottom: 1rem; color: #fff; font-size: 0.9rem; text-transform: uppercase; }
-
-    /* SLIDER */
-    .slider-container { display: flex; flex-direction: column; gap: 5px; }
-    .slider-label { display: flex; justify-content: space-between; font-size: 0.8rem; color: #8b949e; }
-    input[type=range] { width: 100%; accent-color: var(--accent-k8s); cursor: pointer; }
-
-    /* BUTTONS */
-    .btn-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-    .btn {
-      padding: 10px; border-radius: 6px; border: none; font-weight: bold; cursor: pointer;
-      font-family: var(--font-mono); font-size: 0.8rem; transition: filter 0.2s; color: #fff;
-    }
-    .btn:hover { filter: brightness(1.2); }
-    .btn:disabled { filter: grayscale(1); opacity: 0.5; cursor: not-allowed; }
-
-    .btn-update { background: var(--accent-v2); }
-    .btn-rollback { background: #30363d; border: 1px solid #8b949e; }
-    .btn-chaos { background: var(--accent-crash); width: 100%; margin-top: 10px; }
-
-    .status-log {
-      font-family: var(--font-mono); font-size: 0.75rem; color: #8b949e;
-      height: 100px; overflow-y: auto; background: #000; padding: 10px; border-radius: 6px; border: 1px solid #30363d;
-    }
-    .log-line { margin-bottom: 4px; border-bottom: 1px dashed #21262d; }
-    .log-hl { color: var(--accent-k8s); }
-
-    /* RIGHT: VISUAL CLUSTER */
-    .cluster-view {
-      background: #010409; border: 1px solid #30363d; border-radius: 12px;
-      padding: 1.5rem; display: flex; flex-direction: column; gap: 1rem;
-      min-height: 400px; position: relative;
-    }
-    .cluster-label { 
-      position: absolute; top: 10px; left: 15px; font-weight: bold; 
-      color: #30363d; font-size: 2rem; user-select: none; pointer-events: none; 
-    }
-
-    /* NODES */
-    .node-container {
-      flex: 1; border: 2px dashed #30363d; border-radius: 8px;
-      padding: 2.5rem 1rem 1rem; position: relative;
-      display: flex; flex-wrap: wrap; align-content: flex-start; gap: 10px;
-      transition: all 0.3s;
-    }
-    .node-label {
-      position: absolute; top: 0; left: 0; background: #21262d; color: #8b949e;
-      padding: 4px 10px; font-size: 0.7rem; font-weight: bold; border-bottom-right-radius: 8px;
-    }
-
-    /* PODS */
-    .pod {
-      width: 50px; height: 50px; background: var(--accent-k8s); border-radius: 50%;
-      display: flex; align-items: center; justify-content: center;
-      font-size: 1.2rem; cursor: pointer; transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
-      position: relative; box-shadow: 0 4px 10px rgba(0,0,0,0.5);
-      animation: spawn 0.4s ease-out;
-    }
-    .pod:hover { transform: scale(1.2); z-index: 10; }
-    .pod:hover::after { 
-      content: "KILL"; font-size: 0.6rem; font-weight: bold; 
-      position: absolute; color: #fff; 
-    }
-    .pod.v2 { background: var(--accent-v2); } /* Version 2 Color */
-    .pod.dead { transform: scale(0); opacity: 0; background: var(--accent-crash); }
-    .pod.pending { border: 2px dashed #fff; background: transparent; animation: pulse 1s infinite; }
-
-    @keyframes spawn { from { transform: scale(0); } to { transform: scale(1); } }
-    @keyframes pulse { 0% { opacity: 0.5; } 50% { opacity: 1; } 100% { opacity: 0.5; } }
-
-      button.pod { font: inherit; cursor: pointer; }
-    :focus-visible { outline: 3px solid #58a6ff; outline-offset: 3px; }
-    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
-</style>
+  </style>
 </head>
 <body>
-
-  <div class="container">
-    <header>
-      <div class="breadcrumb"><a href="index.html">← Back to Hub</a> / Cloud & Infrastructure</div>
-      <h1>Kubernetes (K8s)</h1>
-      <p class="intro">
-        The operating system for the cloud. Kubernetes is an 
-        <span style="color:var(--accent-k8s)">Orchestrator</span> that manages thousands of containers automatically, 
-        ensuring they are running, healthy, and scaled correctly.
-      </p>
-    </header>
-
-    <h2 class="section-title">🏗️ The Architecture</h2>
-    <div class="arch-container">
-      <div class="arch-box" style="border-color: var(--accent-v2);">
-        <div class="arch-title">🧠 Control Plane (Master)</div>
-        <div class="component">
-          <span class="comp-icon">🌐</span>
-          <strong>API Server:</strong> The front door. Handles all requests.
-        </div>
-        <div class="component">
-          <span class="comp-icon">📅</span>
-          <strong>Scheduler:</strong> Decides where to put new Pods.
-        </div>
-        <div class="component">
-          <span class="comp-icon">👮</span>
-          <strong>Controller Mgr:</strong> Ensures desired state = actual state.
-        </div>
-        <div class="component">
-          <span class="comp-icon">💾</span>
-          <strong>etcd:</strong> The database storing cluster state.
-        </div>
-      </div>
-
-      <div class="arch-box" style="border-color: var(--accent-k8s);">
-        <div class="arch-title">💪 Worker Node</div>
-        <div class="component">
-          <span class="comp-icon">⚙️</span>
-          <strong>Kubelet:</strong> The agent. Talks to the Master.
-        </div>
-        <div class="component">
-          <span class="comp-icon">🔌</span>
-          <strong>Kube-Proxy:</strong> Handles network rules & traffic.
-        </div>
-        <div class="component">
-          <span class="comp-icon">📦</span>
-          <strong>Runtime:</strong> (e.g. Docker) Runs the containers.
-        </div>
-      </div>
+  <header>
+    <a id="library" href="./index.html#library" data-bg="← Библиотека">← Tech Tools library</a>
+    <nav aria-label="Language / Език">
+      <button lang="en" aria-label="EN · English" aria-pressed="true">EN</button>
+      <button lang="bg" aria-label="BG · Български" aria-pressed="false">BG</button>
+    </nav>
+  </header>
+  <main>
+    <p class="eyebrow" data-bg="Надеждност · Възстановяване след срив">Reliability · Disaster recovery</p>
+    <h1 data-bg="Магазинът спира в 10:00.">The shop goes offline at 10:00.</h1>
+    <p class="intro" data-bg="Кога клиентите ще могат да поръчват отново? Кои поръчки може да липсват? Резервното копие пази данните до определен момент. Планът за възстановяване трябва да отчита и времето, нужно за връщане на услугата.">When can customers order again? Which orders could be missing? A backup captures data at a point in time. A recovery plan also accounts for the time it takes to bring the service back.</p>
+    <div class="pair targets">
+      <section>
+        <h3><strong>RPO</strong><span data-bg="Допустима загуба на данни">Recovery point objective</span></h3>
+        <p data-bg="Колко назад във времето може да се върнеш при възстановяване? Магазинът допуска загуба на поръчки за най-много 2 минути преди срива.">How much recent work can you afford to lose? The shop can risk losing at most 2 minutes of orders before the outage.</p>
+      </section>
+      <section>
+        <h3><strong>RTO</strong><span data-bg="Допустимо прекъсване">Recovery time objective</span></h3>
+        <p data-bg="Колко дълго услугата може да остане недостъпна? Клиентите трябва отново да могат да поръчват до 30 минути след срива.">How long can the service be unavailable? Customers must be able to place orders again within 30 minutes of the outage.</p>
+      </section>
     </div>
-
-    <h2 class="section-title">📦 Core Vocabulary</h2>
-    <div class="concept-grid">
-      <div class="card">
-        <h3>🔵 The Pod</h3>
-        <p>The smallest unit. Think of it as a <strong>Wrapper</strong> around your container. K8s doesn't run containers directly; it runs Pods.</p>
-      </div>
-      <div class="card">
-        <h3>📄 The Deployment</h3>
-        <p>The Blueprint. You tell it: "I want 3 replicas of App V1". The Deployment ensures that exactly 3 Pods are always running.</p>
-      </div>
-      <div class="card">
-        <h3>⚓ The Service</h3>
-        <p>The Front Desk. Pods die and change IPs constantly. The Service gives you a <strong>stable IP</strong> to reach the fleet.</p>
-      </div>
-    </div>
-
-    <h2 class="section-title">🕹️ Fleet Commander Simulator</h2>
-    <p style="margin-bottom: 1rem; color: var(--text-secondary);">
-      <strong>Your Role:</strong> You are the Control Plane. Define your "Desired State" and watch K8s make it happen.
-      <br>Try clicking on a Pod to kill it and see <strong>Self-Healing</strong> in action.
-    </p>
-
-    <div class="cluster-console">
-      
-      <div class="controls">
-        
-        <div class="control-box">
-          <div class="box-title">Desired State</div>
-          <div class="slider-container">
-            <div class="slider-label">
-              <span>Replicas</span>
-              <span id="replicaVal" style="color:#fff; font-weight:bold;">3</span>
-            </div>
-            <input type="range" id="scaleSlider" min="0" max="12" value="3" oninput="updateDesiredState()">
+    <a class="source" href="https://docs.aws.amazon.com/wellarchitected/latest/reliability-pillar/rel_planning_for_recovery_objective_defined_recovery.html" data-bg="Как се определят RPO и RTO · AWS (на английски)">How to define RPO and RTO · AWS</a>
+    <section class="exercise" aria-labelledby="drill">
+      <h2 id="drill" data-bg="Възстанови магазина">Restore the shop</h2>
+      <p data-bg="Избери кое копие да използваш и кога поръчките отново са възможни. Потърси комбинация, която покрива и двете цели. Упражнението използва измислени данни.">Choose a backup and the time checkout works again. Find a combination that meets both targets. This exercise uses fictional data.</p>
+      <div class="pair">
+        <fieldset>
+          <legend data-bg="1. Час на резервното копие">1. Backup taken at</legend>
+          <div class="times">
+            <label><input type="radio" name="backup" value="5" checked><span>09:55</span></label>
+            <label><input type="radio" name="backup" value="2"><span>09:58</span></label>
+            <label><input type="radio" name="backup" value="1"><span>09:59</span></label>
           </div>
-        </div>
-
-        <div class="control-box">
-          <div class="box-title">Deployment Strategy</div>
-          <div class="btn-grid">
-            <button class="btn btn-update" onclick="startRollingUpdate()">🚀 Update to v2</button>
-            <button class="btn btn-rollback" onclick="rollback()">↩️ Rollback</button>
+        </fieldset>
+        <fieldset>
+          <legend data-bg="2. Приемаме поръчки от">2. Checkout restored at</legend>
+          <div class="times">
+            <label><input type="radio" name="restore" value="20" checked><span>10:20</span></label>
+            <label><input type="radio" name="restore" value="30"><span>10:30</span></label>
+            <label><input type="radio" name="restore" value="45"><span>10:45</span></label>
           </div>
-          <button class="btn btn-chaos" onclick="triggerChaos()">☄️ Chaos Monkey (Kill Random)</button>
-        </div>
-
-        <div class="status-log" id="k8sLog">
-          <div class="log-line">> Cluster Initialized.</div>
-          <div class="log-line">> Waiting for instructions...</div>
-        </div>
-
+        </fieldset>
       </div>
-
-      <div class="cluster-view">
-        <div class="cluster-label">K8s Cluster</div>
-        
-        <div class="node-container" id="node1">
-          <div class="node-label">Node-01 (2 Core / 4GB)</div>
-          </div>
-
-        <div class="node-container" id="node2">
-          <div class="node-label">Node-02 (2 Core / 4GB)</div>
-          </div>
-
+      <div id="result" role="status" aria-atomic="true">
+        <div class="pair"><span id="rpo"></span><span id="rto"></span></div>
+        <h3 id="summary"></h3>
+        <p id="hint"></p>
       </div>
-    </div>
-
-  </div>
-
+      <noscript>For a 10:00 outage, a 09:58 copy leaves a 2-minute gap. Restoring by 10:30 meets the 30-minute downtime target. Enable JavaScript to try other combinations.</noscript>
+    </section>
+    <section>
+      <h2 data-bg="Как да провериш плана">How to test the plan</h2>
+      <ol>
+        <li data-bg="Възстанови копието в отделна тестова среда и запиши началния час на упражнението.">Start the clock and restore a backup in a separate test environment.</li>
+        <li data-bg="Сравни последната възстановена поръчка с очакваните данни. Провери за пропуски преди срива.">Compare the last restored order with the expected records. Check for gaps before the outage.</li>
+        <li data-bg="Направи пробна поръчка без реално плащане. Когато тя мине успешно, спри часовника и сравни резултатите с двете цели.">Place a test order without charging a card. Once it succeeds, stop the clock and compare both results with the targets.</li>
+      </ol>
+    </section>
+  </main>
   <script>
-    const slider = document.getElementById('scaleSlider');
-    const replicaVal = document.getElementById('replicaVal');
-    const logBox = document.getElementById('k8sLog');
-    const node1 = document.getElementById('node1');
-    const node2 = document.getElementById('node2');
+    const byId = id => document.getElementById(id);
+    const copy = [...document.querySelectorAll('[data-bg]')];
+    const buttons = [...document.querySelectorAll('nav button')];
+    const url = new URL(location.href);
+    const englishTitle = document.title;
+    for (const element of copy) element.dataset.en = element.textContent;
 
-    let desiredReplicas = 3;
-    let generation = 0;
-    let nextPodId = 0;
-    let currentVersion = 'v1'; // v1 or v2
-    let activePods = [];
-
-    // Initialize
-    setInterval(reconcileLoop, 1000); // The "Control Loop" runs every second
-    updateDesiredState();
-
-    function log(msg) {
-      const line = document.createElement('div');
-      line.className = 'log-line';
-      line.innerHTML = `> <span class="log-hl">[K8s-Master]</span> ${msg}`;
-      logBox.prepend(line);
-      while (logBox.children.length > 60) logBox.lastElementChild.remove();
-    }
-
-    function updateDesiredState() {
-      desiredReplicas = parseInt(slider.value);
-      replicaVal.innerText = desiredReplicas;
-    }
-
-    // THE BRAIN: Reconcile Loop
-    function reconcileLoop() {
-      // 1. Clean up dead pods from array
-      activePods = activePods.filter(p => p.element.isConnected && !p.isDead);
-
-      const currentCount = activePods.length;
-
-      if (currentCount < desiredReplicas) {
-        // We need more pods!
-        createPod();
-      } else if (currentCount > desiredReplicas) {
-        // We have too many! Kill one.
-        deletePod();
+    function assess() {
+      const bg = document.documentElement.lang === 'bg';
+      const gap = Number(document.querySelector('[name=backup]:checked').value);
+      const downtime = Number(document.querySelector('[name=restore]:checked').value);
+      const point = gap <= 2, time = downtime <= 30;
+      for (const [id, minutes, target, pass] of [['rpo', gap, 2, point], ['rto', downtime, 30, time]]) {
+        const outcome = bg ? (pass ? 'В целта' : 'Над целта') : (pass ? 'Met' : 'Missed');
+        const result = byId(id);
+        result.dataset.pass = pass;
+        result.textContent = id.toUpperCase() + ' · ' + minutes + ' / ' + target + (bg ? ' мин · ' : ' min · ') + outcome;
       }
+      const score = Number(point) + Number(time);
+      byId('summary').textContent = bg
+        ? ['И двете граници са надвишени', 'Постигна една от двете цели', 'Постигна и двете цели'][score]
+        : ['Both limits exceeded', 'One target met', 'Both targets met'][score];
+      byId('hint').textContent = bg
+        ? ['Избери по-ново копие и възстанови услугата по-рано.', point ? 'Копието е достатъчно ново. Възстанови услугата до 10:30.' : 'Магазинът вече работи навреме. Избери копие от 09:58 или по-късно.', 'Копието покрива изискването за данните и магазинът заработи до 10:30. Сега пробвай да промениш само единия час.'][score]
+        : ['Try a newer backup and an earlier return to service.', point ? 'The backup is recent enough. Bring checkout back by 10:30.' : 'Checkout is back in time. Choose a backup from 09:58 or later.', 'The backup is recent enough and checkout is back by 10:30. Try changing just one time to see its effect.'][score];
     }
 
-    function createPod() {
-      const podId = ++nextPodId;
-      const podVer = currentVersion;
-      
-      const el = document.createElement('button');
-      el.type = 'button';
-      el.setAttribute('aria-label', `Simulate failure of Pod-${podId} (${podVer})`);
-      el.className = `pod ${podVer === 'v2' ? 'v2' : ''}`;
-      el.innerText = "🐳";
-      el.title = `Pod-${podId} (${podVer})`;
-      el.onclick = () => killPod(podId); // Click to kill (Chaos)
-
-      // Simple scheduler: Round robin between Node 1 and Node 2
-      const targetNode = (activePods.length % 2 === 0) ? node1 : node2;
-      targetNode.appendChild(el);
-
-      activePods.push({ id: podId, version: podVer, element: el, isDead: false });
-      log(`Scheduled Pod-${podId} on ${targetNode.id === 'node1' ? 'Node-01' : 'Node-02'}`);
+    function showLanguage(lang) {
+      document.documentElement.lang = lang;
+      document.title = lang === 'bg' ? 'Възстановяване след срив · Tech Tools' : englishTitle;
+      for (const element of copy) element.textContent = element.dataset[lang];
+      for (const button of buttons) button.setAttribute('aria-pressed', String(button.lang === lang));
+      byId('library').href = lang === 'bg' ? './index.html?lang=bg#library' : './index.html#library';
+      assess();
     }
 
-    function deletePod() {
-      // Find a pod to delete (preferably older version if mixing, or just last one)
-      const victim = activePods.pop(); // Remove from tracking array
-      if (victim) {
-        victim.isDead = true;
-        victim.element.classList.add('dead'); // Animation
-        setTimeout(() => victim.element.remove(), 400); // Remove from DOM
-        log(`Scaled down: Terminated Pod-${victim.id}`);
-      }
-    }
-
-    function killPod(id) {
-      const pod = activePods.find(p => p.id === id);
-      if (pod && !pod.isDead) {
-        pod.isDead = true;
-        pod.element.classList.add('dead');
-        setTimeout(() => pod.element.remove(), 400);
-        log(`⚠️ CRASH DETECTED: Pod-${id} died unexpectedly!`);
-        // The Reconcile Loop will automatically spawn a replacement in 1 second
-      }
-    }
-
-    function triggerChaos() {
-      if (activePods.length === 0) return;
-      const victim = activePods[Math.floor(Math.random() * activePods.length)];
-      killPod(victim.id);
-    }
-
-    function startRollingUpdate() {
-      if (currentVersion === 'v2') return;
-      currentVersion = 'v2';
-      const run = ++generation;
-      log(`🚀 Deployment updated: Image set to MyApp:v2. Starting Rolling Update...`);
-      
-      // The reconcile loop creates new pods with currentVersion. 
-      // To simulate rolling update, we need to kill old v1 pods slowly so loop replaces them with v2.
-      let killed = 0;
-      activePods.forEach((p, index) => {
-        if (p.version === 'v1') {
-          setTimeout(() => {
-            if (run === generation) killPod(p.id); // Hack: We treat "update" as "killing old so new spawns"
-          }, index * 1500); // Slow replace every 1.5s
-        }
-      });
-    }
-
-    function rollback() {
-      if (currentVersion === 'v1') return;
-      currentVersion = 'v1';
-      const run = ++generation;
-      log(`↩️ Rolling back to MyApp:v1...`);
-      // Kill v2 pods slowly
-      activePods.forEach((p, index) => {
-        if (p.version === 'v2') {
-          setTimeout(() => {
-            if (run === generation) killPod(p.id);
-          }, index * 1000);
-        }
-      });
-    }
-
+    for (const button of buttons) button.addEventListener('click', () => {
+      showLanguage(button.lang);
+      url.searchParams.set('lang', button.lang);
+      history.replaceState(null, '', url);
+    });
+    document.querySelector('.exercise').addEventListener('change', assess);
+    showLanguage(url.searchParams.get('lang') === 'bg' ? 'bg' : 'en');
   </script>
-
 </body>
 </html>

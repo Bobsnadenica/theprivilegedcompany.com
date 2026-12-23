@@ -1,0 +1,124 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 440" fill="none">
+  <title>Tech Buddy</title>
+  <defs>
+    <linearGradient id="edge" x2="0" y2="1">
+      <stop stop-color="#fff5c7"/><stop offset=".23" stop-color="#ffac39"/><stop offset=".75" stop-color="#f36813"/><stop offset="1" stop-color="#6c2409"/>
+    </linearGradient>
+    <linearGradient id="metal" x1="0" x2="1" y2=".6">
+      <stop stop-color="#1b1919"/><stop offset=".32" stop-color="#464752"/><stop offset=".57" stop-color="#151725"/><stop offset=".91" stop-color="#050811"/><stop offset="1" stop-color="#52423a"/>
+    </linearGradient>
+    <radialGradient id="shell" cx=".35" cy=".2" r=".82">
+      <stop stop-color="white"/><stop offset=".34" stop-color="#fff7ec"/><stop offset=".67" stop-color="#dbd6d5"/><stop offset=".87" stop-color="#948e8e"/><stop offset="1" stop-color="#ffba65"/>
+    </radialGradient>
+    <radialGradient id="gold" cx=".32" cy=".21" r=".83">
+      <stop stop-color="#ffed95"/><stop offset=".32" stop-color="#ffb02e"/><stop offset=".75" stop-color="#ff7010"/><stop offset=".93" stop-color="#cc3b00"/><stop offset="1" stop-color="#ffaf32"/>
+    </radialGradient>
+    <radialGradient id="shine" cx=".28" cy=".1" r=".98">
+      <stop stop-color="#434451"/><stop offset=".4" stop-color="#151622"/><stop offset=".84" stop-color="#060713"/><stop offset="1" stop-color="#462614"/>
+    </radialGradient>
+    <linearGradient id="glaze" x2=".42" y2="1">
+      <stop stop-color="#fff" stop-opacity=".4"/><stop offset="1" stop-color="#dcdcff" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="wire"><stop stop-color="#ff9b23" stop-opacity="0"/><stop offset=".53" stop-color="#ff9c23"/><stop offset="1" stop-color="#ff8c1f" stop-opacity=".1"/></linearGradient>
+    <radialGradient id="aura"><stop stop-color="#ffb322" stop-opacity=".8"/><stop offset=".38" stop-color="#ff861b" stop-opacity=".3"/><stop offset="1" stop-color="#f6710f" stop-opacity="0"/></radialGradient>
+    <filter id="glow" x="-80%" y="-80%" width="260%" height="260%"><feGaussianBlur stdDeviation="5"/></filter>
+    <path id="spark" d="M0-15Q2-2 12 0Q2 2 0 15Q-2 2-12 0Q-2-2 0-15" fill="#ffe2a0"/>
+    <g id="circuits" stroke="url(#wire)" stroke-width="1.5" stroke-linejoin="round">
+      <path d="M0 267h112l54 31h52m-208-8h88l72 42h114M32 237h66l46 26h56l83 48M17 388h73l71-41h87M135 415l89-51h54M63 164h49l56 32v36l73 42"/>
+      <path d="M52 365h45l45-26M71 267h41l54 31h22M89 237h9l46 26h37" stroke="#fd922e" stroke-width="2" opacity=".8"/>
+      <g fill="#ffc15a" stroke="none"><circle cx="142" cy="339" r="3"/><circle cx="68" cy="267" r="3"/><circle cx="168" cy="196" r="3"/><circle cx="183" cy="263" r="3"/></g>
+    </g>
+    <g id="chip">
+      <path d="M-112-3v20q0 5 8 9l88 44q16 8 32 0l88-44q8-4 8-9V-3" fill="url(#metal)" stroke="#ff9d353d"/>
+      <path d="M-105-10l89-44q16-8 32 0l89 44q15 8 0 16L16 50q-16 8-32 0l-89-44q-15-8 0-16Z" fill="#262024" stroke="#ffb54b" stroke-width="2"/>
+      <path d="M-110 8l94 47q16 8 32 0l94-47" stroke="#ff8119" stroke-width="3"/>
+      <path d="M-110 8l94 47q16 8 32 0l94-47" filter="url(#glow)" stroke="#ff8b16" stroke-width="5"/>
+    </g>
+    <path id="eye" d="M0-9V8" stroke="#ffb532" stroke-width="13" stroke-linecap="round"/>
+    <g id="badge">
+      <path d="M-29-17L0-33l29 16v34L0 33l-29-16Z" fill="#211814" stroke="#a15717" stroke-width="2"/>
+      <path d="M-25-14L0-28l25 14v28L0 28l-25-14Z" fill="#382413" stroke="#ffac41"/>
+    </g>
+  </defs>
+  <style>
+    .float{animation:drift 4.8s ease-in-out infinite}
+    .eyes{transform-origin:300px 156px;animation:blink 5s 1.5s infinite}
+    .wave{transform-origin:414px 236px;animation:wave 5.2s ease-in-out infinite}
+    .glint{animation:glint 3s ease-in-out alternate infinite}
+    @keyframes drift{50%{transform:translateY(-9px)}}
+    @keyframes blink{0%,44%,48%,100%{transform:scaleY(1)}46%{transform:scaleY(.08)}}
+    @keyframes wave{10%,30%{transform:rotate(12deg)}0%,20%,40%,100%{transform:rotate(-5deg)}}
+    @keyframes glint{to{opacity:.35}}
+    @media(prefers-reduced-motion:reduce){*{animation:none!important}}
+  </style>
+  <ellipse cx="324" cy="234" rx="300" ry="206" fill="url(#aura)" opacity=".42"/>
+  <g stroke="#ffab46" opacity=".18">
+    <circle cx="320" cy="213" r="171" stroke-dasharray="2 7"/>
+    <circle cx="320" cy="213" r="153" stroke-width="1.5"/>
+    <path d="M134 190a188 188 0 0 1 270-145M485 126a188 188 0 0 1 17 130"/>
+  </g>
+  <use href="#circuits"/><use href="#circuits" transform="translate(640 0) scale(-1 1)"/>
+  <ellipse cx="320" cy="341" rx="210" ry="93" fill="url(#aura)"/>
+  <use href="#chip" transform="translate(320 337) scale(1.09 .98)"/>
+  <use href="#chip" transform="translate(320 320)"/>
+  <ellipse cx="320" cy="319" rx="69" ry="29" stroke="#ffb440" stroke-dasharray="8 5"/>
+  <ellipse cx="320" cy="319" rx="46" ry="19" stroke="#ffc65d" stroke-width="2"/>
+  <ellipse cx="320" cy="315" rx="82" ry="35" fill="url(#aura)" class="glint"/>
+  <path d="M276 253l20 66q24 11 48 0l18-66" fill="url(#glaze)" opacity=".56"/>
+  <g class="float">
+    <g transform="rotate(-6 320 180)">
+      <g transform="translate(251 247) rotate(25)">
+        <rect x="-20" y="-35" width="43" height="70" rx="22" fill="url(#metal)"/>
+        <ellipse rx="25" ry="33" fill="url(#shell)"/>
+        <path d="M-21 7q22 15 42-1" stroke="#716257" stroke-width="3"/>
+      </g>
+      <g class="wave">
+        <path d="M367 223Q425 273 438 185" stroke="url(#metal)" stroke-width="28" stroke-linecap="round"/>
+        <ellipse cx="390" cy="231" rx="23" ry="26" fill="url(#shell)" transform="rotate(-34 390 231)"/>
+        <g transform="translate(438 187) rotate(16)" stroke="#6b4d34" stroke-width="1.3">
+          <rect x="-19" y="-42" width="15" height="39" rx="8" fill="url(#shell)"/>
+          <rect x="-4" y="-48" width="15" height="42" rx="8" fill="url(#shell)"/>
+          <rect x="11" y="-39" width="14" height="35" rx="7" fill="url(#shell)"/>
+          <rect x="-20" y="-17" width="46" height="44" rx="17" fill="url(#shell)"/>
+          <rect x="-28" y="-16" width="16" height="29" rx="8" fill="url(#shell)" transform="rotate(-32 -20 0)"/>
+          <path d="M-13 22h28" stroke="#ff9016" stroke-width="9"/>
+        </g>
+      </g>
+      <rect x="286" y="253" width="66" height="34" rx="16" fill="url(#metal)"/>
+      <ellipse cx="319" cy="285" rx="23" ry="5" fill="#ffd880"/>
+      <path d="M258 204q0 75 54 74 61 2 69-72Z" fill="url(#shell)" stroke="#ffddac"/>
+      <path d="M271 213q4 49 37 49 26-1 35-48" fill="url(#gold)"/>
+      <path d="M292 234l8 6-8 6m14 0h9" stroke="#49270f" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+      <rect x="299" y="48" width="9" height="46" rx="4" fill="url(#metal)"/>
+      <circle cx="303" cy="47" r="27" fill="url(#aura)"/>
+      <circle cx="303" cy="47" r="12" fill="url(#gold)" stroke="#ffc468"/>
+      <rect x="206" y="120" width="41" height="62" rx="20" fill="url(#gold)"/>
+      <rect x="218" y="75" width="201" height="145" rx="68" fill="url(#shell)" stroke="#ffddb4" stroke-width="1.5"/>
+      <path d="M265 87q43-19 97-2" stroke="white" opacity=".8" stroke-width="4" stroke-linecap="round"/>
+      <rect x="225" y="99" width="158" height="109" rx="51" fill="url(#metal)" stroke="#928478" stroke-width="2"/>
+      <rect x="229" y="105" width="149" height="98" rx="47" fill="url(#shine)"/>
+      <path d="M240 147q12-43 72-37 34 1 48 20-60-15-120 17Z" fill="url(#glaze)"/>
+      <g class="eyes"><use href="#eye" x="266" y="156"/><use href="#eye" x="331" y="156"/>
+        <g filter="url(#glow)" opacity=".65"><use href="#eye" x="266" y="156"/><use href="#eye" x="331" y="156"/></g>
+      </g>
+      <path d="M287 169q11 13 23 0" stroke="#ffbb42" stroke-width="5" stroke-linecap="round"/>
+      <rect x="391" y="121" width="37" height="65" rx="18" fill="url(#metal)"/>
+      <rect x="401" y="123" width="29" height="61" rx="14" fill="url(#gold)"/>
+      <path d="M421 141v22" stroke="#ffe59a" stroke-width="4" stroke-linecap="round"/>
+    </g>
+  </g>
+  <g class="glint">
+    <use href="#spark" transform="translate(200 80) scale(.8)"/>
+    <use href="#spark" transform="translate(485 252) scale(.75)"/>
+    <use href="#spark" transform="translate(147 241) scale(.58)"/>
+    <use href="#spark" transform="translate(434 61) scale(.55)"/>
+    <use href="#spark" transform="translate(536 146) scale(.42)"/>
+    <use href="#spark" transform="translate(105 112) scale(.38)"/>
+  </g>
+  <g transform="translate(150 145) rotate(-12)">
+    <use href="#badge"/><path d="M-14-6l8 7-8 7M0 8h13" stroke="#ffbd4a" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <g transform="translate(478 92) rotate(14) scale(.82)">
+    <use href="#badge"/><path d="M-9-6l-7 7 7 7m18-14 7 7-7 7M4-12l-8 23" stroke="#ffbd4a" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+</svg>
