@@ -1,6 +1,29 @@
 # Project memory
 
-Last updated: **2026-10-03**. Initial review baseline: `77228f02`; earlier public-site release review baseline: `8afca85c`. This is a repository-backed handoff, not a guarantee of current production state. Read [README.md](README.md) for setup and the project map.
+Last updated: **2026-12-28**. Initial review baseline: `77228f02`; earlier public-site release review baseline: `8afca85c`. This is a repository-backed handoff, not a guarantee of current production state. Read [README.md](README.md) for setup and the project map.
+
+## Aurelia scratch cards (2026-12-28, paused after first release)
+
+[Play the demo](https://www.theprivilegedcompany.com/dev/aurelia/) ·
+[Rules and draw probabilities](dev/aurelia/README.md) · Baseline `43b3746a`
+
+The owner likes the first version and paused work to switch projects. Resume
+only when requested. The next pass has two priorities.
+
+1. **Add much more animation.** Suggested moments include dealing the ticket,
+   scratching away foil, revealing symbols and highlighting a match. Keep the
+   controls responsive and respect reduced motion.
+2. **Improve the PC layout.** The current portrait ticket leaves wide margins.
+   Explore using the extra space for the prize table and recent results while
+   keeping the ticket prominent. Preserve touch play and both languages.
+
+Keep the demo on play credits only. The 16 designs share the documented
+95% theoretical return and 12% chance of net profit. The client controls the
+draw and balance. Any real-money or crypto work is a separate future project.
+
+Before releasing changes, run `node --test dev/scripts/test-aurelia.mjs dev/scripts/test-hub.mjs`.
+Check desktop and phone layouts in English and Bulgarian, including scratch,
+tap, keyboard, reveal all, reload and single settlement.
 
 ## Nest & Quest price-refresh draft (2026-10-03, local only)
 
