@@ -190,12 +190,12 @@ function navigate(){
 }
 function openSite(site,record){
  if(!site)return
- const item=record||(site.items.length===1?site.items[0]:null)
+ const item=record||(site.items.length===1&&site.items[0].kind!=='ledger'?site.items[0]:null)
  panel('spending',{site,item})
 }
 function navigationURL(){
  const url=new URL(location.href)
- for(const key of ['project','place','stats','layer','point','stop','explore','permit','line'])url.searchParams.delete(key)
+ for(const key of ['project','site','place','stats','layer','point','stop','explore','permit','line'])url.searchParams.delete(key)
  return url
 }
 function markProject(item,query){
@@ -380,7 +380,7 @@ function panel(which,page={}){
   text('heading',page.plan.parcel?'Разрешение за строеж':'Обект в строеж')
   planCard(html,page.plan,visitPlan,()=>panel('map',{plans:true}))
  }else if(which==='spending'){
-  text('heading',page.item?'Досие':page.site?'На този адрес':'Публични финанси')
+  text('heading',page.item?'Досие':page.site?.place||'Публични финанси')
   html.replaceChildren()
   if(!page.site&&!page.list&&!financeError&&(!page.missing||ids[page.requested]?.month)){
    const wrap=document.createElement('div')
@@ -901,13 +901,13 @@ async function boot(){
  controls()
  const params=new URLSearchParams(location.search)
  const requested=walks.find(s=>s.id===params.get('place'))
- const project=params.get('project')
+ const project=params.get('project'),address=params.get('site')
  const stop=params.get('stop'),point=params.get('point')
  const layer=stop?'stops':point?.split('-')[0]
  const target=layer&&mobility?.layers.find(l=>l.id===layer)?.points.find(p=>
   stop?p.ref===stop:point===layer+'-'+p.url.split('/').at(-1))
  const permit=params.get('permit'),line=params.get('line')
- if(permit||line||requested||project||layer||params.has('explore')||params.has('stats')){
+ if(permit||line||requested||project||address||layer||params.has('explore')||params.has('stats')){
   if(!navigator.userActivation?.isActive)muted=true
   enterCity()
   if(permit){
@@ -927,6 +927,12 @@ async function boot(){
    if(item&&project!==item.id)markProject({id:project})
    view.frame(tick,0,look,tilt,mode,false,true,highView);hud()
    panel('spending',{site,item,requested:project,missing:!item})
+  }else if(address){
+   const site=game.sites.find(s=>s.id===address)
+   if(site?.visit)atSite(site)
+   markProject(null,new URLSearchParams({site:address}))
+   view.frame(tick,0,look,tilt,mode,false,true,highView);hud()
+   panel('spending',{site,missing:!site})
   }else if(layer){
    if(!target||!visitPoint(target,new URLSearchParams(stop?{stop}:{point})))panel('spending',{view:'maps',layer})
   }else if(params.has('stats'))panel('spending',{view:params.get('stats'),layer:params.get('layer')})

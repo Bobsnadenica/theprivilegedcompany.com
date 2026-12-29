@@ -2,8 +2,10 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 import {loadFinance} from './finance.js'
+import {figures,siteTransfers} from './site-statement.js'
+import {purpose} from './finance-detail.js'
 import {nearbySite,spendingLines,headline} from './walk-money.js'
-import {rows} from '../public-money/model.js'
+import {cents,rows,sources} from '../public-money/model.js'
 
 const district=JSON.parse(await readFile(new URL('./district.json',import.meta.url)))
 const paths=new Set()
@@ -24,6 +26,47 @@ try{
  globalThis.fetch=original
 }
 const at=id=>entries.find(p=>p.id===id)
+const address=id=>({id,items:entries.filter(p=>p.site===id)})
+
+test('Lyulin Garden shows three dated payments once, separately from its four documents',()=>{
+ const garden=address('parcel-68134.4360.425')
+ const list=siteTransfers(garden)
+ assert.equal(garden.items.length,5)
+ const stats=figures(list)
+ assert.equal(stats.count,3)
+ assert.deepEqual(stats.payers,['Район „Люлин“'])
+ assert.equal(stats.period,'01.12.2025 – 29.09.2026')
+ assert.equal(cents(stats.total),27953484)
+ assert.equal(cents(figures(list.filter(t=>t.date.startsWith('2025'))).total),25867884)
+ assert.equal(cents(figures(list.filter(t=>t.date.startsWith('2026'))).total),2085600)
+ assert.deepEqual(list.map(t=>[t.id,t.date,t.company,purpose(t),cents(figures([t]).total)]),[
+  ['p-254-142739','2025-12-01','СОФЕКОСТРОЙ ЕАД','Аванс',25867884],
+  ['p-262-101004','2026-05-07','СУПЕР К ООД','Надзор',1488000],
+  ['p-263-77407','2026-09-29','АРНАУДОВ АРХИТЕКТИ ЕООД','Инвеститорски контрол',597600]
+ ])
+ assert.equal(figures([list[0]]).period,'01.12.2025')
+ assert.equal(stats.internal,null)
+})
+
+test('Site totals count only located transfers or reviewed metro parcels, including internal transfers once',()=>{
+ const sites=[...new Set(entries.map(p=>p.site))].map(address)
+ const all=sites.flatMap(siteTransfers)
+ const mapped=rows.filter(t=>t.month&&t.paid!=null&&(t.point||t.metroParcel))
+ assert.deepEqual(all.map(t=>t.id).sort(),mapped.map(t=>t.id).sort())
+ assert.equal(new Set(all.map(t=>t.id)).size,1608)
+ assert.ok(all.every(t=>purpose(t)&&t.date&&sources[t.source]?.url))
+ assert.equal(sites.filter(s=>siteTransfers(s).length).length,39)
+ const metro=siteTransfers(address(at('metro-extension').site))
+ assert.equal(metro.length,70)
+ assert.equal(metro.filter(t=>t.metroInternal).length,12)
+ assert.ok(figures(metro).internal>0)
+ assert.equal(cents(figures(metro).total),195460183)
+ assert.equal(figures(siteTransfers(address(at('c-619962').site))).total,null)
+ assert.equal(figures([]).period,'')
+ assert.equal(figures([{...all[0],paid:0}]).total,0)
+ const project={scope:'project',payments:[all[0]]}
+ assert.deepEqual(siteTransfers({id:'another-location',items:[project]}),[])
+})
 
 test('Game geography mirrors every mapped project record and separately indexes the mapped settlements',()=>{
  const projects=entries.filter(p=>p.kind!=='ledger')

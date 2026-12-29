@@ -65,7 +65,68 @@ function note(parent,text){
  if(text)add(parent,'div',text,'note')
 }
 function money(n,bg){
- return n.toLocaleString(bg?'bg-BG':'en-IE',{minimumFractionDigits:2,maximumFractionDigits:2})+' €'
+ return n.toLocaleString(bg?'bg-BG':'en-IE',{useGrouping:'always',minimumFractionDigits:2,maximumFractionDigits:2})+' €'
+}
+
+// Use the reviewed purpose even when the transfer was opened through a
+// ledger rather than its related project. No raw bank memos are displayed.
+export function purpose(t){
+ const label=projectEvidence(t).group?.site?.[t.id]||t.title
+ return t.metroInternal?'Вътрешен превод · '+label:label
+}
+
+export function period(list){
+ if(!list.length)return ''
+ const dates=list.map(t=>t.date).sort()
+ return dates[0]===dates.at(-1)?date(dates[0]):date(dates[0])+' – '+date(dates.at(-1))
+}
+
+export function renderTransfers(parent,items,{bg=true,requestedId,expandOne=false,showPayer=false}={}){
+ const tr=(en,bul)=>bg?bul:en
+ const sorted=items.slice().sort((a,b)=>Number(b.id===requestedId)-Number(a.id===requestedId))
+ for(const t of sorted){
+  const item=add(parent,'details',null,'payment')
+  const summary=add(item,'summary')
+  const head=add(summary,'span')
+  add(head,'b',t.company||tr('Recipient not displayed','Името на получателя не е показано'))
+  add(head,'strong',money(sum([t],'paid'),bg))
+  const caption=add(summary,'span')
+  add(caption,'time',date(t.date)).dateTime=t.date
+  add(caption,'span',purpose(t))
+  if(showPayer)add(summary,'span',tr('Payer · ','Платец · ')+t.authority)
+  item.dataset.payment=t.id
+  const show=()=>{
+   if(!item.open||item.childElementCount>1)return
+   const details=add(item,'div',null,'evidence')
+   if(t.title!==purpose(t))add(details,'b',t.title)
+   if(!showPayer)pair(details,tr('Payer','Наредител'),t.authority)
+   pair(details,tr('Contract','Договор'),t.contract)
+   pair(details,tr('Invoice','Фактура'),[t.invoice,t.invoiceDate&&date(t.invoiceDate)].filter(Boolean).join(' · '))
+   pair(details,tr('Parcel','Имот'),t.metroParcel)
+   pair(details,tr('Area','Площ'),t.metroArea&&t.metroArea+' m²')
+   if(t.metroInternal)note(details,tr('Internal transfer','Вътрешен превод'))
+   note(details,t.note)
+   note(details,t.ref)
+   const links=add(details,'div',null,'links')
+   link(links,sources[t.source].url,tr('Treasury source','СЕБРА'))
+   if(t.institution){
+    const ref=sources[t.institution]
+    note(details,'Адрес на наредителя. Мястото на изпълнение може да е друго.')
+    link(links,ref.url,'Документ за имота')
+    link(links,ref.locationUrl,'Кадастър')
+   }
+   link(links,auditURL(t.id),tr('Payment record','Запис на превода'))
+  }
+  item.addEventListener('toggle',show)
+  if(requestedId===t.id||expandOne&&items.length===1){
+   item.open=true
+   if(requestedId===t.id){
+    item.classList.add('finance-selected')
+    add(head,'small',tr('Selected transfer','Избран превод'))
+   }
+   show()
+  }
+ }
 }
 
 // All labels come from fixed UI strings or text nodes. The register keeps
@@ -89,6 +150,7 @@ export function showDetail(host,p,bg,requestedId,{amountNames,kindNames,euros}){
  if(p.paid!=null){
   add(total,'span',(bg?labelsBG:labelsEN)[p.scope]+' · '+p.payments.length)
   add(total,'strong',fmt(p.paid))
+  add(total,'div',period(p.payments),'period')
   note(total,tr(...statement[p.scope]))
  }else{
   add(total,'strong',tr('No verified transfer','Без потвърден превод'),'unknown')
@@ -132,55 +194,11 @@ export function showDetail(host,p,bg,requestedId,{amountNames,kindNames,euros}){
   inquiry(box,r||ids[issue.recordIds[0]],issue)
  }
 
- function timeline(parent,items){
-  const sorted=items.slice().sort((a,b)=>Number(b.id===requestedId)-Number(a.id===requestedId))
-  for(const t of sorted){
-   const item=add(parent,'details',null,'payment')
-   const summary=add(item,'summary')
-   const head=add(summary,'span')
-   add(head,'b',date(t.date))
-   add(head,'strong',fmt(euros(t,'paid')))
-   add(summary,'span',t.company||tr('Recipient not displayed','Без показано име на получателя'))
-   item.dataset.payment=t.id
-   const show=()=>{
-    if(!item.open||item.childElementCount>1)return
-    const details=add(item,'div',null,'evidence')
-    add(details,'b',t.title)
-    pair(details,tr('Payer','Наредител'),t.authority)
-    pair(details,tr('Purpose','Предназначение'),g?.site?.[t.id])
-    pair(details,tr('Contract','Договор'),t.contract)
-    pair(details,tr('Invoice','Фактура'),[t.invoice,t.invoiceDate&&date(t.invoiceDate)].filter(Boolean).join(' · '))
-    pair(details,tr('Parcel','Имот'),t.metroParcel)
-    pair(details,tr('Area','Площ'),t.metroArea&&t.metroArea+' m²')
-    if(t.metroInternal)note(details,tr('Internal transfer','Вътрешен превод'))
-    note(details,t.note)
-    note(details,t.ref)
-    const links=add(details,'div',null,'links')
-    link(links,sources[t.source].url,tr('Treasury source','СЕБРА'))
-    if(t.institution){
-     const ref=sources[t.institution]
-     note(details,'Адрес на наредителя. Мястото на изпълнение може да е друго.')
-     link(links,ref.url,'Документ за имота')
-     link(links,ref.locationUrl,'Кадастър')
-    }
-    link(links,auditURL(t.id),tr('Payment record','Запис на превода'))
-   }
-   item.addEventListener('toggle',show)
-   if(requestedId===t.id||items.length===1){
-    item.open=true
-    if(requestedId===t.id){
-     item.classList.add('finance-selected')
-     add(head,'small',tr('Selected transfer','Избран превод'))
-    }
-    show()
-   }
-  }
- }
+ const timeline=(parent,items)=>renderTransfers(parent,items,{bg,requestedId,expandOne:true})
  if(p.payments.length){
-  add(root,'h4',tr('Transfers by settlement date','Преводи по дата на сетълмент'))
-  note(root,tr('SEBRA · January 2025 – September 2026. Totals cover the listed transfers only.',
-   'СЕБРА · януари 2025 – септември 2026 г. Сборът включва само показаните преводи.'))
-  const events=add(root,'div',null,'events')
+  const transfers=add(root,'section',null,'transfers')
+  add(transfers,'h4',tr('Transfers by settlement date','На кого и за какво'))
+  const events=add(transfers,'div',null,'events')
   if(p.payments.length>1){
    // Bucket only the currently displayed evidence. Periods with no matching
    // row stay empty rather than being presented as zero expenditure.
@@ -194,8 +212,8 @@ export function showDetail(host,p,bg,requestedId,{amountNames,kindNames,euros}){
    const month=key=>Number(key.slice(0,4))*12+Number(key.slice(-2))-1
    const first=month(periods[0]),end=month(periods.at(-1))
    let selected=''
-   const chart=add(root,'div',null,'months')
-   events.before(chart)
+   const chart=add(transfers,'div',null,'months')
+   if(p.kind==='ledger'||p.payments.length>6)events.before(chart)
    const range=add(chart,'div',null,'range')
    const bars=add(chart,'div',null,'bars')
    const label=add(chart,'div',null,'note')
@@ -210,11 +228,11 @@ export function showDetail(host,p,bg,requestedId,{amountNames,kindNames,euros}){
     for(const b of bars.querySelectorAll('button'))b.setAttribute('aria-pressed',String(selected===b.dataset.month))
     const filters=search?.value.toLowerCase().trim().split(/\s+/).filter(Boolean)||[]
     const matches=(selected?byMonth.get(selected):p.payments).filter(t=>{
-     const text=[t.search,fmt(euros(t,'paid')),date(t.date),t.id].join(' ').toLowerCase()
+     const text=[t.search,purpose(t),fmt(euros(t,'paid')),date(t.date),t.id].join(' ').toLowerCase()
      return filters.every(word=>text.includes(word))
     })
     label.textContent=(!selected&&!filters.length)?tr('Choose a bar to see that month’s transfers.','Избери колона, за да видиш преводите за месеца.'):
-     (selected?format(selected)+' · ':'')+(matches.length?matches.length+tr(' transfers · ',' превода · ')+fmt(sum(matches,'paid')):tr('No match','Няма съвпадения'))
+     (selected?format(selected)+' · ':'')+(matches.length?matches.length+(matches.length===1?tr(' transfer · ',' превод · '):tr(' transfers · ',' превода · '))+fmt(sum(matches,'paid')):tr('No match','Няма съвпадения'))
     events.replaceChildren();events.scrollTop=0;timeline(events,matches)
    }
    for(let i=first;i<=end;i++){
@@ -240,6 +258,13 @@ export function showDetail(host,p,bg,requestedId,{amountNames,kindNames,euros}){
    }
    plot()
   }else timeline(events,p.payments)
+  note(transfers,tr('SEBRA · January 2025 – September 2026. The total covers the full list before filtering.',
+   'Извадки от СЕБРА за януари 2025 – септември 2026 г. Общата сума е за всички преводи преди филтриране.'))
+  // Small sets fit under the total. Keep the searchable chart for larger
+  // ledgers and keep deep links to a selected transfer easy to find.
+  if(p.payments.length<=6||requestedId&&p.payments.some(t=>t.id===requestedId)){
+   total.after(transfers)
+  }
  }
  if(!r){
   note(root,tr('The point is a geographic reference. Open each transfer to see its source and payer.',

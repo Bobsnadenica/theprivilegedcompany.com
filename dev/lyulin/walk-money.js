@@ -68,6 +68,7 @@ export function streetCard(root,open,visit){
   set('scope',info.transfer)
   set('paid',info.paid)
   get('doc').parentNode.hidden=!info.amount&&!!info.paid
+  set('all',site.items.some(p=>p.paid!=null)?'Виж плащанията':'Документи')
   set('position',(ordered.indexOf(p)+1)+' / '+site.items.length+'  ›')
   next.hidden=site.items.length===1
   detail.ariaLabel='Досие и източници · '+site.place+' · '+info.title

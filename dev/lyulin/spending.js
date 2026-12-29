@@ -1,4 +1,5 @@
 import {headline,spendingLines} from './walk-money.js'
+import {showStatement} from './site-statement.js'
 import {dist} from './world.js'
 import {colors,levels} from './sites.js'
 import {renderFinance} from './finance.js'
@@ -16,10 +17,11 @@ const btn=(cls,label,run)=>{
 }
 const color=(node,level)=>node.style.setProperty('--pin',colors[level])
 export const atlasURL='/share/public-money/#map?layer=projects'
-export function sharedURL(bg,id){
+export function sharedURL(bg,id,site){
  const url=new URL('/share/lyulin/',location.origin)
  url.searchParams.set('lang',bg?'bg':'en')
  if(id)url.searchParams.set('project',id)
+ else if(site)url.searchParams.set('site',site)
  return url.href
 }
 const normal=s=>s.toLowerCase().replace(/блок(?=\s*\d)/g,'бл').replace(/[^\p{L}\p{N}]+/gu,'')
@@ -52,35 +54,38 @@ export function spending({game,bg,open,go,route,visited,error}){
     atlas.href='/share/public-money/#map?focus='+encodeURIComponent(id)
     atlas.textContent=tr('Show on 3D map ↗','На 3D картата ↗')
    }
-  }
-  if(site){
    nav.append(btn('pill',tr('← All sites','← Всички обекти'),()=>open({list:true})))
-   if(item&&site.items.length>1)nav.append(btn('pill',tr('At this site','На този адрес')+' · '+site.items.length,()=>open({site})))
   }
   nav.append(btn('pill','Обзор и карти',()=>open({})),atlas)
-  sheet.append(nav)
+  const overview=site&&!item
+  const actions=el('div','budget-nav site-actions')
+  if(!site)sheet.append(nav)
   if(site){
-   const actions=el('div','budget-nav site-actions')
-   const address=el('div','site-address',site.place+(site.pin?' · '+metres(site):''))
-   sheet.append(address)
+   if(overview)showStatement(sheet,site,open)
+   else{
+    const back=el('div','budget-nav back-to-site')
+    back.append(btn('pill',tr('← At this site','← Плащания и документи'),()=>open({site})))
+    if(site.pin)back.append(el('small','',metres(site)))
+    sheet.append(back)
+   }
    if(site.pin){
     actions.append(btn('primary',tr('Walk here','Виж на място'),()=>go(site,item)),
      btn('pill',tr('Directions','Маршрут'),()=>route(site,item)))
    }else sheet.append(el('p','budget-note',tr('Outside the playable area. The records are available here.','Извън терена на играта. Документите са достъпни тук.')))
    const share=btn('pill',tr('Share','Сподели'),async()=>{
-    const url=sharedURL(bg,requested||item?.id||site.items[0].id)
+    const url=sharedURL(bg,requested||item?.id,site.id)
     try{
      if(navigator.share){await navigator.share({title:site.place,url});return}
      await navigator.clipboard.writeText(url)
      share.textContent=tr('Copied','Копирано')
     }catch(e){if(e.name!=='AbortError')window.prompt(tr('Copy link','Копирай връзката'),url)}
    })
-   actions.append(share);sheet.append(actions)
+   actions.append(share)
   }
   if(item){
    visited.add(site.id)
    const article=el('div')
-   sheet.append(article)
+   sheet.append(article,actions,nav)
    renderFinance(article,item,bg,requested)
    return
   }
@@ -90,7 +95,7 @@ export function spending({game,bg,open,go,route,visited,error}){
   input.setAttribute('aria-label',input.placeholder)
   const filter=el('div','budget-tabs'),amount=el('span','budget-count')
   amount.setAttribute('role','status')
-  const intro=site?tr('Each line is a separate document or payment list. Amounts can overlap.','Всеки ред е документ или списък с плащания. Сумите могат да се припокриват.'):
+  const intro=overview?'Това са стойности по документи. Не ги прибавяй към преводите.':
    tr('Markers are approximate. Red indicates conflicting figures to check, not proof of wrongdoing.','Маркерите са ориентировъчни. Червеното показва разминаване в данните, което само по себе си не доказва нарушение.')
   const list=el('div','budget-list')
   const choices=(site?[site]:[...game.sites]).sort((a,b)=>dist(a,game.player)-dist(b,game.player))
@@ -107,32 +112,30 @@ export function spending({game,bg,open,go,route,visited,error}){
    const q=normal(input.value)
    const entries=[]
    for(const s of choices){
-    const hits=s.items.filter(p=>(!level||level===p.level)&&(!q||normal([p.id,p.search,p.place,p.authority,p.company,p.contract,p.year].join(' ')).includes(q)))
+    const hits=s.items.filter(p=>(!overview||p.kind!=='ledger')&&(!level||level===p.level)&&(!q||normal([p.id,p.search,p.place,p.authority,p.company,p.contract,p.year].join(' ')).includes(q)))
     for(const p of hits)entries.push([s,p])
    }
    list.replaceChildren()
    amount.textContent=entries.length+tr(' records',' записа')
    if(!entries.length)list.append(el('p','',tr('No matches','Няма съвпадения')))
-   const displayed=new Set()
    function more(start){
     for(const [s,p] of entries.slice(start,start+24)){
      const row=btn('budget-row','',()=>open({site:s,item:p}))
      row.dataset.project=p.id
      color(row,p.level);row.dataset.level=p.level
      const copy=el('div','budget-copy')
-     copy.append(el('small','',[(p.kind==='ledger'?tr('Payments','Преводи'):p.year),s.place,site?'':metres(s)].filter(Boolean).join(' · ')),
-      el('strong','',p[lang]))
+     const intro=overview?spendingLines(p).heading:[p.kind==='ledger'?tr('Payments','Преводи'):p.year,s.place,metres(s)].join(' · ')
+     copy.append(el('small','',intro),el('strong','',p[lang]))
+     if(overview&&p.company)copy.append(el('small','',p.company))
      const pricing=el('div','budget-price')
-     // Distinct documents can refer to the same payment set. Show the
-     // document figure instead of repeating a payment total in the list.
-     const key=p.payments.map(t=>t.id).sort().join(',')
-     const showPaid=p.paid!=null&&(!displayed.has(key)||p.kind==='ledger')
-     if(showPaid)displayed.add(key)
-     const title=showPaid?(p.scope==='site'?tr('Paid at site','Платено за обекта'):p.scope==='ledger'?tr('Transfers','Преводи'):tr('Paid','Платено')):p.amountLabel[lang]
-     const value=showPaid?p.paid:p.amount
-     marker(pricing,p.level,p.level==='check'?label('check'):title||label(p.level))
+     // A document reports its own figure, never the site's full ledger.
+     const transfers=p.kind==='ledger'||!overview&&p.scope==='metro'
+     const value=transfers?p.paid:p.amount
+     const title=transfers?'Преводи':[p.amountLabel[lang]||'Без отделна сума',p.record?.vat].filter(Boolean).join(' · ')
+     if(p.level==='check')marker(pricing,p.level,label('check'))
+     pricing.append(el('span','budget-basis',title))
      if(value!=null)pricing.append(el('b','',money.format(value)))
-     if(p.level==='check'&&value!=null)pricing.append(el('small','',title))
+     if(!overview&&!transfers&&p.level!=='check')marker(copy,p.level,label(p.level))
      row.append(copy,pricing)
      list.append(row)
     }
@@ -147,7 +150,17 @@ export function spending({game,bg,open,go,route,visited,error}){
    more(0)
   }
   input.value=page.query||''
-  sheet.append(el('p','budget-note',intro),input,filter,amount,list)
+  if(overview){
+   const docs=site.items.filter(p=>p.kind!=='ledger')
+   if(docs.length){
+    const records=el('section','address-docs')
+    records.append(el('h3','','Документи и бюджет · '+docs.length),el('p','budget-note',intro))
+    if(docs.length>6)records.append(input,filter,amount)
+    records.append(list)
+    sheet.append(records)
+   }
+   sheet.append(actions,nav)
+  }else sheet.append(el('p','budget-note',intro),input,filter,amount,list)
   input.oninput=fill
   fill()
  }
