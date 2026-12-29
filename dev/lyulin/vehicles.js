@@ -617,10 +617,38 @@ export function createVehicle(type,color,number=1,cheap=false){
   return finishes.get(key)
  }
  const frame=add(chassis(true))
+ // Deform only this vehicle's shell. The shared fleet template stays intact.
+ let damaged=null,lastMarks
+ root.userData.damage=marks=>{
+  if(lastMarks===marks)return
+  lastMarks=marks
+  const source=chassis(running)
+  if(damaged){damaged.dispose();damaged=null}
+  if(!marks?.length){frame.geometry=source;return}
+  damaged=source.clone()
+  const vertices=damaged.attributes.position
+  for(let i=0;i<vertices.count;i++){
+   let x=vertices.getX(i),z=vertices.getZ(i),y=vertices.getY(i)
+   const weight=Math.min(1,Math.max(0,(y-.21)*3))
+   if(!weight)continue
+   for(const hit of marks){
+    const d=Math.hypot(x-hit.x,z-hit.z,(y-.73)*.86)
+    if(d>1.38)continue
+    const amount=(1-d/1.38)**2*hit.force*weight
+    const norm=Math.hypot(hit.x,hit.z)||1
+    x-=amount*.59*hit.x/norm;z-=amount*.59*hit.z/norm
+    y+=amount*(.075+.1*Math.sin(z*16+x*8))
+   }
+   vertices.setXYZ(i,x,y,z)
+  }
+  damaged.computeVertexNormals()
+  frame.geometry=damaged
+ }
  let running=true
  root.userData.setOccupied=occupied=>{
   running=occupied||type==='tram'
   frame.geometry=chassis(Boolean(occupied))
+  if(damaged)lastMarks=null
   frame.material=running?body:parked
  }
  root.name='Lyulin '+type

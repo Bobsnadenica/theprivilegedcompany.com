@@ -74,10 +74,39 @@ export function signalAt(seconds,phase){
 export function world(data){
  const walls=grid(40),streets=grid(45),track=line(data.track),nodes=new Map(),edges=[]
  const [x0,z0,x1,z1]=data.bounds
+ // Collision geometry shares the same world coordinates as the rendered meshes.
+ const barriers=grid(15),tracks=grid(18)
+ function addBarrier(a,b,c,d,radius,kind){
+  barriers.add(a,b,c,d,radius+4,{a,b,c,d,radius,kind})
+ }
+ function obstacle(x,z,radius,skipLow=false){
+  let nearest=null
+  for(const segment of barriers.at(x,z)){
+   const {a,b,c,d,kind}=segment,r=radius+segment.radius
+   if(skipLow&&kind==='metal'||x<Math.min(a,c)-r||x>Math.max(a,c)+r||z<Math.min(b,d)-r||z>Math.max(b,d)+r)continue
+   const pt=project(x,z,a,b,c,d),depth=r-pt.d
+   if(depth>0&&(!nearest||depth>nearest.depth))nearest={...pt,depth,kind}
+  }
+  return nearest
+ }
+ for(const path of data.rails||[])for(let i=1;i<path.length;i++){
+  const [a,b]=path[i-1],[c,d]=path[i]
+  tracks.add(a,b,c,d,3,{a,b,c,d})
+ }
+ function railContact(x,z){
+  for(const {a,b,c,d} of tracks.at(x,z)){
+   const p=project(x,z,a,b,c,d)
+   if(Math.abs(p.d-.653)<.17)return p
+  }
+  return null
+ }
  const inside=(p,pad=0)=>p.x>x0+pad&&p.z>z0+pad&&p.x<x1-pad&&p.z<z1-pad
  for(const block of data.blocks){
   const xs=[],zs=[]
   for(let i=3;i<block.length;i+=2){xs.push(block[i]);zs.push(block[i+1])}
+  for(let i=3,j=block.length-2;i<block.length;j=i,i+=2){
+   addBarrier(block[j],block[j+1],block[i],block[i+1],0,'wall')
+  }
   walls.add(Math.min(...xs),Math.min(...zs),Math.max(...xs),Math.max(...zs),4,block)
  }
  const blocks=(x,z,r=0,h=0)=>{
@@ -129,7 +158,17 @@ export function world(data){
   return nearest
  }
  // A shortest-path tree per destination lets the player deviate freely without rerunning a search each frame.
- const network=[...nodes.values()].filter(p=>inside(p,2))
+ // Isolated parking aisles and clipped service roads must not strand the route.
+ const network=[],seen=new Set()
+ for(const start of nodes.values()){
+  if(seen.has(start)||!inside(start,1))continue
+  const queue=[start]
+  seen.add(start)
+  for(const n of queue)for(const p of n.next){
+   if(!seen.has(p)&&inside(p,1)){queue.push(p);seen.add(p)}
+  }
+  if(queue.length>network.length){network.length=0;network.push(...queue)}
+ }
  function routes(goal){
   const root=network.reduce((best,p)=>dist(p,goal)<dist(best,goal)?p:best)
   const costs=new Map([[root,0]]),next=new Map(),q=[root]
@@ -149,7 +188,7 @@ export function world(data){
     if(s<score){n=v;score=s}
    }
    const path=[{x:player.x,z:player.z}]
-   if(score<140&&dist(player,goal)>25)for(;n;n=next.get(n))path.push(n)
+   if(n&&dist(n,player)<140&&dist(player,goal)>25)for(;n;n=next.get(n))path.push(n)
    path.push(goal)
    return path
   }
@@ -160,10 +199,10 @@ export function world(data){
   return m
  },new Map()).values()].sort((a,b)=>a.s-b.s)
  function clear(p,min=1){
-  if(!blocks(p.x,p.z,min)&&inside(p,8))return p
+  if(!blocks(p.x,p.z,min)&&!obstacle(p.x,p.z,min)&&inside(p,8))return p
   for(let r=1;r<70;r+=1.2)for(let y=0;y<6.28;y+=.4){
    const t=walk(p,y,r)
-   if(!blocks(t.x,t.z,min)&&inside(t,8))return t
+   if(!blocks(t.x,t.z,min)&&!obstacle(t.x,t.z,min)&&inside(t,8))return t
   }
   return p
  }
@@ -179,7 +218,7 @@ export function world(data){
    return forward>2.7&&forward<ahead&&Math.abs(x*c-z*s)<j.w/2+.5
   })
  }
- return {data,blocks,street,edges,track,stops,inside,routes,clear,junctions,redAhead}
+ return {data,blocks,addBarrier,obstacle,railContact,street,edges,track,stops,inside,routes,clear,junctions,redAhead}
 }
 export function missions(city){
  // Drop zones are fictional meeting points on public streets, not private addresses.

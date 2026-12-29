@@ -1,5 +1,5 @@
 import * as T from '../wreckshift/vendor/three.module.min.js'
-import {dist,walk,rand,start,signalAt} from './world.js'
+import {dist,walk,rand,start,signalAt,project} from './world.js'
 import {paving} from './paving.js'
 
 const tau=Math.PI*2
@@ -91,6 +91,12 @@ function terrain(scene,city,low,points,reflection){
  }
  const palette=['','#6ba5af','#92a75e','#69844f','#be785a','#6a9c60','#d7a367','#818585','#b5b1a7','#a8aba0']
  for(const k of [9,8,2,3,7,5,4,6,1])for(const [kind,...xy] of ground)if(k===kind)shape(xy,palette[k])
+ // Paved aprons follow the actual orientation of the selected shop wall.
+ for(const {door:[x,z],outside:[nx,nz],width} of city.data.shops||[]){
+  const w=Math.min(15,width/2+2)
+  const points=[[-w,-.4],[w,-.4],[w,6],[-w,6]]
+  shape(points.flatMap(([u,d])=>[x+nz*u+nx*d,z-nx*u+nz*d]),'#c6c1b6')
+ }
  const paved=roads.filter(r=>r[0]>=4)
  for(const [w,,, ...xy] of paved)shape(xy,null,'#63645c',w+(w>6?6.2:1.75))
  for(const [w,,, ...xy] of roads)if(w<4)shape(xy,null,'#c7bfaa',w)
@@ -153,7 +159,7 @@ function terrain(scene,city,low,points,reflection){
   tiles.push({mesh,map,c:canvas.getContext('2d',{alpha:false})})
  }
 
- const far=new T.Mesh(new T.PlaneGeometry(4600,3600),new T.MeshLambertMaterial({color:0x9aaa79}))
+ const far=new T.Mesh(new T.PlaneGeometry(5400,5000),new T.MeshLambertMaterial({color:0x9aaa79}))
  reflection?.ground?.push(far)
  far.position.y=-.12;far.rotation.x=-Math.PI/2;far.receiveShadow=true;scene.add(far)
  function paint(tile,x,z){
@@ -347,16 +353,20 @@ export function streets(scene,city,low,reflection){
   }
  }
  const foliage=['#8dad49','#65935f','#67a34e','#9fb948','#b7bc51','#4d875f','#c6a147','#6c9c50']
+ // Clear sightlines through the last few metres of each shop approach.
+ const nearShop=(x,z,pad)=>(city.data.shops||[]).some(s=>
+  Math.abs(s.x-x)<23&&Math.abs(s.z-z)<23&&project(x,z,s.x,s.z,...s.door).d<pad)
  const planted=new Set()
  function tree(x,z){
   const cell=Math.round(x/4)+','+Math.round(z/4)
-  if(planted.has(cell)||dist({x,z},start)<9)return
+  if(planted.has(cell)||dist({x,z},start)<9||nearShop(x,z,4.4))return
   planted.add(cell)
   const p=city.street(x,z)
   if(p.d<p.w/2+.92||city.blocks(x,z,1.3)||city.track.closest(x,z).d<3.2)return
   const tall=random()<.19
   const height=(tall?9:5.7)+random()*5,wide=height*(tall?.29+random()*.095:.56+random()*.224)
   const add=object(x,z,low?114:160),c=foliage[Math.floor(random()*foliage.length)],yaw=random()*tau
+  city.addBarrier(x,z,x,z,Math.min(.4,wide*.05),'tree')
   add(trunk,0x765540,0,0,0,wide,height,wide,yaw)
   add(canopy,c,0,0,0,wide,height,wide,yaw)
   add(shade,0xcccccc,0,.027,0,wide*.85,.01,wide*.84)
@@ -372,10 +382,16 @@ export function streets(scene,city,low,reflection){
   }
  }
 
- const lampSites=[]
+ const lampSites=new Map()
  function lamp(p,yaw,side){
-  if(lampSites.some(t=>dist(t,p)<10)||city.blocks(p.x,p.z,.18))return
-  lampSites.push(p)
+  if(city.blocks(p.x,p.z,.18)||nearShop(p.x,p.z,2))return
+  const i=Math.floor(p.x/10),j=Math.floor(p.z/10),key=i*10000+j
+  for(let x=i-1;x<=i+1;x++)for(let z=j-1;z<=j+1;z++){
+   if(lampSites.get(x*10000+z)?.some(t=>dist(t,p)<10))return
+  }
+  if(!lampSites.has(key))lampSites.set(key,[])
+  lampSites.get(key).push(p)
+  city.addBarrier(p.x,p.z,p.x,p.z,.14,'metal')
   const add=object(p.x,p.z,147),dx=side*Math.cos(yaw),dz=-side*Math.sin(yaw)
   add(poles,0x69717a,0,3.8,0,.159,7.6,.159)
   add(poles,0x394751,0,.57,0,.282,1.14,.282)
@@ -393,6 +409,9 @@ export function streets(scene,city,low,reflection){
   if(Number.isFinite(p.d))lamp({x,z},p.yaw,Math.sign((p.x-x)*Math.cos(p.yaw)-(p.z-z)*Math.sin(p.yaw))||1)
  }
  function bench(p,yaw,side){
+  if(nearShop(p.x,p.z,3))return
+  const a=walk(p,yaw,-.87),b=walk(p,yaw,1.56)
+  city.addBarrier(a.x,a.z,b.x,b.z,.26,'metal')
   const add=object(p.x,p.z,82)
   const dx=side*Math.cos(yaw),dz=-side*Math.sin(yaw)
   for(const s of [-1,1]){
@@ -425,6 +444,7 @@ export function streets(scene,city,low,reflection){
    const a=yaw+(d===1?Math.PI:0)
    const site=walk(p,yaw,-d*(p.cross?2.3:.38),d*(w/2+.62))
    if(city.blocks(site.x,site.z,.18))continue
+   city.addBarrier(site.x,site.z,site.x,site.z,.12,'metal')
    const add=object(site.x,site.z,130),dx=Math.sin(a),dz=Math.cos(a)
    const h=signal?4.13:3.18
    add(poles,0x505c62,0,h/2,0,.129,h,.129)
@@ -524,6 +544,7 @@ export function streets(scene,city,low,reflection){
    if(seg.at+j>=nextPole){
     nextPole=seg.at+j+17
     const q=walk({x:0,z:0},yaw,-step/2,-2.14),dx=-Math.cos(yaw),dz=Math.sin(yaw)
+    city.addBarrier(p.x+q.x,p.z+q.z,p.x+q.x,p.z+q.z,.15,'metal')
     add(poles,0x5c6468,q.x,3.16,q.z,.185,6.32,.185)
     add(poles,0x41494b,q.x,.625,q.z,.304,1.25,.304)
     add(shapes,0x495969,q.x+1.26*dx,5.83,q.z+1.26*dz,2.78,.108,.087,yaw)
@@ -539,6 +560,10 @@ export function streets(scene,city,low,reflection){
  }
  for(const t of city.stops){
   const p=walk(t,t.yaw,0,-3.3),add=object(p.x,p.z,186)
+  const rear=walk(p,t.yaw,-3,-.95),end=walk(p,t.yaw,3,-.95)
+  city.addBarrier(rear.x,rear.z,end.x,end.z,.1,'metal')
+  const left=walk(p,t.yaw,-2.2),right=walk(p,t.yaw,2.2)
+  city.addBarrier(left.x,left.z,right.x,right.z,.26,'metal')
   add(shapes,0xcac6b5,0,.08,0,2.55,.16,17,t.yaw)
   add(shapes,0x137581,0,2.82,0,2.45,.24,7,t.yaw)
   add(shapes,0x47535d,0,2.669,0,2.49,.088,7.05,t.yaw)

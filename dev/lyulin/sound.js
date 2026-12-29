@@ -94,7 +94,7 @@ export function createSound(){
   if(!enabled)return
   const now=ctx.currentTime
   if(now<(cooldown.get(event)||0))return
-  const delay={horn:.33,bell:.36,bump:.28,pet:.65,finish:1.2}[event]||.12
+  const delay={horn:.33,bell:.36,bump:.28,scrape:.32,crash:.35,thud:.34,wood:.3,rail:.086,pet:.65,finish:1.2}[event]||.12
   cooldown.set(event,now+delay)
   switch(event){
    case 'enter':case 'exit':
@@ -121,6 +121,26 @@ export function createSound(){
      hit('triangle',hz,hz*.37,.12,.225,t,.031)
      hit('triangle',hz*1.9,hz*.91,.06,.19,t,.024)
     }
+    break
+   case 'rail':
+    knock(0,.134);hit('noise',1360,450,.12,.083)
+    break
+   case 'wood':
+    knock(0,.43);hit('noise',1900,540,.32,.3,.012,.003,1.3)
+    hit('triangle',211,59,.15,.25)
+    break
+   case 'thud':
+    knock(0,.29);hit('noise',380,140,.17,.21)
+    break
+   case 'scrape':
+    knock(0,.19);hit('noise',3070,1300,.24,.31)
+    hit('triangle',870,590,.048,.3)
+    break
+   case 'crash':
+    knock(0,.54);knock(.09,.27)
+    hit('noise',1940,110,.48,.54,0,.002,.68)
+    hit('noise',5380,3130,.21,.3,.08)
+    for(let i=0;i<4;i++)hit('sine',1920+i*494,1910+i*490,.056,.145,.116+i*.054)
     break
    case 'bump':
     knock(0,.37)

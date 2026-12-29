@@ -1,0 +1,731 @@
+[
+  {
+    "id": "w17266272",
+    "block": 0,
+    "brand": "Fantastico",
+    "name": "ФАНТАСТИКО",
+    "bg": "ФАНТАСТИКО · Джавахарлал Неру 26",
+    "en": "Fantastico · 26 Jawaharlal Nehru",
+    "front": [
+      43.0,
+      374.0,
+      48.0,
+      356.5
+    ],
+    "door": [
+      45.6,
+      364.89
+    ],
+    "outside": [
+      -0.961524,
+      -0.274721
+    ],
+    "width": 18.0,
+    "x": 29.12,
+    "z": 364.34,
+    "source": "https://www.fantastico.bg/shops/f16"
+  },
+  {
+    "id": "w26649680",
+    "block": 40,
+    "brand": "Fantastico",
+    "name": "ФАНТАСТИКО",
+    "bg": "ФАНТАСТИКО · Тома Георгиев 1",
+    "en": "Fantastico · 1 Toma Georgiev",
+    "front": [
+      -57.5,
+      -1325.5,
+      -4.5,
+      -1286.5
+    ],
+    "door": [
+      -28.66,
+      -1304.28
+    ],
+    "outside": [
+      0.592681,
+      -0.805438
+    ],
+    "width": 26,
+    "x": -20.62,
+    "z": -1321.95,
+    "source": "https://www.fantastico.bg/shops/f15"
+  },
+  {
+    "id": "w1238947584",
+    "block": 6188,
+    "brand": "Lidl",
+    "name": "Lidl",
+    "bg": "Lidl · Райко Даскалов 2",
+    "en": "Lidl · 2 Rayko Daskalov",
+    "front": [
+      -474.0,
+      488.0,
+      -515.5,
+      544.5
+    ],
+    "door": [
+      -483.36,
+      500.74
+    ],
+    "outside": [
+      0.805951,
+      0.591982
+    ],
+    "width": 26,
+    "x": -478.68,
+    "z": 507.89,
+    "source": "https://www.lidl.bg/s/bg-BG/magazini/sofiya/"
+  },
+  {
+    "id": "n6024573750",
+    "block": 5546,
+    "brand": "Lidl",
+    "name": "Lidl",
+    "bg": "Lidl · Царица Йоанна 84",
+    "en": "Lidl · 84 Tsaritsa Yoanna",
+    "front": [
+      -51.5,
+      -417.0,
+      -95.5,
+      -358.5
+    ],
+    "door": [
+      -79.57,
+      -379.68
+    ],
+    "outside": [
+      0.79918,
+      0.601092
+    ],
+    "width": 26,
+    "x": -69.58,
+    "z": -372.16,
+    "source": "https://www.lidl.bg/s/bg-BG/magazini/sofiya/"
+  },
+  {
+    "id": "w903105624",
+    "block": 5998,
+    "brand": "Lidl",
+    "name": "Lidl",
+    "bg": "Lidl · Царица Йоанна 20",
+    "en": "Lidl · 20 Tsaritsa Yoanna",
+    "front": [
+      905.5,
+      357.0,
+      948.5,
+      298.5
+    ],
+    "door": [
+      924.27,
+      331.46
+    ],
+    "outside": [
+      -0.805748,
+      -0.592259
+    ],
+    "width": 26,
+    "x": 915.41,
+    "z": 324.95,
+    "source": "https://www.lidl.bg/s/bg-BG/magazini/sofiya/"
+  },
+  {
+    "id": "w193537821",
+    "block": 2460,
+    "brand": "Lidl",
+    "name": "Lidl",
+    "bg": "Lidl · Д-р Петър Дертлиев 111",
+    "en": "Lidl · 111 Dr Petar Dertliev",
+    "front": [
+      -1166.0,
+      656.5,
+      -1137.0,
+      654.5
+    ],
+    "door": [
+      -1151.96,
+      655.53
+    ],
+    "outside": [
+      -0.068802,
+      -0.99763
+    ],
+    "width": 26,
+    "x": -1152.82,
+    "z": 643.06,
+    "source": "https://www.lidl.bg/s/bg-BG/magazini/sofiya/"
+  },
+  {
+    "id": "w1283561088",
+    "block": 6259,
+    "brand": "Lidl",
+    "name": "Lidl",
+    "bg": "Lidl · Добринова скала 4",
+    "en": "Lidl · 4 Dobrinova Skala",
+    "front": [
+      -514.5,
+      -1572.0,
+      -448.0,
+      -1598.5
+    ],
+    "door": [
+      -488.19,
+      -1582.48
+    ],
+    "outside": [
+      0.370186,
+      0.928958
+    ],
+    "width": 26,
+    "x": -482.64,
+    "z": -1568.55,
+    "source": "https://www.lidl.bg/s/bg-BG/magazini/sofiya/"
+  },
+  {
+    "id": "w88525244",
+    "block": 2274,
+    "brand": "BILLA",
+    "name": "BILLA",
+    "bg": "BILLA · Царица Йоанна 72",
+    "en": "BILLA · 72 Tsaritsa Yoanna",
+    "front": [
+      174.5,
+      -195.0,
+      226.0,
+      -158.0
+    ],
+    "door": [
+      202.77,
+      -174.69
+    ],
+    "outside": [
+      -0.583474,
+      0.812132
+    ],
+    "width": 26,
+    "x": 196.69,
+    "z": -159.36,
+    "source": "https://www.billa.bg/magazini"
+  },
+  {
+    "id": "w339184765",
+    "block": 2934,
+    "brand": "BILLA",
+    "name": "BILLA",
+    "bg": "BILLA · Д-р Петър Дертлиев 104",
+    "en": "BILLA · 104 Dr Petar Dertliev",
+    "front": [
+      -1181.0,
+      530.0,
+      -1172.5,
+      518.0
+    ],
+    "door": [
+      -1179.27,
+      527.55
+    ],
+    "outside": [
+      -0.816024,
+      -0.578017
+    ],
+    "width": 14.5,
+    "x": -1190.79,
+    "z": 523.06,
+    "source": "https://www.billa.bg/magazini"
+  },
+  {
+    "id": "n1674801924",
+    "block": 1570,
+    "brand": "BILLA",
+    "name": "BILLA",
+    "bg": "BILLA · Панчо Владигеров 15",
+    "en": "BILLA · 15 Pancho Vladigerov",
+    "front": [
+      -480.0,
+      651.0,
+      -456.0,
+      616.5
+    ],
+    "door": [
+      -461.94,
+      625.04
+    ],
+    "outside": [
+      -0.820905,
+      -0.571064
+    ],
+    "width": 26,
+    "x": -475.08,
+    "z": 615.9,
+    "source": "https://www.billa.bg/magazini"
+  },
+  {
+    "id": "n8173094961",
+    "block": 6048,
+    "brand": "BILLA",
+    "name": "BILLA",
+    "bg": "BILLA · West Mall · Царица Йоанна 15",
+    "en": "BILLA · West Mall · 15 Tsaritsa Yoanna",
+    "front": [
+      1353.0,
+      811.0,
+      1390.0,
+      813.0
+    ],
+    "door": [
+      1358.04,
+      811.27
+    ],
+    "outside": [
+      0.053975,
+      -0.998542
+    ],
+    "width": 26,
+    "x": 1358.63,
+    "z": 800.29,
+    "source": "https://www.billa.bg/magazini",
+    "mall": true
+  },
+  {
+    "id": "w1126950975",
+    "block": 6081,
+    "brand": "BILLA",
+    "name": "BILLA",
+    "bg": "BILLA · Сливница 284",
+    "en": "BILLA · 284 Slivnitsa",
+    "front": [
+      1996.5,
+      -102.0,
+      1961.5,
+      -52.0
+    ],
+    "door": [
+      1978.2,
+      -75.86
+    ],
+    "outside": [
+      -0.819232,
+      -0.573462
+    ],
+    "width": 26,
+    "x": 1969.19,
+    "z": -82.17,
+    "source": "https://www.billa.bg/magazini"
+  },
+  {
+    "id": "n14471107919",
+    "block": 2437,
+    "brand": "Kaufland",
+    "name": "Kaufland",
+    "bg": "Kaufland · Д-р Петър Дертлиев 56",
+    "en": "Kaufland · 56 Dr Petar Dertliev",
+    "front": [
+      348.0,
+      809.5,
+      328.5,
+      813.5
+    ],
+    "door": [
+      336.47,
+      811.86
+    ],
+    "outside": [
+      -0.200944,
+      -0.979603
+    ],
+    "width": 19.7,
+    "x": 338.18,
+    "z": 800.29,
+    "source": "https://www.kaufland.bg/moyat-kaufland/uslugi/filiali.storeName%3DBG3700.html"
+  },
+  {
+    "id": "n14471094024",
+    "block": 6159,
+    "brand": "Kaufland",
+    "name": "Kaufland",
+    "bg": "Kaufland · Царица Йоанна 97",
+    "en": "Kaufland · 97 Tsaritsa Yoanna",
+    "front": [
+      -1013.5,
+      -773.0,
+      -969.5,
+      -850.0
+    ],
+    "door": [
+      -997.44,
+      -801.11
+    ],
+    "outside": [
+      0.868243,
+      0.496139
+    ],
+    "width": 26,
+    "x": -987.89,
+    "z": -795.65,
+    "source": "https://www.kaufland.bg/moyat-kaufland/uslugi/filiali/sofija-ljulin-tsaritsa-yoanna-1040.html"
+  },
+  {
+    "id": "n7252292078",
+    "block": 509,
+    "brand": "T MARKET",
+    "name": "T MARKET",
+    "bg": "T MARKET · Панчо Владигеров 44",
+    "en": "T MARKET · 44 Pancho Vladigerov",
+    "front": [
+      -179.5,
+      13.5,
+      -147.0,
+      37.0
+    ],
+    "door": [
+      -150.16,
+      34.72
+    ],
+    "outside": [
+      -0.585946,
+      0.81035
+    ],
+    "width": 26,
+    "x": -155.72,
+    "z": 42.42,
+    "source": "https://tmarket.bg/page/magazin-pancho-vladigerov"
+  },
+  {
+    "id": "n13470786501",
+    "block": 6225,
+    "brand": "T MARKET",
+    "name": "T MARKET",
+    "bg": "T MARKET · Райко Даскалов 15",
+    "en": "T MARKET · 15 Rayko Daskalov",
+    "front": [
+      -1068.5,
+      67.5,
+      -1044.5,
+      86.0
+    ],
+    "door": [
+      -1055.44,
+      77.57
+    ],
+    "outside": [
+      -0.610508,
+      0.79201
+    ],
+    "width": 26,
+    "x": -1062.15,
+    "z": 86.28,
+    "source": "https://tmarket.bg/page/magazin-lulin-5"
+  },
+  {
+    "id": "n12612795535",
+    "block": 1404,
+    "brand": "T MARKET",
+    "name": "T MARKET",
+    "bg": "T MARKET · Ген. Асен Николов 19",
+    "en": "T MARKET · 19 Gen. Asen Nikolov",
+    "front": [
+      808.0,
+      -117.0,
+      779.0,
+      -138.0
+    ],
+    "door": [
+      792.28,
+      -128.38
+    ],
+    "outside": [
+      -0.58651,
+      0.809942
+    ],
+    "width": 26,
+    "x": 785.83,
+    "z": -119.48,
+    "source": "https://tmarket.bg/page/magazin-lyulin-9"
+  },
+  {
+    "id": "n7166914225",
+    "block": 1813,
+    "brand": "T MARKET",
+    "name": "T MARKET",
+    "bg": "T MARKET · Люлин 2 · бл. 227",
+    "en": "T MARKET · Lyulin 2 · Block 227",
+    "front": [
+      -565.5,
+      -710.5,
+      -575.5,
+      -718.0
+    ],
+    "door": [
+      -570.38,
+      -714.16
+    ],
+    "outside": [
+      -0.6,
+      0.8
+    ],
+    "width": 12.3,
+    "x": -576.98,
+    "z": -705.36,
+    "source": "https://tmarket.bg/page/magazin-liulin2"
+  },
+  {
+    "id": "w26672720",
+    "block": 2119,
+    "brand": "Technopolis",
+    "name": "ТЕХНОПОЛИС",
+    "bg": "ТЕХНОПОЛИС · Царица Йоанна 70",
+    "en": "Technopolis · 70 Tsaritsa Yoanna",
+    "front": [
+      275.5,
+      -122.5,
+      230.0,
+      -156.0
+    ],
+    "door": [
+      254.81,
+      -137.74
+    ],
+    "outside": [
+      -0.592897,
+      0.805278
+    ],
+    "width": 26,
+    "x": 244.39,
+    "z": -128.64,
+    "source": "https://www.technopolis.bg/stores"
+  },
+  {
+    "id": "w88690590",
+    "block": 2281,
+    "brand": "Praktiker",
+    "name": "Praktiker",
+    "bg": "Praktiker · Панчо Владигеров",
+    "en": "Praktiker · Pancho Vladigerov",
+    "front": [
+      1043.5,
+      -1297.5,
+      1061.0,
+      -1321.5
+    ],
+    "door": [
+      1046.45,
+      -1301.54
+    ],
+    "outside": [
+      -0.808008,
+      -0.589172
+    ],
+    "width": 26,
+    "x": 1037.15,
+    "z": -1308.32,
+    "source": "https://praktiker.bg/stores/1610"
+  },
+  {
+    "id": "w88690612",
+    "block": 2282,
+    "brand": "HIT Max",
+    "name": "HIT Max",
+    "bg": "HIT Max · Обелско шосе 20",
+    "en": "HIT Max · 20 Obelsko Shose",
+    "front": [
+      1112.0,
+      -1391.0,
+      1084.0,
+      -1353.0
+    ],
+    "door": [
+      1098.0,
+      -1372.0
+    ],
+    "outside": [
+      -0.805056,
+      -0.593199
+    ],
+    "width": 26,
+    "x": 1087.36,
+    "z": -1376.11,
+    "source": "https://www.hit-max.bg/"
+  },
+  {
+    "id": "w248421300",
+    "block": 2561,
+    "brand": "KFC",
+    "name": "KFC",
+    "bg": "KFC · Метростанция Люлин",
+    "en": "KFC · Lyulin station",
+    "front": [
+      169.5,
+      -227.0,
+      177.0,
+      -221.5
+    ],
+    "door": [
+      173.53,
+      -224.04
+    ],
+    "outside": [
+      -0.591364,
+      0.806405
+    ],
+    "width": 9.1,
+    "x": 167.03,
+    "z": -215.17,
+    "source": "https://kfc.bg/restaurants"
+  },
+  {
+    "id": "w26524835",
+    "block": 4,
+    "brand": "KFC",
+    "name": "KFC",
+    "bg": "KFC · Джавахарлал Неру 19",
+    "en": "KFC · 19 Jawaharlal Nehru",
+    "front": [
+      488.0,
+      371.0,
+      501.0,
+      369.0
+    ],
+    "door": [
+      494.5,
+      370.0
+    ],
+    "outside": [
+      -0.152057,
+      -0.988372
+    ],
+    "width": 13.0,
+    "x": 493.13,
+    "z": 361.1,
+    "source": "https://kfc.bg/restaurants"
+  },
+  {
+    "id": "n3080013027",
+    "block": 627,
+    "brand": "T MARKET",
+    "name": "T MARKET",
+    "bg": "T MARKET · Люлин 10 · Гоце Делчев",
+    "en": "T MARKET · Lyulin 10 · Gotse Delchev",
+    "front": [
+      1340.5,
+      522.5,
+      1322.0,
+      544.5
+    ],
+    "door": [
+      1329.09,
+      536.07
+    ],
+    "outside": [
+      0.765362,
+      0.6436
+    ],
+    "width": 26,
+    "x": 1337.51,
+    "z": 543.15,
+    "source": "https://tmarket.bg/page/magazin-lyulin-10"
+  },
+  {
+    "id": "n14242314901",
+    "block": 6198,
+    "brand": "SPORT DEPOT",
+    "name": "SPORT DEPOT",
+    "bg": "SPORT DEPOT · Царица Йоанна 65",
+    "en": "SPORT DEPOT · 65 Tsaritsa Yoanna",
+    "front": [
+      273.0,
+      10.0,
+      260.5,
+      28.0
+    ],
+    "door": [
+      266.36,
+      19.56
+    ],
+    "outside": [
+      -0.82137,
+      -0.570396
+    ],
+    "width": 21.7,
+    "x": 258.97,
+    "z": 14.42,
+    "source": "https://www.sportdepot.bg/shops/sport_depot_lyulin-12.html"
+  },
+  {
+    "id": "n7832351131",
+    "block": 1466,
+    "brand": "Technomarket",
+    "name": "ТЕХНОМАРКЕТ",
+    "bg": "ТЕХНОМАРКЕТ · Европа 171",
+    "en": "Technomarket · 171 Evropa",
+    "front": [
+      -546.5,
+      -1706.0,
+      -507.0,
+      -1761.0
+    ],
+    "door": [
+      -525.78,
+      -1734.84
+    ],
+    "outside": [
+      -0.812234,
+      -0.583332
+    ],
+    "width": 26,
+    "x": -534.72,
+    "z": -1741.26,
+    "source": "https://www.technomarket.bg/magazini/sofiq/tehnomarket-sofiq-lyulin"
+  },
+  {
+    "id": "n2651679055",
+    "block": 2589,
+    "brand": "Domino's",
+    "name": "Domino's",
+    "bg": "Domino's · Панчо Владигеров 21",
+    "en": "Domino's · 21 Pancho Vladigerov",
+    "front": [
+      -431.5,
+      559.5,
+      -418.0,
+      541.5
+    ],
+    "door": [
+      -425.08,
+      550.94
+    ],
+    "outside": [
+      -0.8,
+      -0.6
+    ],
+    "width": 22.3,
+    "x": -433.88,
+    "z": 544.34,
+    "source": "https://www.dominos.bg/stores/sofia-lulin.php"
+  },
+  {
+    "id": "w1317567358",
+    "block": 6278,
+    "brand": "Papa Johns",
+    "name": "Papa Johns",
+    "bg": "Papa Johns · Джавахарлал Неру 27",
+    "en": "Papa Johns · 27 Jawaharlal Nehru",
+    "front": [
+      196.5,
+      426.5,
+      211.5,
+      424.5
+    ],
+    "door": [
+      205.05,
+      425.36
+    ],
+    "outside": [
+      -0.132164,
+      -0.991228
+    ],
+    "width": 14.9,
+    "x": 203.59,
+    "z": 414.46,
+    "source": "https://www.papajohns.bg/stores"
+  }
+]

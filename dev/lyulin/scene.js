@@ -1,4 +1,7 @@
 import * as T from '../wreckshift/vendor/three.module.min.js'
+import {parked} from './parking.js'
+import {barriers} from './barriers.js'
+import {shopfronts} from './shopfronts.js'
 import {createBuildings} from './buildings.js'
 import {createVehicle} from './vehicles.js'
 import {createPerson,createDog} from './people.js'
@@ -70,9 +73,38 @@ export function graphics(canvas,game,low,photo=null){
   renderer.shadowMap.needsUpdate=true
  }
  const city=game.city
- const buildings=createBuildings(scene,city.data.blocks,city.data.facts)
+ const buildings=createBuildings(scene,city.data.blocks,city.data.facts,city.data.shops)
+ const stores=shopfronts(scene,city,low)
  const ground=streets(scene,city,low,fx.reflect)
  const signs=landmarks(scene,city,low)
+ const fences=barriers(scene,city,low)
+ game.park(parked(city,game.cars))
+ const reduced=matchMedia('(prefers-reduced-motion:reduce)').matches
+ const sparks=new T.InstancedMesh(new T.BoxGeometry(1,1,1),new T.MeshBasicMaterial(),low?13:27)
+ sparks.frustumCulled=false
+ scene.add(sparks)
+ const spark=new T.Object3D(),tint=new T.Color()
+ function impactFX(){
+  const hit=game.shock,age=hit?game.time-hit.time:1
+  sparks.visible=!!hit&&age<.62&&hit.kind!=='person'&&!reduced
+  if(sparks.visible){
+   const {x,z,nx,nz,force,kind}=hit,wood=kind==='tree'
+   sparks.count=Math.ceil(sparks.instanceMatrix.count*force)
+   for(let i=0;i<sparks.count;i++){
+    const a=2.4*i,r=(age-age*age*.52)*force*(3+i%9)
+    const y=.58+(i%6)*.65*age-6*age*age
+    const size=.054*Math.max(0,1-age/.62)
+    spark.position.set(x+r*(nx*.67+Math.sin(a)),Math.max(.04,y),z+r*(nz*.67+Math.cos(a)))
+    spark.rotation.set(i+age*9,a-age*15,i*2+age*5)
+    spark.scale.set(size,size*.72,size*(i%3?2.3:4))
+    spark.updateMatrix()
+    sparks.setMatrixAt(i,spark.matrix)
+    sparks.setColorAt(i,tint.setHex(wood?0xa57542:i%3===0?0xffbe5b:0x90979b).multiplyScalar(wood?1:i%3===0?5:1))
+   }
+   sparks.instanceMatrix.needsUpdate=true;sparks.instanceColor.needsUpdate=true
+  }
+  return !hit||age>.52||reduced?0:Math.sin(age*56)*Math.exp(-age*8)*hit.force
+ }
  const crowd=createCrowd(scene,city,low)
  const post=goalPost(scene)
  const shadow=new T.MeshBasicMaterial({map:shadeTexture(),transparent:true,depthWrite:false})
@@ -110,7 +142,9 @@ export function graphics(canvas,game,low,photo=null){
    }
    if(current!==occupied){model.userData.setOccupied(occupied);current=occupied}
    position(!menu||i===0||v===game.tram||d>12)
-   model.rotation.z=occupied?(v.lean||0):0
+   model.userData.damage(v.damage)
+   model.rotation.z=(occupied?v.lean||0:0)+clamp((v.slide||0)*.009,-.092,.092)
+   model.rotation.x=(v.rattle||0)*.027*Math.sin(game.time*57)
    model.userData.tick(v.speed*dt,traffic?v.braking:brake&&v===p)
   }
  })
@@ -127,8 +161,11 @@ export function graphics(canvas,game,low,photo=null){
  function frame(time,dt,look,tilt,mode,braking,snap=false,first=false,steer=0){
   const menu=mode==='menu',p=game.player,tram=p===game.tram,onFoot=!game.ride,portrait=camera.aspect<.95
   key.intensity=menu?1.18:0
-  ground(p.x,p.z,game.trafficTime);buildings(p.x,p.z);signs(p.x,p.z)
-  crowd(menu?dt*.34:dt,time,p,game.traffic)
+  ground(p.x,p.z,game.trafficTime);buildings(p.x,p.z);signs(p.x,p.z);stores(p.x,p.z)
+  fences(p.x,p.z)
+  const hitSpeed=crowd(menu?dt*.34:dt,time,p,game.traffic)
+  if(hitSpeed>0&&!menu)game.pedestrianContact(hitSpeed)
+  const jolt=impactFX()
   for(const set of fleet)set(dt,p,braking,menu,first)
   for(const dog of dogs)dog(time,p)
   showHero(onFoot&&!first,game.jumped)
@@ -171,8 +208,15 @@ export function graphics(canvas,game,low,photo=null){
    target.set(focus.x,height,focus.z)
    fov+=Math.min(11,speed*.39)
   }
+  if(!menu&&!reduced){
+   const bounce=(p.rattle||0)*Math.sin(time*53)*.048
+   const stride=first&&onFoot&&!game.jumped?Math.sin(game.distanceWalked*6.5)*Math.min(.032,speed*.013):0
+   pos.y+=bounce+stride+jolt*.114
+   target.y+=stride*.85+bounce*.55+jolt*(first?.08:-.08)
+  }
   // The look heading is already damped. Follow the subject at full speed.
   camera.position.copy(pos);camera.lookAt(target)
+  if(jolt&&!menu)camera.rotateZ(.023*jolt)
   camera.fov+=(fov-camera.fov)*((menu||snap)?1:1-Math.exp(-dt*5))
   camera.updateProjectionMatrix();sky(camera,time)
   dash(first&&!onFoot?p.type:null,p.speed,steer,dt,camera.aspect)

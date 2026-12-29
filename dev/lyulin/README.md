@@ -1,6 +1,6 @@
 # Lyulin Express
 
-A single-player courier game set in a stylized, roughly 2.8 × 1.9 km section of Lyulin, Sofia. It runs in a WebGL 2 browser. No sign-in, API key, location permission, backend or installation is required. The game stores the camera, lighting, graphics, language and sound preferences and best completed delivery time locally when storage is available.
+A single-player courier game set in a stylized, 3.94 × 3.13 km section of Lyulin, Sofia. It runs in a WebGL 2 browser. No sign-in, API key, location permission, backend or installation is required. The game stores the camera, lighting, graphics, language and sound preferences and best completed delivery time locally when storage is available.
 
 ## Play
 
@@ -11,7 +11,14 @@ A single-player courier game set in a stylized, roughly 2.8 × 1.9 km section of
 - Touch controls use the left pad for walking or steering and the right buttons for acceleration, reversing, braking and jumping. Drag outside the controls to look around.
 
 - Switch cameras with **V** or the camera icon. Driving starts inside the vehicle. Pause to change sunset to daylight, or choose Automatic, High detail or Performance graphics.
-- Search the map in English or Bulgarian for a street, metro station or numbered block. Selecting a result routes toward a point nearby. **Satellite** and **Street View** open Google Maps with the current game position. Street photos can be unavailable or out of date. A new tab sends the game coordinates to Google only if you follow the link.
+- **Shops** on the opening screen or **B** during play opens the walking tour. Filter by chain, street or **Metro**. **Walk here** starts a first-person visit. Use **Route** during play to navigate there instead. The tour pauses parcel deliveries and the timer. **Delivery route** on the map returns to the depot with progress intact. Store interiors and underground train service are outside the playable area.
+- Search the map in English or Bulgarian for a shop, street, metro station or numbered block. Selecting a result routes toward a point nearby. **Satellite** and **Street View** open Google Maps with the current game position. Street photos can be unavailable or out of date. A new tab sends the game coordinates to Google only if you follow the link.
+
+## Street life and collisions
+
+Walking speed is 1.75 m/s and eye height is 1.67 m. Parked cars include simulated bays in mapped parking areas. Parking positions and access restrictions in the game have no bearing on real parking rights. Residents and shoppers walk, try to avoid traffic and can fall and recover after impacts. An impact gives no reward.
+
+Vehicles use overlapping rounded footprints and mass, inertia, contact speed and impact angle to estimate momentum transfer, skids and rotation. The game deforms the struck parts of vehicle meshes and adds material-specific sounds and brief camera movement. Rails embedded in the road give an axle jolt. Hard obstacles include buildings, tree trunks, lamp posts, metro railings and roadside barriers. The game uses a simplified planar simulation. The tram stays on its track. Restarting deliveries resets the playable vehicles. Reduced motion suppresses camera jolts and impact particles.
 
 ## Rendering
 
@@ -21,9 +28,13 @@ The main render target uses half-float color where supported. A lower-resolution
 
 ## Map and credits
 
-[Map geometry](./district.json) and [mapped features](./features.json). Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), made available under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/). The input was the [BBBike Sofia extract](https://download.bbbike.org/osm/bbbike/Sofia/) dated 2026-12-26 and the repository’s [processed Lyulin geometry](../public-money/data/iso-lyulin.json). Coordinates are local metres, east and south from 42.718° N, 23.254° E. The data includes a small buffer outside the play area.
+[Map geometry](./district.json), [mapped features](./features.json) and [shop locations](./shops.json). Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), made available under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/). The input was the [BBBike Sofia extract](https://download.bbbike.org/osm/bbbike/Sofia/) dated 2026-12-26 and the repository’s [processed Lyulin geometry](../public-money/data/iso-lyulin.json). Coordinates are local metres, east and south from 42.718° N, 23.254° E. The data includes a small buffer outside the play area.
 
 Street geometry, building footprints, labeled residential blocks, crossings, traffic signals, entrances and the tram corridor come from mapped features. The geometry includes a buffer around the playable bounds. Only some buildings have measured heights or floor counts. The model uses estimates elsewhere. Road widths, heights, signs, building finishes, terrain, traffic and game destinations are illustrative. Routing allows pedestrian shortcuts and ignores traffic regulations. It is for gameplay only.
+
+The playable area covers approximately 12.33 km². The export contains 6,381 building footprints including the outer buffer. There are 24 entrance points around Lyulin, Slivnitsa and Zapaden Park metro stations. Some fences are mapped, others are generated along roads and tram tracks. Canopies and stairs are illustrative.
+
+The shop list includes 28 real business locations. Each record links to the retailer and identifies its mapped OpenStreetMap object with an n (node) or w (way) prefix. For example, [Fantastico](https://www.fantastico.bg/shops), [Lidl](https://www.lidl.bg/s/bg-BG/magazini/sofiya/) and [BILLA](https://www.billa.bg/magazini) publish store directories. The address identifies the branch. Some entries use a nearby street or a station for orientation. Exact door positions, signs, stocked displays and surroundings are artistic interpretations. The BILLA inside West Mall is represented by the mall exterior. Shop names identify places and do not imply endorsement. This is a fixed map snapshot, not an up-to-date business directory.
 
 The [surrounding relief](./relief.json) samples [Mapzen Terrain Tiles](https://registry.opendata.aws/terrain-tiles/). Europe terrain data produced using Copernicus data and information funded by the European Union – EU-DEM layers. Global GMTED2010 and SRTM terrain data courtesy of the U.S. Geological Survey. See [terrain attribution](https://github.com/tilezen/joerd/blob/master/docs/attribution.md). This is a reduced angular mesh for the skyline. Playable streets stay level. The sky uses [Kloppenheim 03 by Greg Zaal](https://polyhaven.com/a/kloppenheim_03), CC0, converted from the tonemapped panorama to 3072 × 1536 WebP. The game samples only the sky and applies its own light and atmosphere.
 
@@ -44,4 +55,4 @@ Set `SITE` to the site origin to run the same browser checks after deployment. B
 
 To regenerate only the district data, install Python osmium and run `python3 dev/lyulin/tools/district.py /path/to/Sofia.osm.pbf`. Use the same dated extract as the processed geometry. Review the track way ID, stop list, mission points and spawn positions before switching snapshots. The PBF is a build input and is never fetched by the player.
 
-Regenerate street and building details with the same snapshot using `python3 dev/lyulin/tools/features.py /path/to/Sofia.osm.pbf`. The script checks the map timestamp and matches geometry before applying metadata. For the distant skyline run `python3 dev/lyulin/tools/relief.py /path/to/temporary-cache` with Pillow installed. This samples public zoom 10 Terrarium elevations during generation. No terrain or map service is accessed during play.
+Regenerate street and building details with the same snapshot using `python3 dev/lyulin/tools/features.py /path/to/Sofia.osm.pbf`. The script checks the map timestamp and matches geometry before applying metadata. Then run `python3 dev/lyulin/tools/shops.py /path/to/Sofia.osm.pbf`. Review the branch list, facade hints and approach offsets whenever updating the source map. For the distant skyline run `python3 dev/lyulin/tools/relief.py /path/to/temporary-cache` with Pillow installed. This samples public zoom 10 Terrarium elevations during generation. No terrain or map service is accessed during play.

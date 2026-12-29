@@ -2,12 +2,16 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {world,dist,walk,spawn} from './world.js'
+import {barriers} from './barriers.js'
+import {Scene} from '../wreckshift/vendor/three.module.min.js'
 import {Game} from './game.js'
 import {makeIndex,satellite,streetView,locationAt} from './places.js'
 
 const data=JSON.parse(readFileSync(new URL('./district.json',import.meta.url)))
 const features=JSON.parse(readFileSync(new URL('./features.json',import.meta.url)))
-const city=world({...data,...features})
+const shops=JSON.parse(readFileSync(new URL('./shops.json',import.meta.url)))
+const city=world({...data,...features,shops})
+barriers(new Scene(),city,false)
 const idle={go:0,steer:0}
 const forward={go:1,steer:0,run:true}
 
@@ -133,14 +137,15 @@ test('landmark data, block search and terrain agree with the playable district',
  assert.equal(relief.heights.length,relief.steps*relief.rings.length)
  assert.ok(relief.base>480&&relief.base<700)
  assert.ok(Math.max(...relief.heights)>2100)
- assert.equal(features.entrances.length,16)
+ assert.equal(features.entrances.length,24)
  assert.ok(features.crossings.length>250)
  const find=makeIndex(city)
  const result=find('блок 610')[0]
  assert.equal(result.en,'Block 610')
  assert.ok(!city.blocks(result.point.x,result.point.z,1))
  assert.deepEqual(find('Pancho')[0],find('Панчо')[0])
- assert.equal(find('metro').length,2)
+ assert.equal(find('metro').length,3)
+ assert.equal(find('Slivnitsa metro')[0].en,'Slivnitsa metro')
  assert.equal(city.street(-387.7,425.5).limit,50)
  assert.ok(find('zzzzzz').length===0)
 })
@@ -151,4 +156,93 @@ test('approaching traffic reacts to the same phase as the signal lenses',()=>{
  const green=signal.phase*12
  assert.equal(city.redAhead(car,green),false)
  assert.equal(city.redAhead(car,green+12),true)
+})
+
+test('shops are bilingual, grounded on a real facade, reachable and off the carriageway',()=>{
+ const find=makeIndex(city)
+ assert.deepEqual(find('лидл').map(p=>p.en),find('Lidl').map(p=>p.en))
+ for(const [name,count] of [['Фантастико',2],['Lidl',5],['Била',5],['Kaufland',2],['T MARKET',5]]){
+  assert.equal(find(name).length,count,name)
+ }
+ assert.equal(new Set(shops.map(s=>s.id)).size,28)
+ assert.equal(features.quarters.filter(q=>/\d/.test(q[2])).length,10)
+ for(const s of shops){
+  const [x,z]=s.door,[nx,nz]=s.outside
+  assert.ok(city.inside(s,7)&&city.blocks(x-nx*.15,z-nz*.15),s.en)
+  assert.ok(!city.blocks(s.x,s.z,1)&&!city.obstacle(s.x,s.z,.5),s.en)
+  const r=city.street(s.x,s.z)
+  assert.ok(r.d>r.w/2+.9,s.en)
+  assert.ok(city.routes(s)(spawn).length>2,s.en)
+  assert.equal(new URL(s.source).protocol,'https:')
+ }
+})
+
+test('walking tour faces the selected shop, pausing time and deliveries until return',()=>{
+ const g=new Game(city)
+ g.interact()
+ g.step(.016,idle,0)
+ const time=g.elapsed
+ for(const s of shops){
+  g.visit(s)
+  assert.ok(!g.ride&&!g.target&&dist(g.player,s)<.02)
+  const face=Math.atan2(s.door[0]-s.x,s.door[1]-s.z)
+  assert.ok(Math.abs(g.player.yaw-face)<.01)
+ }
+ Object.assign(g.person,g.goals[0])
+ g.step(.016,idle,0)
+ assert.equal(g.elapsed,time)
+ assert.equal(g.delivered,0)
+ g.travel('home')
+ assert.equal(g.target,g.goals[0])
+ assert.ok(dist(g.person,spawn)<.01)
+})
+
+// Deterministic straight stretch, away from other traffic.
+function testLane(rails=[]){
+ const local=world({...data,blocks:[],roads:[[9,0,0,0,-80,0,80]],rails})
+ const game=new Game(local)
+ game.traffic=[];game.cars=[game.van]
+ Object.assign(game.tram,{x:125,z:125})
+ Object.assign(game.van,{x:0,z:-8,yaw:0})
+ game.enter(game.van);game.van.speed=16
+ return game
+}
+test('trees, guardrails and walls stop a van and leave damage localized to the vehicle',()=>{
+ for(const kind of ['tree','metal','wall']){
+  const g=testLane(),v=g.van
+  const w=kind==='tree'?0:5
+  g.city.addBarrier(-w,0,w,0,.18,kind)
+  for(let f=0;f<35;f++)g.step(1/60,idle,0)
+  assert.equal(g.hits,1)
+  assert.equal(g.shock.kind,kind)
+  assert.ok(v.z< -2.45&&v.speed<0)
+  assert.ok(v.damage[0].z>2)
+  g.restart()
+  assert.equal(v.damage,null)
+ }
+})
+test('glancing car contact transfers momentum and spin to the other car',()=>{
+ const g=testLane()
+ const other={type:'car',x:1.04,z:0,speed:0,yaw:0}
+ g.cars.push(other)
+ for(let f=0;f<31;f++)g.step(1/60,idle,0)
+ assert.equal(g.shock.kind,'vehicle')
+ assert.ok(other.z>.5&&other.x>1.1&&Math.abs(other.spin)>.1)
+ assert.ok(other.damage&&g.van.damage&&g.van.speed<14)
+})
+test('embedded rails jolt each axle without blocking a crossing',()=>{
+ const g=testLane([[[-25,0],[25,0]]])
+ const sounds=[]
+ g.sound=key=>sounds.push(key)
+ for(let f=0;f<60;f++)g.step(1/60,idle,0)
+ assert.ok(g.van.z>3&&sounds.includes('rail'))
+ assert.equal(g.hits,0)
+})
+test('a pedestrian impact slows the vehicle without rewarding delivery progress',()=>{
+ const g=testLane()
+ g.pedestrianContact(16)
+ assert.ok(g.van.speed>0&&g.van.speed<16)
+ assert.equal(g.shock.kind,'person')
+ assert.equal(g.hits,1)
+ assert.equal(g.delivered,0)
 })

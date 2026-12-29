@@ -1,4 +1,5 @@
 import {dist,walk,clamp,turn,rand,missions,home,spawn,start} from './world.js'
+import {moveCar,settle,stop,vehicleContacts} from './physics.js'
 const palette=[0xff7048,0x296bad,0x8db7a4,0xecc568,0xf7eed4,0x258588,0x884331,0xc1cfce,0x41455a]
 const approach=(v,t,step)=>v+clamp(t-v,-step,step)
 const fixed=(type,at,yaw=0)=>({...at,type,yaw,speed:0})
@@ -16,8 +17,9 @@ export class Game{
   this.tram=fixed('tram',{},0)
   this.placeTram(rail.s-12,1)
   this.traffic=[];this.ride=null
-  this.time=0;this.trafficTime=0;this.jumped=0;this.vy=0;this.petTime=0;this.hits=0
+  this.distanceWalked=0;this.time=0;this.trafficTime=0;this.jumped=0;this.vy=0;this.petTime=0;this.hits=0
   this.elapsed=0;this.delivered=0;this.stamps=new Set()
+  this.freeWalk=false;this.loose=new Set();this.shock=null
   this.nav=null;this.lastImpact=-10;this.toot=0
   const dog=(p,yaw)=>this.dogs.push({...city.clear(p,1),yaw,index:this.dogs.length,met:false})
   dog(walk(start,start.yaw,5,5.65),start.yaw+Math.PI)
@@ -33,14 +35,25 @@ export class Game{
    this.cars.push({...fixed('car',p,e.yaw),color:palette[this.cars.length%palette.length]})
   }
   this.cars.forEach((v,i)=>{v.id=i;v.initial={x:v.x,z:v.z,yaw:v.yaw}})
-  this.roads=city.edges.filter(e=>e.len>10&&city.inside(e.from))
+  this.roads=new Map()
+  for(const e of city.edges)if(e.len>10&&city.inside(e.from,4)){
+   const id=Math.floor(e.from.x/100)*10000+Math.floor(e.from.z/100)
+   if(!this.roads.has(id))this.roads.set(id,[])
+   this.roads.get(id).push(e)
+  }
   for(let i=0;i<22;i++){
    const car=fixed('car',{},0);car.color=palette[(i+2)%palette.length];car.limit=7+rng()*6
    this.traffic.push(car);this.relocate(car,true)
   }
  }
+ park(poses){
+  for(const p of poses){
+   const id=this.cars.length
+   this.cars.push({...fixed('car',p,p.yaw),id,color:palette[id%palette.length],initial:{...p}})
+  }
+ }
  get player(){return this.ride||this.person}
- get target(){return this.nav||this.goals[this.delivered]}
+ get target(){return this.nav||(this.freeWalk?undefined:this.goals[this.delivered])}
  get done(){return this.delivered===this.goals.length}
  placeTram(s,dir){
   const rail=this.city.track
@@ -51,7 +64,7 @@ export class Game{
  space(p,yaw){
   for(const d of [0,1.42,-1.42]){
    const t=walk(p,yaw,d)
-   if(!this.city.inside(t,1)||this.city.blocks(t.x,t.z,1.04))return false
+   if(!this.city.inside(t,1)||this.city.obstacle(t.x,t.z,1.04)||this.city.blocks(t.x,t.z,1.04))return false
   }
   return true
  }
@@ -69,7 +82,7 @@ export class Game{
   return choice
  }
  enter(item){
-  this.ride=item;item.speed=item.lean=0;this.petTime=0;this.jumped=this.vy=0
+  this.ride=item;stop(item);this.loose.delete(item);this.petTime=0;this.jumped=this.vy=0
   this.sound(item===this.tram?'bell':'enter')
   if(item===this.tram)this.notify('driveTram')
  }
@@ -77,7 +90,7 @@ export class Game{
   if(!this.ride)return
   const v=this.ride
   if(Math.abs(v.speed)>3){this.notify('brake');return}
-  v.speed=0
+  stop(v)
   const p=this.city.clear(walk(v,v.yaw,0,v===this.tram?-2.45:2.1),.6)
   this.ride=null
   Object.assign(this.person,fixed('foot',p,v.yaw))
@@ -105,9 +118,19 @@ export class Game{
  horn(){
   if(this.ride&&this.toot<=0){this.sound(this.ride===this.tram?'bell':'horn');this.toot=.4}
  }
+ visit(shop){
+  // Free exploration pauses the delivery run. Returning to it starts at the
+  // depot with the previous time and delivery count, never at the next parcel.
+  if(this.ride)stop(this.ride)
+  this.ride=null;this.nav=null;this.freeWalk=true
+  this.shock=null;this.petTime=this.jumped=this.vy=0
+  const p=this.city.clear({x:shop.x,z:shop.z},.46)
+  Object.assign(this.person,fixed('foot',p,Math.atan2(shop.door[0]-p.x,shop.door[1]-p.z)))
+  for(const t of this.traffic)if(dist(p,t)<6)this.relocate(t)
+ }
  travel(where){
   const origin=this.player
-  if(this.ride)this.ride.speed=this.ride.lean=0
+  if(this.ride)stop(this.ride)
   this.ride=null;this.nav=null
   this.petTime=this.jumped=this.vy=0
   if(where==='tram'){
@@ -115,7 +138,9 @@ export class Game{
    const s=this.city.stops.reduce((a,b)=>Math.abs(p.s-a.s)<Math.abs(p.s-b.s)?a:b).s
    this.placeTram(s,s>this.city.track.length*.7?-1:1);this.enter(this.tram)
   }else if(where==='home'){
-   Object.assign(this.van,this.van.initial,{speed:0})
+   this.freeWalk=false
+   stop(this.van);this.loose.delete(this.van)
+   Object.assign(this.van,this.van.initial)
    Object.assign(this.person,fixed('foot',spawn,start.yaw))
   }else if(where==='van'){
    const r=this.city.street(origin.x,origin.z)
@@ -130,19 +155,34 @@ export class Game{
  }
  restart(){
   this.elapsed=0;this.delivered=0;this.hits=0;this.nav=null
-  this.cars.forEach(c=>Object.assign(c,c.initial,{speed:0}))
+  this.shock=null
+  this.cars.forEach(c=>{stop(c);this.loose.delete(c);c.damage=null;Object.assign(c,c.initial)})
   this.travel('home')
  }
  relocate(car,initial=false){
   const p=this.player
-  let e
-  for(let n=0;n<280;n++){
-   e=this.roads[Math.floor(this.random()*this.roads.length)]
-   const d=dist(p,e.from)
-   if(d<(initial?18:78)||d>175)continue
-   if(this.traffic.some(v=>v!==car&&dist(v,e.from)<9))continue
-   break
+  const i=Math.floor(p.x/100),j=Math.floor(p.z/100),id=i*10000+j
+  if(this.zone!==id){
+   this.zone=id;this.localRoads=[]
+   for(let x=i-2;x<=i+2;x++)for(let z=j-2;z<=j+2;z++){
+    const edges=this.roads.get(x*10000+z)
+    if(edges)this.localRoads.push(...edges)
+   }
   }
+  let e
+  const first=Math.floor(this.random()*this.localRoads.length)
+  for(let k=0;k<this.localRoads.length;k++){
+   const candidate=this.localRoads[(first+k)%this.localRoads.length]
+   const d=dist(p,candidate.from)
+   if(d<(initial?22:78)||d>189||this.traffic.some(v=>v!==car&&dist(v,candidate.from)<10))continue
+   e=candidate;break
+  }
+  if(!e){
+   // Sparse outskirts: wait off camera until a road becomes available.
+   car.x=car.z=-9999;car.retry=this.trafficTime+.8
+   return
+  }
+  stop(car);car.crashed=null;car.damage=null;this.loose.delete(car)
   car.edge=e;car.offset=0;car.yaw=e.yaw
   Object.assign(car,walk(e.from,e.yaw,0,e.one?-1.35:1.55))
   car.speed=car.limit
@@ -150,10 +190,17 @@ export class Game{
  flow(dt){
   this.trafficTime+=dt
   for(const t of this.traffic){
+   if(this.loose.has(t)||t.retry>this.trafficTime)continue
+   if(t.crashed!=null){
+    if(dist(t,this.player)>64)this.relocate(t)
+    continue
+   }
    if(dist(t,this.player)>215){this.relocate(t);continue}
    const e=t.edge
+   const s=Math.sin(t.yaw),c=Math.cos(t.yaw)
    const blocked=q=>{
-    const dx=q.x-t.x,dz=q.z-t.z,s=Math.sin(t.yaw),c=Math.cos(t.yaw)
+    const dx=q.x-t.x,dz=q.z-t.z
+    if(Math.abs(dx)>12||Math.abs(dz)>12)return false
     const forward=dx*s+dz*c
     return forward>0&&forward<5.4+t.speed*.38&&Math.abs(dx*c-dz*s)<1.86
    }
@@ -191,14 +238,14 @@ export class Game{
   this.jumped+=this.vy*dt;this.vy-=15*dt
   if(this.jumped<=0){this.jumped=0;this.vy=0}
   const move=Math.min(1,Math.hypot(key.go,key.steer))
-  p.speed=approach(p.speed,this.petTime>0?0:move*(key.run?8.2:4.65),dt*25)
+  p.speed=approach(p.speed,this.petTime>0?0:move*(key.run?6.6:1.75),dt*25)
   if(this.petTime>0)return
   const yaw=move>.01?look+Math.atan2(key.steer,key.go):p.yaw
   p.yaw+=turn(p.yaw,yaw)*Math.min(dt*15,1)
   const next=walk(p,yaw,p.speed*dt)
   const obstacles=[...this.cars,this.tram,...this.traffic]
   const ok=(x,z)=>{
-   if(!this.city.inside({x,z},1)||this.city.blocks(x,z,.34))return false
+   if(!this.city.inside({x,z},1)||this.city.blocks(x,z,.34)||this.city.obstacle(x,z,.3,this.jumped>1.16))return false
    for(const v of obstacles){
     if(this.jumped>1.3&&v.type==='car')continue
     const dx=x-v.x,dz=z-v.z,c=Math.cos(v.yaw),s=Math.sin(v.yaw)
@@ -210,8 +257,10 @@ export class Game{
    }
    return true
   }
+  const beforeX=p.x,beforeZ=p.z
   if(ok(next.x,p.z))p.x=next.x
   if(ok(p.x,next.z))p.z=next.z
+  this.distanceWalked+=Math.hypot(p.x-beforeX,p.z-beforeZ)
  }
  drive(dt,key){
   const v=this.ride,speed=v.speed,van=v.type==='van'
@@ -220,25 +269,35 @@ export class Game{
   const brake=key.brake||speed*key.go<0
   v.speed=approach(speed,key.brake?0:key.go*(key.go<0?8:max),dt*(brake?17:!key.go?4:van?7:10))
   const steer=key.steer*clamp(v.speed/4,-1,1)*clamp(1.86-Math.abs(v.speed)*.035,.85,1.86)
-  const yaw=v.yaw+dt*steer
-  const next=walk(v,yaw,v.speed*dt)
   v.lean=steer*Math.abs(v.speed)*.002
-  const hit=o=>{
-   if(o===v||dist(next,o)>(o===this.tram?9:5.35))return false
-   for(const k of [-1.23,1.23]){
-    const p=walk(next,yaw,k),dx=p.x-o.x,dz=p.z-o.z,c=Math.cos(o.yaw),s=Math.sin(o.yaw)
-    if(Math.abs(dx*c-dz*s)<1.88&&Math.abs(dx*s+dz*c)<(o===this.tram?6.5:2.65)&&dist(next,o)<dist(v,o))return true
-   }
-   return false
+  moveCar(this,v,dt,steer)
+ }
+ impact(kind,speed,x,z,nx,nz,v,other){
+  if(v!==this.player&&other!==this.player&&dist(this.player,{x,z})>18)return
+  if(this.time-this.lastImpact<.24&&speed<=(this.shock?.speed||0))return
+  const force=clamp(speed/17,.08,1)
+  this.shock={time:this.time,kind,speed,x,z,nx,nz,force}
+  if(speed>3&&this.time-this.lastImpact>.55){
+   this.hits++
+   if(this.ride&&speed>7)this.notify(kind==='person'?'pedestrian':'impact')
   }
-  if(this.space(next,yaw)&&!this.cars.some(hit)&&!this.traffic.some(hit)&&!hit(this.tram)){
-   Object.assign(v,next,{yaw})
-  }else{
-   if(Math.abs(v.speed)>3&&this.time-this.lastImpact>1){
-    this.lastImpact=this.time;this.hits++;this.sound('bump');this.notify('impact')
-   }
-   v.speed*=-.23
+  this.lastImpact=this.time
+  this.sound(kind==='tree'?'wood':kind==='metal'?'scrape':kind==='person'?'thud':speed>7?'crash':'bump')
+  if(kind==='person'||speed<4)return
+  for(const car of [v,other]){
+   if(!car||car.type==='tram')continue
+   const c=Math.cos(car.yaw),s=Math.sin(car.yaw),dx=x-car.x,dz=z-car.z
+   const mark={x:dx*c-dz*s,z:dx*s+dz*c,force}
+   car.damage=[...(car.damage||[]).slice(-4),mark]
   }
+ }
+ pedestrianContact(speed){
+  const v=this.ride
+  if(!v||speed<1)return
+  const d=(v.type==='tram'?6:v.type==='van'?2.45:2.1)*Math.sign(v.speed)
+  const p=walk(v,v.yaw,d)
+  v.speed*=v.type==='tram'?.98:.89
+  this.impact('person',speed,p.x,p.z,-Math.sin(v.yaw),-Math.cos(v.yaw),v,null)
  }
  rail(dt,key){
   const t=this.tram
@@ -248,6 +307,7 @@ export class Game{
    t.speed=0;t.dir*=-1;this.notify('turn')
   }
   this.placeTram(s,t.dir)
+  if(Math.abs(t.speed)>.2)vehicleContacts(this,t)
   if(Math.abs(t.speed)<.65){
    const stop=this.city.stops.find(p=>Math.abs(t.s-p.s)<10&&!this.stamps.has(p.name))
    if(stop){
@@ -258,14 +318,15 @@ export class Game{
  }
  step(dt,key,look){
   this.time+=dt;this.toot-=dt;this.petTime-=dt
-  if(!this.done)this.elapsed+=dt
+  if(!this.done&&!this.freeWalk)this.elapsed+=dt
   if(this.ride===this.tram)this.rail(dt,key)
   else if(this.ride)this.drive(dt,key)
   else this.foot(dt,key,look)
+  settle(this,dt)
   this.flow(dt)
   const p=this.player
   if(this.nav&&dist(p,this.nav)<10){this.nav=null;this.notify('here')}
-  if(!this.done&&dist(p,this.goals[this.delivered])<8.5&&Math.abs(p.speed)<4&&p!==this.tram){
+  if(!this.freeWalk&&!this.done&&dist(p,this.goals[this.delivered])<8.5&&Math.abs(p.speed)<4&&p!==this.tram){
    this.delivered++;this.nav=null
    this.notify(this.done?'finish':'deliver',this.delivered)
    this.sound(this.done?'finish':'deliver')

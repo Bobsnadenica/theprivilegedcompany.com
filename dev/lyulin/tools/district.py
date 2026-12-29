@@ -12,7 +12,7 @@ from isometric import local,compact
 
 geo=json.loads((ROOT.parent/'public-money/data/iso-lyulin.json').read_text())
 out={k:geo[k] for k in ['source','license','timestamp','origin']}
-out['bounds']=[-1420,-850,1390,1060]
+out['bounds']=[-1780,-1910,2160,1220]
 def inside(x,z,pad=180):
     a,b,c,d=out['bounds']
     return a-pad<=x<=c+pad and b-pad<=z<=d+pad
@@ -33,7 +33,7 @@ for w in osmium.FileProcessor(sys.argv[1]).with_locations().with_filter(osmium.f
     t=w.tags
     if w.is_node() and (t.get('tram')=='yes' or t.get('railway')=='tram_stop'):
         x,z=local(w.lat,w.lon)
-        if inside(x/2,z/2,0):stops.append([t.get('name',''),x/2,z/2])
+        if -1420<=x/2<=1390 and -850<=z/2<=1060:stops.append([t.get('name',''),x/2,z/2])
     if not w.is_way() or not w.nodes or not w.nodes[0].location.valid() or t.get('tunnel')=='yes':continue
     rail=t.get('railway')=='tram'
     key=t.get('highway','')
@@ -52,8 +52,8 @@ for w in osmium.FileProcessor(sys.argv[1]).with_locations().with_filter(osmium.f
     width=max(widths[key],min(int(lanes),5)*3.25 if lanes.isdigit() else 0)
     if one and lanes in ('1','2'):width=min(width,7.5)
     roads.append([width,int(one),streets.index(name),*[v for pt in xy for v in pt]])
-# Use one continuous track from the western loop to the eastern edge.
-out.update(roads=roads,streets=streets,rails=list(trams.values()),stops=stops,track=list(reversed(trams[100066385])))
+# Keep the original nine-stop playable tram service as the road map grows.
+out.update(roads=roads,streets=streets,rails=list(trams.values()),stops=stops,track=[p for p in reversed(trams[100066385]) if p[0]<=1435 and p[1]<=1105])
 assert len(out['track'])>30 and len(out['blocks'])>1000
 print({k:len(v) for k,v in out.items()},stops)
 (ROOT/'district.json').write_text(json.dumps(out,ensure_ascii=False,separators=(',',':'))+'\n')

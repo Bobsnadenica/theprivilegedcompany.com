@@ -10,6 +10,9 @@ export function panorama(scene,relief,photo,low,sunPosition){
  if(photo){
   photo.colorSpace=T.SRGBColorSpace
   photo.wrapS=T.RepeatWrapping
+  // Longitude wraps abruptly at −Z. Screen derivatives there select a false mip level.
+  photo.generateMipmaps=false
+  photo.minFilter=T.LinearFilter
  }
  const sky=new T.Mesh(new T.SphereGeometry(735,52,30),new T.ShaderMaterial({
   uniforms:{sky:{value:photo},photo:{value:!!photo},sun:{value:sunPosition}},

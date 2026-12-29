@@ -539,7 +539,7 @@ function address(g,ref,center,middle,size,d){
     g.face(u+j*size,middle-size*.8,u+(j+1)*size,middle+size*.8,d+.035,WHITE,number(code[j]))
 }
 
-function building(g,block,fine,fact={}) {
+function building(g,block,fine,fact={},shops) {
   const [kind,estimated,seed]=block
   const hash=mix(seed)
   const floors=Math.max(1,Math.min(40,Math.round(Number(fact.levels)||estimated)))
@@ -590,7 +590,13 @@ function building(g,block,fine,fact={}) {
     const blade=apt&&end&&len<18&&(fact.ref||hash%5!==0)
     const closed=len<2.1||blade||garage&&len<3
     const width=Math.max(1,Math.round(len/(apt?3.4:shop?3:3.3)))
-    const ground=shop&&len>6&&(i===main||face%3===0)
+    // Reserve the mapped entrance wall for its own glazing and awning.
+    // Footprint orientation can be reversed when we compute the roof.
+    const mappedFront=shops?.some(({door:[u,v],outside:[nx,nz]})=>{
+      const k=(u-a.x)*x+(v-a.y)*z
+      return nz*x-nx*z>.96&&k>-.1&&k<len+.1&&Math.abs((v-a.y)*x-(u-a.x)*z)<.15
+    })
+    const ground=shop&&len>6&&(mappedFront||i===main||face%3===0)
     const stores=Math.max(1,Math.round(len/15))
     const base=ground?1:0
     g.orient(a.x,a.y,x,z)
@@ -629,7 +635,7 @@ function building(g,block,fine,fact={}) {
         g.face(0,.52,stripe,top-.25,.033,accent,concrete(1))
         address(g,fact.ref,(len+stripe)*.5,top-4,Math.min(len*.116,1.32),.072)
       }
-      if(ground){
+      if(ground&&!mappedFront){
         const w=len/stores
         for(let j=0;j<stores;j++){
           const id=((face>>>7)+j*3)%fascia.length, stripe=fh*.76, c=(j+.5)*w
@@ -652,7 +658,7 @@ function building(g,block,fine,fact={}) {
       }
     }
     if(closed||hall)continue
-    if(ground) {
+    if(ground&&!mappedFront) {
       const w=len/stores
       for(let j=0;j<stores;j++){
         const c=(j+.5)*w
@@ -672,7 +678,7 @@ function building(g,block,fine,fact={}) {
         }
       }
     }
-    if(!ground && (i===main || apt&&len>21)){
+    if(!ground && !mappedFront && (i===main || apt&&len>21)){
       const n=Math.max(1,Math.floor(len/22))
       for(let j=0;j<n;j++){
         const c=(j+.5)*len/n, w=Math.min(len*.46,2.12)
@@ -789,9 +795,14 @@ function surface() {
 
 // Cull coarse cells before the frustum test. Fine meshes are built on first
 // approach; a bounded cache keeps a cross-district drive light on mobile.
-export function createBuildings(scene,blocks,facts={}) {
+export function createBuildings(scene,blocks,facts={},shops=[]) {
   const size=136
   const cells=new Map()
+  const fronts=new Map()
+  for(const shop of shops){
+    if(!fronts.has(shop.block))fronts.set(shop.block,[])
+    fronts.get(shop.block).push(shop)
+  }
   const mat=surface()
   for(const [id,block] of blocks.entries()) {
     let cx=0,cz=0,n=0
@@ -804,7 +815,7 @@ export function createBuildings(scene,blocks,facts={}) {
   }
   function build(cell,fine) {
     const buf=batch()
-    for(const id of cell.blocks)building(buf,blocks[id],fine,facts[id])
+    for(const id of cell.blocks)building(buf,blocks[id],fine,facts[id],fronts.get(id))
     const result=buf.finish(mat)
     if(result) {
       result.name=fine?'Lyulin architectural details':'Lyulin buildings'

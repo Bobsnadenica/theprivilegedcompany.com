@@ -50,30 +50,119 @@ function shadows(count){
   mesh.frustumCulled=false
   return mesh
 }
+// Plan a short walk from a shop threshold out to a mapped footpath. All legs
+// stay on the public side of the door. Cache rejected sites as well as routes.
+function shoppingRoute(shop,choices,safe){
+  const [x,z]=shop.door,[nx,nz]=shop.outside
+  const exit=d=>({x:x+d*nx,z:z+d*nz})
+  // A mapped service lane sometimes runs flush with the door. Begin on
+  // its walkable side in that case, never in the middle of moving traffic.
+  let threshold=1,start=exit(threshold)
+  while(!safe(start.x,start.z)){
+    if(threshold>=9)return null
+    threshold+=.5
+    start=exit(threshold)
+  }
+  function leg(a,b){
+    const u=b.x-a.x,v=b.z-a.z,len=Math.hypot(u,v)
+    if(len<.5)return null
+    const n=Math.ceil(len/.55)
+    for(let i=1;i<=n;i++)if(!safe(a.x+u*i/n,a.z+v*i/n))return null
+    return {x:a.x,z:a.z,dx:u/len,dz:v/len,len}
+  }
+  for(const distance of [threshold+3.1,threshold+1.7,threshold+.9]){
+    const apron=exit(distance),first=leg(start,apron)
+    if(!first)continue
+    const paths=[]
+    for(const {lane} of choices){
+      const u=apron.x-lane.x,v=apron.z-lane.z
+      if(u*u+v*v>(lane.len+13)**2)continue
+      const t=clamp(u*lane.dx+v*lane.dz,1,lane.len-1)
+      const join={x:lane.x+t*lane.dx,z:lane.z+t*lane.dz}
+      const d=(apron.x-join.x)**2+(apron.z-join.z)**2
+      if(d<13**2&&(join.x-x)*nx+(join.z-z)*nz>distance-.75)paths.push({d,lane,t,join})
+    }
+    paths.sort((a,b)=>a.d-b.d)
+    const seen=new Set()
+    for(const {lane,t,join,d} of paths){
+      if(seen.has(lane))continue
+      seen.add(lane)
+      const connect=leg(apron,join)
+      if(!connect&&d>.25)continue
+      const dir=lane.len-t>t?1:-1
+      for(const sign of [dir,-dir]){
+        const end=clamp(t+sign*16,1,lane.len-1)
+        if(Math.abs(end-t)<4)continue
+        const follow=leg(connect?join:apron,{x:lane.x+end*lane.dx,z:lane.z+end*lane.dz})
+        if(follow)return connect?[first,connect,follow]:[first,follow]
+      }
+    }
+    // Smaller streets may have no mapped sidewalk. Follow the storefront,
+    // leaving a buffer beside display panels and curbside bollards.
+    for(const dir of [1,-1])for(const len of [12,7,4]){
+      const along=leg(apron,{x:apron.x+nz*dir*len,z:apron.z-nx*dir*len})
+      if(along)return [first,along]
+    }
+  }
+  return null
+}
+
 export function createCrowd(scene,city,low){
   const random=rand(82415),nearby=paths(city.data.roads)
   const parties=[],actors=[],count=low?10:19
-  const shade=shadows(count),matrix=new T.Matrix4()
+  const stores=(city.data.shops||[]).filter(s=>s.door&&s.outside),mapped=new Map()
+  const shade=shadows(count),matrix=new T.Matrix4(),prone=new T.Vector3(1.05,1,1.96)
   scene.add(shade)
   for(let i=0;i<count;){
     const members=[],pair=i%6===1&&i+1<count
+    const shopping=i%6===3
     for(let k=0;k<(pair?2:1);k++){
-      const model=createPerson(++i)
+      const model=createPerson(++i,shopping)
       model.visible=false
       scene.add(model)
       const person={model,x:0,z:0,lateral:pair?(k?-.51:.51):random()*.34-.17,noise:random()*6.28}
       members.push(person)
       actors.push(person)
     }
-    parties.push({members,pair,active:false,retry:0})
+    parties.push({members,pair,shopping,active:false,retry:0})
+  }
+  function blocked(x,z,radius){
+    // The local obstacle index also contains the building outlines.
+    return city.obstacle ? city.obstacle(x,z,radius)||city.blocks(x,z) : city.blocks(x,z,radius)
   }
   function safe(x,z){
-    if(!city.inside({x,z},3)||city.blocks(x,z,.51))return false
+    if(!city.inside({x,z},3)||blocked(x,z,.62))return false
     const road=city.street(x,z)
     return road.d>road.w*.5+.7&&city.track.closest(x,z).d>3.5
   }
-  let choices=[],lastX=Infinity,lastZ=Infinity,first=true
+  let choices=[],shops=[],lastX=Infinity,lastZ=Infinity,first=true
+  function placeShopper(g,p){
+    for(const shop of shops){
+      if(parties.some(other=>other.active&&other.shop===shop))continue
+      if(!mapped.has(shop))mapped.set(shop,shoppingRoute(shop,choices,safe))
+      const route=mapped.get(shop)
+      if(!route)continue
+      const lane=route[0]
+      if(actors.some(a=>a.model.visible&&(a.x-lane.x)**2+(a.z-lane.z)**2<2.8))continue
+      // Pick a different available resident for each shop. Reuse models
+      // already in the pool so a district change needs no new GPU resources.
+      const free=parties.filter(h=>h.shopping&&!h.active)
+      const other=free[shop.block%free.length]||g
+      const members=g.members
+      g.members=other.members;other.members=members
+      g.shop=shop;g.route=route;g.stage=0
+      g.lane=lane;g.s=0;g.dir=1;g.pace=.92+random()*.32
+      g.wait=random()*1.1;g.until=6+random()*11;g.active=true;g.reverse=false
+      const a=g.members[0]
+      a.x=lane.x;a.z=lane.z;a.rejoining=false;a.model.visible=true
+      a.model.rotation.y=Math.atan2(lane.dx,lane.dz)
+      return true
+    }
+    return false
+  }
   function place(g,p,traffic){
+    g.shop=null;g.route=null
+    if(g.shopping&&placeShopper(g,p))return true
     const close=first&&!parties[2].active?choices.filter(({lane,s})=>{
       const x=lane.x+lane.dx*s-p.x,z=lane.z+lane.dz*s-p.z
       return x*x+z*z<22**2&&x*Math.sin(p.yaw)+z*Math.cos(p.yaw)>7
@@ -95,7 +184,7 @@ export function createCrowd(scene,city,low){
       g.wait=random()<.19?random()*3.8:0
       g.until=3+random()*11;g.active=true;g.reverse=false
       for(const a of g.members){
-        a.x=x-a.lateral*dz;a.z=z+a.lateral*dx
+        a.x=x-a.lateral*dz;a.z=z+a.lateral*dx;a.rejoining=false
         a.model.rotation.y=Math.atan2(dx*g.dir,dz*g.dir)
         a.model.visible=true
       }
@@ -103,52 +192,171 @@ export function createCrowd(scene,city,low){
     }
     return false
   }
+  // Sweep the vehicle footprint between rendered frames. Physics may have
+  // taken several substeps since our last pose. Ignore player teleports.
+  let previous=null
+  function vehicleMotion(player,dt){
+    const from=previous
+    previous={body:player,x:player.x,z:player.z,yaw:player.yaw}
+    const type=player.type
+    if(!['car','van','tram'].includes(type))return null
+    const width=type==='tram' ? 1.18 : type==='van' ? .98 : .91
+    const half=type==='tram'?6.12:type==='van'?2.39:2.1
+    const frame={width,half,speed:Math.abs(player.speed),moving:false}
+    if(from?.body!==player||dt<=0)return frame
+    const dx=player.x-from.x,dz=player.z-from.z,d=Math.hypot(dx,dz)
+    if(d>dt*43+.3||d<dt*1.35)return frame
+    const yaw=turn(from.yaw,player.yaw)
+    return {...frame,from,dx,dz,yaw,moving:true,speed:d/dt,fx:dx/d,fz:dz/d,
+      steps:Math.ceil((d+half*Math.abs(yaw))/.35)}
+  }
+  function strike(a,v){
+    if(!v?.moving||a.cooldown>0)return
+    const x=a.x-v.from.x,z=a.z-v.from.z
+    if(x*x+z*z>(v.half+7)**2)return
+    for(let i=0;i<=v.steps;i++){
+      const t=i/v.steps,yaw=v.from.yaw+v.yaw*t
+      const u=x-v.dx*t,w=z-v.dz*t,c=Math.cos(yaw),s=Math.sin(yaw)
+      const lateral=u*c-w*s,along=u*s+w*c
+      const dx=Math.max(0,Math.abs(lateral)-v.width),dz=Math.max(0,Math.abs(along)-v.half)
+      if(dx*dx+dz*dz>.24**2)continue
+      if(u*v.fx+w*v.fz<-.1)continue
+      const power=clamp((v.speed-1.35)/15,0,1)
+      const side=Math.sign(lateral)||1,glancing=Math.abs(lateral)/v.width
+      const forwardSpeed=(2.25+power*6.2)*(1-.29*glancing)
+      const sideways=side*(2.58+power*2.15+.62*glancing)
+      const vx=v.fx*forwardSpeed+sideways*c,vz=v.fz*forwardSpeed-sideways*s
+      const lift=.22+power*2.55,land=(lift+Math.sqrt(lift*lift+13.4))/9.81
+      // A brief lateral deflection clears the nearest fender, followed
+      // by the much slower slide along the direction of the impulse.
+      const outward=side*power*Math.max(0,1.1-glancing)
+      const yawTo=Math.atan2(vx,vz)
+      const forward=Math.abs(turn(a.model.rotation.y,yawTo))<Math.PI/2?1:-1
+      return {age:0,power,land,lift,rise:land+.66+power*.65,side,forward,vx,vz,
+        kickX:outward*c,kickZ:-outward*s,yaw:yawTo+(forward<0?Math.PI:0)}
+    }
+  }
+  function tumble(a,dt,time){
+    const h=a.hit
+    const steps=Math.max(1,Math.ceil(dt*60)),step=dt/steps
+    for(let i=0;i<steps;i++){
+      h.age+=step
+      const drag=Math.exp(-step*(h.age>h.land?5.8:1.04))
+      h.vx*=drag;h.vz*=drag
+      const clearance=.47+.42*clamp(h.age/h.land,0,1)
+      const kick=10*Math.exp(-10*h.age)
+      let x=a.x+step*(h.vx+kick*h.kickX),z=a.z+step*(h.vz+kick*h.kickZ)
+      const contact=city.obstacle?.(x,z,clearance)
+      if(contact&&contact.d>.001){
+        // Resolve along the barrier normal and retain some tangential slide.
+        const nx=(x-contact.x)/contact.d,nz=(z-contact.z)/contact.d
+        const closing=Math.min(0,h.vx*nx+h.vz*nz)
+        x+=nx*(contact.depth+.003);z+=nz*(contact.depth+.003)
+        h.vx-=1.18*closing*nx;h.vz-=1.18*closing*nz
+        h.kickX=h.kickZ=0
+      }
+      if(city.inside({x,z},1)&&!blocked(x,z,.39)){
+        a.x=x;a.z=z
+      }else{
+        h.vx*=-.18;h.vz*=-.18;h.kickX=h.kickZ=0
+      }
+    }
+    const model=a.model
+    model.rotation.y+=turn(model.rotation.y,h.yaw)*(1-Math.exp(-dt*9))
+    model.position.set(a.x,0,a.z)
+    model.userData.tick(time,0,false,false,0,h)
+    if(h.age>h.rise+1.12){
+      a.hit=null;a.cooldown=.82;a.alert=0;a.rejoining=true
+    }
+  }
   // Project cars' paths ahead of their current positions. People yield and
   // sidestep instead of waiting until their centres actually overlap a car.
-  function avoid(a,body){
+  function avoid(a,body,vehicle,dt){
     const rx=a.baseX-body.x,rz=a.baseZ-body.z
-    if(rx*rx+rz*rz>22**2)return
+    if(rx*rx+rz*rz>22**2){if(vehicle)a.alert=0;return}
     const speed=body.speed||0
     const fx=Math.sin(body.yaw),fz=Math.cos(body.yaw)
     const along=rx*fx+rz*fz,side=rx*fz-rz*fx
-    if(Math.abs(along-clamp(along,Math.min(0,speed*.73),Math.max(0,speed*.73)))>3.35||Math.abs(side)>1.87)return
-    const hop=Math.sign(side||1)*(2.25-Math.abs(side))
+    const reach=vehicle?vehicle.half+.53:3.35
+    const horizon=vehicle ? .49 : .73
+    const away=Math.abs(along-clamp(along,Math.min(0,speed*horizon),Math.max(0,speed*horizon)))
+    const close=away<reach&&Math.abs(side)<(vehicle?vehicle.width+.7:1.87)
+    if(vehicle){
+      const behind=rx*Math.sin(a.model.rotation.y)+rz*Math.cos(a.model.rotation.y)>0
+      a.alert=close?(a.alert||0)+dt:0
+      if(vehicle.moving&&a.alert<(behind ? .24 : .12)+a.noise*.015)return
+    }
+    if(!close)return
+    const hop=Math.sign(side||1)*((vehicle?vehicle.width+1:2.25)-Math.abs(side))
     a.offsetX+=hop*fz;a.offsetZ-=hop*fx
   }
   return (dt,time,player,traffic=[])=>{
     if((player.x-lastX)**2+(player.z-lastZ)**2>21**2){
       choices=nearby(player)
+      const distance=s=>(s.x-player.x)**2+(s.z-player.z)**2
+      shops=stores.filter(s=>distance(s)<88**2).sort((a,b)=>distance(a)-distance(b))
+      // Reassign distant shoppers as a new district comes into range.
+      for(const g of parties)if(g.shopping&&shops.length&&!g.shop&&!g.members[0].hit&&distance(g.members[0])>47**2){
+        g.members[0].model.visible=false
+        g.active=false;g.retry=0
+      }
       lastX=player.x;lastZ=player.z
     }
+    const vehicle=vehicleMotion(player,dt)
+    let hitSpeed=0
     shade.count=0
     for(const g of parties){
-      if(g.active&&((player.x-g.members[0].x)**2+(player.z-g.members[0].z)**2>108**2)){
-        for(const a of g.members)a.model.visible=false
+      if(g.active&&(player.x-g.members[0].x)**2+(player.z-g.members[0].z)**2>108**2){
+        for(const a of g.members){a.model.visible=false;a.hit=null;a.alert=0;a.cooldown=0;a.nextPose=0}
         g.active=false
       }
+    }
+    for(const g of parties){
       if(!g.active){
         if(time<g.retry)continue
         if(!place(g,player,traffic)){g.retry=time+.52+random();continue}
       }
-      const {dx,dz,len,x,z}=g.lane
+      for(const a of g.members){
+        if(a.hit)continue
+        a.cooldown=Math.max(0,(a.cooldown||0)-dt)
+        a.hit=strike(a,vehicle)
+        if(a.hit)hitSpeed=Math.max(hitSpeed,vehicle.speed)
+      }
+      if(g.members.some(a=>a.hit))g.wait=Math.max(.56,g.wait)
+      const {len}=g.lane
       g.wait=Math.max(0,g.wait-dt)
       if(!g.wait){
         if(g.reverse){g.dir*=-1;g.reverse=false}
         const next=g.s+g.dir*g.pace*dt
-        const safePath=next>1&&next<len-1&&g.members.every(a=>safe(x+next*dx-a.lateral*dz,z+next*dz+a.lateral*dx))
+        const {x,z,dx,dz}=g.lane
+        const safePath=g.route?next>0&&next<len:
+          next>1&&next<len-1&&g.members.every(a=>safe(x+next*dx-a.lateral*dz,z+next*dz+a.lateral*dx))
         if(!safePath){
-          g.wait=.52+random()*1.7;g.reverse=true
+          const nextLeg=g.stage+g.dir
+          if(g.route?.[nextLeg]){
+            g.stage=nextLeg;g.lane=g.route[nextLeg];g.s=g.dir>0?0:g.lane.len
+          }else{
+            g.wait=g.route?3+random()*6:.52+random()*1.7
+            g.reverse=true
+          }
         }else if((g.until-=dt)<=0){
           g.wait=1.25+random()*(g.pair?4:2.4)
           g.until=5+random()*16
         }else g.s=next
       }
+      const {x,z,dx,dz}=g.lane
       for(const a of g.members){
-        const side=a.lateral+.086*Math.sin(time*1.35+a.noise)
+        if(a.hit){
+          tumble(a,dt,time)
+          matrix.makeRotationY(a.model.rotation.y).scale(prone).setPosition(a.x,.025,a.z)
+          shade.setMatrixAt(shade.count++,matrix)
+          continue
+        }
+        const side=g.route?0:a.lateral+.055*Math.sin(time*1.35+a.noise)
         a.baseX=x+g.s*dx-side*dz
         a.baseZ=z+g.s*dz+side*dx
         a.offsetX=a.offsetZ=0
-        if(Math.abs(player.speed)>3)avoid(a,player)
+        if(vehicle)avoid(a,player,vehicle,dt)
         else{
           const rx=a.baseX-player.x,rz=a.baseZ-player.z,d=Math.hypot(rx,rz)
           if(d<1.6){
@@ -172,21 +380,33 @@ export function createCrowd(scene,city,low){
         const vx=a.baseX+a.offsetX-a.x,vz=a.baseZ+a.offsetZ-a.z
         const scale=Math.min(1,dt*(dodge?3.7:1.9)/(Math.hypot(vx,vz)||1))
         const px=a.x+vx*scale,pz=a.z+vz*scale
-        const move=!city.blocks(px,pz,.43)&&city.inside({x:px,z:pz},2)
+        const move=!blocked(px,pz,g.shopping ? .56 : .41)&&city.inside({x:px,z:pz},2)
         const speed=move?Math.hypot(vx*scale,vz*scale)/(dt||1):0
         if(move){a.x=px;a.z=pz}
         let yaw=Math.atan2(dx*g.dir,dz*g.dir)
         if(g.wait)yaw+=g.pair?Math.sign(a.lateral)*1.44*g.dir:.52*Math.sin(1.24*time+a.noise)
-        if(dodge&&speed>.7)yaw=Math.atan2(vx,vz)
+        if(a.rejoining&&vx*vx+vz*vz<.12)a.rejoining=false
+        if((dodge||a.rejoining)&&speed>.7)yaw=Math.atan2(vx,vz)
         const model=a.model
         model.rotation.y+=turn(model.rotation.y,yaw)*(1-Math.exp(-dt*7))
         model.position.set(a.x,0,a.z)
-        model.userData.tick(time,speed)
+        const near=(a.x-player.x)**2+(a.z-player.z)**2
+        if(near<(low?22:34)**2||time>=(a.nextPose||0)){
+          const talking=g.pair&&g.wait>0&&Math.sin(2*time)*a.lateral>0
+          let gaze=g.pair&&!g.wait?Math.sign(a.lateral)*g.dir*.54*Math.max(0,Math.sin(time*.72+a.noise)):0
+          if(near<4.2**2&&!g.wait){
+            const glance=turn(model.rotation.y,Math.atan2(player.x-a.x,player.z-a.z))
+            if(Math.abs(glance)<1.53)gaze=glance*.63
+          }
+          model.userData.tick(time,speed,false,talking,gaze)
+          a.nextPose=time+.071
+        }
         matrix.makeRotationY(model.rotation.y).setPosition(a.x,.025,a.z)
         shade.setMatrixAt(shade.count++,matrix)
       }
     }
     shade.instanceMatrix.needsUpdate=true
     first=false
+    return hitSpeed
   }
 }

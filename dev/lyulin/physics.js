@@ -1,0 +1,142 @@
+import {clamp,walk,dist} from './world.js'
+
+// Metres, seconds and tonnes. Rounded vehicle footprints use overlapping discs
+// along the wheelbase so that a corner can glance off a post without snagging.
+const bodies={
+ car:{r:.94,axles:[-1.18,0,1.18],mass:1.35,inertia:2.55},
+ van:{r:1.02,axles:[-1.44,-.48,.48,1.44],mass:2.35,inertia:5.7},
+ tram:{r:1.24,axles:[-4.9,-3.3,-1.65,0,1.65,3.3,4.9],mass:28,inertia:Infinity}
+}
+export function stop(v){
+ v.speed=v.slide=v.spin=v.lean=v.rattle=0
+}
+function velocity(v){
+ const sin=Math.sin(v.yaw),cos=Math.cos(v.yaw),side=v.slide||0
+ return {x:v.speed*sin+side*cos,z:v.speed*cos-side*sin}
+}
+function apply(v,x,z,torque){
+ const {mass,inertia}=bodies[v.type],sin=Math.sin(v.yaw),cos=Math.cos(v.yaw)
+ v.speed+=(x*sin+z*cos)/mass
+ if(v.type==='tram')return
+ v.slide=clamp((v.slide||0)+(x*cos-z*sin)/mass,-16,16)
+ v.spin=clamp((v.spin||0)+torque/inertia,-2.9,2.9)
+}
+function lever(v,x,z,nx,nz){
+ return (z-v.z)*nx-(x-v.x)*nz
+}
+function solve(game,v,contact,other){
+ const {x,z,nx,nz,kind,depth}=contact
+ const a=bodies[v.type],b=other&&bodies[other.type]
+ const av=velocity(v),bv=other?velocity(other):{x:0,z:0}
+ const arm=lever(v,x,z,nx,nz),armB=other?lever(other,x,z,nx,nz):0
+ const closing=(bv.x-av.x)*nx+(bv.z-av.z)*nz+armB*(other?.spin||0)-arm*(v.spin||0)
+ const ma=1/a.mass,mb=b?1/b.mass:0
+ const split=v.type==='tram'?0:other?.type==='tram'?1:ma/(ma+mb)
+ const push=(depth+.002)*split
+ v.x+=nx*push;v.z+=nz*push
+ if(other&&other.type!=='tram'){
+  const share=(depth+.002)*(1-split)
+  other.x-=nx*share;other.z-=nz*share
+ }
+ if(closing<=.01)return
+ const restitution=other?.type==='tram'?.04:other?.type==='car'?.16:kind==='metal'?.22:.1
+ const j=(1+restitution)*closing/(ma+mb+arm*arm/a.inertia+(b?armB*armB/b.inertia:0))
+ // Coulomb friction dissipates energy tangentially while preserving a glancing slide.
+ const tangent=(av.x-bv.x)*nz-(av.z-bv.z)*nx
+ const friction=clamp(-tangent/(ma+mb),-j*.26,j*.26)
+ const fx=j*nx+friction*nz,fz=j*nz-friction*nx
+ apply(v,fx,fz,arm*j)
+ if(other){
+  apply(other,-fx,-fz,-armB*j)
+  if(other.type!=='tram'&&closing>.4){
+   game.loose.add(other)
+   other.crashed=game.time
+  }
+ }
+ if(closing>2.2){
+  game.impact(kind,closing,x,z,nx,nz,v,other)
+ }else if(Math.abs(tangent)>4&&kind==='metal')game.sound('scrape')
+}
+function wall(game,v){
+ const body=bodies[v.type]
+ let contact
+ for(const offset of body.axles){
+  const pt=walk(v,v.yaw,offset),hit=game.city.obstacle(pt.x,pt.z,body.r)
+  if(!hit||hit.d<.00001||hit.depth<=(contact?.depth||0))continue
+  contact={...hit,nx:(pt.x-hit.x)/hit.d,nz:(pt.z-hit.z)/hit.d}
+ }
+ if(contact)solve(game,v,contact,null)
+}
+function pair(game,v,o){
+ if(o===v||dist(v,o)>(o.type==='tram'||v.type==='tram'?10:5.4))return
+ const a=bodies[v.type],b=bodies[o.type]
+ let contact
+ for(const u of a.axles){
+  const p=walk(v,v.yaw,u)
+  for(const w of b.axles){
+   const q=walk(o,o.yaw,w),d=dist(p,q),depth=a.r+b.r-d
+   if(depth<=(contact?.depth||0)||d<.00001)continue
+   const nx=(p.x-q.x)/d,nz=(p.z-q.z)/d
+   contact={x:p.x-nx*a.r,z:p.z-nz*a.r,nx,nz,depth,kind:'vehicle'}
+  }
+ }
+ if(contact)solve(game,v,contact,o)
+}
+export function vehicleContacts(game,v){
+ for(const other of game.cars)pair(game,v,other)
+ for(const other of game.traffic)pair(game,v,other)
+ if(v!==game.tram)pair(game,v,game.tram)
+}
+export function moveCar(game,v,dt,steer=0){
+ const previous={x:v.x,z:v.z}
+ const slip=Math.abs(v.slide||0)
+ v.slide=(v.slide||0)*Math.exp(-dt*(slip>3?2.65:7.8))
+ v.spin=(v.spin||0)*Math.exp(-dt*3.4)
+ // Steering turns the tyres, but impact yaw alone cannot rotate linear
+ // momentum. Preserve the pre-spin velocity, then let tyre friction act.
+ const angle=v.spin*dt,c=Math.cos(angle),s=Math.sin(angle)
+ const forward=v.speed*c+v.slide*s
+ v.slide=v.slide*c-v.speed*s
+ v.speed=forward
+ v.yaw+=steer*dt+angle
+ const velocityNow=velocity(v)
+ v.x+=velocityNow.x*dt;v.z+=velocityNow.z*dt
+ if(!game.city.inside(v,2.6)){
+  Object.assign(v,previous)
+  stop(v)
+  return
+ }
+ vehicleContacts(game,v)
+ // A second pass resolves the opposite corner when turning into a wall.
+ wall(game,v);wall(game,v)
+ if(game.city.blocks(v.x,v.z)){
+  Object.assign(v,previous)
+  stop(v)
+ }
+ v.rattle=(v.rattle||0)*Math.exp(-dt*9)
+ if(v!==game.player||Math.abs(v.speed)<1.9)return
+ const axle=v.type==='van'?1.46:1.31
+ let contact=0
+ for(const offset of [axle,-axle]){
+  const wheel=walk(v,v.yaw,offset)
+  const rail=game.city.railContact(wheel.x,wheel.z)
+  if(rail)contact=Math.max(contact,Math.abs(Math.sin(v.yaw-rail.yaw)))
+ }
+ if(contact>.2&&!v.onRail){
+  v.rattle=Math.min(1,Math.abs(v.speed*contact)/11)
+  v.speed*=1-.015*contact
+  game.sound('rail')
+ }
+ v.onRail=contact>.2
+}
+export function settle(game,dt){
+ for(const v of game.loose){
+  if(v===game.ride){game.loose.delete(v);continue}
+  v.speed-=clamp(v.speed,-dt*5.2,dt*5.2)
+  moveCar(game,v,dt)
+  if(Math.abs(v.speed)+Math.abs(v.slide)+Math.abs(v.spin)<.09){
+   stop(v)
+   game.loose.delete(v)
+  }
+ }
+}

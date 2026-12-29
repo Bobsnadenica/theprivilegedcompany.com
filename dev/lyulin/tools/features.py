@@ -15,12 +15,12 @@ data = json.loads((ROOT/'district.json').read_text())
 x0,z0,x1,z1 = data['bounds']
 footprints = {tuple(b[2:]):i for i,b in enumerate(data['blocks'])}
 segments = {tuple(b[3:]):i for i,b in enumerate(data['roads']) if b[0]>=4}
-out = {k:[] for k in ('signals','crossings','lamps','metro','entrances','bus','quarters','places')}
+out = {k:[] for k in ('signals','crossings','lamps','metro','entrances','bus','quarters','places','fences')}
 facts, limits, names = {}, {}, {}
 with osmium.io.Reader(sys.argv[1]) as reader:
     assert reader.header().get('osmosis_replication_timestamp') == data['timestamp'], 'Rebuild district from matching inputs'
 for obj in osmium.FileProcessor(sys.argv[1]).with_locations().with_filter(
-        osmium.filter.KeyFilter('building','highway','railway','amenity','place')):
+        osmium.filter.KeyFilter('building','highway','railway','amenity','place','barrier')):
     t = obj.tags
     if obj.is_node():
         x,z = [i/2 for i in local(obj.lat,obj.lon)]
@@ -52,6 +52,11 @@ for obj in osmium.FileProcessor(sys.argv[1]).with_locations().with_filter(
     if abs(obj.nodes[0].lat-42.718)>.05 or abs(obj.nodes[0].lon-23.254)>.06:
         continue
     points = [(n.lat,n.lon) for n in obj.nodes if n.location.valid()]
+    barrier = t.get('barrier')
+    if barrier in ('fence','guard_rail','railing','wall') and t.get('layer','0')=='0':
+        path = [(x/2,z/2) for x,z in compact(points)]
+        if len(path)>1 and any(x0<x<x1 and z0<z<z1 for x,z in path):
+            out['fences'].append([barrier,*(v for p in path for v in p)])
     if t.get('building'):
         outline = compact(points)
         if len(outline)<4 or outline[0]!=outline[-1]:
@@ -89,5 +94,5 @@ for obj in osmium.FileProcessor(sys.argv[1]).with_locations().with_filter(
 
 out.update(facts=facts, limits=limits, names=names, timestamp=data['timestamp'])
 print({k:len(v) for k,v in out.items()},Counter(k for item in facts.values() for k in item))
-assert len(facts)>1000 and len(out['metro'])==2 and len(limits)>100
+assert len(facts)>1000 and len(out['metro'])==3 and len(limits)>100
 (ROOT/'features.json').write_text(json.dumps(out,ensure_ascii=False,separators=(',',':'))+'\n')

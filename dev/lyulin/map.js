@@ -1,10 +1,12 @@
 import {dist,clamp} from './world.js'
-const W=2880,H=2000,X=1440,Z=900
 export function navigator(game,mini){
  const {city}=game
+ const [x0,z0,x1,z1]=city.data.bounds
+ const W=x1-x0+60,H=z1-z0+70,X=30-x0,Z=35-z0
  const base=document.createElement('canvas')
- base.width=W;base.height=H
+ base.width=W*.625;base.height=H*.625
  const ctx=base.getContext('2d')
+ ctx.scale(base.width/W,base.height/H)
  ctx.fillStyle='#15394b';ctx.fillRect(0,0,W,H)
  ctx.translate(X,Z)
  function path(c,xy){
@@ -38,7 +40,7 @@ export function navigator(game,mini){
   c.translate(large?X*scale:w*.5,large?Z*scale:h*.5)
   c.scale(scale,scale)
   if(!large)c.translate(-p.x,-p.z)
-  c.drawImage(base,-X,-Z)
+  c.drawImage(base,-X,-Z,W,H)
   c.lineCap=c.lineJoin='round'
   const unit=(large?2.45:1)/scale
   function spot(q,fill,r,label){
@@ -51,17 +53,16 @@ export function navigator(game,mini){
   }
   if(large){
    const compact=canvas.clientWidth<540
-   c.font='900 '+(compact?87:56)+'px Manrope, sans-serif';c.textAlign='center'
+   c.font='900 '+(compact?103:72)+'px Manrope, sans-serif';c.textAlign='center'
    const bg=document.documentElement.lang==='bg'
    for(const [east,south,label] of city.data.quarters){
-    const z=clamp(south,-785,985)
+    const z=clamp(south,z0+85,z1-85)
     const n=label.match(/\d+/)?.[0]
-    const edge=south< -900?'↑ ':east>1400?'→ ':''
-    const title=edge+(n?(bg?'Люлин ':'Lyulin ')+n:(bg?'Център':'Centre'))
+    const title=(n?(bg?'Люлин ':'Lyulin ')+n:(bg?'Център':'Centre'))
     c.fillStyle='#fff5d5';c.strokeStyle='#15394b';c.lineWidth=compact?24:12
     const sx=east+(n==='2'?-56:n==='1'?103:n==='7'?-130:0)
     const sz=z+(n==='7'?101:0)
-    c.strokeText(title,clamp(sx,-1190,1130),sz);c.fillText(title,clamp(sx,-1190,1130),sz)
+    c.strokeText(title,clamp(sx,x0+245,x1-245),sz);c.fillText(title,clamp(sx,x0+245,x1-245),sz)
    }
   }
   const tram=p===game.tram
@@ -70,6 +71,17 @@ export function navigator(game,mini){
    for(let i=1;i<points.length;i++)c.lineTo(points[i].x,points[i].z)
    c.strokeStyle='#0e223e';c.lineWidth=13*unit;c.stroke()
    c.strokeStyle='#ffcd4b';c.lineWidth=7*unit;c.stroke()
+  }
+  for(const s of city.data.shops){
+   if(!large&&dist(s,p)>150)continue
+   const size=unit*(large?7.2:10)
+   c.fillStyle='#82efc6';c.strokeStyle='#082c37';c.lineWidth=2*unit
+   c.beginPath();c.rect(s.x-size,s.z-size,size*2,size*2);c.fill();c.stroke()
+   if(!large){
+    c.font=`bold ${12*unit}px sans-serif`;c.textAlign='center';c.textBaseline='top'
+    c.lineWidth=4*unit
+    c.strokeText(s.brand,s.x,s.z+size*1.35);c.fillText(s.brand,s.x,s.z+size*1.35)
+   }
   }
   for(const [x,z] of city.data.metro)spot({x,z},'#a1d3ff',large?13:10,'M')
   for(const s of city.stops)spot(s,game.stamps.has(s.name)?'#9ae8bd':'#ff936b',large?10:8)
@@ -87,10 +99,10 @@ export function navigator(game,mini){
   const [a,b,c,d]=city.data.bounds
   const p={x:clamp(x*W-X,a+6,c-6),z:clamp(y*H-Z,b+6,d-6)}
   // Make even tiny icons easy to select on a phone.
-  const markers=[game.van,game.tram,...game.dogs.filter(d=>!d.met),...city.stops]
+  const markers=[game.van,game.tram,...game.dogs.filter(d=>!d.met),...city.stops,...city.data.shops]
   const nearest=markers.reduce((a,b)=>dist(p,a)<dist(p,b)?a:b)
   const target=dist(p,nearest)<60?nearest:p
-  game.nav=city.clear({x:target.x,z:target.z},1)
+  game.nav={...city.clear({x:target.x,z:target.z},1),place:target.brand?target:null}
  }
  return {small:()=>draw(mini),large:c=>draw(c,true),waypoint}
 }
