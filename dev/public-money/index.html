@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="bg">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Къде отиват парите ни? • Район Люлин, София</title>
+<meta name="description" content="Карта на ремонтите, договори и плащания в Люлин, София през 2025 и 2026 г. Провери сумите в оригиналните документи.">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="bg_BG">
+<meta property="og:title" content="Къде отиват парите ни? • Район Люлин">
+<meta property="og:description" content="Виж разходите около своя блок и проследи договорите и плащанията в оригиналните документи.">
+<meta property="og:image" content="https://www.theprivilegedcompany.com/dev/public-money/share.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Къде отиват парите ни? Публични разходи за район Люлин в София.">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="mark.svg">
+<link rel="stylesheet" href="../../assets/fonts/site.css">
+<link rel="stylesheet" href="vendor/leaflet.css">
+<link rel="stylesheet" href="style.css">
+<script defer src="vendor/leaflet.js"></script>
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<a class="skip" href="#tablo">Към съдържанието</a>
+<header><div class="wrap top">
+<a class="brand" href="#tablo"><img src="mark.svg" width="30" height="30" alt="">Публични средства</a>
+<nav><a href="#tablo">Табло</a><a href="#map">Карта</a><a href="#records">Регистър</a><a href="#checks">Проверки</a><a href="#sources">Източници</a></nav>
+<div class="switch" aria-label="Валута" role="group"><button data-cur="BGN" aria-pressed="true">лв.</button><button data-cur="EUR" aria-pressed="false">€</button></div>
+</div></header>
+<main class="wrap" id="tablo">
+<div class="hero"><div>
+<div class="kicker"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>София &nbsp;/&nbsp; Район „Люлин“</div>
+<h1>Къде отиват парите ни<span>?</span></h1>
+<p>Проследи как се харчат публичните средства в България.</p>
+</div><img src="skyline.svg" width="560" height="200" alt=""></div>
+<div id="loading" role="status">Зареждаме документите…</div>
+<noscript>Включи JavaScript за графиките. <a href="data/capital.json">Изтегли данните за 2025 г.</a></noscript>
+<div id="content" hidden>
+<div class="line"><div class="switch" role="group" aria-label="Година"><button data-year="2025" aria-pressed="true">2025</button><button data-year="2026" aria-pressed="false">2026</button></div><span id="period"></span><a href="#method">Как четем сумите?</a></div>
+<div id="overview"></div>
+<section id="explore">
+<div class="heading"><h2>Какво се случва около мен?</h2><button class="outline" id="clear">Изчисти филтрите</button></div>
+<p>Картата и регистърът използват едни и същи филтри. Потърси например „тротоар“ или избери блок за разходи наоколо.</p>
+<form id="filters">
+<label class="wide">Търсене<input type="search" name="q" placeholder="Адрес, дейност, ЕИК или договор"></label>
+<label>Година<select name="year"><option value="">Всички</option><option selected>2025</option><option>2026</option></select></label>
+<label>Микрорайон<select name="micro"></select></label>
+<label class="wide">Вид на записа<select name="type"></select></label>
+<label>Категория<select name="category"></select></label>
+<label>Фирма или получател<select name="company"></select></label>
+<label>Стойност<select name="metric"></select></label>
+<label>От <span class="unit"></span><input type="number" step="0.01" min="0" name="min" placeholder="Минимум"></label>
+<label>До <span class="unit"></span><input type="number" step="0.01" min="0" name="max" placeholder="Максимум"></label>
+<label>Месец на превода<select name="month"></select></label>
+</form>
+<div id="map">
+<form id="near"><label>Около моя блок или улица<input type="search" name="address" placeholder="напр. 549" list="addresses" autocomplete="off" required></label><datalist id="addresses"></datalist>
+<label>Радиус<select name="radius"><option value="500">500 м</option><option value="250">250 м</option><option value="1000">1 км</option></select></label>
+<button>Покажи</button><button type="button" class="outline" id="all" hidden>Целият район</button></form>
+<p id="mapinfo" role="status"></p><div id="canvas" role="region" aria-label="Интерактивна карта на район Люлин"></div>
+<small>Числото показва броя записи. Сините кръгове обединяват близки места. Натисни ги за приближение. Точките са ориентири при посочената сграда или улица. Те не очертават ремонтите. При няколко адреса се показва един ориентир. <a href="data/places.json">Геоданни</a> © <a href="https://www.openstreetmap.org/copyright">Сътрудници на OpenStreetMap</a> · <a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL 1.0</a></small>
+</div>
+<div id="records">
+<div class="heading"><h2>Регистър на разходите</h2><button id="export" class="outline">Изтегли CSV ↓</button></div>
+<div id="summary" aria-live="polite"></div><details id="sumBox"><summary>Суми по източник и вид</summary><div id="sums"></div></details>
+<div class="heading"><a href="#explore">↑ Филтри и карта</a><label>Подреди по <select id="sort"><option value="desc">Най-голяма сума</option><option value="asc">Най-малка сума</option><option value="date">Най-нови</option><option value="title">Име</option><option value="company">Изпълнител</option></select></label></div>
+<div id="table"></div><div class="heading" id="pages"></div>
+</div></section>
+<section id="checks"></section>
+<section id="sources"></section>
+<section id="method"></section>
+</div>
+</main>
+<footer><div class="wrap heading"><a href="../index.html">← Всички проекти</a><span>Независим проект · The Privileged Company</span><a href="#tablo">Към началото ↑</a></div></footer>
+<dialog id="detail" aria-labelledby="name"><form method="dialog"><button aria-label="Затвори">×</button></form><div id="sheet"></div></dialog>
+</body></html>

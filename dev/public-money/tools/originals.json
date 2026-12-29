@@ -1,0 +1,30 @@
+{
+  "b-1": {
+    "file": "r726a",
+    "sha256": "be6c7c4bb87672c13126c079cffe51f34d1b0639e19e79574bf85d94988e2c96"
+  },
+  "b-2": {
+    "file": "r726b",
+    "sha256": "152ad0f5fc5beb4c68af6b9cc5fe56c056b788aaeaf0fc5f5794c83230dc9de3"
+  },
+  "b-3": {
+    "file": "r726c",
+    "sha256": "4a91eaa005f1d9d339ca6a8b0f4a4d3c97d0dbf73d410e96b5b6130b383e5470"
+  },
+  "decision": {
+    "file": "r726",
+    "sha256": "37d2f56ce3de29ae819e1cd3132b34df61f65c4edc45c04c2be9f718e5087297"
+  },
+  "budget": {
+    "file": "r475",
+    "sha256": "776c7c1b57318661d98b0e418ccf17a237f7a422717dc0915b23ea412cda971e"
+  },
+  "budget26": {
+    "file": "r727",
+    "sha256": "cad102cb71979292ecd012cde400e893e15e0e1655495bc732d8be655c12b1cb"
+  },
+  "nsi": {
+    "file": "nsi3",
+    "sha256": "461e2c1aa4e9162a238821c05773b424e728292dc2a192084efd52ffb2fed819"
+  }
+}
