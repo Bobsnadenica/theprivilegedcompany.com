@@ -1,4 +1,6 @@
-import {loadFinance} from './finance.js'
+import {mountPulse} from '../public-money/pulse.js'
+import {ids} from '../public-money/model.js'
+import {loadFinance,mapping} from './finance.js'
 import {locateSites,lookup,colors} from './sites.js'
 import {spending,siteLabels,atlasURL} from './spending.js'
 import {world,dist,turn,clamp} from './world.js'
@@ -87,7 +89,9 @@ function clear(){
 function align(){
  look=game.player.yaw;tilt=0;orbit=0;dirty=true
 }
+let unmount
 function resume(){
+ unmount?.();unmount=null
  $('panel').close();closed=false
  if(game){dirty=true;audio()}
  lastTime=performance.now()
@@ -103,6 +107,7 @@ function openSite(site){
 }
 function markProject(item){
  const url=new URL(location.href)
+ url.searchParams.delete('stats');url.searchParams.delete('layer')
  url.searchParams.delete('place')
  if(item)url.searchParams.set('project',item.id)
  else url.searchParams.delete('project')
@@ -222,7 +227,14 @@ function directory(html,gameOn){
  }
  show()
 }
+function visitPoint(p){
+ if(!game.teleport(mapping([p.lat,p.lon],game.city.data.origin),look))return false
+ active=null;destination={...game.person,bg:p.name}
+ markProject(null);align();resume();notify('here')
+ return true
+}
 function panel(which,page={}){
+ unmount?.();unmount=null
  if(!which){resume();return}
  clear();closed=true;audio()
  const dialog=$('panel')
@@ -239,7 +251,20 @@ function panel(which,page={}){
  if(which==='spending'){
   text('heading',page.item?'Досие':page.site?'На този адрес':'Публични финанси')
   html.replaceChildren()
-  spending({game,bg,open:p=>panel('spending',p),go:atSite,route:routeSite,visited,error:financeError})(html,page)
+  if(!page.site&&!page.list&&!financeError&&(!page.missing||ids[page.requested]?.month)){
+   const wrap=document.createElement('div')
+   html.append(wrap)
+   const params=new URLSearchParams({view:page.view||'overview',layer:page.layer||'funds'})
+   if(page.requested)params.set('transfer',page.requested)
+   unmount=mountPulse(wrap,params,{
+    sites:()=>panel('spending',{list:true}),travel:visitPoint,
+    site:id=>{
+     const item=lookup(game.sites.flatMap(s=>s.items),id)
+     const site=game.sites.find(s=>s.id===item?.site)
+     if(site)panel('spending',{site,item,requested:id})
+    }
+   })
+  }else spending({game,bg,open:p=>panel('spending',p),go:atSite,route:routeSite,visited,error:financeError})(html,page)
  }else if(which==='shops'){
   text('heading','Разгледай Люлин')
   directory(html,gameOn)
@@ -259,7 +284,7 @@ function panel(which,page={}){
    </div>
    <canvas id="atlasMap" width="1600" height="1280" aria-label="Карта на Люлин. Избери точка или потърси място по име."></canvas>
    <p id="mapHelp" role="status"></p>
-   <div class="actions">${cancel}${button('spending','Публични финанси')+(game.nav?button('route','Изчисти целта'):'')}${shuttle}</div>`
+   <div class="actions">${cancel}${button('spending','Публични финанси')+button('layers','Тематични карти')+(game.nav?button('route','Изчисти целта'):'')}${shuttle}</div>`
   text('current',road.name||'Люлин · София')
   const plan=game.sites.find(s=>s.outline&&s.pin)
   if(plan){
@@ -401,6 +426,7 @@ function panel(which,page={}){
 $('sheet').onclick=e=>{
  const key=e.target.closest('button')?.dataset.do
  if(!key)return
+ if(key==='layers'){panel('spending',{view:'maps'});return}
  if(key==='resume'){resume();return}
  if(key==='help'||key==='map'||key==='shops'||key==='spending'){panel(key);return}
  resume()
@@ -421,6 +447,7 @@ $('panel').oncancel=e=>{e.preventDefault();resume()}
 $('close').onclick=resume
 $('how').onclick=()=>panel('help')
 $('shops').onclick=()=>panel('shops')
+$('numbers').onclick=()=>{enterCity();panel('spending')}
 $('job').onclick=()=>panel('spending')
 $('inspect').onclick=()=>openSite(nearest)
 $('pause').onclick=()=>panel('pause')
@@ -643,12 +670,12 @@ async function boot(){
  if(dusk)view.lighting(true)
  align()
  animate(performance.now())
- $('shops').disabled=$('play').disabled=false
+ $('numbers').disabled=$('shops').disabled=$('play').disabled=false
  controls()
  const params=new URLSearchParams(location.search)
  const requested=walks.find(s=>s.id===params.get('place'))
  const project=params.get('project')
- if(requested||project||params.has('explore')){
+ if(requested||project||params.has('explore')||params.has('stats')){
   if(!navigator.userActivation?.isActive)muted=true
   enterCity()
   if(requested)startWalk(requested)
@@ -659,7 +686,8 @@ async function boot(){
    if(item&&project!==item.id)markProject({id:project})
    view.frame(tick,0,look,tilt,mode,false,true,highView);hud()
    panel('spending',{site,item,requested:project,missing:!item})
-  }else explore()
+  }else if(params.has('stats'))panel('spending',{view:params.get('stats'),layer:params.get('layer')})
+  else explore()
  }
 }
 canvas.addEventListener('webglcontextlost',event=>{

@@ -35,6 +35,7 @@ export function docs(r){
   r.mrrbRow&&sources['r-mrrb'].url,r.amendedSource&&sources[r.amendedSource]?.url,
   r.contextSource&&sources[r.contextSource].url,r.id==='stem-33'&&sources.school33.url,
   r.match&&sources[r.match.source].url,r.schoolMatch&&sources[r.schoolMatch.source].url,
+  r.institution&&sources[r.institution].url,r.institution&&sources[r.institution].locationUrl,
   r.dossier&&sources[r.dossier.source].url,r.type==='schoolDeal'&&sources['eu-schools'].url].filter(Boolean))]
 }
 // Convert amounts embedded in editorial descriptions too. Keep numeric source
@@ -76,7 +77,7 @@ function locate(r){
  r.micro??=({'90С':'2','79С':'7','56С':'8'})[site]
 }
 export async function load(){
- await Promise.all(['capital','contracts','report','payments','places','directory','inboxes','eu','decisions','dossiers','evidence','permits','research','grants','matches','metro','civic'].map(async name=>{
+ await Promise.all(['capital','contracts','report','payments','places','directory','inboxes','eu','decisions','dossiers','evidence','permits','research','grants','matches','metro','civic','institutions','registers','areas'].map(async name=>{
   const res=await fetch(new URL('data/'+name+'.json',import.meta.url))
   if(!res.ok)throw Error(name)
   data[name]=JSON.parse(await res.text(),euroText)
@@ -85,7 +86,7 @@ export async function load(){
   const n=r.authority.match(/\d+/)?.[0]
   if(n&&!r.authority.includes('ясла'))institutions.set(n+(r.authority.startsWith('Детска')?'Д':r.authority.split(' ')[1][0]),r.micro)
  }
- for(const name of ['capital','report','contracts','payments','eu','decisions','dossiers','evidence','permits','research','grants','matches','metro','civic']){
+ for(const name of ['capital','report','contracts','payments','eu','decisions','dossiers','evidence','permits','research','grants','matches','metro','civic','institutions']){
   for(const s of data[name].sources)sources[s.id]=s
   for(const r of data[name].rows||[]){
    r.type=name==='eu'?(r.scope==='school'?'schoolDeal':'project'):name==='decisions'?'decision':r.scope||(name==='contracts'?(r.authority==='Столична община'?'shared':!r.exclude&&r.agreed!=null?'award':'notice'):r.projectId?'program':name)
@@ -140,6 +141,19 @@ export async function load(){
     r.micro=permit.landmark[4]
    }
    r.search+=' '+permit.ref.toLowerCase()+' '+permit.title.toLowerCase()
+  }
+ }
+ // Link only reviewed settlement IDs to the payer's campus. This does
+ // not identify where goods were delivered or where construction took place.
+ for(const source of data.institutions.sources){
+  for(const id of source.ids){
+   const r=ids[id]
+   if(!r?.month||r.type!=='school'||r.authority!==source.authority)continue
+   r.institution=source.id
+   r.point=source.landmark.slice(0,4)
+   r.place=source.landmark[3]
+   r.micro=source.landmark[4]
+   r.search+=' '+r.place.toLowerCase()+' '+source.parcel
   }
  }
  for(const item of data.dossiers.links){

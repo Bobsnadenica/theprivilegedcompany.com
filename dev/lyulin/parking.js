@@ -1,4 +1,23 @@
-import {dist,walk,project,rand,spawn} from './world.js'
+import {clamp,dist,walk,project,rand,spawn} from './world.js'
+
+// The compact car's tread centres are 1.54 m apart. Only the right wheels
+// ride the 11 cm kerb in streets.js. Ease them off independently when the
+// player turns out or an impact pushes the car away from its starting spot.
+export function curbPose(car,model){
+ const {x,z,yaw}=car.curb,dx=car.x-x,dz=car.z-z
+ if(dx*dx+dz*dz>64)return
+ const a=car.yaw-yaw,s=Math.sin(yaw),c=Math.cos(yaw)
+ const across=dz*s-dx*c+.77*Math.cos(a),along=dz*c+dx*s+.77*Math.sin(a)
+ const wheel=d=>{
+  const gap=Math.abs(across-d*Math.sin(a))
+  const t=clamp((.29-gap)*5,0,1)*clamp(7-Math.abs(along+d*Math.cos(a)),0,1)
+  return .1135*t*t*(3-2*t)
+ }
+ const front=wheel(1.31),rear=wheel(-1.31)
+ model.position.y+=(front+rear)/4
+ model.rotation.z-=(front+rear)/(2*1.54)
+ model.rotation.x+=(rear-front)/(2*2.62)
+}
 
 function inside(x,z,polygon){
  let within=false
@@ -14,15 +33,20 @@ function inside(x,z,polygon){
 export function parked(city,existing=[]){
  const random=rand(7081),poses=[],lots=[],data=city.data
  const clear=[...city.stops,spawn,...(data.entrances||[]).map(([x,z])=>({x,z})),...(data.metro||[]).map(([x,z])=>({x,z}))]
- const shops=data.shops||[],exclusions=[]
+ const shops=data.shops||[],exclusions=[],candidates=[]
  // Also protect mapped trunks that may be culled or omitted at low detail.
  for(const [x,z] of data.trees||[]){
   exclusions.push({a:x,b:z,c:x,d:z,r:2.9,left:x-2.9,right:x+2.9,top:z-2.9,bottom:z+2.9})
  }
- for(const [w,,, ...xy] of data.roads){
+ for(const [w,one,id, ...xy] of data.roads){
   for(let i=2;i<xy.length;i+=2){
    const a=xy[i-2],b=xy[i-1],c=xy[i],d=xy[i+1],r=w*.5+2.55
-   exclusions.push({a,b,c,d,r,left:Math.min(a,c)-r,right:Math.max(a,c)+r,top:Math.min(b,d)-r,bottom:Math.max(b,d)+r})
+   const segment={a,b,c,d,r,left:Math.min(a,c)-r,right:Math.max(a,c)+r,top:Math.min(b,d)-r,bottom:Math.max(b,d)+r}
+   exclusions.push(segment)
+   // The traffic lane must still clear the parked car on a two-way road.
+   if(w>=6.5&&w<=9.75&&(one||w>=9)&&Math.hypot(c-a,d-b)>=22){
+    candidates.push({segment,w,one,name:data.streets?.[id]})
+   }
   }
  }
  for(const [type,...polygon] of data.ground){
@@ -42,9 +66,32 @@ export function parked(city,existing=[]){
  function bodyFree(p){
   return !city.obstacle(p.x,p.z,1.29)&&!city.blocks(p.x,p.z,1.29)
  }
+ // Keep the fleet budget fixed. These are simulated parking positions,
+ // unrelated to actual drivers, reports or restrictions at these sites.
+ const curb=[],pick=rand(1237)
+ const protectedPlaces=[...clear,...(city.junctions||[]),...(data.bus||[]).map(([x,z])=>({x,z}))]
+ while(candidates.length&&curb.length<12){
+  const i=Math.floor(pick()*candidates.length)
+  const {segment,w,one,name}=candidates[i]
+  candidates[i]=candidates.at(-1);candidates.pop()
+  if(name?.includes('Околовръстен'))continue
+  const {a,b,c,d}=segment
+  const yaw=Math.atan2(c-a,d-b)+(!one&&pick()<.5?Math.PI:0)
+  const edge=walk({x:(a+c)/2,z:(b+d)/2},yaw,0,w/2+.083)
+  const p=walk(edge,yaw,0,-.77)
+  if(!city.inside(p,10)||curb.some(q=>dist(p,q)<180)||existing.some(q=>dist(p,q)<9))continue
+  if(city.nearShop(p.x,p.z,5)||protectedPlaces.some(q=>dist(p,q)<14)||city.track.closest(p.x,p.z).d<9)continue
+  if(data.blockViews?.some(s=>project(p.x,p.z,s.x,s.z,...s.door).d<4))continue
+  // Keep the sidewalk lane used by pedestrians, both doors and the
+  // pull-out clear. Reject intersecting footways, driveways and trees.
+  if([-5,-3,-1,1,3,5].some(d=>!bodyFree(walk(p,yaw,d))||!bodyFree(walk(edge,yaw,d,1.65))))continue
+  if(exclusions.some(r=>r!==segment&&p.x>=r.left&&p.x<=r.right&&p.z>=r.top&&p.z<=r.bottom&&
+     project(p.x,p.z,r.a,r.b,r.c,r.d).d<r.r))continue
+  curb.push({...p,yaw:yaw+(pick()-.5)*.11,curb:{...edge,yaw}})
+ }
  function allowed(p,yaw,polygon,nearby){
   if(city.nearShop(p.x,p.z,3.8)||!city.inside(p,6)||clear.some(q=>dist(p,q)<12))return false
-  if(existing.some(q=>dist(p,q)<5.5)||city.track.closest(p.x,p.z).d<6)return false
+  if(existing.some(q=>dist(p,q)<5.5)||curb.some(q=>dist(p,q)<5.5)||city.track.closest(p.x,p.z).d<6)return false
   for(const s of shops)if(project(p.x,p.z,s.x,s.z,...s.door).d<9.6)return false
   for(const r of nearby){
    if(p.x<r.left||p.x>r.right||p.z<r.top||p.z>r.bottom)continue
@@ -66,7 +113,7 @@ export function parked(city,existing=[]){
   return [-1,1].some(s=>bodyFree(walk(p,yaw,s*3.25))&&bodyFree(walk(p,yaw,s*5.2)))
  }
  for(const {edges,polygon,shop} of lots){
-  const target=Math.min(160,poses.length+(shop?5:2)+Math.floor(random()*3))
+  const target=Math.min(160-curb.length,poses.length+(shop?5:2)+Math.floor(random()*3))
   for(const edge of edges){
    if(poses.length>=target)break
    const end=walk(edge,edge.yaw,edge.len)
@@ -80,7 +127,7 @@ export function parked(city,existing=[]){
     if(allowed(p,yaw,polygon,nearby))poses.push({...p,yaw})
    }
   }
-  if(poses.length>=160)break
+  if(poses.length>=160-curb.length)break
  }
- return poses
+ return poses.concat(curb)
 }

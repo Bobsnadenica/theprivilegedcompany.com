@@ -1,0 +1,39 @@
+{
+  "title": "Жители на район „Люлин“ към 31 декември",
+  "series": [
+    {"year": 2019, "value": 110194, "url": "https://www.nsi.bg/file/22686/ATTD_RB_2019_BG.pdf#page=8"},
+    {"year": 2020, "value": 107215, "url": "https://www.nsi.bg/file/23200/ATTD_RB_2020_GOP94PO.pdf#page=8"},
+    {"year": 2021, "value": 106553, "url": "https://www.nsi.bg/file/23721/ATTD_RB_2021_3IUPDJ1.pdf#page=8"},
+    {"year": 2022, "value": 102021, "url": "https://www.nsi.bg/file/24272/ATTD_RB_2022_4MBKAZY.pdf#page=8"},
+    {"year": 2023, "value": 101457, "url": "https://www.nsi.bg/file/24839/ATTD_RB_2023_1C6T8RM.pdf#page=16"},
+    {"year": 2024, "value": 101021, "url": "https://www.nsi.bg/file/28666/ATTD_RB_2024_9730RJC.pdf#page=14"},
+    {"year": 2025, "value": 100473, "url": "https://www.nsi.bg/file/39475/ATTD_RB_2025.pdf#page=10"}
+  ],
+  "facts": [
+    {
+      "name": "Дял от населението на Столична община",
+      "value": "7,8%",
+      "info": "НСИ към 31.12.2025 г. · таблица 3, ред 68134-19",
+      "url": "https://www.nsi.bg/file/39475/ATTD_RB_2025.pdf#page=10"
+    },
+    {
+      "name": "Площ на целия район",
+      "value": "22,22 км²",
+      "info": "План за действие на район „Люлин“ за 2025–2027 г. · приложение 8, стр. 2",
+      "url": "https://council.sofia.bg/documents/d/guest/soa25-vk66-9075-21-terziev#page=97"
+    },
+    {
+      "name": "Общински жилища",
+      "value": "1 934",
+      "info": "Жилищен фонд на общината в района според отчета за 2025 г. · стр. 14",
+      "url": "https://lyulin.sofia.bg/files/2026/02/otchet-georgi-todorov-lyulin-2025-v06.pdf#page=14"
+    },
+    {
+      "name": "Настанени домакинства",
+      "value": "34",
+      "info": "Семейства и домакинства, настанени в общински жилища през 2025 г. · отчет на района, стр. 14",
+      "url": "https://lyulin.sofia.bg/files/2026/02/otchet-georgi-todorov-lyulin-2025-v06.pdf#page=14"
+    }
+  ],
+  "note": "НСИ отчита жителите на административния район с код 68134-19. Заради неточни или непълни адреси част от жителите на Столична община остават без определен район. Делът им е 1,2% през 2021 г., 5,6% през 2022 г. и 6,0% през 2025 г. Промените в броя на жителите сами по себе си не показват колко души са се изселили."
+}

@@ -19,7 +19,7 @@ sources={}
 def url(s):
     u=urlparse(s)
     assert u.scheme=='https' and u.hostname and not u.username,s
-for obj in (capital,report,contracts,payments,eu,decisions,dossiers,evidence,read('permits'),grants,matches,civic,metro,research):
+for obj in (capital,report,contracts,payments,eu,decisions,dossiers,evidence,read('permits'),read('institutions'),grants,matches,civic,metro,research):
     for s in obj['sources']:
         assert s['id'] not in sources
         sources[s['id']]=s
@@ -250,3 +250,27 @@ for permit in read('permits')['sources']:
         assert key.split('-')[1] in permit['ref'] and zone=='6'
         assert all(lo<x<hi for lo,x,hi in zip(places['bounds'][0],[lat,lon],places['bounds'][1]))
 print('OK',len(allrows),'записа',len(sources),'източника')
+
+# Analytical overlays and the player use the same local, versioned data.
+history=read('history')
+archive=history['rows']
+assert len(archive)==len({r['id'] for r in archive})==439
+assert not set(by_id).intersection(r['id'] for r in archive)
+for s in history['sources']:
+    url(s['url'])
+    assert re.fullmatch('[a-f0-9]{64}',s['sha256'])
+for r in archive:
+    assert r['source'] in {s['id'] for s in history['sources']}
+    assert r['type']=='district' and r['currency']=='BGN' and r['paid']>=5000
+    assert '2022-07-01'<=r['date']<='2024-12-31'
+registers=read('registers')
+for g in registers['groups']+[read('areas')]:
+    for s in g['items']:
+        url(s['url'])
+        assert s['title'] and s['hint']
+people=read('residents')
+for s in people['series']+people['facts']:url(s['url'])
+for s in read('institutions')['sources']:
+    url(s['locationUrl'])
+    assert all(by_id[i]['authority']==s['authority'] for i in s['ids'])
+print('OK',len(archive),'архивни превода ·',len(people['series']),'години данни на НСИ')

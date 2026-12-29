@@ -53,10 +53,10 @@ export function spending({game,bg,open,go,route,visited,error}){
    }
   }
   if(site){
-   nav.append(btn('pill',tr('← All sites','← Всички обекти'),()=>open({})))
+   nav.append(btn('pill',tr('← All sites','← Всички обекти'),()=>open({list:true})))
    if(item&&site.items.length>1)nav.append(btn('pill',tr('At this site','На този адрес')+' · '+site.items.length,()=>open({site})))
   }
-  nav.append(atlas)
+  nav.append(btn('pill','Обзор и карти',()=>open({})),atlas)
   sheet.append(nav)
   if(site){
    const actions=el('div','budget-nav site-actions')

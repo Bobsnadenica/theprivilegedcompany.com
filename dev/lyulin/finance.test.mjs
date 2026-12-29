@@ -31,10 +31,10 @@ test('Game geography mirrors every mapped project record and separately indexes 
  assert.deepEqual(projects.map(p=>p.id),rows.filter(r=>r.point&&!r.month&&r.type!=='shared').map(r=>r.id))
  assert.deepEqual(all.map(r=>r.id).sort(),rows.filter(r=>r.point&&r.month&&r.paid!=null).map(r=>r.id).sort())
  assert.equal(new Set(entries.map(p=>p.id)).size,entries.length)
- assert.equal(new Set(entries.map(p=>p.site)).size,85)
+ assert.equal(new Set(entries.map(p=>p.site)).size,87)
  assert.equal(projects.length,386)
- assert.equal(ledgers.length,36)
- assert.equal(all.length,1469)
+ assert.equal(ledgers.length,38)
+ assert.equal(all.length,1538)
  for(const p of entries){
   assert.ok(p.bg&&p.en&&p.place&&p.site&&p.year&&Number.isFinite(p.x)&&Number.isFinite(p.z),p.id)
   assert.ok(p.payments.every(t=>p.relatedIds.includes(t.id)),p.id)

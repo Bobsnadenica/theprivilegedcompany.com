@@ -69,7 +69,7 @@ const base=site+'/dev/public-money/index.html'
  assert.deepEqual(cover,[1200,630])
  for(const width of [320,375,390,768,1024,1440]){
   await p.setViewportSize({width,height:844})
-  for(const name of ['tablo','contracts','checks','sources','map','records']){
+  for(const name of ['tablo','numbers','contracts','checks','sources','map','records']){
    await page(name)
    await p.waitForSelector('nav [aria-current][href="#'+name+'"]')
    await overflow()
@@ -268,7 +268,7 @@ const base=site+'/dev/public-money/index.html'
  assert(!/лв\.|BGN/.test(raw))
  const rows=JSON.parse(raw)
  assert.equal(rows.length,2455)
- assert(rows.filter(r=>r.type!=='shared'&&r.point).length===1855)
+ assert(rows.filter(r=>r.type!=='shared'&&r.point).length===1924)
  assert(rows.filter(r=>r.signed).every(r=>!r.point))
  assert(rows.filter(r=>r.type==='schoolDeal').every(r=>r.point))
  assert(rows.every(r=>r.urls.length>0&&r.currency==='EUR'&&r.ref))

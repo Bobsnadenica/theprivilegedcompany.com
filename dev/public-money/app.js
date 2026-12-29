@@ -1,3 +1,4 @@
+import {mountPulse,registerList} from './pulse.js'
 import {$,esc,link,jump,load,state,ids,rows,data,sources,page,date,group,num,money,sum,fx,shareURL,docs,euroRow} from './model.js'
 import {register,showRegister,detail,download} from './register.js'
 import {audit,flags,issueBox,draft,mailURL,addressInfo,badge} from './audit.js'
@@ -59,9 +60,11 @@ function editorial(){
   catch{$('#request').select();e.target.textContent='Копирай избрания текст'}
  }
  $('#sources').innerHTML=`<h2>Откъде да проверя?</h2><p>Избери въпрос за пример и пряк достъп до публичната справка.</p>${[...group(data.directory,d=>d.question)].map(([q,items],i)=>`<details><summary><svg aria-hidden="true" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="${icons[i]}"/></svg>${esc(q)}</summary>${items.map(d=>`<article><h3>${link(d.url,d.name)}</h3><div>${esc(d.info)}<p>${esc(d.example)}</p><small>${esc(d.limit)}</small></div></article>`).join('')}</details>`).join('')}`
+ $('#sources').insertAdjacentHTML('beforeend',`<h3>Още публични документи</h3><div class="pulse">${registerList([...data.registers.groups,data.areas])}</div>`)
  const ledger=Object.values(sources)
  $('#method').innerHTML=`<h2>Как събрахме данните?</h2>
  <p>${rows.filter(r=>r.type!=='shared').length} записа за района и ${rows.filter(r=>r.type==='shared').length} общи поръчки за сравнение · ${ledger.length} позиции в описа на източниците · версия от 29.12.2026 г. Датата на проверка не е дата на разхода. Извадката не покрива целия бюджет на района.</p>
+ <p>Отделно в <a href="#numbers?period=y24">архива на администрацията</a> има 439 изходящи превода с код 4221002120 от юли 2022 до декември 2024 г. Тези записи са извън основния регистър и неговите изтегляния.</p>
  <details><summary>Каква е разликата между сумите?</summary><p>Планът показва предвиденото. Прогнозата е предварителна оценка. Получените трансфери показват постъпления, за които последващото разходване се проверява отделно. Договорът показва поет ангажимент. Анексът може да го промени. Плащането е превод към получател. Отчетеното изпълнение е запис в отчет, който може да обобщава няколко превода.</p>
  <p>Водещата сума в регистъра е първата налична по реда на полетата — увеличение или намаление на бюджета, получено, платено, договорено, отчетено, план, прогноза, предложен таван, след анекси, единична цена, обща стойност за проекта, изплатено финансиране, гражданско предложение, бъдещи години, трансфер. Избери вид стойност за сравними филтри. Празните полета не са нули.</p>
  <p>Показваме само евро, включително в изтеглените справки. Събираме първо в оригиналната валута. Сумите в предишната валута делим на ${link(sources.ecb.url,'фиксирания курс 1,95583')}. Закръгляме сбора накрая. Сборът от вече закръглените редове може да се различава с няколко цента. При изгледа „От 100 €“ разпределяме оставащите центове по най-големите дробни остатъци.</p></details>
@@ -124,7 +127,9 @@ function refresh(){
  overview()
  for(const b of document.querySelectorAll('[data-year]'))b.setAttribute('aria-pressed',String(b.dataset.year)===String(state.year))
 }
+let unmount
 function route(hash=location.hash){
+ unmount?.();unmount=null
  const [target,query]=hash.slice(1).split('?')
  const view=({letter:'checks',method:'sources',explore:'records'})[target]||target
  if(target==='tablo'&&query){
@@ -134,15 +139,16 @@ function route(hash=location.hash){
   state.base=params.get('base')||''
   refresh()
  }
- const tab=['records','map','contracts','checks','sources'].includes(view)?view:'tablo'
+ const tab=['numbers','records','map','contracts','checks','sources'].includes(view)?view:'tablo'
  const explore=tab==='records'||tab==='map'
  for(const el of document.querySelectorAll('nav a')){
   if(el.hash==='#'+tab)el.setAttribute('aria-current','page')
   else el.removeAttribute('aria-current')
  }
- for(const id of ['tablo','home','explore','contracts','checks','sources','method']){
+ for(const id of ['numbers','tablo','home','explore','contracts','checks','sources','method']){
   $('#'+id).hidden=!(id===tab||id==='home'&&tab==='tablo'||id==='explore'&&explore||id==='method'&&tab==='sources')
  }
+ if(tab==='numbers')unmount=mountPulse($('#pulse'),new URLSearchParams(query))
  if(tab==='contracts')investigation(query)
  if(explore)showRegister(tab,query)
  if(tab==='tablo')saveView()

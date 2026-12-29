@@ -1,7 +1,7 @@
 import * as T from '../wreckshift/vendor/three.module.min.js'
 import {playparks} from './playparks.js'
 import {beacons} from './beacons.js'
-import {parked} from './parking.js'
+import {parked,curbPose} from './parking.js'
 import {barriers} from './barriers.js'
 import {architecture} from './streetscape.js'
 import {forecourts} from './forecourts.js'
@@ -161,6 +161,7 @@ export function graphics(canvas,game,low,photo=null){
    model.userData.damage(v.damage)
    model.rotation.z=(occupied?v.lean||0:0)+clamp((v.slide||0)*.009,-.092,.092)
    model.rotation.x=(v.rattle||0)*.027*Math.sin(game.time*57)
+   if(v.curb)curbPose(v,model)
    model.userData.tick(v.speed*dt,traffic&&!v.taken?v.braking:brake&&v===p)
   }
  })

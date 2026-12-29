@@ -30,6 +30,7 @@
 <link rel="stylesheet" href="/dev/public-money/vendor/leaflet.css">
 <link rel="stylesheet" href="/dev/public-money/style.css">
 <link rel="stylesheet" href="/dev/public-money/projects.css">
+<link rel="stylesheet" href="/dev/public-money/pulse.css">
 <script defer src="/dev/public-money/vendor/leaflet.js"></script>
 <script type="module" src="/dev/public-money/app.js"></script>
 </head>
@@ -37,7 +38,7 @@
 <a class="skip" href="#main">Към съдържанието</a>
 <header><div class="wrap top">
 <a class="brand" href="#tablo"><img src="/dev/public-money/mark.svg" width="30" height="30" alt="">Люлин <span>в числа</span></a>
-<nav aria-label="Раздели"><a href="#tablo">Табло</a><a href="#map">Карта</a><a href="#records">Регистър</a><a href="#contracts">Проекти</a><a href="#checks">Проверки</a><a href="#sources">Източници</a></nav>
+<nav aria-label="Раздели"><a href="#tablo">Табло</a><a href="#numbers">Анализ</a><a href="#map">Карта</a><a href="#records">Регистър</a><a href="#contracts">Проекти</a><a href="#checks">Проверки</a><a href="#sources">Източници</a></nav>
 <button id="share" class="outline"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 15V2m-5 5 5-5 5 5M5 11H3v10h18V11h-2"/></svg><span role="status">Сподели</span></button>
 </div></header>
 <main class="wrap" id="main" tabindex="-1">
@@ -45,18 +46,20 @@
 <div class="kicker"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>София &nbsp;/&nbsp; Район „Люлин“</div>
 <h1>Къде отиват парите ни<span>?</span></h1>
 <p>Виж кой плаща, на кого и за какво в „Люлин“.</p>
-<div class="quick"><a href="#map"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true" stroke="currentColor" stroke-width="2"><path d="M2 5l7-3 6 3 7-3v17l-7 3-6-3-7 3ZM9 2v17m6-14v17"/></svg>Около моя блок</a><a href="#contracts">Плащания по проекти →</a></div>
+<div class="quick"><a href="#map"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true" stroke="currentColor" stroke-width="2"><path d="M2 5l7-3 6 3 7-3v17l-7 3-6-3-7 3ZM9 2v17m6-14v17"/></svg>Около моя блок</a><a href="#contracts">По проекти →</a><a href="#numbers">По получател →</a></div>
 </div><img src="/dev/public-money/skyline.svg" width="560" height="200" alt=""></div>
 <div id="loading" role="status">Зареждаме документите…</div>
 <noscript>Включи JavaScript за графиките. <a href="https://lyulin.sofia.bg/">Сайт на район „Люлин“</a></noscript>
 <div id="content" hidden>
 <div id="home"><div class="line"><div class="switch" role="group" aria-label="Година"><button data-year="2025" aria-pressed="true">2025</button><button data-year="2026" aria-pressed="false">2026</button></div><span id="period"></span><a class="alertMark" href="#checks" id="notice"></a></div>
 <div id="overview"></div></div>
+<section id="numbers" hidden><h2>Люлин с един поглед</h2><div id="pulse"></div></section>
 <section id="explore" hidden>
 <div class="heading"><h2 id="viewTitle">Регистър</h2><a id="alternate" href="#map">Към картата →</a></div>
 <p id="intro"></p>
 <div id="mapOptions" class="heading" hidden>
 <div class="switch" role="group" aria-label="Изглед на картата"><button id="iso" aria-pressed="true">3D град</button><a id="open4d" href="/share/lyulin/?lang=bg&amp;explore=1">4D визуализация</a><button id="flat" aria-pressed="false">Плоска карта</button></div>
+<a href="#numbers?view=maps">Тематични карти →</a>
 <form id="near"><label>Блок, улица или обект<input type="search" name="address" placeholder="Напр. 549" list="addresses" autocomplete="off" required></label><datalist id="addresses"></datalist>
 <label>Радиус<select name="radius"><option value="500">500 м</option><option value="250">250 м</option><option value="1000">1 км</option></select></label>
 <button>Покажи</button><button type="button" class="outline" id="all" hidden>Целият район</button></form>

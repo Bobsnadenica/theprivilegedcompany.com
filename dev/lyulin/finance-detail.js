@@ -157,6 +157,12 @@ export function showDetail(host,p,bg,requestedId,{amountNames,kindNames,euros}){
     note(details,t.ref)
     const links=add(details,'div',null,'links')
     link(links,sources[t.source].url,tr('Treasury source','СЕБРА'))
+    if(t.institution){
+     const ref=sources[t.institution]
+     note(details,'Адрес на наредителя. Мястото на изпълнение може да е друго.')
+     link(links,ref.url,'Документ за имота')
+     link(links,ref.locationUrl,'Кадастър')
+    }
     link(links,auditURL(t.id),tr('Payment record','Запис на превода'))
    }
    item.addEventListener('toggle',show)
