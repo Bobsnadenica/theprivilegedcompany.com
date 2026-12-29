@@ -1,3 +1,4 @@
+import {execution,projectTerms} from './execution.js'
 import {$,esc,link,jump,ids,rows,sources,money,date,curFor,fields,docs,sum,labels} from './model.js'
 import {badge} from './audit.js'
 
@@ -166,29 +167,90 @@ function transferBlock(g,r){
   <small>${esc(note)} Сбор само на показаните записи.</small>
   ${g.metro?`<details><summary>По дати и имоти</summary>${paymentLinks(items,g)}</details>`:paymentLinks(items,g)}</div>`
 }
+function contractPrice(work,r){
+ const c=work.contract
+ if(!c||c===r&&r.type==='shared')return ''
+ const k=c.amended!=null?'amended':'agreed'
+ const price=money(c[k],curFor(c,k))
+ const label=k==='amended'?'Договорено след анекс':'Договорено'
+ const detail=[c.company,c.date&&date(c.date)].filter(Boolean).join(' · ')
+ return `<div class="work-price">
+  <div class="work-sum"><span>${label}</span><strong>${price}</strong></div>
+  <div class="work-party">${c===r?esc(detail):jump(c.id,detail||'Договор')}${c.vat?' · <span>'+esc(c.vat)+'</span>':''}</div>
+ </div>`
+}
+const when=items=>{
+ const dates=items.map(t=>t.date).sort()
+ return dates[0]===dates.at(-1)?date(dates[0]):date(dates[0])+' – '+date(dates.at(-1))
+}
+function paymentList(items,g,selected){
+ return items.map(t=>{
+  const active=t===selected
+  const label=g?.site?.[t.id]||t.title
+  const name=t.company||'Без показано име'
+  const body=`<span class="work-sum"><b>${esc(name)}</b><strong>${money(t.paid,t.currency)}</strong></span>
+   <span class="work-caption"><time datetime="${esc(t.date)}">${date(t.date)}</time> · ${esc(label)}</span>`
+  return active?`<div class="work-selected" aria-current="true">${body}
+   <div class="work-proof">Избран превод · ${link(sources[t.source].url,'СЕБРА')}</div></div>`:
+   `<button class="work-payment" data-id="${esc(t.id)}">${body}</button>`
+ }).join('')
+}
+function settlements(items,g,r){
+ const ordered=[...items].sort((a,b)=>Number(b===r)-Number(a===r)||byDate(a,b))
+ const what=g.site?'Платено за обекта':'Платено по договора'
+ const payers=[...new Set(items.map(t=>t.authority))]
+ const more=ordered.length>5?ordered.slice(5):[]
+ return `<div class="pj-transfers work-paid">
+  <div class="work-sum"><span>${what}</span><strong>${money(sum(items,'paid'))}</strong></div>
+  <small>${items.length===1?'1 превод':items.length+' превода'} · ${when(items)}</small>
+  ${payers.length===1?'<small>Платец · '+esc(payers[0])+'</small>':''}
+  ${paymentList(ordered.slice(0,5),g,r)}
+  ${more.length?`<details><summary>Още преводи · ${more.length}</summary>${paymentList(more,g,r)}</details>`:''}
+ </div>`
+}
+function selectedPayment(r){
+ const income=r.received!=null
+ return `<div class="work-paid">
+  <div class="work-sum"><span>${income?'Получено':'Платено'}</span><strong>${money(income?r.received:r.paid,r.currency)}</strong></div>
+  <small>${date(r.date)} · ${link(sources[r.source].url,'СЕБРА')}</small>
+  <div class="work-payee">${esc(r.company||'Без показано име на получателя')}</div>
+  <small>Платец · ${esc(r.authority)}</small>
+ </div>`
+}
+function otherDocuments(list){
+ if(!list.length)return ''
+ return `<details class="work-docs"><summary>Свързани документи · ${list.length}</summary>${recordLinks(list)}</details>`
+}
+
 export function breakdown(r){
  build()
  const g=byRow.get(r)
  const item=r.match||r.schoolMatch||r.candidate
  const evidence=item?`<div class="note">${r.candidate?'<b>Само за сравнение</b> ':''}${esc(item.note)}<small>${link(sources[item.source].url,'ЦАИС')} · ${esc(item.ref)}</small>${r.candidate?jump(item.id,ids[item.id].title):''}</div>`:''
- if(r.stemSchool)return `<div class="pj-proof">${jump('stem-'+r.stemSchool,'STEM център · същото училище')}<small>Този превод не влиза в сбора по конкретния проект.</small></div>`
- if(!g||r.type==='shared'||r.signed)return evidence
+ const match=r.month&&g?.records.find(t=>exact.get(t)?.includes(r))
+ const work=execution(r,g,match)
+ const summary=projectTerms(work)+contractPrice(work,r)
+ const compact=g&&!g.grant&&!g.metro&&!g.received.length&&!r.match&&g.paid.length
  if(r.month){
-  const match=g.records.find(t=>exact.get(t)?.includes(r))
-  return `<div class="pj-proof">${evidence}${match?'<b>Свързан договор</b>'+recordLinks([match]):''}
-   ${g.grant?`<details><summary>Преводи по проекта · ${g.paid.length}</summary>${transferBlock(g)}</details>`:''}
-   ${match&&g.grant?recordLinks([g.grant]):''}
-   ${!match&&g.records.length?'<b>Документи за същия '+(g.site?'обект':'проект')+'</b>'+recordLinks(g.records):''}</div>`
+  const showAll=compact&&g.paid.includes(r)
+  const payment=showAll?settlements(g.paid,g,r):selectedPayment(r)
+  const linked=g?.records.filter(x=>x!==work.contract)||[]
+  return `<div class="pj-proof">${summary}${payment}${evidence}
+   ${r.stemSchool?jump('stem-'+r.stemSchool,'STEM център · същото училище'):''}
+   ${g?.grant?`<details><summary>Преводи по проекта · ${g.paid.length}</summary>${transferBlock(g)}</details>`:''}
+   ${otherDocuments(linked)}</div>`
  }
- const other=g.records.filter(t=>t!==r)
+ if(!g||r.type==='shared')return summary+evidence
+ const other=g.records.filter(t=>t!==r&&t!==work.contract)
  const compare=r.match?listOf(r.match.comparison):g.compare
  const note=r.grantPaid!=null?'Изплатеното е натрупано за целия проект според OPData. Липсва потвърдена разбивка по преводи към изпълнители.'
   :r.type==='program'&&g.records.some(t=>t.transfer===0)?'Нулевият трансфер се отнася само за средствата от МРРБ.'
   :'Без потвърден превод'
- return `<div class="pj-proof">${evidence}${transferBlock(g,r)||'<p class="pj-unknown">'+note+'</p>'}
+ const transfers=compact?settlements(g.paid,g,r):transferBlock(g,r)
+ return `<div class="pj-proof">${summary}${transfers||'<p class="pj-unknown">'+note+'</p>'}${evidence}
   ${r===g.grant&&g.unassigned?.length?`<details class="other-stem"><summary>Други STEM преводи · ${g.unassigned.length} за ${money(sum(g.unassigned,'paid'))}</summary><small>За същото училище. Основанието споменава STEM, но липсва потвърдена връзка с конкретния проект. Изключени от сбора по проекта.</small>${paymentLinks(g.unassigned,g)}</details>`:''}
   ${compare.length?`<details><summary>За сравнение · ${compare.length}</summary><small>Връзката с този обект или договор не е потвърдена. Тези преводи са изключени от сбора.</small>${paymentLinks(compare,g)}</details>`:''}
-  ${other.length?`<details><summary>Други документи за обекта · ${other.length}</summary>${recordLinks(other)}</details>`:''}
+  ${otherDocuments(other)}
   ${g.grant&&exact.has(r)?`<details><summary>Преводи по проектен код или договор</summary>${transferBlock(g)}</details>`:''}
  </div>`
 }
@@ -230,10 +292,13 @@ function card(g){
  const r=g.lead
  const label=g.grant?g.key:[r.year,labels[r.type],r.micro?'Люлин '+r.micro:''].filter(Boolean).join(' · ')
  const title=jump(r.id,g.title)
+ const work=execution(r,g)
+ const phase=work.notice?'Започнат строеж':work.completed?work.stage:''
  const sourceUrl=r.type==='project'?sources[r.source].url:docs(r)[0]
  return `<div class="pj-card">
   <div class="pj-title"><small>${esc(label)}</small>${title} ${badge(g.flag)}
    ${r.company?'<small>'+esc(r.company)+'</small>':''}
+   ${phase||work.plannedEnd?'<small class="pj-phase">'+esc([phase,work.plannedEnd&&'Планиран край '+date(work.plannedEnd)].filter(Boolean).join(' · '))+'</small>':''}
    ${g.billed?'<span class="pj-tag">Разбивка на цената</span>':''}
    ${g.records.length>1?'<span class="pj-tag">'+g.records.length+' записа</span>':''}
   </div>

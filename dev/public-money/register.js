@@ -1,6 +1,6 @@
 import {designDetails} from './designs.js'
 import {badge,issueBox,ask} from './audit.js'
-import {breakdown,paidStatus,bills} from './projects.js'
+import {breakdown,paidStatus,bills,projectEvidence} from './projects.js'
 import {$,curFor,esc,state,rows,labels,months,fields,unknown,unit,fx,money,sum,shareURL,date,sources,ids,data,link,group,subtotal,docs,jump} from './model.js'
 
 const f=$('#filters').elements
@@ -30,11 +30,14 @@ function popup(rr,single){
  const sorted=[...rr].sort((a,b)=>Number(b===focusRecord)-Number(a===focusRecord)||Number(!!b.flags)-Number(!!a.flags)||Number(!!a.month)-Number(!!b.month))
  const head=single?esc(rr[0].place):'Близки места'
  const panel=document.createElement('div')
- panel.innerHTML=`<b>${head}</b><div class="scroll" tabindex="0" role="region" aria-label="Записи за мястото"></div>`
+ const paid=single&&rr.every(x=>x.month&&x.paid!=null)
+ const dates=paid?[...new Set(rr.map(x=>x.year))].sort().join('–'):''
+ const total=paid?`<small class="pin-total">Платено · ${dates==='2026'?'I–IX 2026':dates} г. <b>${money(sum(rr,'paid'))}</b></small>`:''
+ panel.innerHTML=`<b>${head}</b>${total}<div class="scroll" tabindex="0" role="region" aria-label="Записи за мястото"></div>`
  const list=panel.lastChild
  function more(i){
   list.querySelector('.morePins')?.remove()
-  list.insertAdjacentHTML('beforeend',sorted.slice(i,i+12).map(x=>`<div>${badge(x)}${jump(x.id,x.title)}
+  list.insertAdjacentHTML('beforeend',sorted.slice(i,i+12).map(x=>`<div>${badge(x)}${jump(x.id,x.month&&projectEvidence(x).group?.site?.[x.id]||x.title)}
    ${x.design?'<small><b>Проектен контур · строителният етап не е потвърден</b></small>':''}
    <small>${x.date?date(x.date):x.year+' г.'} · ${fields[selectedKey(x)]||'Без сума'}${val(x)==null?'':' · '+show(x)} ${esc(x.vat)}</small>
    ${x.month?'':paidStatus(x)}
@@ -305,20 +308,25 @@ export function detail(id){
  const related=rows.filter(t=>r!==t&&(r.order&&t.order===r.order))
  if(/^d-306(?:-|$)/.test(id))related.push(...data.decisions.rows.filter(t=>/^d-306(?:-|$)/.test(t.id)&&r!==t))
  const pairs=entries=>entries.map(([k,v])=>`<div class="pair"><span>${esc(k)}</span><b>${esc(v??unknown)}</b></div>`).join('')
- const amounts=Object.entries(fields).filter(([k])=>r[k]!=null)
- $('#sheet').innerHTML=`<div class="kicker">${r.year} · ${labels[r.type]}</div><h2 id="name">${esc(r.title)}</h2>
- <p>${esc(r.status)} · ${esc(r.category)}</p>
+ const selectedPrice=r.contract&&r.agreed!=null&&r.type!=='shared'
+ const amounts=Object.entries(fields).filter(([k])=>r[k]!=null&&!(selectedPrice&&k===(r.amended!=null?'amended':'agreed')))
+ const summary=r.month||selectedPrice
+ const caption=r.month?labels[r.type]:r.year+' · '+labels[r.type]
+ const values=amounts.length?pairs(amounts.map(([k,label])=>[k==='agreed'&&r.amended!=null?'Първоначална цена':label,money(r[k],curFor(r,k))])):summary||r.dossier?'':'<b>Няма отделна сума в документа.</b>'
+ $('#sheet').innerHTML=`<div class="kicker">${esc(caption)}</div><h2 id="name">${esc(r.title)}</h2>
+ ${summary?'':'<p class="work-kind">'+esc(r.status)+' · '+esc(r.category)+'</p>'}
+ ${summary?'':values}
  ${breakdown(r)}
  ${(r.flags||[]).map(issue=>issueBox(issue,true)).join('')}
  ${r.type==='shared'?'<p class="note">Общ обхват на няколко района. Отделната сума за „Люлин“ е неизвестна.</p>':''}
- ${amounts.length?pairs(amounts.map(([k,label])=>[label,money(r[k],curFor(r,k))])):r.dossier?'':'<b>Няма отделна сума в документа.</b>'}
- <p class="note">${esc(r.note||'Сумите са по документа. Категорията е редакционно обобщение.')}</p>
+ ${summary&&!r.month?values:''}
+ ${r.note?`<p class="note">${esc(r.note)}</p>`:''}
  ${r.grantContracts?.length?`<details><summary>Договори в OPData · ${r.grantContracts.length}</summary><small>Идентификатори и дати от вторичната справка.</small>${pairs(r.grantContracts.map(c=>[c.code,date(c.date)]))}</details>`:''}
  ${ask(r)}
  ${bills(r)}
  ${evidence(r)}
  ${r.id==='c-478421'?`<p>${link(sources['d-src-49'].url+'#page=6','Предходен бюджет за укрепване на ДГ 64 · 2024 г., с. 6')}</p>`:''}
- ${pairs([['Организация',r.authority],['Изпълнител / получател',r.company],['ЕИК',r.eik],['ЕИК на училището',r.schoolEik],['Гласове',r.votes],['Фактура №',r.invoice],['Дата на фактурата',r.invoiceDate&&date(r.invoiceDate)],['Поземлен имот',r.metroParcel],['Площ на имота',r.metroArea&&r.metroArea+' м²'],['ДДС',r.vat],[r.month?'Дата на превода':['decision','civic'].includes(r.type)?'Дата на документа':'Дата на договора',r.date&&date(r.date)],['Поръчка',r.order],['Договор',r.contract],['Финансиране',r.funding],['Количество',r.quantity],['Начало',shownDate(r.start)],['Срок',shownDate(r.end)],['Анекс',r.amendedDate&&date(r.amendedDate)],['Гаранция',r.warranty],['Адрес',r.address],['Микрорайон',r.micro&&'Люлин '+r.micro],['Проект',r.projectId],['Оферти',r.offers]].filter(([k,v])=>v!=null||k==='Изпълнител / получател'&&!!r.paid))}
+ ${pairs([['Организация',r.authority],['Изпълнител / получател',r.company],['ЕИК',r.eik],['ЕИК на училището',r.schoolEik],['Гласове',r.votes],['Фактура №',r.invoice],['Дата на фактурата',r.invoiceDate&&date(r.invoiceDate)],['Поземлен имот',r.metroParcel],['Площ на имота',r.metroArea&&r.metroArea+' м²'],['ДДС',r.vat],[r.month?'Дата на превода':['decision','civic'].includes(r.type)?'Дата на документа':'Дата на договора',r.date&&date(r.date)],['Приключване',shownDate(r.completedOn)],['Поръчка',r.order],['Договор',r.contract],['Финансиране',r.funding],['Количество',r.quantity],[r.contract?'Начало на договора':'Начало',shownDate(r.start)],[r.contract?'Планиран край':'Край на периода',shownDate(r.plannedEnd||r.end)],['Анекс',r.amendedDate&&date(r.amendedDate)],['Гаранция',r.warranty],['Адрес',r.address],['Микрорайон',r.micro&&'Люлин '+r.micro],['Проект',r.projectId],['Оферти',r.offers]].filter(([k,v])=>v!=null||k==='Изпълнител / получател'&&!!r.paid))}
  ${pt?`<p><a href="#map?focus=${r.id}" data-place>Виж на картата →</a> · <a href="${walkURL(r.id)}">Виж в 4D →</a><br>Ориентир · ${esc(r.place)} · ${r.design?link(r.design.links[0][1],'Проект · '+point(pt).join(', ')):r.institution?link(sources[r.institution].locationUrl,'Имот на наредителя · '+point(pt).join(', ')):pt[2].startsWith('parcel-')?link(permit.secondary,point(pt).join(', ')):link('https://www.openstreetmap.org/'+(pt[2][0]==='n'?'node':'way')+'/'+pt[2].slice(1),point(pt).join(', '))}</p>`:''}
  ${permit?`<div class="note"><b>${link(permit.url,permit.title)}</b><p>${esc(permit.ref)} ${link(permit.secondary,'BGPermit · вторичен източник')}</p>Свързано по обект.</div>`:''}
  <h3>Откъде знаем?</h3><p>${esc(src.org)} · ${esc(src.title)}<br><b>${esc(r.ref)}</b><br>Дата на документа · ${date(src.date)} · Проверен на ${date(src.accessed)}</p>

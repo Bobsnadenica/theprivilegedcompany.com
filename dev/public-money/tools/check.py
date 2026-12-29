@@ -202,6 +202,15 @@ assert by_id['d-306-request']['estimate']-by_id['d-306']['plan']==429470
 sites=[by_id[f'd-306-{i}'] for i in range(1,15)]
 assert all(r['address'] and r['micro'] and 'plan' not in r for r in sites)
 assert len(dossiers['links'])==len({r['id'] for r in dossiers['links']})==19
+garden=by_id['c-538268']
+assert garden['plannedEnd']=='2027-05-03' and garden['endSource']=='c-f910032'
+assert 'BT-537-Lot' in garden['ref'] and sources[garden['endSource']]['date']=='2026-10-06'
+assert 'completedOn' not in garden
+assert {r['id']: r['completedOn'] for r in allrows if 'completedOn' in r}=={
+    'c-394141':'2025-08-05','c-462583':'2025-06-16','c-545534':'2026-08-26'}
+garden_file=next(d for d in dossiers['links'] if d['id']==garden['id'])
+assert '12 месеца' in garden_file['term'] and '2а' in garden_file['term']
+assert sources[garden_file['startNotice']]['date']=='2026-08-26'
 matched=[];conflicts=[]
 for d in dossiers['links']:
     assert d['source'] in sources and d['id'] in by_id and d['ref'] and d['note']

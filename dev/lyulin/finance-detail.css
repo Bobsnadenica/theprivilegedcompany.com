@@ -209,3 +209,12 @@
  .statement-caption,.statement-payer {font-size:12px}
  .statement-dates {font-size:13px}
 }
+
+.finance-record .work-status {background:#19344f;border-radius:12px;padding:10px 13px;font-size:13px;margin:10px 0}
+.finance-record .work-status a {display:inline;color:#b9e6ff;font:inherit;font-weight:700;padding:0}
+.finance-record .work-stage,.finance-record .work-end,.statement-deal>span {display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:2px 8px}
+.finance-record .work-state,.finance-record .work-term {font-size:12px;color:#d0e3f2}
+.finance-record .work-end {margin-top:5px;border-top:1px solid #ffffff26;padding-top:5px}
+.statement-deal {color:#ffe0a2;background:#44382c;padding:10px 13px;font-size:13px;border-radius:12px;width:100%;text-align:left}
+.statement-deal b {font-size:15px}
+.statement-deal small {display:block;margin-top:3px;font-size:12px;color:#fff4d8}

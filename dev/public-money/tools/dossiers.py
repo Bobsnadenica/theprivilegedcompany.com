@@ -124,6 +124,30 @@ def build(archives=None):
         conflicts=['p-253-80392'])
     add('424765-context', 54, 39977603, '1–2 · споразумение № 4, PDF 57257953, с. 2–3',
         'Топъл обяд за човек на ден с ДДС по споразумение № 4 — 1,86 € до 31.07.2026 г. и 2,10 € от 01.08.2026 г. Срок до 16.07.2027 г. или до изчерпване на средствата.')
+    # Durations transcribed from the cited contracts. Preserve the event
+    # that starts each term instead of counting from signature by default.
+    terms = {
+        '388081': 'До 2 години от регистрацията или до изчерпване на сумата',
+        '453574': '30 календарни дни от протокола за откриване на площадката',
+        '478421': '540 дни според анекс № 1 от 18.09.2026 г.',
+        '517814': '24 месеца',
+        '538268': '12 месеца от протокола за откриване на площадката (обр. 2а)',
+        '546188': '90 дни от протокола за започване на строителството',
+        '554972': 'До 36 месеца или до изчерпване на сумата',
+        '538788': '48 месеца с възможност за удължаване с 12 месеца',
+        '563218': 'До 2 години от регистрацията или до изчерпване на сумата',
+        '571290': '12 месеца след писмено уведомление и протокол за откриване на площадката',
+        '424765-context': 'До 16.07.2027 г. или до изчерпване на средствата',
+    }
+    by_id = {item['id']: item for item in links}
+    for key, term in terms.items():
+        by_id[f'c-{key}']['term'] = term
+    sources.append(dict(
+        id='garden-groundbreaking', org='Район „Люлин“ · съобщение в БТА',
+        title='Начало на строителството на „Люлин градина“',
+        url='https://www.bta.bg/bg/news/bulgaria/oficial-messages/1192322-stolichna-obshtina-rayon-lyulin-kmetat-georgi-todorov-napravi-parva-kopka-na-',
+        date='2026-08-26', accessed=ACCESSED))
+    by_id['c-538268']['startNotice'] = 'garden-groundbreaking'
     assert {pid for link in links for pid in link['payments']} == verified
     assert len({link['local'] for link in links}) == len(links)
     return dict(sources=sources, links=links)

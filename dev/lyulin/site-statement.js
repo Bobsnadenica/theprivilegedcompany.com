@@ -1,3 +1,4 @@
+import {execution} from '../public-money/execution.js'
 import {money,sum,date} from '../public-money/model.js'
 import {period,purpose,renderTransfers} from './finance-detail.js'
 
@@ -40,6 +41,20 @@ export function showStatement(sheet,site,open){
   const box=add(wrap,'div','statement-total unknown')
   add(box,'b','','Без потвърден превод')
   return
+ }
+ // Only describe an individual works contract for a reviewed site match.
+ const deals=site.items.filter(p=>p.scope==='site'&&p.record?.contract&&p.amount!=null)
+ if(deals.length===1){
+  const deal=deals[0]
+  const work=execution(deal.record)
+  const button=add(wrap,'button','statement-deal')
+  const price=add(button,'span','')
+  add(price,'span','',[deal.record.amended!=null?'След анекс':'Договорено',deal.record.vat].filter(Boolean).join(' · '))
+  add(price,'b','',money(deal.amount)+' ›')
+  const milestone=work.notice?'Започнат строеж':work.stage
+  const term=work.plannedEnd?'План до '+date(work.plannedEnd):work.term
+  add(button,'small','',[milestone,term].filter(Boolean).join(' · '))
+  button.onclick=()=>open({site,item:deal})
  }
  const box=add(wrap,'div','statement-total')
  box.setAttribute('role','status')

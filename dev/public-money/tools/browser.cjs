@@ -50,6 +50,17 @@ const base=site+'/dev/public-money/index.html'
   return [recipients.size,fallback]
  })
  assert.deepEqual(routing,[40,113])
+ const stages=await p.evaluate(async()=>{
+  const {ids}=await import('/dev/public-money/model.js')
+  const {execution}=await import('/dev/public-money/execution.js')
+  const {projectEvidence}=await import('/dev/public-money/projects.js')
+  return ['c-462583','c-538268','civic-266','c-478421','p-262-101004'].map(id=>{
+   const r=ids[id]
+   const w=execution(r,projectEvidence(r).group)
+   return [w.completed,w.completedOn||null,w.plannedEnd||null]
+  })
+ })
+ assert.deepEqual(stages,[[true,'2025-06-16','2025-06-13'],[false,null,'2027-05-03'],[true,null,null],[false,null,null],[false,null,'2027-05-03']])
  await euro()
  const preview=async path=>{
   const origin='https://www.theprivilegedcompany.com'
@@ -145,6 +156,16 @@ const base=site+'/dev/public-money/index.html'
  assert(!/лв\.|BGN|505931\.84/.test(csv))
  await click('tbody button')
  assert.equal(new URL(p.url()).searchParams.get('id'),'p-254-142739')
+ const garden=await compact('#sheet .pj-proof')
+ assert(garden.includes('Договорено1185611,38€'))
+ assert(garden.includes('Платенозаобекта279534,84€'))
+ assert.equal(await compact('#sheet .work-end'),'Планиранкрай03.05.2027↗')
+ assert.match(await txt('#sheet .work-stage'),/26\.08\.2026/)
+ assert.match(await txt('#sheet .work-term'),/12 месеца.*2а/)
+ assert.equal(await p.locator('#sheet .work-selected').count(),1)
+ assert((await compact('#sheet .work-selected')).includes('258678,84€'))
+ assert.equal(await p.locator('#sheet .work-docs[open]').count(),0)
+ await click('#sheet .work-docs summary')
  await click('#sheet [data-id="b17"]')
  assert((await txt('#sheet')).includes('103/418'))
  await p.keyboard.press('Escape')

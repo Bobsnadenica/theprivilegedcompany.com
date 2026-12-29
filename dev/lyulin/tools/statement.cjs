@@ -24,6 +24,7 @@ async function run(){
   }
   await open('parcel-68134.4360.425')
   assert.equal(await page.innerText('#heading'),'Люлин градина')
+  assert.match(await compact('.statement-deal'),/1185611,38€.*03.05.2027/)
   await check('279534,84',3,'01.12.2025 – 29.09.2026')
   assert.ok((await compact('#panel')).includes('Платец·Район„Люлин“'))
   assert.equal((await compact('#panel')).split('279534,84€').length,2)
@@ -56,6 +57,8 @@ async function run(){
   await page.tap('.back-to-site button')
   await page.tap('.address-docs [data-project="c-538268"]')
   assert.equal(await page.innerText('.finance-period'),'01.12.2025 – 29.09.2026')
+  assert.match(await compact('.work-end'),/03.05.2027/)
+  assert.match(await compact('.work-stage'),/26.08.2026/)
   await page.tap('.back-to-site button')
   for(const size of [{width:1150,height:800},{width:320,height:540}]){
    await page.setViewportSize(size)

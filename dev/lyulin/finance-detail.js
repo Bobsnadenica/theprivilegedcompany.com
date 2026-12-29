@@ -1,3 +1,4 @@
+import {execution,projectTerms} from '../public-money/execution.js'
 import {designDetails} from '../public-money/designs.js'
 import {labels,fields,docs,sources,ids,date,sum} from '../public-money/model.js'
 import {projectEvidence} from '../public-money/projects.js'
@@ -142,6 +143,14 @@ export function showDetail(host,p,bg,requestedId,{amountNames,kindNames,euros}){
  if(!bg&&r)note(root,r.title)
  if(r)add(root,'div',[r.place,r.micro&&tr('Lyulin ','Люлин ')+r.micro,r.status].filter(Boolean).join(' · '),'meta')
 
+ if(bg&&r){
+  const work=execution(r,g)
+  root.insertAdjacentHTML('beforeend',projectTerms(work))
+  if(work.contract===r){
+   const key=r.amended!=null?'amended':'agreed'
+   pair(root,[(r.amended!=null?'След анекс':'Договорено'),r.vat].filter(Boolean).join(' · '),fmt(euros(r,key)),'value')
+  }
+ }
  const total=add(root,'div',null,'total')
  if(p.paid!=null){
   add(total,'span',(bg?labelsBG:labelsEN)[p.scope]+' · '+p.payments.length)
@@ -153,10 +162,11 @@ export function showDetail(host,p,bg,requestedId,{amountNames,kindNames,euros}){
  }
  if(r){
   const values=add(root,'div',null,'metrics')
-  for(const key of Object.keys(fields))if(r[key]!=null){
+  const shown=bg&&r.contract&&r.agreed!=null?(r.amended!=null?'amended':'agreed'):''
+  for(const key of Object.keys(fields))if(key!==shown&&r[key]!=null){
    pair(values,tr(amountNames[key],fields[key]),fmt(euros(r,key)),'value')
   }
-  if(!values.childElementCount)note(values,tr('No separate price is listed for this item.','В документа липсва отделна цена за тази позиция.'))
+  if(!values.childElementCount&&!shown)note(values,tr('No separate price is listed for this item.','В документа липсва отделна цена за тази позиция.'))
   if(r.grantPaid!=null&&p.paid==null)note(values,tr(
    'The grant figure covers the whole project. Payments to suppliers have not been verified.',
    'Финансирането е за целия проект. Няма потвърдена разбивка на преводите към изпълнители.'))
@@ -295,7 +305,7 @@ export function showDetail(host,p,bg,requestedId,{amountNames,kindNames,euros}){
  pair(more,tr('Bids','Оферти'),r.offers)
  pair(more,tr('Votes','Гласове'),r.votes)
  pair(more,tr('Quantity','Количество'),r.quantity)
- for(const [key,label] of [['start',tr('Start','Начало')],['end',tr('End','Край')],['amendedDate',tr('Amendment','Анекс')]]){
+ for(const [key,label] of [['start',tr('Start','Начало')],['end',tr('Planned end','Планиран край')],['plannedEnd',tr('Planned end','Планиран край')],['completedOn',tr('Completed','Приключване')],['amendedDate',tr('Amendment','Анекс')]]){
   if(r[key])pair(more,label,date(r[key]))
  }
  for(const contract of r.grantContracts||[])pair(more,contract.code,date(contract.date))

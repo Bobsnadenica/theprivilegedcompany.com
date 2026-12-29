@@ -101,3 +101,52 @@
  #lots summary{font-size:14px;gap:4px;flex-wrap:wrap}
  #investigation .pj-ref>span:last-child{text-align:left;max-width:100%}
 }
+
+/* On a payment permalink, keep the selected transfer in its project context. */
+#detail {border-radius:16px;scroll-padding-top:56px}
+#detail form {z-index:2}
+#detail form button {border-radius:50%;box-shadow:0 0 0 4px white}
+#sheet>.kicker {letter-spacing:.045em;font-size:12px;line-height:1.35}
+#sheet #name {margin:6px 0 10px;text-wrap:balance}
+#sheet .work-kind {font-size:14px;margin:6px 0}
+#sheet .pj-proof {clear:both;margin:12px 0}
+.work-status,.work-price,.work-paid {border-radius:12px;padding:13px 16px;margin:10px 0;font-size:14px;line-height:1.45}
+.work-status {background:#f0f4f8;color:#193850}
+.work-stage,.work-end,.work-sum,.pin-total {display:flex;justify-content:space-between;align-items:baseline;gap:3px 12px;flex-wrap:wrap}
+.work-stage b {font-weight:800}
+.work-stage a,.work-end a,.work-term a {color:#185577;text-decoration:underline;text-underline-offset:3px}
+.work-stage.is-done {color:var(--green)}
+.work-end {font-weight:750;margin:7px 0 2px;padding-top:6px;border-top:1px solid #cbd9e1}
+.work-state,.work-term {font-size:13px;margin-top:3px}
+.work-price {background:#fff5e3;color:#6b4004}
+.work-price .text {color:inherit;text-decoration:underline;text-underline-offset:3px}
+.work-party {margin-top:3px;font-size:13px}
+.work-party>span {white-space:nowrap}
+.work-sum {font-weight:800}
+.work-sum strong {font-size:20px;letter-spacing:-.03em;line-height:1.2}
+.work-paid {background:var(--tint);color:var(--green)}
+.work-paid small {font-size:13px;color:#36594e;line-height:1.4;margin-top:3px}
+.work-payee {color:var(--ink);font-weight:800}
+.work-payment,.work-selected {color:var(--ink);background:transparent;display:block;width:100%;text-align:left;padding:10px 0;border-radius:0;font:inherit;border-top:1px solid #bed9cc}
+.work-paid>small+.work-payment {margin-top:8px}
+.work-payment:hover,.work-payment:focus-visible {background:#d2eddf}
+.work-payment .work-sum,.work-selected .work-sum {gap:3px 7px}
+.work-sum b {flex:1 1 43%;min-width:100px;font-size:13px}
+.work-payment strong,.work-selected strong {font-size:15px;letter-spacing:0;color:#005542}
+.work-caption,.work-proof {display:block;font-size:13px;margin-top:2px;color:#37594f}
+.work-selected {border:1px solid #6ab29d;background:#fff;margin:8px -6px;padding:9px 8px;border-radius:8px}
+.work-proof {font-size:12px;color:var(--green);font-weight:700}
+.work-docs {margin:6px 0}
+#sheet .work-docs summary {padding:9px 0;min-height:44px}
+#sheet .work-docs .pj-ref {font-size:14px}
+.leaflet-popup .pin-total {display:flex;color:var(--green);font-size:13px;margin:5px 0 8px;padding:6px 8px;border-radius:6px;background:var(--tint)}
+.pj-phase {color:#205678}
+@media(max-width:600px){
+ #detail {width:calc(100vw - 20px);max-width:calc(100vw - 20px);max-height:94dvh;padding:16px}
+ .work-status,.work-price,.work-paid {padding:11px 12px;margin:9px 0}
+ .work-sum strong {font-size:18px}
+ .work-payment strong,.work-selected strong {font-size:14px}
+ #sheet .work-sum b {font-size:12.5px}
+ .work-stage,.work-end,.work-sum {gap:3px 7px}
+ .work-stage a,.work-term,.work-state,.work-party {font-size:13px}
+}

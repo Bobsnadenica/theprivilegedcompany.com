@@ -172,7 +172,8 @@ def row(t,f,title,category,address=None,micro=None,*,lot=None,lotnotice=None,ext
             assert f'{paid}\nВалута:\n{currency}' in final
             data['paid']=float(paid)
             finish=date(after(final,'Дата на приключване:\nДата:'))
-            note.append('Приключване на '+finish+'. Датите на отделните преводи не са посочени.')
+            data['completedOn']=finish
+            note.append('Датите на отделните преводи не са посочени.')
             status='Приключен договор'
             source(t,close,currency,'Приключване на договор')
             ref.append(f'F-{close} · IV.6')
@@ -186,6 +187,13 @@ def row(t,f,title,category,address=None,micro=None,*,lot=None,lotnotice=None,ext
         for addition in other:
             source(t,addition,'EUR' if 'EUR' in notice(t,addition) else currency,'Изменение на договора')
             ref.append(f'F-{addition} · BT-202')
+            if addition==910032:
+                # The published plan is separate from the annex's 12 months
+                # from protocol 2a. Neither field is an acceptance date.
+                planned=date(bt(notice(t,addition),'BT-537-Lot'))
+                assert planned==contract['CurrentEndDate'][:10]
+                data.update(plannedEnd=planned,endSource=f'c-f{addition}')
+                ref.append('BT-537-Lot')
     if estimate is not None:
         data['estimate']=estimate
     if extra:note.append(extra)
