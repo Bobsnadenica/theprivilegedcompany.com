@@ -1,0 +1,180 @@
+// All effects are synthesised locally. A muted game allocates no audio context.
+export function createSound(){
+ let ctx,noise,master,ambient,sleepTimer,enabled=false
+ let step=0,left=false,nextUpdate=0
+ const cooldown=new Map()
+ const clamp=x=>Math.max(0,Math.min(1,x||0))
+
+ function initialize(){
+  const Audio=globalThis.AudioContext||globalThis.webkitAudioContext
+  if(!Audio)return false
+  ctx=new Audio()
+  noise=ctx.createBuffer(1,Math.floor(ctx.sampleRate*2.7),ctx.sampleRate)
+  const data=noise.getChannelData(0)
+  for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1
+  return true
+ }
+ function voice(kind,hz,q=1){
+  const level=ctx.createGain()
+  level.gain.value=0
+  level.connect(master)
+  let src,pitch
+  if(kind==='noise'){
+   src=ctx.createBufferSource()
+   src.buffer=noise
+   src.loop=true
+   const filter=ctx.createBiquadFilter()
+   filter.type='bandpass'
+   filter.Q.value=q
+   src.connect(filter).connect(level)
+   pitch=filter.frequency
+  }else{
+   src=ctx.createOscillator()
+   src.type=kind
+   src.connect(level)
+   pitch=src.frequency
+  }
+  pitch.value=hz
+  return {src,pitch,volume:level.gain}
+ }
+ function enable(on){
+  if(!!on===enabled)return enabled
+  if(!on){
+   enabled=false
+   const now=ctx.currentTime
+   master.gain.cancelScheduledValues(now)
+   master.gain.setTargetAtTime(0,now,.008)
+   for(const v of ambient)v.src.stop(now+.06)
+   ambient=null
+   // Leave time for one-shot sources to expire, so resuming can't replay them.
+   sleepTimer=setTimeout(()=>{if(!enabled)ctx.suspend().catch(()=>{})},1600)
+   return false
+  }
+  try{
+   if(!ctx&&!initialize())return false
+   clearTimeout(sleepTimer)
+   ctx.resume().catch(()=>{})
+   master=ctx.createGain()
+   master.gain.value=0
+   master.connect(ctx.destination)
+   master.gain.setTargetAtTime(.42,ctx.currentTime,.025)
+   ambient=[voice('noise',370,.64),voice('triangle',47),voice('sine',96),
+    voice('noise',160,.88),voice('noise',1340,9),voice('sine',197)]
+   for(const v of ambient)v.src.start()
+   cooldown.clear()
+   step=0;nextUpdate=0
+   enabled=true
+  }catch{enabled=false}
+  return enabled
+ }
+
+ // A short pitch sweep with independent attack and decay. The envelope reaches
+ // silence before the node is stopped, including when a sound is interrupted.
+ function hit(kind,hz,end,volume,duration,delay=0,attack=.008,q=1){
+  const {src,pitch,volume:gain}=voice(kind,hz,q)
+  const t=ctx.currentTime+delay
+  pitch.setValueAtTime(hz,t)
+  pitch.exponentialRampToValueAtTime(end,t+duration)
+  gain.setValueAtTime(0,t)
+  gain.linearRampToValueAtTime(volume,t+attack)
+  gain.exponentialRampToValueAtTime(.0001,t+duration)
+  src.start(t,kind==='noise'?Math.random()*2:0)
+  src.stop(t+duration+.01)
+ }
+ function knock(t,amount){
+  hit('sine',128,42,amount,.24,t,.005)
+  hit('noise',650,120,amount*1.35,.15,t,.004,.7)
+ }
+ function bell(t,volume){
+  hit('noise',4200,1700,.048,.045,t,.002)
+  for(const [hz,g,d] of [[944,1,.78],[1492,.48,.56],[2460,.28,.31],[3538,.18,.16]])
+   hit('sine',hz,hz*.995,volume*g,d,t,.003)
+ }
+ function play(event){
+  if(!enabled)return
+  const now=ctx.currentTime
+  if(now<(cooldown.get(event)||0))return
+  const delay={horn:.33,bell:.36,bump:.28,pet:.65,finish:1.2}[event]||.12
+  cooldown.set(event,now+delay)
+  switch(event){
+   case 'enter':case 'exit':
+    hit('noise',1650,630,.19,.12)
+    hit('triangle',362,270,.048,.15)
+    knock(.13,event==='enter'?.29:.21)
+    hit('noise',2460,860,.16,.09,.157)
+    break
+   case 'horn':
+    // Two detuned reeds, with a shallower release than the percussive sounds.
+    for(const hz of [372,463]){
+     const {src,pitch,volume}=voice('sawtooth',hz*.95)
+     pitch.setTargetAtTime(hz,now,.011)
+     volume.setTargetAtTime(.086,now,.011)
+     volume.setTargetAtTime(0,now+.186,.019)
+     src.start()
+     src.stop(now+.31)
+    }
+    break
+   case 'bell':bell(0,.15);bell(.128,.093);break
+   case 'pet':
+    for(const [t,hz] of [[0,490],[.216,565]]){
+     hit('noise',1200,480,.22,.21,t,.035,1.8)
+     hit('triangle',hz,hz*.37,.12,.225,t,.031)
+     hit('triangle',hz*1.9,hz*.91,.06,.19,t,.024)
+    }
+    break
+   case 'bump':
+    knock(0,.37)
+    hit('noise',1800,410,.18,.32,.017)
+    break
+   case 'deliver':
+    knock(0,.2)
+    hit('noise',970,3750,.22,.29,.02,.08,.8)
+    hit('sine',1550,1540,.072,.15,.182,.014)
+    break
+   case 'jump':
+    hit('noise',230,1100,.21,.23,0,.03,.69)
+    break
+   case 'stop':
+    hit('noise',2020,660,.19,.72,0,.059)
+    knock(.26,.12)
+    break
+   case 'finish':
+    knock(0,.19)
+    // Flutter of paper and a single celebratory tram bell.
+    for(let i=0;i<8;i++)hit('noise',1100+Math.random()*2600,700,.085,.29,i*.081,.027)
+    bell(.14,.16)
+    break
+  }
+ }
+
+ function update(dt,type,speed,throttle,nearTram){
+  if(!enabled)return
+  const now=ctx.currentTime,v=Math.abs(speed||0)
+  if(type==='foot'&&v>.35){
+   step+=Math.min(.1,dt)*v/(.74+.12*v)
+   if(step>=1){
+    step%=1;left=!left
+    const force=.054+.061*clamp(v/6)
+    hit('noise',left?860:1050,390,force,.145,0,.004,.73)
+    hit('sine',left?112:123,57,force*.67,.123)
+   }
+  }else step=0
+  if(now<nextUpdate)return
+  nextUpdate=now+.043
+  const car=type==='car'||type==='van',tram=type==='tram',gas=clamp(throttle)
+  const rail=tram?clamp(v/7):clamp(nearTram)*.56
+  const move=clamp(v/22),wind=.5+.5*Math.sin(now*.63)
+  const hz=(type==='van'?35:41)+v*2.2+gas*15+Math.sin(now*6)*.68
+  function adjust(i,pitch,level,tau=.076){
+   ambient[i].pitch.setTargetAtTime(pitch,now,tau)
+   ambient[i].volume.setTargetAtTime(level,now,tau)
+  }
+  adjust(0,298+wind*116+move*490,.056+wind*.017+move*.067,.21)
+  adjust(1,hz,car?.034+gas*.055+move*.013:0)
+  adjust(2,hz*2.008,car?.026+gas*.04:0)
+  adjust(3,124+move*180,car?.094+gas*.139:rail*.115)
+  adjust(4,1280+Math.sin(now*1.28)*71+v*6,rail*.083,.17)
+  adjust(5,tram?135+v*12:178+rail*56,rail*.047,.14)
+ }
+ return {enable,play,update}
+}

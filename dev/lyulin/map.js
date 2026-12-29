@@ -1,0 +1,89 @@
+import {dist,clamp} from './world.js'
+const W=2880,H=2000,X=1440,Z=900
+export function navigator(game,mini){
+ const {city}=game
+ const base=document.createElement('canvas')
+ base.width=W;base.height=H
+ const ctx=base.getContext('2d')
+ ctx.fillStyle='#15394b';ctx.fillRect(0,0,W,H)
+ ctx.translate(X,Z)
+ function path(c,xy){
+  c.beginPath()
+  for(let i=0;i<xy.length;i+=2)c.lineTo(xy[i],xy[i+1])
+ }
+ for(const [k,...xy] of city.data.ground){
+  if(k<=6){path(ctx,xy);ctx.fillStyle=k===1?'#318ea9':'#23594e';ctx.fill()}
+ }
+ for(const [,,, ...xy] of city.data.blocks){path(ctx,xy);ctx.fillStyle='#416074';ctx.fill()}
+ ctx.lineCap=ctx.lineJoin='round'
+ for(const [w,,, ...xy] of city.data.roads){
+  if(w<4)continue
+  path(ctx,xy);ctx.strokeStyle=w<6?'#527489':w>=7.5?'#b8cacf':'#7a9aaa'
+  ctx.lineWidth=w;ctx.stroke()
+ }
+ path(ctx,city.data.track.flat());ctx.strokeStyle='#ff8055';ctx.lineWidth=6;ctx.stroke()
+ let goal=null,route,last,points=[]
+ function draw(canvas,large=false){
+  const c=canvas.getContext('2d'),p=game.player,t=game.target
+  const w=canvas.width,h=canvas.height,scale=large?w/W:1.75
+  if(t!==goal){
+   goal=t;last=null
+   route=t?city.routes(t):null
+  }
+  if(route&&(!last||dist(p,last)>6)){
+   points=route(p);last={x:p.x,z:p.z}
+  }
+  c.save()
+  c.fillStyle='#0c2437';c.fillRect(0,0,w,h)
+  c.translate(large?X*scale:w*.5,large?Z*scale:h*.5)
+  c.scale(scale,scale)
+  if(!large)c.translate(-p.x,-p.z)
+  c.drawImage(base,-X,-Z)
+  c.lineCap=c.lineJoin='round'
+  const unit=(large?2.45:1)/scale
+  function spot(q,fill,r,label){
+   c.fillStyle=fill;c.strokeStyle='#0e223c';c.lineWidth=unit*2.7
+   c.beginPath();c.arc(q.x,q.z,r*unit,0,Math.PI*2);c.fill();c.stroke()
+   if(label){
+    c.fillStyle='#10213a';c.font=`900 ${unit*14}px sans-serif`;c.textAlign='center';c.textBaseline='middle'
+    c.fillText(label,q.x,q.z+unit)
+   }
+  }
+  if(large){
+   const compact=canvas.clientWidth<540
+   c.font='900 '+(compact?87:56)+'px Manrope, sans-serif';c.textAlign='center'
+   const district=document.documentElement.lang==='bg'?'Люлин ':'Lyulin '
+   for(const [x,z,n] of [[130,-707,1],[-325,-618,2],[-686,-326,3],[-947,25,4],[-1182,368,5],[-112,716,6],[628,654,7],[582,-398,8],[982,-112,9],[1210,295,10]]){
+    c.fillStyle='#fff5d5';c.strokeStyle='#15394b';c.lineWidth=compact?24:12
+    c.strokeText(district+n,x,z);c.fillText(district+n,x,z)
+   }
+  }
+  const tram=p===game.tram
+  if(t&&!tram){
+   c.beginPath();c.moveTo(p.x,p.z)
+   for(let i=1;i<points.length;i++)c.lineTo(points[i].x,points[i].z)
+   c.strokeStyle='#0e223e';c.lineWidth=13*unit;c.stroke()
+   c.strokeStyle='#ffcd4b';c.lineWidth=7*unit;c.stroke()
+  }
+  for(const s of city.stops)spot(s,game.stamps.has(s.name)?'#9ae8bd':'#ff936b',large?10:8)
+  for(const dog of game.dogs)if(!dog.met)spot(dog,'#ffaacc',large?12:9,large?'♥':'')
+  if(!tram)spot(game.tram,'#ff815e',14,'8')
+  if(game.player!==game.van)spot(game.van,'#fff9e9',13,'V')
+  if(!large&&!tram)for(const car of game.cars.slice(1))if(car!==p)spot(car,'#c6eeff',6)
+  if(t&&!tram)spot(t,game.nav?'#5be6fc':'#ffdc45',14,'◆')
+  c.translate(p.x,p.z);c.rotate(-p.yaw);c.scale(unit,unit)
+  path(c,[0,20,13,-13,0,-8,-13,-13]);c.closePath()
+  c.fillStyle='#5be6fc';c.strokeStyle='#10213a';c.lineWidth=3.5;c.fill();c.stroke()
+  c.restore()
+ }
+ function waypoint(x,y){
+  const [a,b,c,d]=city.data.bounds
+  const p={x:clamp(x*W-X,a+6,c-6),z:clamp(y*H-Z,b+6,d-6)}
+  // Make even tiny icons easy to select on a phone.
+  const markers=[game.van,game.tram,...game.dogs.filter(d=>!d.met),...city.stops]
+  const nearest=markers.reduce((a,b)=>dist(p,a)<dist(p,b)?a:b)
+  const target=dist(p,nearest)<60?nearest:p
+  game.nav=city.clear({x:target.x,z:target.z},1)
+ }
+ return {small:()=>draw(mini),large:c=>draw(c,true),waypoint}
+}

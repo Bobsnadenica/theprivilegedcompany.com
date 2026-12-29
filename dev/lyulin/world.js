@@ -1,0 +1,166 @@
+// Local metres. East is +x, south is +z. A positive yaw turns to the left.
+export const clamp=(v,l,h)=>Math.max(l,Math.min(h,v))
+export const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
+export const turn=(from,to)=>Math.atan2(Math.sin(to-from),Math.cos(to-from))
+export const walk=(p,y,d,side=0)=>({x:p.x+d*Math.sin(y)-side*Math.cos(y),z:p.z+d*Math.cos(y)+side*Math.sin(y)})
+export const rand=seed=>()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
+export const start={x:-387.7,z:425.5,yaw:Math.atan2(-110.5,151)}
+export const home={...walk(start,start.yaw,0,2.1),yaw:start.yaw}
+export const spawn=walk(start,start.yaw,-1.7,5.25)
+export function project(x,z,a,b,c,d){
+ const u=c-a,v=d-b,k=clamp(((x-a)*u+(z-b)*v)/(u*u+v*v||1),0,1)
+ const dx=a+k*u-x,dz=b+k*v-z
+ return {x:x+dx,z:z+dz,d:Math.sqrt(dx*dx+dz*dz),yaw:Math.atan2(u,v),k}
+}
+export function line(points){
+ let length=0
+ const segments=[]
+ for(let i=1;i<points.length;i++){
+  const [a,b]=points[i-1],[c,d]=points[i],len=Math.hypot(c-a,d-b)
+  if(!len)continue
+  segments.push({a,b,c,d,at:length,len,yaw:Math.atan2(c-a,d-b)})
+  length+=len
+ }
+ function sample(s){
+  const seg=segments.find(t=>t.at+t.len>=s)||segments.at(-1),k=clamp((s-seg.at)/seg.len,0,1)
+  return {x:seg.a+(seg.c-seg.a)*k,z:seg.b+(seg.d-seg.b)*k,yaw:seg.yaw}
+ }
+ function closest(x,z){
+  let best={d:Infinity}
+  for(const t of segments){
+   const p=project(x,z,t.a,t.b,t.c,t.d)
+   if(p.d<best.d)best={...p,s:t.at+p.k*t.len}
+  }
+  return best
+ }
+ return {segments,length,sample,closest}
+}
+function grid(size){
+ const cells=new Map(),empty=[]
+ const cell=x=>Math.floor(x/size)
+ return {
+  add(x,z,u,v,pad,what){
+   for(let i=cell(Math.min(x,u)-pad);i<=cell(Math.max(x,u)+pad);i++)
+    for(let j=cell(Math.min(z,v)-pad);j<=cell(Math.max(z,v)+pad);j++){
+     const id=i*10000+j
+     if(!cells.has(id))cells.set(id,[])
+     cells.get(id).push(what)
+    }
+  },
+  at:(x,z)=>cells.get(cell(x)*10000+cell(z))||empty
+ }
+}
+export function world(data){
+ const walls=grid(40),streets=grid(45),track=line(data.track),nodes=new Map(),edges=[]
+ const [x0,z0,x1,z1]=data.bounds
+ const inside=(p,pad=0)=>p.x>x0+pad&&p.z>z0+pad&&p.x<x1-pad&&p.z<z1-pad
+ for(const block of data.blocks){
+  const xs=[],zs=[]
+  for(let i=3;i<block.length;i+=2){xs.push(block[i]);zs.push(block[i+1])}
+  walls.add(Math.min(...xs),Math.min(...zs),Math.max(...xs),Math.max(...zs),4,block)
+ }
+ const blocks=(x,z,r=0,h=0)=>{
+  for(const p of walls.at(x,z)){
+   if(p[1]*3.05<h)continue
+   let inPoly=false
+   for(let i=3,j=p.length-2;i<p.length;j=i,i+=2){
+    const a=p[i],b=p[i+1],c=p[j],d=p[j+1]
+    if((b>z)!==(d>z)&&x<(c-a)*(z-b)/(d-b)+a)inPoly=!inPoly
+    if(r&&x>Math.min(a,c)-r&&x<Math.max(a,c)+r&&z>Math.min(b,d)-r&&z<Math.max(b,d)+r&&project(x,z,a,b,c,d).d<r)return true
+   }
+   if(inPoly)return true
+  }
+  return false
+ }
+ function node(x,z){
+  const id=x+','+z
+  if(!nodes.has(id))nodes.set(id,{x,z,next:[],out:[]})
+  return nodes.get(id)
+ }
+ for(const [w,one,id,...pts] of data.roads){
+  if(w<4)continue
+  for(let i=2;i<pts.length;i+=2){
+   const a=pts[i-2],b=pts[i-1],c=pts[i],d=pts[i+1],len=Math.hypot(c-a,d-b)
+   if(len<.1)continue
+   const e={a,b,c,d,len,w,one,name:data.streets[id],yaw:Math.atan2(c-a,d-b)}
+   streets.add(a,b,c,d,30,e)
+   const n=Math.ceil(len/24)
+   let from=node(a,b)
+   for(let j=1;j<=n;j++){
+    const to=node(a+(c-a)*j/n,b+(d-b)*j/n)
+    from.next.push(to);to.next.push(from)
+    if(w>=6){
+     const forward={from,to,w,one,yaw:e.yaw,len:len/n}
+     from.out.push(forward);edges.push(forward)
+     if(!one){const back={from:to,to:from,w,one,yaw:e.yaw+Math.PI,len:len/n};to.out.push(back);edges.push(back)}
+    }
+    from=to
+   }
+  }
+ }
+ function street(x,z,named=false){
+  let nearest={d:Infinity,w:0,name:''}
+  for(const e of streets.at(x,z)){
+   if(named&&!e.name)continue
+   const p=project(x,z,e.a,e.b,e.c,e.d)
+   if(p.d<nearest.d)nearest={...e,...p}
+  }
+  return nearest
+ }
+ // A shortest-path tree per destination lets the player deviate freely without rerunning a search each frame.
+ const network=[...nodes.values()].filter(p=>inside(p,2))
+ function routes(goal){
+  const root=network.reduce((best,p)=>dist(p,goal)<dist(best,goal)?p:best)
+  const costs=new Map([[root,0]]),next=new Map(),q=[root]
+  for(let i=0;i<q.length;i++){
+   const p=q[i]
+   for(const v of p.next){
+    if(!inside(v,1))continue
+    const cost=costs.get(p)+dist(p,v)
+    if(cost+.01>=(costs.get(v)??Infinity))continue
+    costs.set(v,cost);next.set(v,p);q.push(v)
+   }
+  }
+  return player=>{
+   let n,score=Infinity
+   for(const [v,cost] of costs){
+    const s=dist(v,player)+.08*cost
+    if(s<score){n=v;score=s}
+   }
+   const path=[{x:player.x,z:player.z}]
+   if(score<140&&dist(player,goal)>25)for(;n;n=next.get(n))path.push(n)
+   path.push(goal)
+   return path
+  }
+ }
+ const stops=[...data.stops.reduce((m,[name,x,z])=>{
+  const p=track.closest(x,z)
+  if(!m.has(name)||p.d<m.get(name).d)m.set(name,{...p,name})
+  return m
+ },new Map()).values()].sort((a,b)=>a.s-b.s)
+ function clear(p,min=1){
+  if(!blocks(p.x,p.z,min)&&inside(p,8))return p
+  for(let r=1;r<70;r+=1.2)for(let y=0;y<6.28;y+=.4){
+   const t=walk(p,y,r)
+   if(!blocks(t.x,t.z,min)&&inside(t,8))return t
+  }
+  return p
+ }
+ return {data,blocks,street,edges,track,stops,inside,routes,clear}
+}
+export function missions(city){
+ // Drop zones are fictional meeting points on public streets, not private addresses.
+ const stops=[
+  [-478,549,'Vitosha stop','Спирка „Витоша“','Warm bread','Топъл хляб'],
+  [-690,842,'Dr. Peter Dertliev Blvd','Бул. „Д-р Петър Дертлиев“','A new tire','Нова гума'],
+  [-1224,569,'Lyulin 5','Люлин 5','Toolbox','Инструменти'],
+  [-231,216,'District hall','Районната община','Letters','Писма'],
+  [192,-80,'Lyulin metro','Метростанция „Люлин“','A lost backpack','Забравена раница'],
+  [939,495,'Louis Pasteur Blvd','Бул. „Луи Пастьор“','Flowers','Цветя'],
+  [1214,667,'Zapaden Park','Западен парк','The last parcel','Последната пратка']
+ ]
+ return stops.map(([x,z,...title])=>{
+  const r=city.street(x,z,true),p=city.clear(Number.isFinite(r.d)?{x:r.x,z:r.z}:{x,z},2)
+  return {...p,title}
+ })
+}
