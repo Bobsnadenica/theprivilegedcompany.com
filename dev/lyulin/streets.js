@@ -1,5 +1,5 @@
 import * as T from '../wreckshift/vendor/three.module.min.js'
-import {dist,walk,rand,start,signalAt,project} from './world.js'
+import {dist,walk,rand,start,signalAt} from './world.js'
 import {paving} from './paving.js'
 
 const tau=Math.PI*2
@@ -92,10 +92,14 @@ function terrain(scene,city,low,points,reflection){
  const palette=['','#6ba5af','#92a75e','#69844f','#be785a','#6a9c60','#d7a367','#818585','#b5b1a7','#a8aba0']
  for(const k of [9,8,2,3,7,5,4,6,1])for(const [kind,...xy] of ground)if(k===kind)shape(xy,palette[k])
  // Paved aprons follow the actual orientation of the selected shop wall.
- for(const {door:[x,z],outside:[nx,nz],width} of city.data.shops||[]){
+ for(const {door:[x,z],outside:[nx,nz],width,category} of city.data.fronts||city.data.shops||[]){
   const w=Math.min(15,width/2+2)
-  const points=[[-w,-.4],[w,-.4],[w,6],[-w,6]]
+  const depth=category?2.45:6
+  const points=[[-w,-.4],[w,-.4],[w,depth],[-w,depth]]
   shape(points.flatMap(([u,d])=>[x+nz*u+nx*d,z-nx*u+nz*d]),'#c6c1b6')
+ }
+ for(const i of city.data.canopies||[]){
+  shape(blocks[i].slice(3),'#979b9d','#a8aba9',4)
  }
  const paved=roads.filter(r=>r[0]>=4)
  for(const [w,,, ...xy] of paved)shape(xy,null,'#63645c',w+(w>6?6.2:1.75))
@@ -145,7 +149,7 @@ function terrain(scene,city,low,points,reflection){
   shape(xy,null,'#918474',1.22)
   shape(xy,null,'#686459',1.22,[.22,.55],'butt')
  }
- for(const [,,, ...xy] of blocks)shape(xy,'#222630','#33362035',2.5)
+ for(const [id,b] of blocks.entries())if(!city.data.canopies?.has(id))shape(b.slice(3),'#222630','#33362035',2.5)
  const groundMaterial=paving(fine,low,reflection)
  const size=178,n=low?768:1024,tiles=[]
  for(let i=0;i<9;i++){
@@ -354,8 +358,7 @@ export function streets(scene,city,low,reflection){
  }
  const foliage=['#8dad49','#65935f','#67a34e','#9fb948','#b7bc51','#4d875f','#c6a147','#6c9c50']
  // Clear sightlines through the last few metres of each shop approach.
- const nearShop=(x,z,pad)=>(city.data.shops||[]).some(s=>
-  Math.abs(s.x-x)<23&&Math.abs(s.z-z)<23&&project(x,z,s.x,s.z,...s.door).d<pad)
+ const {nearShop}=city
  const planted=new Set()
  function tree(x,z){
   const cell=Math.round(x/4)+','+Math.round(z/4)

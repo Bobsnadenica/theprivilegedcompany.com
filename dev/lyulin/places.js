@@ -46,8 +46,66 @@ export function metroViews(city){
  return [...views.values()]
 }
 
-const aliases={Lidl:'лидл',BILLA:'била билла',Kaufland:'кауфланд','T MARKET':'т маркет тмаркет',KFC:'кфс кей еф си',Praktiker:'практикер','HIT Max':'хит макс', "Domino's":'доминос dominos', 'Papa Johns':'папа джонс','SPORT DEPOT':'спорт депо'}
-export const shopTerms=s=>normalize([s.brand,s.bg,s.en,aliases[s.brand]||''].join(' '))
+const aliases={
+ Lidl:['лидл'],BILLA:['била','билла'],Kaufland:['кауфланд'],'T MARKET':['т маркет','тмаркет'],
+ KFC:['кфс','кей еф си'],Praktiker:['практикер'],'HIT Max':['хит макс'],"Domino's":['доминос','dominos'],
+ 'Papa Johns':['папа джонс'],'SPORT DEPOT':['спорт депо'],Fantastico:['фантастико'],dm:['дм'],
+ Technopolis:['технополис'],Technomarket:['техномаркет']
+}
+const chainNames=new Map()
+for(const [brand,names] of Object.entries(aliases)){
+ for(const name of [brand,...names])chainNames.set(normalize(name),normalize(brand))
+}
+export const categories={
+ block:['Apartment blocks','Жилищни блокове'],
+ groceries:['Groceries','Хранителни магазини'],
+ dining:['Food & drink','Заведения'],
+ care:['Health & beauty','Здраве и красота'],
+ banking:['Banks & services','Банки и услуги'],
+ motor:['Cars & fuel','Автомобили и горива'],
+ retail:['Other shops','Други магазини'],
+ mall:['West Mall','West Mall'],
+ metro:['Metro','Метро']
+}
+const words={
+ block:'блок бл',pharmacy:'аптека аптеки',bank:'банка банки',fuel:'бензиностанция бензиностанции гориво',
+ cafe:'кафе кафене',restaurant:'ресторант ресторанти',bakery:'пекарна хляб',fast_food:'бързо хранене',
+ hairdresser:'фризьор фризьорски салон',clothes:'дрехи мода',car_repair:'автосервиз',
+ post_office:'поща куриер',supermarket:'супермаркет',florist:'цветя',insurance:'застраховки',
+ car_wash:'автомивка',beauty:'козметика',butcher:'месарница',fitness_centre:'фитнес',
+ veterinary:'ветеринар',tenant:'мол',chemist:'дрогерия',shoes:'обувки'
+}
+export function categoryOf(s){
+ if(s.category==='block')return 'block'
+ if(s.mall||s.category==='tenant'||s.brand==='West Mall')return 'mall'
+ if(s.brand==='Metro')return 'metro'
+ if(['Fantastico','Lidl','BILLA','Kaufland','T MARKET','HIT Max'].includes(s.brand)||
+   ['supermarket','dairy','butcher','convenience','deli','alcohol','marketplace','greengrocer','seafood','nuts','farm'].includes(s.category))return 'groceries'
+ if(['KFC',"Domino's",'Papa Johns'].includes(s.brand)||
+   ['bar','pub','bakery','restaurant','cafe','fast_food','pastry','coffee','confectionery'].includes(s.category))return 'dining'
+ if(['bank','payment_centre','insurance','telecommunication','post_office','estate_agent','money_lender','copyshop','accountant','pawnshop'].includes(s.category))return 'banking'
+ if(['clinic','veterinary','fitness_centre','health_food','beauty','pharmacy','chemist','hairdresser','optician','massage','cosmetics','nutrition_supplements'].includes(s.category))return 'care'
+ if(['tyres','fuel','truck_repair','motorcycle','motorcycle_parts','car','car_repair','car_parts','car_wash','car_rental'].includes(s.category))return 'motor'
+ return 'retail'
+}
+const letters='а б в г д е ж з и й к л м н о п р с т у ф х ц ч ш щ ъ ь ю я'.split(' ')
+const latin='a b v g d e zh z i y k l m n o p r s t u f h ts ch sh sht a y yu ya'.split(' ')
+export function shopTerms(s){
+ const category=categoryOf(s)
+ const key=normalize([s.brand,s.bg,s.en,s.category||'',aliases[s.brand]?.join(' ')||'',words[s.category]||'',...categories[category]].join(' '))
+ return key+' '+key.replace(/[а-я]/g,c=>latin[letters.indexOf(c)]||c)
+}
+export function shopMatcher(query){
+ const raw=normalize(query)
+ const words=raw.split(' ').filter(Boolean)
+ // An exact chain name must not match other tenants sharing the building.
+ const brand=chainNames.get(raw)
+ return (s,terms)=>{
+  if(brand)return normalize(s.brand||'')===brand
+  if(['metro','метро'].includes(raw))return s.brand==='Metro'
+  return words.every(w=>w.length===1&&!/\d/.test(w)?terms.split(' ').includes(w):terms.includes(w))
+ }
+}
 export function makeIndex(city){
  const data=city.data
  const entries=[]
@@ -68,6 +126,7 @@ export function makeIndex(city){
   }
  }
  for(const [name,r] of streets)add({x:r.x,z:r.z},r.en||name,name)
+ const views=new Map((data.blockViews||[]).map(s=>[s.brand,s]))
  const seen=new Set()
  for(const [i,f] of Object.entries(data.facts)){
   if(!f.ref||seen.has(f.ref))continue
@@ -75,6 +134,11 @@ export function makeIndex(city){
   const at={x:block[3],z:block[4]}
   if(!city.inside(at,5))continue
   seen.add(f.ref)
+  const view=views.get(f.ref)
+  if(view){
+   add({x:view.x,z:view.z},view.en,view.bg,'блок '+f.ref)
+   continue
+  }
   // Place the destination outside the building, beside its closest mapped access road.
   const sides=[]
   for(let j=3;j<block.length;j+=2){
@@ -92,12 +156,13 @@ export function makeIndex(city){
  }
  for(const [x,z,name,type] of data.places)add({x,z},type==='townhall'?'Lyulin district hall':'Lyulin library',name,type==='townhall'?'община':'библиотека')
  for(const t of city.stops)add(walk(t,t.yaw,0,-3.3),'Tram 8 · '+t.name,'Трамвай 8 · '+t.name)
- for(const s of data.shops||[])entries.push({point:{x:s.x,z:s.z},en:s.en,bg:s.bg,terms:shopTerms(s),shop:s})
+ for(const s of [...(data.shops||[]),...(data.businesses||[])])entries.push({point:{x:s.x,z:s.z},en:s.en,bg:s.bg,terms:shopTerms(s),shop:s})
  return query=>{
   const words=normalize(query).split(' ').filter(Boolean)
   if(!words.length)return []
+  const matches=shopMatcher(query)
   const score=e=>words.reduce((sum,w)=>sum+Number(e.terms.split(' ').includes(w)),0)
-  return entries.filter(e=>words.every(w=>w.length===1&&!/\d/.test(w)?e.terms.split(' ').includes(w):e.terms.includes(w))).sort((a,b)=>score(b)-score(a))
+  return entries.filter(e=>matches(e.shop||{},e.terms)||!e.shop&&['metro','метро'].includes(normalize(query))&&e.en.endsWith(' metro')).sort((a,b)=>score(b)-score(a))
  }
 }
 export function satellite(origin,point){

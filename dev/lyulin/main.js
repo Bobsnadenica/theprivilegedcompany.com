@@ -1,5 +1,6 @@
 import {world,dist,turn,clamp} from './world.js'
-import {makeIndex,metroViews,shopTerms,streetView,satellite} from './places.js'
+import {cityData,approach} from './streetscape.js'
+import {makeIndex,metroViews,shopTerms,shopMatcher,categoryOf,categories,streetView,satellite} from './places.js'
 import {Game} from './game.js'
 import {graphics,loadSky} from './scene.js'
 import {navigator as mapUI} from './map.js'
@@ -34,7 +35,7 @@ const touch=matchMedia('(pointer:coarse),(max-width:800px)')
 const reduced=matchMedia('(prefers-reduced-motion:reduce)').matches
 const sound=createSound()
 const cameraMode={foot:store.get('eye.foot')==='1',ride:store.get('eye.ride')!=='0'}
-let visitCamera=false,walks=[]
+let visitCamera=false,walks=[],destination=null
 const eye=()=>!game.ride&&visitCamera||cameraMode[game.ride?'ride':'foot']
 function switchView(){
  const key=game.ride?'ride':'foot'
@@ -115,29 +116,46 @@ function navigate(){
 }
 function startWalk(shop){
  if(mode==='menu')$('play').click()
- game.visit(shop);visitCamera=true
- align();tilt=-.135
+ const url=new URL(location.href)
+ url.searchParams.set('place',shop.id)
+ history.replaceState(null,'',url)
+ destination=approach(shop,game.city.data.shops)
+ game.visit(destination);visitCamera=true
+ align();tilt=destination.tilt??-.135
+ if(destination.heading!=null)look=game.person.yaw=destination.heading
  $('message').classList.remove('on')
  resume()
 }
 function directory(html,gameOn){
  const shops=[...walks].sort((a,b)=>dist(a,game.player)-dist(b,game.player))
- const search=tr('Search by name or street','Име на магазин или улица')
- const help=tr('Explore shops and metro entrances on foot. Exteriors are modeled. Distances are in a straight line.','Разгледай магазините и входовете на метрото пеша. Фасадите са възстановка. Разстоянията са по права линия.')
- const popular=['Fantastico','Lidl','BILLA',tr('Metro','Метро')]
+ const search=tr('Name, block number, street or service','Име, номер на блок, улица или услуга')
+ const help=tr('Choose a place to visit on foot. Distances are straight-line estimates.','Избери място за разходка. Разстоянията са по права линия.')
+ const popular=['Fantastico','Lidl','BILLA','West Mall',tr('Metro','Метро')]
  html.innerHTML=`<p>${help}</p>
   <input type="search" id="shopSearch" autocomplete="off" placeholder="${search}" aria-label="${search}" aria-controls="shopList">
   <div class="filters">${popular.map(name=>`<button aria-pressed="false" data-brand="${name}">${name}</button>`).join('')}</div>
+  <div class="scope"><select id="category" aria-label="${tr('Category','Категория')}">
+  <option value="">${tr('All places','Всички места')}</option>${Object.entries(categories).map(([id,label])=>`<option value="${id}">${tr(...label)}</option>`).join('')}</select>
+  <span id="results" role="status"></span></div>
   <div id="shopList"></div>`
  const input=$('shopSearch'),list=$('shopList')
  const visit=tr('Walk here','Виж на място'),route=tr('Route','Маршрут')
- function show(){
+ const category=$('category')
+ const terms=shops.map(shopTerms)
+ function show(offset=0){
   const raw=input.value.trim().toLowerCase()
   for(const button of html.querySelectorAll('[data-brand]'))button.setAttribute('aria-pressed',String(raw===button.dataset.brand.toLowerCase()))
-  const matches=shops.filter(s=>raw.split(/[ .-]+/).every(t=>shopTerms(s).includes(t)))
-  list.replaceChildren();list.scrollTop=0
-  if(!matches.length)text('shopList',tr('No matching shop','Няма такъв магазин'))
-  for(const s of matches){
+  const match=shopMatcher(raw)
+  const matches=shops.filter((s,i)=>(!category.value||categoryOf(s)===category.value)&&match(s,terms[i]))
+  // A block number should open the block before nearby businesses.
+  if(/^(?:(?:бл\.?|блок|block)\s*)?\d+[а-яa-z]?$/i.test(raw)){
+   matches.sort((a,b)=>Number(b.category==='block')-Number(a.category==='block'))
+  }
+  if(!offset){list.replaceChildren();list.scrollTop=0}
+  text('results',matches.length+tr(' places',' места'))
+  if(!matches.length)text('shopList',tr('No matching place','Няма такова място'))
+  const end=offset+28
+  for(const s of matches.slice(offset,end)){
    const item=document.createElement('div')
    const [brand,...address]=tr(s.en,s.bg).split(' · ')
    const title=document.createElement('div'),name=document.createElement('b'),street=document.createElement('div')
@@ -150,10 +168,17 @@ function directory(html,gameOn){
    const distance=document.createElement('small')
    distance.textContent=Math.round(dist(s,game.player))+tr(' m',' м')+' · '
    title.append(name,street,distance,source)
+   const kind=document.createElement('span')
+   kind.className='representation'
+   kind.textContent=s.category==='block'?tr('Residential block','Жилищен блок'):s.pinOnly?tr('Map location','Само на картата'):
+    s.indoor||s.mall?tr('Shared entrance','Общ вход'):
+    s.brand==='Metro'?tr('Station entrance','Вход на метрото'):
+    s.canopy?tr('Fuel station','Бензиностанция'):tr('Modeled exterior','Моделирана фасада')
+   title.append(kind)
    const actions=document.createElement('div')
    const go=document.createElement('button')
-   go.className='pill';go.textContent=visit;go.dataset.visit=s.id
-   go.ariaLabel=visit+' · '+tr(s.en,s.bg)
+   go.className='pill';go.textContent=s.pinOnly?tr('Go nearby','Наблизо'):s.indoor||s.mall?tr('Entrance','До входа'):visit;go.dataset.visit=s.id
+   go.ariaLabel=go.textContent+' · '+tr(s.en,s.bg)
    go.onclick=()=>startWalk(s)
    actions.append(go)
    if(gameOn){
@@ -165,12 +190,22 @@ function directory(html,gameOn){
    item.append(title,actions)
    list.append(item)
   }
+  if(end<matches.length){
+   const more=document.createElement('button')
+   more.className='pill';more.textContent=tr('Show more','Покажи още')
+   more.onclick=()=>{
+    const old=list.lastElementChild.previousElementSibling
+    more.remove();show(end);old.nextElementSibling?.querySelector('a')?.focus({preventScroll:true})
+   }
+   list.append(more)
+  }
  }
  for(const button of html.querySelectorAll('[data-brand]'))button.onclick=()=>{
+  category.value=''
   input.value=button.getAttribute('aria-pressed')==='true'?'':button.dataset.brand
   show()
  }
- input.oninput=show
+ input.oninput=category.onchange=()=>show()
  input.onkeydown=e=>{
   if(e.key==='Enter'||e.key==='ArrowDown'){e.preventDefault();list.querySelector('button')?.focus()}
  }
@@ -190,7 +225,7 @@ function panel(which){
  dialog.classList.toggle('map',which==='map')
  dialog.classList.toggle('directory',which==='shops')
  if(which==='shops'){
-  text('heading',tr('Shops & metro','Магазини и метро'))
+  text('heading',tr('Explore Lyulin','Разгледай Люлин'))
   directory(html,gameOn)
  }else if(which==='map'){
   text('heading',tr('Lyulin','Люлин'))
@@ -200,7 +235,7 @@ function panel(which){
   html.innerHTML=`<div class="location"><span id="current"></span>
     <a id="satellite" href="${satellite(game.city.data.origin,p)}" target="_blank" rel="noopener noreferrer">${tr('Satellite','Сателит')} ↗</a>
     <a id="pano" href="${streetView(game.city.data.origin,p,look)}" target="_blank" rel="noopener noreferrer">Street View ↗</a></div>
-   <div class="finder">${button('shops','Shops','Магазини')}<input type="search" id="findPlace" autocomplete="off" placeholder="${prompt}" aria-label="${prompt}" aria-controls="matches"><div id="matches" aria-live="polite" hidden></div></div>
+   <div class="finder">${button('shops','Places','Места')}<input type="search" id="findPlace" autocomplete="off" placeholder="${prompt}" aria-label="${prompt}" aria-controls="matches"><div id="matches" aria-live="polite" hidden></div></div>
    <canvas id="atlasMap" width="1600" height="1280"></canvas>
    <p>${tr('Tap the map to set a waypoint. Green squares are shops. V marks the van, orange dots are tram stops and hearts are dogs. Both links open your game location in Google Maps. Try Satellite if there’s no street panorama.','Докосни картата за цел. Зелените квадратчета са магазини. V е бусът. Оранжевите точки са спирки, сърцата са кучета. Двата линка отварят мястото в Google Карти. Ако няма панорама, избери „Сателит“.')}</p>
    <div class="actions">${cancel}${button('route','Delivery route','Към доставката')}${shuttle}</div>`
@@ -246,7 +281,7 @@ function panel(which){
   text('heading',help)
   const controls=touch.matches?
    [row(tr('Walk, run or steer','Ходене, бягане и завой'),tr('Left stick','Ляв стик')),row(tr('Look around','Огледай се'),tr('Drag the view','Плъзни по екрана')),row(tr('Drive or reverse','Газ и заден ход'),'▲ / ▼')]:
-   [row(tr('Move or drive','Движение и шофиране'),'W A S D · ↑ ← ↓ →'),row(tr('Look around','Огледай се'),tr('Drag or Q / C','Плъзни или Q / C')),row(tr('Enter, exit or pet','Качи се, слез или погали'),'E'),row(tr('Run · Jump or brake','Бягай · Скок или спирачка'),'Shift · Space'),row(tr('Map · Horn · Call van','Карта · Клаксон · Повикай буса'),'M · H · R'),row(tr('Shops','Магазини'),'B'),row(tr('Pause','Пауза'),'Esc')]
+   [row(tr('Move or drive','Движение и шофиране'),'W A S D · ↑ ← ↓ →'),row(tr('Look around','Огледай се'),tr('Drag or Q / C','Плъзни или Q / C')),row(tr('Enter, exit or pet','Качи се, слез или погали'),'E'),row(tr('Run · Jump or brake','Бягай · Скок или спирачка'),'Shift · Space'),row(tr('Map · Horn · Call van','Карта · Клаксон · Повикай буса'),'M · H · R'),row(tr('Shops & blocks','Магазини и блокове'),'B'),row(tr('Pause','Пауза'),'Esc')]
   html.innerHTML=`<p>${tr('Follow the yellow route and stop inside each ring. Deliver on foot or by road. Get close to a parked car or a dog to interact.','Следвай жълтия маршрут и спри в кръга. Доставяй пеша или с автомобил. Приближи се до паркирана кола, за да се качиш, или до куче, за да го погалиш.')}</p>
    ${controls.join('')}${row(tr('First or third person','Изглед от първо или трето лице'),touch.matches?tr('Camera','Камера'):'V')}<p>${tr('For a separate challenge, board tram 8 at a stop or from the map. Stop within 10 m of each stop to collect all nine stamps.','За отделно предизвикателство се качи на трамвай 8 от спирка или от картата. Спри в рамките на 10 м от всяка спирка, за да събереш деветте печата.')}</p>
    <p>${tr('Mapped streets and block numbers. Facades, traffic, lights and speed signs are for gameplay only. Compare the view from the map.','Реални улици и номера на блокове. Фасадите, движението и сигнализацията са игрова възстановка. Сравни с панорамата от картата.')} <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap · ODbL</a></p>
@@ -274,7 +309,7 @@ function panel(which){
      <option value="light">${tr('Performance','За по-слаби устройства')}</option>
     </select>
    </div>
-   <div class="actions">${cancel}${button('shops','Shops','Магазини')}${shuttle}${button('map','Map','Карта')}${button('help',help,help)}
+   <div class="actions">${cancel}${button('shops','Places','Места')}${shuttle}${button('map','Map','Карта')}${button('help',help,help)}
    ${button('restart','Restart deliveries','Започни доставките отначало')}${button('home','Back to the depot','В началото')}
    ${button('lang','Български','English')}<a class="pill" href="${$('back').href}">${tr('Projects','Проекти')} ↗</a></div>`
   $('lighting').value=dusk?'sunset':'day'
@@ -301,7 +336,12 @@ $('sheet').onclick=e=>{
  if(key==='help'||key==='map'||key==='shops'){panel(key);return}
  if(key==='restart'&&!game.done&&game.delivered&& !confirm(tr('Restart the seven deliveries?','Започваш ли седемте доставки отначало?')))return
  resume()
- if(['home','restart','route'].includes(key))visitCamera=false
+ if(['home','restart','route'].includes(key)){
+  visitCamera=false;destination=null
+  const url=new URL(location.href)
+  url.searchParams.delete('place')
+  history.replaceState(null,'',url)
+ }
  if(key==='route'){
   if(game.freeWalk)game.travel('home')
   game.nav=null
@@ -387,6 +427,15 @@ function input(){
 }
 
 
+function nearestPlace(p){
+ let choice=null,d=15**2
+ for(const s of walks){
+  if(s.indoor||s.pinOnly||s.category==='block')continue
+  const gap=(s.x-p.x)**2+(s.z-p.z)**2
+  if(gap<d){d=gap;choice=s}
+ }
+ return choice
+}
 let lastMap=-1,previousAction='',prevType=''
 function hud(){
  const {player:p}=game,ride=game.ride,rail=p===game.tram
@@ -424,11 +473,13 @@ function hud(){
   name=game.nav.place?tr(game.nav.place.en,game.nav.place.bg):tr('Waypoint','Избрана цел');hint=tr('Reset route on the map','Върни маршрута от картата')
   caption=tr('Explore','Разходка');progress=0
  }else if(game.freeWalk){
-  const shop=walks.find(s=>dist(s,p)<20)
+  const shop=destination&&dist(destination,p)<18?destination:nearestPlace(p)
   const street=game.city.street(p.x,p.z,true)
   name=shop?tr(shop.en,shop.bg):tr(street.en||street.name,street.name)||tr('Lyulin · Sofia','Люлин · София')
   caption=tr('Street walk','Разходка в Люлин')
-  hint=tr('Open the map to explore','Избери място от картата')
+  hint=shop?.pinOnly?tr('Approximate map location','Приблизително място на картата'):
+    shop?.indoor||shop?.mall?tr('Shared building entrance','Общ вход на сградата'):
+    tr('Open the map to explore','Избери място от картата')
   progress=0
  }else if(goal){
   caption=tr('Parcel','Пратка')+' '+(game.delivered+1)+'/7 · '+tr(...goal.title.slice(2))
@@ -500,22 +551,28 @@ function animate(now){
  dirty=false
 }
 async function boot(){
- const [photo,district,features,relief,shops]=await Promise.all([loadSky(),...['district','features','relief','shops'].map(async name=>{
+ const [photo,district,features,relief,shops,detail]=await Promise.all([loadSky(),...['district','features','relief','shops','streetscape'].map(async name=>{
   const response=await fetch('./'+name+'.json')
   if(!response.ok)throw Error('Missing '+name)
   return response.json()
  })])
- if(district.timestamp!==features.timestamp)throw Error('Mismatched map snapshots')
- game=new Game(world({...district,...features,relief,shops}),notify,event=>sound.play(event))
+ game=new Game(world(cityData(district,features,relief,shops,detail)),notify,event=>sound.play(event))
  map=mapUI(game,$('radar').firstElementChild)
  view=graphics(canvas,game,matchMedia('(pointer:coarse)').matches||innerWidth<750,photo)
- walks=[...game.city.data.shops,...metroViews(game.city)]
+ walks=[...game.city.data.shops,...game.city.data.businesses,...game.city.data.blockViews,...metroViews(game.city)]
  if(quality!=='auto')view.qualityMode(quality)
  if(dusk)view.lighting(true)
  align()
  animate(performance.now())
  $('shops').disabled=$('play').disabled=false
  language()
+ const id=new URLSearchParams(location.search).get('place')
+ const requested=walks.find(s=>s.id===id)
+ if(requested){
+  // A shared URL opens without a user gesture. Wait for one before audio.
+  if(!navigator.userActivation?.isActive)muted=true
+  startWalk(requested)
+ }
 }
 canvas.addEventListener('webglcontextlost',event=>{
  event.preventDefault()

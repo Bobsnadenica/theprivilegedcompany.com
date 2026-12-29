@@ -43,7 +43,7 @@ export function parked(city,existing=[]){
   return !city.obstacle(p.x,p.z,1.29)&&!city.blocks(p.x,p.z,1.29)
  }
  function allowed(p,yaw,polygon,nearby){
-  if(!city.inside(p,6)||clear.some(q=>dist(p,q)<12))return false
+  if(city.nearShop(p.x,p.z,3.8)||!city.inside(p,6)||clear.some(q=>dist(p,q)<12))return false
   if(existing.some(q=>dist(p,q)<5.5)||city.track.closest(p.x,p.z).d<6)return false
   for(const s of shops)if(project(p.x,p.z,s.x,s.z,...s.door).d<9.6)return false
   for(const r of nearby){

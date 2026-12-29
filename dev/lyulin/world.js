@@ -75,7 +75,15 @@ export function world(data){
  const walls=grid(40),streets=grid(45),track=line(data.track),nodes=new Map(),edges=[]
  const [x0,z0,x1,z1]=data.bounds
  // Collision geometry shares the same world coordinates as the rendered meshes.
- const barriers=grid(15),tracks=grid(18)
+ const barriers=grid(15),tracks=grid(18),fronts=grid(30)
+ for(const s of [...(data.shops||[]),...(data.businesses||[])]){
+  if(s.indoor)continue
+  const [x,z]=s.pinOnly?[s.x,s.z]:s.door
+  fronts.add(x,z,s.x,s.z,6,{x,z,u:s.x,v:s.z})
+ }
+ function nearShop(x,z,pad){
+  return fronts.at(x,z).some(s=>project(x,z,s.x,s.z,s.u,s.v).d<pad)
+ }
  function addBarrier(a,b,c,d,radius,kind){
   barriers.add(a,b,c,d,radius+4,{a,b,c,d,radius,kind})
  }
@@ -101,7 +109,8 @@ export function world(data){
   return null
  }
  const inside=(p,pad=0)=>p.x>x0+pad&&p.z>z0+pad&&p.x<x1-pad&&p.z<z1-pad
- for(const block of data.blocks){
+ for(const [id,block] of data.blocks.entries()){
+  if(data.canopies?.has(id))continue
   const xs=[],zs=[]
   for(let i=3;i<block.length;i+=2){xs.push(block[i]);zs.push(block[i+1])}
   for(let i=3,j=block.length-2;i<block.length;j=i,i+=2){
@@ -218,7 +227,7 @@ export function world(data){
    return forward>2.7&&forward<ahead&&Math.abs(x*c-z*s)<j.w/2+.5
   })
  }
- return {data,blocks,addBarrier,obstacle,railContact,street,edges,track,stops,inside,routes,clear,junctions,redAhead}
+ return {data,blocks,nearShop,addBarrier,obstacle,railContact,street,edges,track,stops,inside,routes,clear,junctions,redAhead}
 }
 export function missions(city){
  // Drop zones are fictional meeting points on public streets, not private addresses.

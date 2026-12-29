@@ -1,5 +1,6 @@
 import * as T from '../wreckshift/vendor/three.module.min.js'
 import {clamp,rand} from './world.js'
+import {branchAtlas,branchExterior} from './retail-halls.js'
 
 // Interpretations of mapped premises. Only the name, location and footprint
 // are source data. Lettering, merchandising and street furniture are original.
@@ -32,10 +33,10 @@ function atlas(shops,low){
   const names=new Map()
   for(const s of shops)names.set(s.name,palettes[brandId(s)]||['#3e5164','#fffef6','#d39842','#b1382c'])
   const base=Math.ceil(names.size/4)*128
-  const w=2048,h=base+896,scale=low?.625:1
+  const w=2048,h=base+1280,scale=low?.625:1
   const canvas=document.createElement('canvas')
   canvas.width=w*scale;canvas.height=h*scale
-  const c=canvas.getContext('2d',{alpha:false})
+  const c=canvas.getContext('2d')
   c.scale(scale,scale)
   const rect=(x,y,a,b,color)=>{c.fillStyle=color;c.fillRect(x,y,a,b)}
   const grad=(y,a,...stops)=>{
@@ -176,13 +177,16 @@ function atlas(shops,low){
     if(r()<.64)rect(u+9,y+91,49,4,'#eee2bf')
   }
   const highGlass=tile(1280,y,512,128)
+  const branch=branchAtlas(c,tile,base+896)
   const map=new T.CanvasTexture(canvas)
   map.colorSpace=T.SRGBColorSpace;map.anisotropy=low?2:4
   const material=new T.MeshStandardMaterial({map,vertexColors:true})
   // Opaque vertex alpha selects the surface. No per-shop light or extra
   // transparency pass is needed, even for the HDR strip lighting.
   material.onBeforeCompile=shader=>{
-    shader.fragmentShader=shader.fragmentShader.replace('#include <roughnessmap_fragment>',`
+    shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+      if(diffuseColor.a<.42)discard;
+    `).replace('#include <roughnessmap_fragment>',`
       float finish=vColor.a;
       float roughnessFactor=finish<.1?.81:finish<.35?.44:finish<.62?.21:.58;
       float metalnessFactor=finish>.1&&finish<.35?.56:.0;
@@ -190,7 +194,7 @@ function atlas(shops,low){
       totalEmissiveRadiance=light*diffuseColor.rgb;
     `).replace('#include <metalnessmap_fragment>','')
   }
-  return {labels,display,entry,metal,highGlass,solid,material}
+  return {labels,display,entry,metal,highGlass,solid,material,branch}
 }
 
 // Bake a storefront into two indexed draws, with carts, safety rails and
@@ -221,8 +225,21 @@ function batch(a){
       tint(paint,finish)
     }
   }
-  function box(x,y,z,w,h,d,color,finish=flat){
-    shape(cube,x,y,z,w,h,d,color,finish)
+  function box(x,y,z,w,h,d,color,finish=flat,yaw=0){
+    shape(cube,x,y,z,w,h,d,color,finish,yaw?q.setFromAxisAngle(unitY,yaw):null)
+  }
+  function facet(points,paint,finish=flat,tile=a.solid){
+    const b=positions.length/3
+    const [p,r,s]=points.map(v=>new T.Vector3(...v))
+    normal.crossVectors(r.sub(p),s.sub(p)).normalize()
+    for(let i=0;i<points.length;i++){
+      positions.push(...points[i])
+      normals.push(normal.x,normal.y,normal.z)
+      uv.push(tile[i===1||i===2?2:0],tile[i<2?1:3])
+      tint(paint,finish)
+    }
+    indices.push(b,b+1,b+2)
+    if(points.length===4)indices.push(b,b+2,b+3)
   }
   function pipe(x,y,z,u,v,t,r,color,finish=alloy){
     vert.set(u-x,v-y,t-z)
@@ -257,7 +274,7 @@ function batch(a){
     scene.add(mesh)
     return mesh
   }
-  return {box,pipe,face,finish}
+  return {box,pipe,face,facet,finish}
 }
 
 // A nested row of shopping carts. Only the leading basket has a complete
@@ -332,6 +349,9 @@ function store(scene,city,site,a,low){
   while(depth>.48&&!clear(mid-shadeWidth/2,mid+shadeWidth/2,depth))depth-=.24
   depth=Math.max(depth,.38)
   const shell=batch(a),fine=batch(a)
+  if(branchExterior(site,city.data.blocks[site.block],shell,fine,a,low,barrier,free)){
+    return {x,z,body:shell.finish(scene,site,'hall'),details:fine.finish(scene,site,'fixtures'),hall:true}
+  }
   const {box,face}=shell
   const signH=Math.min(1.85,top-canopy-.14)
   const signW=Math.min(span-.16,Math.max(3.15,site.name.length*.69)*signH)
@@ -470,7 +490,7 @@ export function shopfronts(scene,city,low){
     px=x;pz=z
     for(const s of sites){
       const distance=(s.x-x)**2+(s.z-z)**2
-      s.body.visible=distance<(low?192:318)**2
+      s.body.visible=distance<(s.hall?(low?304:435):(low?192:318))**2
       s.details.visible=distance<(low?54:91)**2
     }
   }

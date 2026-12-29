@@ -1,6 +1,7 @@
 import {dist,clamp} from './world.js'
 export function navigator(game,mini){
  const {city}=game
+ const local=(city.data.businesses||[]).filter(s=>!s.indoor)
  const [x0,z0,x1,z1]=city.data.bounds
  const W=x1-x0+60,H=z1-z0+70,X=30-x0,Z=35-z0
  const base=document.createElement('canvas')
@@ -71,6 +72,21 @@ export function navigator(game,mini){
    for(let i=1;i<points.length;i++)c.lineTo(points[i].x,points[i].z)
    c.strokeStyle='#0e223e';c.lineWidth=13*unit;c.stroke()
    c.strokeStyle='#ffcd4b';c.lineWidth=7*unit;c.stroke()
+  }
+  // Detailed signs are already visible at street scale. Keep the overview
+  // legible and show only small nearby markers at walking scale.
+  if(!large){
+   for(const s of local){
+    if((s.x-p.x)**2+(s.z-p.z)**2>105**2)continue
+    const [x,z]=s.door
+    if(s.pinOnly){
+     c.strokeStyle='#c1d9e7';c.lineWidth=unit
+     c.strokeRect(x-3,z-3,6,6)
+    }else{
+     c.fillStyle=s.canopy?'#ffe9a5':'#b1f5da'
+     c.fillRect(x-3,z-3,6,6)
+    }
+   }
   }
   for(const s of city.data.shops){
    if(!large&&dist(s,p)>150)continue

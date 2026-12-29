@@ -5,12 +5,14 @@ import {world,dist,walk,spawn} from './world.js'
 import {barriers} from './barriers.js'
 import {Scene} from '../wreckshift/vendor/three.module.min.js'
 import {Game} from './game.js'
+import {cityData,architecture,approach} from './streetscape.js'
 import {makeIndex,satellite,streetView,locationAt} from './places.js'
 
 const data=JSON.parse(readFileSync(new URL('./district.json',import.meta.url)))
 const features=JSON.parse(readFileSync(new URL('./features.json',import.meta.url)))
 const shops=JSON.parse(readFileSync(new URL('./shops.json',import.meta.url)))
-const city=world({...data,...features,shops})
+const detail=JSON.parse(readFileSync(new URL('./streetscape.json',import.meta.url)))
+const city=world(cityData(data,features,null,shops,detail))
 barriers(new Scene(),city,false)
 const idle={go:0,steer:0}
 const forward={go:1,steer:0,run:true}
@@ -174,6 +176,55 @@ test('shops are bilingual, grounded on a real facade, reachable and off the carr
   assert.ok(r.d>r.w/2+.9,s.en)
   assert.ok(city.routes(s)(spawn).length>2,s.en)
   assert.equal(new URL(s.source).protocol,'https:')
+ }
+})
+
+test('mapped buildings retain their IDs while the renderer uses surveyed sections',()=>{
+ const [blocks,facts]=architecture(city.data)
+ const views=city.data.blockViews
+ assert.equal(new Set(views.map(v=>v.id)).size,551)
+ for(const p of views){
+  assert.ok(city.inside(p,2)&&!city.blocks(p.x,p.z,.46),p.id)
+  assert.ok(p.tilt<0&&Number.isFinite(p.tilt)&&p.source.includes('/way/'),p.id)
+  assert.equal(p.id,'block-'+city.data.facts[p.block].ref)
+ }
+ const sections=Object.values(detail.sections).flat()
+ assert.equal(Object.keys(detail.sections).length,169)
+ assert.equal(sections.length,579)
+ assert.equal(blocks.length,data.blocks.length-169+579-city.data.canopies.size)
+ assert.equal(Object.keys(facts).length,blocks.length)
+ assert.equal(Object.values(detail.extra).reduce((n,f)=>n+(f.entrances?.length||0),0),1242)
+ assert.throws(()=>cityData(data,features,null,shops,{...detail,timestamp:0}),/Mismatched/)
+})
+
+test('street visits, shared entrances and pins use distinct sourced records',()=>{
+ const all=[...shops,...city.data.businesses]
+ assert.equal(new Set(all.map(s=>s.id)).size,665)
+ assert.equal(detail.businesses.filter(s=>s.front).length,442)
+ assert.equal(detail.businesses.filter(s=>s.pinOnly).length,60)
+ assert.equal(city.data.canopies.size,17)
+ const tenants=all.filter(s=>s.category==='tenant')
+ const mall=all.find(s=>s.brand==='West Mall')
+ assert.equal(tenants.length,79)
+ for(const s of tenants){
+  assert.ok(s.indoor&&!s.front&&s.block===mall.block)
+  assert.deepEqual(s.door,mall.door)
+  assert.match(s.bg,/Етаж -?\d/)
+  assert.match(s.source,/^https:\/\/www\.westmall\.bg\//)
+ }
+ for(const s of all){
+  assert.ok(s.en&&s.bg&&s.source.startsWith('https://'),s.id)
+  const p=approach(s,shops)
+  assert.ok(city.inside(p,1)&&!city.blocks(p.x,p.z,.46),s.id)
+  if(p!==s){
+   const road=city.street(p.x,p.z)
+   assert.ok(road.d>road.w/2+.5&&!city.obstacle(p.x,p.z,.46),s.id)
+  }
+  if(!s.front)continue
+  const [nx,nz]=s.outside,[x,z]=s.door
+  assert.ok(Math.abs(Math.hypot(nx,nz)-1)<1e-4,s.id)
+  assert.ok((s.x-x)*nx+(s.z-z)*nz>0,s.id)
+  assert.ok(s.width>0&&city.blocks(x-nx*.15,z-nz*.15),s.id)
  }
 })
 

@@ -123,6 +123,10 @@ function plan(city,register){
   keep.put(j.x,j.z,Math.hypot(j.w*.5+.5,4.65))
   crossings.put(j.x,j.z,21)
  }
+ for(const s of data.businesses||[]){
+  if(s.front)keep.put(...s.door,1.92,s.x,s.z)
+  else if(!s.indoor)keep.put(s.x,s.z,1.75)
+ }
  for(const s of data.shops||[]){
   const [x,z]=s.door||[s.x,s.z],r=city.street(s.x,s.z)
   keep.put(x,z,9,s.x,s.z)

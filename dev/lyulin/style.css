@@ -209,10 +209,17 @@ body[data-view=first]:not([data-ride=foot]) #action{left:auto;right:var(--edge);
 #panel.directory p{font-size:14px;margin:12px 0}
 #shopSearch{width:100%;padding:11px 15px;border-radius:12px;background:#0b1c32;border:1px solid #9faab5;color:white;font:inherit;font-size:16px}
 #shopSearch::placeholder{color:#c6d3e2}
-.filters{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:9px 0}
-.filters button{padding:10px 12px;font-size:13px;border-radius:22px;background:#244367}
+.filters{display:flex;align-items:center;gap:6px;overflow-x:auto;padding:9px 2px;scrollbar-width:thin}
+.filters button{flex-shrink:0}
+.filters button{padding:10px 10px;font-size:13px;border-radius:22px;background:#244367}
 .filters button[aria-pressed=true]{background:#82efc6;color:var(--ink)}
-#shopList{overflow:auto;max-height:clamp(175px,92dvh - 295px,485px);overscroll-behavior:contain}
+#shopList{overflow:auto;max-height:clamp(184px,92dvh - 340px,485px);overscroll-behavior:contain}
+.scope{display:flex;align-items:center;justify-content:space-between;margin:1px 0 10px;gap:12px}
+#category{font:inherit;font-size:14px;color:var(--cream);background:#10233d;border:1px solid #fff4;border-radius:12px;max-width:70%;padding:8px;cursor:pointer;min-height:40px}
+#results,.representation{font-size:12px;color:#b9d1e4}
+.representation{display:block;font-weight:600;line-height:1.55}
+#shopList>div>div:first-child{min-width:0;overflow-wrap:anywhere}
+#shopList>button{margin:12px auto}
 #shopList>div{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:12px 3px;border-top:1px solid #ffffff21;font-size:14px;color:#d4e4ef}
 #shopList b{display:block;color:white;font-weight:850;font-size:16px}
 #shopList a,#shopList small{font-size:12px;line-height:2}
@@ -234,8 +241,21 @@ body[data-view=first]:not([data-ride=foot]) #action{left:auto;right:var(--edge);
 @media(max-height:500px){
  #panel.directory{width:min(94vw,790px)}
  #panel.directory #sheet{display:grid;grid-template-columns:37% 60%;column-gap:3%;align-items:start}
- #shopList{grid-column:2;grid-row:1/5;max-height:calc(92dvh - 95px)}
- #panel.directory p{font-size:12px}
+ #shopList{grid-column:2;grid-row:1/6;max-height:calc(92dvh - 95px)}
+ #panel.directory p{display:none}
+ #shopSearch{font-size:14px;padding:8px}
+ .scope{gap:4px}
  .filters button,.finder .pill{padding:7px 10px;font-size:12px}
  #findPlace{font-size:14px}
+}
+@media(max-width:500px){
+ .filters{gap:4px}
+ .filters button{padding:11px 8px;font-size:12px}
+ #panel.directory p{font-size:12px;margin:6px 0 10px}
+ #shopList>div{font-size:13px}
+}
+@media(max-width:365px){
+ #panel.directory p{display:none}
+ #shopSearch{margin-top:7px}
+ #shopList{max-height:clamp(172px,92dvh - 245px,380px)}
 }

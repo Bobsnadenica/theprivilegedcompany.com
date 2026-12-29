@@ -124,7 +124,15 @@ export class Game{
   if(this.ride)stop(this.ride)
   this.ride=null;this.nav=null;this.freeWalk=true
   this.shock=null;this.petTime=this.jumped=this.vy=0
-  const p=this.city.clear({x:shop.x,z:shop.z},.46)
+  let p=this.city.clear({x:shop.x,z:shop.z},.46)
+  // Player-moved vehicles can have been left where a later visit starts.
+  if(this.cars.some(c=>dist(c,p)<2.55)){
+   for(let i=0;i<16;i++){
+    const q=walk(p,i*Math.PI/8,3.8)
+    if(this.city.inside(q,1)&&!this.city.obstacle(q.x,q.z,.46)&&!this.city.blocks(q.x,q.z,.46)&&
+       this.cars.every(c=>dist(c,q)>2.55)){p=q;break}
+   }
+  }
   Object.assign(this.person,fixed('foot',p,Math.atan2(shop.door[0]-p.x,shop.door[1]-p.z)))
   for(const t of this.traffic)if(dist(p,t)<6)this.relocate(t)
  }

@@ -1,6 +1,9 @@
 import * as T from '../wreckshift/vendor/three.module.min.js'
 import {parked} from './parking.js'
 import {barriers} from './barriers.js'
+import {architecture} from './streetscape.js'
+import {forecourts} from './forecourts.js'
+import {localShops} from './local-shops.js'
 import {shopfronts} from './shopfronts.js'
 import {createBuildings} from './buildings.js'
 import {createVehicle} from './vehicles.js'
@@ -73,12 +76,25 @@ export function graphics(canvas,game,low,photo=null){
   renderer.shadowMap.needsUpdate=true
  }
  const city=game.city
- const buildings=createBuildings(scene,city.data.blocks,city.data.facts,city.data.shops)
+ const buildings=createBuildings(scene,...architecture(city.data))
+ const outlets=localShops(scene,city,low)
+ const pumps=forecourts(scene,city)
  const stores=shopfronts(scene,city,low)
  const ground=streets(scene,city,low,fx.reflect)
  const signs=landmarks(scene,city,low)
  const fences=barriers(scene,city,low)
  game.park(parked(city,game.cars))
+ // A mapped traffic sign or tram shelter can occupy the viewing point.
+ // Move the visitor one step, retaining the building's real entrance.
+ for(const s of [...city.data.businesses,...city.data.blockViews]){
+  if(!city.obstacle(s.x,s.z,.5)&&!game.cars.some(c=>dist(c,s)<2.35))continue
+  search:for(const d of [1,2,3,4])for(let i=0;i<16;i++){
+   const q=walk(s,i*Math.PI/8,d),road=city.street(q.x,q.z)
+   if(!city.inside(q,2)||road.d<road.w/2+.5||city.obstacle(q.x,q.z,.6)||city.blocks(q.x,q.z,.6)||
+      game.cars.some(c=>dist(c,q)<2.5))continue
+   s.x=q.x;s.z=q.z;break search
+  }
+ }
  const reduced=matchMedia('(prefers-reduced-motion:reduce)').matches
  const sparks=new T.InstancedMesh(new T.BoxGeometry(1,1,1),new T.MeshBasicMaterial(),low?13:27)
  sparks.frustumCulled=false
@@ -161,7 +177,7 @@ export function graphics(canvas,game,low,photo=null){
  function frame(time,dt,look,tilt,mode,braking,snap=false,first=false,steer=0){
   const menu=mode==='menu',p=game.player,tram=p===game.tram,onFoot=!game.ride,portrait=camera.aspect<.95
   key.intensity=menu?1.18:0
-  ground(p.x,p.z,game.trafficTime);buildings(p.x,p.z);signs(p.x,p.z);stores(p.x,p.z)
+  ground(p.x,p.z,game.trafficTime);buildings(p.x,p.z);signs(p.x,p.z);stores(p.x,p.z);outlets(p.x,p.z);pumps(p.x,p.z)
   fences(p.x,p.z)
   const hitSpeed=crowd(menu?dt*.34:dt,time,p,game.traffic)
   if(hitSpeed>0&&!menu)game.pedestrianContact(hitSpeed)
@@ -174,9 +190,9 @@ export function graphics(canvas,game,low,photo=null){
   const speed=Math.abs(p.speed)
   let fov=portrait?68:59
   if(menu){
-   const a=start.yaw+1.12+Math.sin(time*.17)*.072
+   const a=start.yaw+1.32+Math.sin(time*.17)*.045
    const t=walk(home,start.yaw,-.45,1.45),d=portrait?9:7.6
-   const eye=walk(t,a,-d),focus=walk(t,a,0,portrait?0:-d*.34)
+   const eye=walk(t,a,-d),focus=walk(t,a,0,portrait?-.78:-d*.408)
    pos.set(eye.x,1.55+Math.sin(time*.25)*.17,eye.z)
    target.set(focus.x,portrait?2.45:1.55,focus.z)
    hero.rotation.y=Math.atan2(eye.x-game.person.x,eye.z-game.person.z)-.23
