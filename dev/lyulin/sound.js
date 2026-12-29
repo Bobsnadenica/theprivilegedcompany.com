@@ -1,7 +1,7 @@
 // All effects are synthesised locally. A muted game allocates no audio context.
 export function createSound(){
  let ctx,noise,master,ambient,sleepTimer,enabled=false
- let step=0,left=false,nextUpdate=0
+ let step=0,left=false,nextUpdate=0,nextDrop=0
  const cooldown=new Map()
  const clamp=x=>Math.max(0,Math.min(1,x||0))
 
@@ -59,10 +59,11 @@ export function createSound(){
    master.connect(ctx.destination)
    master.gain.setTargetAtTime(.42,ctx.currentTime,.025)
    ambient=[voice('noise',370,.64),voice('triangle',47),voice('sine',96),
-    voice('noise',160,.88),voice('noise',1340,9),voice('sine',197)]
+    voice('noise',160,.88),voice('noise',1340,9),voice('sine',197),voice('noise',2840,.61)]
+   ambient[6].src.playbackRate.value=.833
    for(const v of ambient)v.src.start()
    cooldown.clear()
-   step=0;nextUpdate=0
+   step=0;nextUpdate=nextDrop=0
    enabled=true
   }catch{enabled=false}
   return enabled
@@ -167,7 +168,7 @@ export function createSound(){
   }
  }
 
- function update(dt,type,speed,throttle,nearTram){
+ function update(dt,type,speed,throttle,nearTram,rain=false){
   if(!enabled)return
   const now=ctx.currentTime,v=Math.abs(speed||0)
   if(type==='foot'&&v>.35){
@@ -195,6 +196,15 @@ export function createSound(){
   adjust(3,124+move*180,car?.094+gas*.139:rail*.115)
   adjust(4,1280+Math.sin(now*1.28)*71+v*6,rail*.083,.17)
   adjust(5,tram?135+v*12:178+rail*56,rail*.047,.14)
+  // Filter the fine patter through cabin glass. Irregular impacts provide
+  // texture above the steady wash without a repeating sample of raindrops.
+  const outside=type==='foot'
+  adjust(6,(outside?2840:1270)+wind*198+move*420,rain?.026+.007*wind+.018*move:0,.14)
+  if(rain&&now>=nextDrop){
+   nextDrop=now+.096+Math.random()*.38
+   const pitch=(outside?3400:1770)*(.8+Math.random()*.62)
+   hit('noise',pitch,pitch*.45,.022+.019*Math.random(),.064+Math.random()*.054,0,.002,1.56)
+  }
  }
  return {enable,play,update}
 }

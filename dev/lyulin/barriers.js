@@ -1,5 +1,5 @@
 import * as T from '../wreckshift/vendor/three.module.min.js'
-import {missions,start,spawn,walk} from './world.js'
+import {start,spawn,walk} from './world.js'
 
 // One panel per instance. Local +Z follows the line, X is across the curb.
 // The supports are split across panel ends so bends can share a post.
@@ -114,7 +114,6 @@ function zones(){
 function plan(city,register){
  const data=city.data,keep=zones(),nearTrack=zones(),crossings=zones(),installed=zones()
  keep.put(spawn.x,spawn.z,11);keep.put(start.x,start.z,12)
- for(const p of missions(city))keep.put(p.x,p.z,13)
  for(const p of city.stops)keep.put(p.x,p.z,17)
  for(const [x,z] of data.bus||[])keep.put(x,z,8)
  for(const [x,z] of data.entrances||[])keep.put(x,z,8)

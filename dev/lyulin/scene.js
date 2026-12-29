@@ -1,4 +1,6 @@
 import * as T from '../wreckshift/vendor/three.module.min.js'
+import {playparks} from './playparks.js'
+import {beacons} from './beacons.js'
 import {parked} from './parking.js'
 import {barriers} from './barriers.js'
 import {architecture} from './streetscape.js'
@@ -32,14 +34,11 @@ function goalPost(scene){
  const rim=new T.Mesh(new T.CylinderGeometry(6.8,6.8,.42,64,1,true),new T.MeshBasicMaterial({color:0xffa52f,side:T.DoubleSide,transparent:true,opacity:.32,depthWrite:false}))
  rim.position.y=.27;g.add(rim)
  const box=new T.Group();g.add(box)
- const parcel=new T.Mesh(new T.BoxGeometry(1.7,1.5,1.65),new T.MeshLambertMaterial({color:0xff9621}))
- const tape=new T.Mesh(new T.BoxGeometry(.4,1.53,1.7),bright(0xffe6a3));box.add(parcel,tape)
  const tip=new T.Mesh(new T.ConeGeometry(.54,.65,4),bright(0xffcb37));tip.rotation.z=Math.PI;tip.position.y=-1.38;box.add(tip)
- return (p,time,waypoint)=>{
+ return (p,time)=>{
   g.visible=!!p
   if(!p)return
-  parcel.visible=tape.visible=!waypoint
-  tip.material.color.setHex(waypoint?0x5be6fc:0xffcb37)
+  tip.material.color.setHex(0x5be6fc)
   g.position.set(p.x,0,p.z)
   box.position.y=4.75+Math.sin(time*2.7)*.32;box.rotation.y=time
   rim.scale.y=1+.38*Math.cos(time*3)
@@ -83,6 +82,7 @@ export function graphics(canvas,game,low,photo=null){
  const ground=streets(scene,city,low,fx.reflect)
  const signs=landmarks(scene,city,low)
  const fences=barriers(scene,city,low)
+ const parks=playparks(scene,city,low)
  game.park(parked(city,game.cars))
  // A mapped traffic sign or tram shelter can occupy the viewing point.
  // Move the visitor one step, retaining the building's real entrance.
@@ -121,6 +121,7 @@ export function graphics(canvas,game,low,photo=null){
   }
   return !hit||age>.52||reduced?0:Math.sin(age*56)*Math.exp(-age*8)*hit.force
  }
+ const lights=beacons(scene,low,reduced)
  const crowd=createCrowd(scene,city,low)
  const post=goalPost(scene)
  const shadow=new T.MeshBasicMaterial({map:shadeTexture(),transparent:true,depthWrite:false})
@@ -151,7 +152,7 @@ export function graphics(canvas,game,low,photo=null){
   return (dt,p,brake,menu,first)=>{
    const d=dist(p,v),visible=!(first&&v===p)&&d<(low?128:198)
    if(!visible){if(position)position(false);return}
-   const occupied=traffic||game.ride===v
+   const occupied=traffic&&!v.taken||game.ride===v
    if(!model){
     model=createVehicle(v.type,v.color,i+1,traffic||v.type==='car'&&i>8)
     position=add(v,model,v===game.tram?4.3:3.45,v===game.tram?16:6.7)
@@ -161,7 +162,7 @@ export function graphics(canvas,game,low,photo=null){
    model.userData.damage(v.damage)
    model.rotation.z=(occupied?v.lean||0:0)+clamp((v.slide||0)*.009,-.092,.092)
    model.rotation.x=(v.rattle||0)*.027*Math.sin(game.time*57)
-   model.userData.tick(v.speed*dt,traffic?v.braking:brake&&v===p)
+   model.userData.tick(v.speed*dt,traffic&&!v.taken?v.braking:brake&&v===p)
   }
  })
  let scale=1,quality="auto"
@@ -178,15 +179,15 @@ export function graphics(canvas,game,low,photo=null){
   const menu=mode==='menu',p=game.player,tram=p===game.tram,onFoot=!game.ride,portrait=camera.aspect<.95
   key.intensity=menu?1.18:0
   ground(p.x,p.z,game.trafficTime);buildings(p.x,p.z);signs(p.x,p.z);stores(p.x,p.z);outlets(p.x,p.z);pumps(p.x,p.z)
-  fences(p.x,p.z)
-  const hitSpeed=crowd(menu?dt*.34:dt,time,p,game.traffic)
+  fences(p.x,p.z);parks(p.x,p.z)
+  const hitSpeed=crowd(menu?dt*.34:dt,time,p,game.traffic,game.driverExit)
   if(hitSpeed>0&&!menu)game.pedestrianContact(hitSpeed)
   const jolt=impactFX()
   for(const set of fleet)set(dt,p,braking,menu,first)
   for(const dog of dogs)dog(time,p)
   showHero(onFoot&&!first,game.jumped)
   hero.userData.tick(time,game.person.speed,game.jumped>.015,game.petTime>0)
-  post(!menu&&!tram?game.target:null,time,game.nav)
+  post(!menu&&!tram&&!game.nav?.site?game.target:null,time)
   const speed=Math.abs(p.speed)
   let fov=portrait?68:59
   if(menu){
@@ -241,6 +242,7 @@ export function graphics(canvas,game,low,photo=null){
    sun.position.copy(sunPosition).multiplyScalar(118).add(sun.target.position)
    lastShadow=time;renderer.shadowMap.needsUpdate=true
   }
+  lights(menu?[]:game.sites||[],p,camera,time)
   fx.draw(sun,time,snap)
   if(!menu&&dt>0){
    total+=dt;frames++
@@ -265,7 +267,7 @@ export function graphics(canvas,game,low,photo=null){
   fx.qualityMode(mode)
   resize()
  }
- return {resize,frame,project,renderer,qualityMode,lighting}
+ return {resize,frame,project,renderer,qualityMode,lighting,rain:fx.rain}
 }
 
 export async function loadSky(){

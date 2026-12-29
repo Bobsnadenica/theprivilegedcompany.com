@@ -229,19 +229,3 @@ export function world(data){
  }
  return {data,blocks,nearShop,addBarrier,obstacle,railContact,street,edges,track,stops,inside,routes,clear,junctions,redAhead}
 }
-export function missions(city){
- // Drop zones are fictional meeting points on public streets, not private addresses.
- const stops=[
-  [-478,549,'Vitosha stop','Спирка „Витоша“','Warm bread','Топъл хляб'],
-  [-690,842,'Dr. Petar Dertliev Blvd','Бул. „Д-р Петър Дертлиев“','A new tire','Нова гума'],
-  [-1224,569,'Lyulin 5','Люлин 5','Toolbox','Инструменти'],
-  [-379,34,'District hall','Районната община','Letters','Писма'],
-  [265,-39,'Lyulin metro','Метростанция „Люлин“','A lost backpack','Забравена раница'],
-  [939,495,'Louis Pasteur Blvd','Бул. „Луи Пастьор“','Flowers','Цветя'],
-  [1173,632,'Zapaden Park','Западен парк','The last parcel','Последната пратка']
- ]
- return stops.map(([x,z,...title])=>{
-  const r=city.street(x,z,true),p=city.clear(Number.isFinite(r.d)?{x:r.x,z:r.z}:{x,z},2)
-  return {...p,title}
- })
-}

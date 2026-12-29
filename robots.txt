@@ -5,6 +5,7 @@ Allow: /dev/moonhollow/
 Allow: /dev/wreckshift/
 Allow: /dev/bg/
 Allow: /dev/public-money/
+Allow: /dev/lyulin/
 Disallow: /dev/
 
 User-agent: *
@@ -12,5 +13,6 @@ Allow: /
 Allow: /dev/wreckshift/
 Allow: /dev/bg/
 Allow: /dev/public-money/
+Allow: /dev/lyulin/
 Disallow: /dev/
 Sitemap: https://www.theprivilegedcompany.com/sitemap.xml

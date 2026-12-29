@@ -1,4 +1,5 @@
 import * as T from '../wreckshift/vendor/three.module.min.js'
+import {weather} from './weather.js'
 
 // One full-screen triangle. No composer, extra dependency or second WebGL context.
 const vertex=`varying vec2 vUv;
@@ -17,6 +18,7 @@ uniform mat4 inverseProjection,cameraWorld,worldToShadow;
 uniform vec3 sun;
 uniform vec2 pixel;
 uniform float threshold;
+uniform float wet;
 vec3 highlight(vec2 offset){
  vec3 c=texture2D(frame,vUv+offset*pixel).rgb;
  float peak=max(c.r,max(c.g,c.b));
@@ -28,19 +30,30 @@ void main(){
  vec4 view=inverseProjection*vec4(vUv*2.-1.,texture2D(depth,vUv).r*2.-1.,1.);
  vec3 toSurface=mat3(cameraWorld)*(view.xyz/view.w);
  vec3 ray=normalize(toSurface);
- float len=min(43.,length(toSurface));
+ float distanceToSurface=length(toSurface);
+ float len=min(mix(43.,59.,wet),distanceToSurface);
  float jitter=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
  vec3 origin=(worldToShadow*cameraWorld[3]).xyz;
  vec3 stepRay=mat3(worldToShadow)*ray*len/float(STEPS);
  vec3 p=origin+jitter*stepRay;
  float lit=0.;
+ // Backlit rain and mist are thicker near the street. Evaluate the
+ // exponential height profile analytically along the camera ray.
+ float altitude=(cameraWorld[3].y-1.6)*.075;
+ float rise=ray.y*len*.075;
+ float density=exp(-altitude)*(abs(rise)>.01?(1.-exp(-rise))/rise:1.-.5*rise);
  for(int i=0;i<STEPS;i++){
-  lit+=texture(shadow,p);
+  float shadowing=texture(shadow,p);
+  vec3 inside=abs(p-.5);
+  float border=max(max(inside.x,inside.y),inside.z);
+  lit+=mix(shadowing,1.,smoothstep(.46,.5,border));
   p+=stepRay;
  }
  float towards=max(0.,dot(ray,sun));
  float phase=sun.y<.3?.24+2.5*pow(towards,12.):.35+1.85*pow(towards,6.);
- float inscatter=(lit/float(STEPS))*phase*(1.-exp(-len*.0021));
+ float haze=mix(.0021,.0038,wet);
+ float inscatter=(lit/float(STEPS))*phase*(1.-exp(-len*haze*clamp(density,.21,1.15)));
+ inscatter+=wet*.029*smoothstep(4.,72.,distanceToSurface);
  gl_FragColor=vec4(flare,inscatter);
 }`
 
@@ -59,6 +72,7 @@ const grade=`varying vec2 vUv;
 uniform sampler2D frame,lightMap;
 uniform vec2 pixel;
 uniform float strength;
+uniform float wet;
 uniform vec3 sun;
 float brightness(vec3 c){return dot(c,vec3(.2126,.7152,.0722));}
 vec3 antialias(){
@@ -71,7 +85,10 @@ vec3 antialias(){
 void main(){
  vec3 base=antialias();
  vec4 light=texture2D(lightMap,vUv)*strength;
- vec3 c=base*(1.-min(.3,light.a)) + light.a*(sun.y<.3?vec3(1.0,.485,.176):vec3(1.,.823,.577))+light.rgb*.34;
+ // Silver overcast, with a warmer glow on the sunset horizon and lamps.
+ vec3 fog=sun.y<.3?vec3(1.0,.485,.176):mix(vec3(1.,.823,.577),vec3(.69,.814,1.),wet);
+ base*=mix(vec3(1.),sun.y<.3?vec3(.915,.964,1.056):vec3(.744,.822,.932),wet);
+ vec3 c=base*(1.-min(.36,light.a)) + min(.55,light.a)*fog+light.rgb*(.34+.16*wet);
  // Cool shade, warm highlights, gradual shoulder to preserve detail on bright surfaces.
  float luma=brightness(c);
  c=mix(vec3(luma),c,1.065);
@@ -96,9 +113,10 @@ export function effects(renderer,scene,camera,low,sunPosition){
   pmrem.dispose()
  }
 
+ const storm=weather(camera,scene,low,sunPosition)
  const mirror=new T.PerspectiveCamera()
  const mirrorTarget=new T.WebGLRenderTarget(1,1,{type})
- const reflect={map:mirrorTarget.texture,matrix:new T.Matrix4(),enabled:{value:0},ground:[]}
+ const reflect={map:mirrorTarget.texture,matrix:new T.Matrix4(),enabled:{value:0},ground:[],storm}
  const uv=new T.Matrix4().set(.5,0,0,.5,0,.5,0,.5,0,0,.5,.5,0,0,0,1)
  const forward=new T.Vector3()
  const buffer=new T.WebGLRenderTarget(1,1,{type,samples:low?0:Math.min(renderer.capabilities.maxSamples,4),depthTexture:new T.DepthTexture(1,1)})
@@ -122,6 +140,7 @@ export function effects(renderer,scene,camera,low,sunPosition){
  })
  const filter=pass(blur,{lightMap:null,stepUv:new T.Vector2()})
  const finish=pass(grade,{frame:buffer.texture,lightMap:haze.texture,pixel,strength:1,sun:sunPosition})
+ source.uniforms.wet=finish.uniforms.wet=storm.wet
  let quality='auto',economy=false,previous=-Infinity
  function resize(){
   const {width:w,height:h}=renderer.domElement
@@ -163,6 +182,7 @@ export function effects(renderer,scene,camera,low,sunPosition){
   previous=time
  }
  function draw(sun,time,snap){
+  storm.frame(time,renderer.domElement.height,economy)
   const interval=quality==='high'?0:low?.098:.032
   const wet=!economy&&reflect.ground.length>0
   reflect.enabled.value=wet?1:0
@@ -189,5 +209,9 @@ export function effects(renderer,scene,camera,low,sunPosition){
   finish.uniforms.strength.value=tex?1:0
   finish.draw(null)
  }
- return {reflect,resize,draw,qualityMode}
+ function rain(enabled){
+  storm.wet.value=enabled?1:0
+  previous=-Infinity
+ }
+ return {reflect,resize,draw,qualityMode,rain}
 }

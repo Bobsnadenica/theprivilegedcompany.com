@@ -35,7 +35,20 @@ const uniforms=`
  uniform sampler2D asphaltColor,asphaltNormal,asphaltRough;
  uniform sampler2D concreteColor,concreteNormal,concreteRough;
  uniform sampler2D rainReflection;
- uniform float hasReflection,hasPaving;
+ uniform float hasReflection,hasPaving,rainTime,wet,falling;
+ // Water normals for short-lived rings in shallow asphalt depressions.
+ // Cell centres are jittered, and each impulse dies inside its own cell.
+ vec2 ripple(vec2 p,float tick){
+   vec3 h=fract(floor(p).xyx*vec3(.1031,.1030,.0973));
+   h+=dot(h,h.yzx+33.33);
+   h=fract((h.xxy+h.yzz)*h.zyx);
+   vec2 offset=fract(p)-.5-(h.xy-.5)*.24;
+   float t=fract(tick+h.z);
+   float r=length(offset);
+   float ring=r-.34*t;
+   float pulse=sin(ring*73.)*(1.-smoothstep(.0,.076,abs(ring)));
+   return offset*(pulse*min(t*6.,1.)*(1.-t)/max(.04,r));
+ }
 `
 
 // The terrain painter reserves cool dark greys for the carriageway and warm
@@ -60,6 +73,11 @@ const surface=`
  basin+=(grain.g-.51)*.17+(macro-.5)*.24;
  float film=road*smoothstep(.51,.705,basin);
  float pool=road*smoothstep(.667,.742,basin);
+ // Saturated wheel tracks, with a much thinner glaze on porous paving.
+ float stoneWet=paving*(1.-green)*(1.-smoothstep(.62,.85,diffuseColor.g));
+ film=mix(film,max(road*(.71+.29*smoothstep(.25,.68,basin)),stoneWet*.69),wet);
+ pool=mix(pool,max(road*(.16+.84*smoothstep(.38,.73,basin)),
+    stoneWet*(.08+.39*smoothstep(.55,.79,basin))),wet);
  vec3 grainN=vec3(0.,0.,1.);
  float groundRoughness=.91;
  vec2 dx=dFdx(pos),dy=dFdy(pos);
@@ -83,9 +101,19 @@ const surface=`
      groundRoughness=mix(.93,.51+.5*rough,paving*closeDetail);
    }
  }
- diffuseColor.rgb*=1.-.24*film-.13*pool;
+ diffuseColor.rgb*=1.-(.24+.175*wet)*film-.13*pool;
  groundRoughness=mix(mix(groundRoughness,.38,film),.084,pool);
  grainN.xy*=1.-.947*pool;
+ float disturbance=falling*pool*(1.-smoothstep(4.,15.,length(vViewPosition)));
+ vec2 wave=vec2(0.);
+ if(disturbance>.015){
+   wave=ripple(pos*1.76,rainTime*1.79);
+   #ifndef LOW_RAIN
+    wave+=ripple(groundXZ*2.35+33.,rainTime*2.21);
+   #endif
+   wave*=disturbance;
+   grainN.xy+=wave*.11;
+ }
 `
 
 const normals=`
@@ -102,11 +130,12 @@ const puddles=`
    vec3 reflected=mix(vec3(.39,.48,.56),vec3(.145,.245,.37),facing);
    if(hasReflection>.5 && rainClip.w>0.){
      vec2 mirror=rainClip.xy/rainClip.w;
-     mirror+=grainN.xy*vec2(.042,.095);
+     mirror+=grainN.xy*vec2(.042,.095)+wave*vec2(.009,.013);
      vec2 edge=smoothstep(vec2(0.),vec2(.029),min(mirror,1.-mirror));
      reflected=mix(reflected,texture2D(rainReflection,mirror).rgb,edge.x*edge.y);
    }
    outgoingLight=mix(outgoingLight,reflected,pool*(.27+.66*fresnel));
+   outgoingLight+=vec3(.42,.64,.84)*max(0.,wave.y+wave.x*.3);
  }
  #include <opaque_fragment>
 `
@@ -128,10 +157,12 @@ export function paving(fine,low,reflection){
   streetDetail:{value:fine},wetAreas:{value:rainMap()},hasPaving:ready,
   asphaltColor:source('asphalt_02_diff',true),asphaltNormal:source('asphalt_02_nor_gl'),asphaltRough:source('asphalt_02_rough'),
   concreteColor:source('concrete_floor_02_diff',true),concreteNormal:source('concrete_floor_02_nor_gl'),concreteRough:source('concrete_floor_02_rough'),
+  rainTime:reflection?.storm?.clock||{value:0},wet:reflection?.storm?.wet||{value:0},falling:reflection?.storm?.motion||{value:0},
   rainReflection:{value:reflection?.map||null},rainProjection:{value:reflection?.matrix||new T.Matrix4()},hasReflection:reflection?.enabled||{value:0}
  }
  return map=>{
   const material=new T.MeshStandardMaterial({map,metalness:0,roughness:.92})
+  if(low)material.defines.LOW_RAIN=1
   material.onBeforeCompile=shader=>{
    Object.assign(shader.uniforms,shared)
    shader.vertexShader=varyings+'uniform mat4 rainProjection;\n'+shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>

@@ -111,7 +111,8 @@ export function createCrowd(scene,city,low){
   const random=rand(82415),nearby=paths(city.data.roads)
   const parties=[],actors=[],count=low?10:19
   const stores=(city.data.shops||[]).filter(s=>s.door&&s.outside),mapped=new Map()
-  const shade=shadows(count),matrix=new T.Matrix4(),prone=new T.Vector3(1.05,1,1.96)
+  const maxDrivers=3
+  const shade=shadows(count+maxDrivers),matrix=new T.Matrix4(),prone=new T.Vector3(1.05,1,1.96)
   scene.add(shade)
   for(let i=0;i<count;){
     const members=[],pair=i%6===1&&i+1<count
@@ -290,7 +291,48 @@ export function createCrowd(scene,city,low){
     const hop=Math.sign(side||1)*((vehicle?vehicle.width+1:2.25)-Math.abs(side))
     a.offsetX+=hop*fz;a.offsetZ-=hop*fx
   }
-  return (dt,time,player,traffic=[])=>{
+  // A displaced motorist starts beside the door, calls out, then rejoins a
+  // nearby pavement. Share normal crowd movement, avoidance and collisions.
+  const drivers=[]
+  let lastExit=null
+  function leaveCar(p){
+    let g=drivers.find(d=>!d.active)
+    if(!g&&drivers.length<maxDrivers){
+      const model=createPerson(actors.length+1)
+      scene.add(model)
+      const a={model,lateral:0,noise:random()*6.28}
+      actors.push(a)
+      g={members:[a],driver:true}
+      parties.push(g);drivers.push(g)
+    }
+    if(!g)g=drivers.find(d=>!d.members[0].hit&&Math.hypot(d.members[0].x-p.x,d.members[0].z-p.z)>34)
+    if(!g)return
+    const a=g.members[0]
+    let best=24
+    const seen=new Set()
+    // Choose the closest unblocked path on this side of the car.
+    const dx=Math.sin(p.yaw),dz=Math.cos(p.yaw)
+    let path={lane:{x:p.x-2*dz,z:p.z+2*dx,dx:dz,dz:-dx,len:4},s:2}
+    for(const {lane} of choices){
+      if(seen.has(lane))continue
+      seen.add(lane)
+      const s=clamp((p.x-lane.x)*lane.dx+(p.z-lane.z)*lane.dz,1.3,lane.len-1.3)
+      const x=lane.x+s*lane.dx,z=lane.z+s*lane.dz
+      const d=Math.hypot(x-p.x,z-p.z)
+      if(d>=best||(x-p.x)*dx+(z-p.z)*dz>.45||!safe(x,z))continue
+      let clear=true
+      for(let t=.48;t<d;t+=.48){
+        if(blocked(p.x+(x-p.x)*t/d,p.z+(z-p.z)*t/d,.42)){clear=false;break}
+      }
+      if(clear){path={lane,s};best=d}
+    }
+    Object.assign(g,path,{active:true,dir:path.s<path.lane.len/2?1:-1,pace:1.55,
+      wait:1.65,until:7,reverse:false,reacting:true})
+    Object.assign(a,{x:p.x,z:p.z,hit:null,cooldown:0,alert:0,nextPose:0,rejoining:true})
+    a.model.rotation.y=p.yaw
+    a.model.visible=true
+  }
+  return (dt,time,player,traffic=[],driverExit=null)=>{
     if((player.x-lastX)**2+(player.z-lastZ)**2>21**2){
       choices=nearby(player)
       const distance=s=>(s.x-player.x)**2+(s.z-player.z)**2
@@ -311,8 +353,14 @@ export function createCrowd(scene,city,low){
         g.active=false
       }
     }
+    if(driverExit!==lastExit){
+      lastExit=driverExit
+      if(driverExit)leaveCar(driverExit)
+      else for(const g of drivers){g.active=false;g.members[0].model.visible=false}
+    }
     for(const g of parties){
       if(!g.active){
+        if(g.driver)continue
         if(time<g.retry)continue
         if(!place(g,player,traffic)){g.retry=time+.52+random();continue}
       }
@@ -326,6 +374,7 @@ export function createCrowd(scene,city,low){
       const {len}=g.lane
       g.wait=Math.max(0,g.wait-dt)
       if(!g.wait){
+        g.reacting=false
         if(g.reverse){g.dir*=-1;g.reverse=false}
         const next=g.s+g.dir*g.pace*dt
         const {x,z,dx,dz}=g.lane
@@ -355,6 +404,7 @@ export function createCrowd(scene,city,low){
         const side=g.route?0:a.lateral+.055*Math.sin(time*1.35+a.noise)
         a.baseX=x+g.s*dx-side*dz
         a.baseZ=z+g.s*dz+side*dx
+        if(g.reacting){a.baseX=a.x;a.baseZ=a.z}
         a.offsetX=a.offsetZ=0
         if(vehicle)avoid(a,player,vehicle,dt)
         else{
@@ -385,14 +435,15 @@ export function createCrowd(scene,city,low){
         if(move){a.x=px;a.z=pz}
         let yaw=Math.atan2(dx*g.dir,dz*g.dir)
         if(g.wait)yaw+=g.pair?Math.sign(a.lateral)*1.44*g.dir:.52*Math.sin(1.24*time+a.noise)
-        if(a.rejoining&&vx*vx+vz*vz<.12)a.rejoining=false
+        if(a.rejoining&&!g.reacting&&vx*vx+vz*vz<.12)a.rejoining=false
         if((dodge||a.rejoining)&&speed>.7)yaw=Math.atan2(vx,vz)
+        if(g.reacting)yaw=Math.atan2(player.x-a.x,player.z-a.z)
         const model=a.model
         model.rotation.y+=turn(model.rotation.y,yaw)*(1-Math.exp(-dt*7))
         model.position.set(a.x,0,a.z)
         const near=(a.x-player.x)**2+(a.z-player.z)**2
         if(near<(low?22:34)**2||time>=(a.nextPose||0)){
-          const talking=g.pair&&g.wait>0&&Math.sin(2*time)*a.lateral>0
+          const talking=g.reacting||g.pair&&g.wait>0&&Math.sin(2*time)*a.lateral>0
           let gaze=g.pair&&!g.wait?Math.sign(a.lateral)*g.dir*.54*Math.max(0,Math.sin(time*.72+a.noise)):0
           if(near<4.2**2&&!g.wait){
             const glance=turn(model.rotation.y,Math.atan2(player.x-a.x,player.z-a.z))

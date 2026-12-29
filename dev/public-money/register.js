@@ -23,6 +23,7 @@ function fitRadius(){
  if(iso)iso.fit(center,+near.radius.value)
  else map.fitBounds(L.latLng(center).toBounds(+near.radius.value*2))
 }
+const walkURL=id=>'/share/lyulin/?lang=bg&'+(id?'project='+encodeURIComponent(id):'explore=1')
 function popup(rr,single){
  // Lead with flagged documents and project records even at a busy address.
  const sorted=[...rr].sort((a,b)=>Number(b===focusRecord)-Number(a===focusRecord)||Number(!!b.flags)-Number(!!a.flags)||Number(!!a.month)-Number(!!b.month))
@@ -36,7 +37,7 @@ function popup(rr,single){
    <small>${x.date?date(x.date):x.year+' г.'} · ${fields[selectedKey(x)]||'Без сума'}${val(x)==null?'':' · '+show(x)} ${esc(x.vat)}</small>
    ${x.month?'':paidStatus(x)}
    ${x.company?'<small>'+esc(x.company)+'</small>':''}
-   ${link(docs(x)[0],'Документ')}</div>`).join(''))
+   ${link(docs(x)[0],'Документ')} · <a href="${walkURL(x.id)}">Виж в 4D →</a></div>`).join(''))
   if(i+12<sorted.length){
    const b=document.createElement('button')
    b.className='morePins';b.textContent='Още записи ↓';b.onclick=()=>more(i+12);list.append(b)
@@ -92,7 +93,9 @@ function showFocus(){
 }
 async function initMap(){
  const p=data.places
- map=L.map('canvas',{fadeAnimation:false,maxBounds:p.bounds,minZoom:13,maxZoom:18,zoomControl:false,scrollWheelZoom:false,attributionControl:false}).setView(mapStart,16)
+ // A pending Leaflet zoom would redraw the pins after a 3D switch or a
+ // deep link and close the newly focused dossier. Apply each zoom atomically.
+ map=L.map('canvas',{zoomAnimation:false,fadeAnimation:false,maxBounds:p.bounds,minZoom:13,maxZoom:18,zoomControl:false,scrollWheelZoom:false,attributionControl:false}).setView(mapStart,16)
  L.control.zoom({zoomInTitle:'Приближи',zoomOutTitle:'Отдалечи'}).addTo(map)
  flat=L.imageOverlay('/dev/public-money/data/lyulin.webp',p.bounds,{alt:'Карта на „Люлин“'})
  caption=L.layerGroup().addTo(map)
@@ -215,6 +218,7 @@ function updateFilterLabel(){
  $('#clearMap').hidden=!count
 }
 function update(){
+ $('#open4d').href=walkURL(focusRecord?.id)
  updateFilterLabel()
  const code=clean(f.q.value)
  const contract=/^рлн\d{2}дг55\d+$/.test(code)
@@ -307,7 +311,7 @@ export function detail(id){
  ${evidence(r)}
  ${r.id==='c-478421'?`<p>${link(sources['d-src-49'].url+'#page=6','Предходен бюджет за укрепване на ДГ 64 · 2024 г., с. 6')}</p>`:''}
  ${pairs([['Организация',r.authority],['Изпълнител / получател',r.company],['ЕИК',r.eik],['ЕИК на училището',r.schoolEik],['Гласове',r.votes],['Фактура №',r.invoice],['Дата на фактурата',r.invoiceDate&&date(r.invoiceDate)],['Поземлен имот',r.metroParcel],['Площ на имота',r.metroArea&&r.metroArea+' м²'],['ДДС',r.vat],[r.month?'Дата на превода':['decision','civic'].includes(r.type)?'Дата на документа':'Дата на договора',r.date&&date(r.date)],['Поръчка',r.order],['Договор',r.contract],['Финансиране',r.funding],['Количество',r.quantity],['Начало',shownDate(r.start)],['Срок',shownDate(r.end)],['Анекс',r.amendedDate&&date(r.amendedDate)],['Гаранция',r.warranty],['Адрес',r.address],['Микрорайон',r.micro&&'Люлин '+r.micro],['Проект',r.projectId],['Оферти',r.offers]].filter(([k,v])=>v!=null||k==='Изпълнител / получател'&&!!r.paid))}
- ${pt?`<p><a href="#map?focus=${r.id}" data-place>Виж на картата →</a><br>Ориентир · ${esc(r.place)} · ${pt[2].startsWith('parcel-')?link(permit.secondary,point(pt).join(', ')):link('https://www.openstreetmap.org/'+(pt[2][0]==='n'?'node':'way')+'/'+pt[2].slice(1),point(pt).join(', '))}</p>`:''}
+ ${pt?`<p><a href="#map?focus=${r.id}" data-place>Виж на картата →</a> · <a href="${walkURL(r.id)}">Виж в 4D →</a><br>Ориентир · ${esc(r.place)} · ${pt[2].startsWith('parcel-')?link(permit.secondary,point(pt).join(', ')):link('https://www.openstreetmap.org/'+(pt[2][0]==='n'?'node':'way')+'/'+pt[2].slice(1),point(pt).join(', '))}</p>`:''}
  ${permit?`<div class="note"><b>${link(permit.url,permit.title)}</b><p>${esc(permit.ref)} ${link(permit.secondary,'BGPermit · вторичен източник')}</p>Свързано по обект. Разрешението не потвърждава изпълнение или плащане по договор.</div>`:''}
  <h3>Откъде знаем?</h3><p>${esc(src.org)} · ${esc(src.title)}<br><b>${esc(r.ref)}</b><br>Дата на документа · ${date(src.date)} · Проверен на ${date(src.accessed)}</p>
  <div class="links">${docs(r).map(url=>link(url,url.includes('mrrb.bg')?'МРРБ · XLSX':url.includes('app.eop')?'Досие в ЦАИС':url.includes('data.egov.bg')?'СЕБРА · изходен файл':url.includes('sigma.midt')?'СИГМА':url.includes('reshava.sofia')?'Решава София':url.includes('lyulin.sofia')?(r.type==='school'||r.type==='schoolDeal'?'Адрес на институцията':'Документ на района'):url.includes('opdata')?'OPData · вторичен източник':url.includes('dv.parliament')?'Държавен вестник':'Оригинален документ')).join('')}</div>

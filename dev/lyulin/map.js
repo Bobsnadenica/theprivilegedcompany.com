@@ -1,3 +1,4 @@
+import {colors} from './sites.js'
 import {dist,clamp} from './world.js'
 export function navigator(game,mini){
  const {city}=game
@@ -100,20 +101,30 @@ export function navigator(game,mini){
    }
   }
   for(const [x,z] of city.data.metro)spot({x,z},'#a1d3ff',large?13:10,'M')
-  for(const s of city.stops)spot(s,game.stamps.has(s.name)?'#9ae8bd':'#ff936b',large?10:8)
+  for(const s of city.stops)spot(s,'#86b2cd',large?10:8)
   for(const dog of game.dogs)if(!dog.met)spot(dog,'#ffaacc',large?12:9,large?'♥':'')
   if(!tram)spot(game.tram,'#ff815e',14,'8')
   if(game.player!==game.van)spot(game.van,'#fff9e9',13,'V')
   if(!large&&!tram)for(const car of game.cars.slice(1))if(car!==p)spot(car,'#c6eeff',6)
   if(t&&!tram)spot(t,game.nav?'#5be6fc':'#ffdc45',14,'◆')
+  for(const s of game.sites||[]){
+   if(!s.pin||!large&&dist(s.pin,p)>140)continue
+   const size=large?(canvas.clientWidth<540?9:7.6):11
+   const loc=large?s:s.pin
+   c.shadowColor=colors[s.level];c.shadowBlur=large?8:4
+   spot(loc,colors[s.level],size,s.level==='check'?'!':large?'':'€')
+   c.shadowBlur=0
+  }
   c.translate(p.x,p.z);c.rotate(-p.yaw);c.scale(unit,unit)
   path(c,[0,20,13,-13,0,-8,-13,-13]);c.closePath()
   c.fillStyle='#5be6fc';c.strokeStyle='#10213a';c.lineWidth=3.5;c.fill();c.stroke()
   c.restore()
  }
- function waypoint(x,y){
+ function waypoint(x,y,width=720){
   const [a,b,c,d]=city.data.bounds
   const p={x:clamp(x*W-X,a+6,c-6),z:clamp(y*H-Z,b+6,d-6)}
+  const sites=(game.sites||[]).filter(s=>s.pin&&dist(s,p)<Math.max(49,12*W/Math.max(1,width)))
+  if(sites.length)return sites.sort((a,b)=>dist(a,p)-dist(b,p))[0]
   // Make even tiny icons easy to select on a phone.
   const markers=[game.van,game.tram,...game.dogs.filter(d=>!d.met),...city.stops,...city.data.shops]
   const nearest=markers.reduce((a,b)=>dist(p,a)<dist(p,b)?a:b)

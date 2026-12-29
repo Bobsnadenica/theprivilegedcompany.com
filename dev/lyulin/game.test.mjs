@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {world,dist,walk,spawn} from './world.js'
 import {barriers} from './barriers.js'
+import {createCrowd} from './crowd.js'
 import {Scene} from '../wreckshift/vendor/three.module.min.js'
 import {Game} from './game.js'
 import {cityData,architecture,approach} from './streetscape.js'
@@ -17,32 +18,35 @@ barriers(new Scene(),city,false)
 const idle={go:0,steer:0}
 const forward={go:1,steer:0,run:true}
 
-test('drive the first delivery straight from spawn, stop, leave and restart',()=>{
+test('drive freely, stop, leave and restart with no active waypoint',()=>{
  const g=new Game(city)
  assert.equal(g.action.key,'van')
  g.interact()
  assert.equal(g.ride?.type,'van')
- const goal=g.target
+ assert.equal(g.target,null)
+ const origin={...g.player}
  for(let f=0;f<570;f++){
   g.step(1/60,f<452?forward:{...idle,brake:true},g.player.yaw)
   if(f===200){g.interact();assert.equal(g.ride?.type,'van')}
  }
  assert.equal(g.hits,0)
- assert.equal(g.delivered,1)
- assert.ok(dist(g.player,goal)<7)
+ assert.ok(dist(g.player,origin)>145)
+ assert.equal(g.target,null)
  g.interact()
  assert.equal(g.ride,null)
  g.restart()
- assert.equal(g.delivered,0)
- assert.equal(g.elapsed,0)
+ assert.equal(g.target,null)
  assert.equal(dist(g.player,spawn),0)
 })
 
-test('complete all seven deliveries using the actual route, movement, jumping, braking and traffic',()=>{
+test('follow selected points on foot without automatically assigning new waypoints',()=>{
  const events=[]
  const g=new Game(city,key=>events.push(key))
- assert.equal(g.goals.length,7)
- for(const [index,goal] of g.goals.entries()){
+ const places=[[-478,549],[-690,842],[-1224,569],[-379,34],[265,-39],[939,495],[1173,632]]
+ for(const [index,[x,z]] of places.entries()){
+  const street=city.street(x,z,true)
+  const goal=g.nav=city.clear({x:street.x,z:street.z},2)
+  assert.equal(g.target,goal)
   const path=city.routes(goal)(g.player)
   assert.ok(path.length>2)
   for(const node of path){
@@ -56,31 +60,34 @@ test('complete all seven deliveries using the actual route, movement, jumping, b
    assert.ok(frames<1200,'Unreachable route node on leg '+(index+1))
   }
   for(let f=0;f<20;f++)g.step(1/30,idle,0)
-  assert.equal(g.delivered,index+1)
+  assert.equal(g.target,null)
  }
- assert.equal(g.done,true)
- assert.equal(g.target,undefined)
- const time=g.elapsed
- g.step(1/30,forward,0)
- assert.equal(g.elapsed,time)
- assert.deepEqual(events,[...Array(6).fill('deliver'),'finish'])
+ assert.deepEqual(events,places.map(()=>'here'))
 })
 
-test('drive both ways and earn each tram stamp once',()=>{
+test('tram stops announce arrival once and the tram reverses at the line ends',()=>{
  const events=[]
  const g=new Game(city,key=>events.push(key))
  g.travel('tram')
  assert.equal(g.ride.type,'tram')
- for(let f=0;f<30*500&&g.stamps.size<9;f++){
+ const visited=new Set()
+ for(let f=0;f<30*500&&visited.size<city.stops.length;f++){
   const t=g.tram
-  const stop=city.stops.filter(s=>!g.stamps.has(s.name)&&(s.s-t.s)*t.dir>=-9).sort((a,b)=>(a.s-b.s)*t.dir)[0]
+  const stop=city.stops.filter(s=>!visited.has(s)&&(s.s-t.s)*t.dir>=-9).sort((a,b)=>(a.s-b.s)*t.dir)[0]
   const brake=stop&&(stop.s-t.s)*t.dir<t.speed**2/26+4
   g.step(1/30,{...forward,brake},t.yaw)
+  if(g.station)visited.add(g.station)
  }
- assert.equal(g.stamps.size,9)
+ assert.equal(visited.size,city.stops.length)
  assert.ok(events.includes('turn'))
- assert.equal(events.at(-1),'tramDone')
- assert.equal(g.delivered,0)
+ const announcements=events.filter(k=>k==='station').length
+ for(let f=0;f<60;f++)g.step(1/30,idle,g.tram.yaw)
+ assert.equal(events.filter(k=>k==='station').length,announcements)
+ for(const stop of city.stops){
+  g.placeTram(stop.s,1);g.enter(g.tram);g.interact()
+  assert.equal(g.ride,null,stop.name)
+  assert.ok(!city.obstacle(g.person.x,g.person.z,.34),stop.name)
+ }
 })
 
 test('dogs are off the road and petting the same dog counts once',()=>{
@@ -228,23 +235,20 @@ test('street visits, shared entrances and pins use distinct sourced records',()=
  }
 })
 
-test('walking tour faces the selected shop, pausing time and deliveries until return',()=>{
+test('walking tour faces the selected shop and cancels previous navigation',()=>{
  const g=new Game(city)
  g.interact()
  g.step(.016,idle,0)
- const time=g.elapsed
+ g.nav=shops[1]
  for(const s of shops){
   g.visit(s)
   assert.ok(!g.ride&&!g.target&&dist(g.player,s)<.02)
   const face=Math.atan2(s.door[0]-s.x,s.door[1]-s.z)
   assert.ok(Math.abs(g.player.yaw-face)<.01)
  }
- Object.assign(g.person,g.goals[0])
  g.step(.016,idle,0)
- assert.equal(g.elapsed,time)
- assert.equal(g.delivered,0)
  g.travel('home')
- assert.equal(g.target,g.goals[0])
+ assert.equal(g.target,null)
  assert.ok(dist(g.person,spawn)<.01)
 })
 
@@ -289,11 +293,107 @@ test('embedded rails jolt each axle without blocking a crossing',()=>{
  assert.ok(g.van.z>3&&sounds.includes('rail'))
  assert.equal(g.hits,0)
 })
-test('a pedestrian impact slows the vehicle without rewarding delivery progress',()=>{
+test('a pedestrian impact slows the vehicle and records the collision',()=>{
  const g=testLane()
  g.pedestrianContact(16)
  assert.ok(g.van.speed>0&&g.van.speed<16)
  assert.equal(g.shock.kind,'person')
  assert.equal(g.hits,1)
- assert.equal(g.delivered,0)
+})
+
+test('take a waiting traffic car, drive, exit and re-enter the same physical vehicle',()=>{
+ const events=[],sounds=[]
+ const g=new Game(city,key=>events.push(key),key=>sounds.push(key))
+ assert.equal(g.action.key,'van')
+ const yaw=g.player.yaw
+ for(let i=0;i<90;i++)g.step(1/60,{go:-1,steer:0},yaw)
+ assert.equal(g.action.key,'steal')
+ const car=g.action.item,origin={...car},count=g.cars.length+g.traffic.length
+ assert.ok(g.traffic.includes(car))
+ g.nav=shops[1]
+ g.interact()
+ assert.equal(g.player,car)
+ assert.equal(g.target,shops[1])
+ assert.equal(car.speed,0)
+ assert.ok(car.taken&&g.cars.includes(car)&&!g.traffic.includes(car))
+ assert.ok(events.includes('stolen')&&sounds.includes('horn'))
+ assert.ok(dist(car,g.driverExit)>1.4&&!city.obstacle(g.driverExit.x,g.driverExit.z,.36))
+ g.drive(1/60,{go:-1,steer:0})
+ for(let i=0;i<65;i++)g.step(1/60,{go:-1,steer:0},car.yaw)
+ assert.ok(dist(car,origin)>4)
+ g.interact()
+ assert.equal(g.player,car)
+ assert.equal(events.at(-1),'brake')
+ for(let i=0;i<45;i++)g.step(1/60,{...idle,brake:true},car.yaw)
+ g.interact()
+ assert.equal(g.ride,null)
+ assert.equal(g.action.key,'car')
+ assert.equal(g.action.item,car)
+ const parked={...car}
+ for(let i=0;i<360;i++)g.step(1/60,idle,g.player.yaw)
+ assert.ok(dist(car,parked)<.01)
+ g.interact()
+ assert.equal(g.player,car)
+ assert.equal(events.filter(k=>k==='stolen').length,1)
+ g.restart()
+ assert.equal(g.taken.size,0)
+ assert.equal(g.driverExit,null)
+ assert.equal(g.ride,null)
+ assert.ok(!car.taken&&g.traffic.includes(car)&&!g.cars.includes(car))
+ assert.equal(new Set([...g.cars,...g.traffic]).size,count)
+})
+
+test('a fast or obstructed car is unavailable and abandoned traffic only returns off-screen',()=>{
+ const g=new Game(city)
+ const car=g.traffic[0],count=g.traffic.length
+ Object.assign(g.person,walk(car,car.yaw,0,1.9))
+ car.speed=9
+ assert.notEqual(g.action?.key,'steal')
+ car.speed=0
+ const obstacle=city.obstacle
+ g.city={...city,obstacle:(x,z,r)=>dist({x,z},car)<1.3?{kind:'metal'}:obstacle(x,z,r)}
+ assert.notEqual(g.action?.key,'steal')
+ g.city=city
+ assert.equal(g.action.key,'steal')
+ g.interact()
+ g.visit(shops.find(s=>dist(s,car)>400))
+ g.step(1/60,idle,0)
+ assert.equal(g.traffic.length,count)
+ assert.ok(g.traffic.includes(car)&&!g.cars.includes(car))
+ assert.ok(!car.taken&&!g.taken.has(car))
+})
+
+test('a displaced driver appears at the door, reacts, then walks to the pavement',()=>{
+ const g=new Game(city),scene=new Scene(),crowd=createCrowd(scene,city,true)
+ const car=g.traffic[0]
+ Object.assign(g.person,walk(car,car.yaw,0,1.9))
+ g.interact()
+ const frame=t=>crowd(1/30,t,g.player,g.traffic,g.driverExit)
+ const n=scene.children.length
+ frame(0)
+ assert.equal(scene.children.length,n+1)
+ const driver=scene.children.at(-1)
+ assert.ok(driver.visible)
+ assert.ok(dist(driver.position,g.driverExit)<.2)
+ for(let i=1;i<200;i++)frame(i/30)
+ assert.ok(dist(driver.position,g.driverExit)>1)
+ assert.equal(scene.children.length,n+1)
+ assert.ok(!city.obstacle(driver.position.x,driver.position.z,.35))
+ g.restart()
+ frame(7)
+ assert.ok(!driver.visible)
+})
+
+test('a blocked vehicle door uses the opposite side or keeps the player inside',()=>{
+ const g=testLane(),events=[]
+ g.van.speed=0
+ g.notify=k=>events.push(k)
+ g.city.addBarrier(-1.5,-11,-1.5,-5,.1,'metal')
+ g.leave()
+ assert.ok(!g.ride&&g.player.x>1)
+ g.enter(g.van)
+ g.city.addBarrier(1.5,-11,1.5,-5,.1,'metal')
+ g.leave()
+ assert.equal(g.ride,g.van)
+ assert.equal(events.at(-1),'blockedExit')
 })

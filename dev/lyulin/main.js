@@ -1,3 +1,6 @@
+import {loadFinance} from './finance.js'
+import {locateSites,lookup,colors} from './sites.js'
+import {spending,siteLabels,atlasURL} from './spending.js'
 import {world,dist,turn,clamp} from './world.js'
 import {cityData,approach} from './streetscape.js'
 import {makeIndex,metroViews,shopTerms,shopMatcher,categoryOf,categories,streetView,satellite} from './places.js'
@@ -13,15 +16,16 @@ const store={
 }
 let bg=(new URLSearchParams(location.search).get('lang')||store.get('lang')||navigator.language.slice(0,2))==='bg'
 const tr=(en,bul)=>bg?bul:en
-const clock=t=>[Math.floor(t/60),Math.floor(t%60)].map(n=>String(n).padStart(2,'0')).join(':')
 const text=(id,value)=>{if($(id).textContent!==value)$(id).textContent=value}
 const labels={
  foot:['On foot','Пеша'],van:['Drive van','Карай буса'],car:['Drive car','Карай колата'],tram:['Drive tram','Карай трамвая'],pet:['Pet the dog','Погали кучето'],leave:['Get out','Слез'],board:['Board tram 8','Качи се на трамвай 8'],
  jump:['Jump','Скок'],brake:['Stop before getting out','Спри, преди да слезеш'],turn:['End of the line · Heading back','Крайна спирка · Обратен курс'],
  pedestrian:['Pedestrian hit · Slow down','Ударен пешеходец · Намали скоростта'],
  here:['Waypoint reached','Пристигна на мястото'],impact:['Collision · Check your surroundings','Сблъсък · Огледай се'],
- driveTram:['Stop at the orange dots to collect stamps.','Спирай при оранжевите точки за печати.'],dog:['New friend','Приятел'],station:['Stop visited','Посетена спирка'],
- tramDone:['All 9 stops visited!','Посети всичките 9 спирки!'],deliver:['Delivered','Доставено'],finish:['All seven delivered!','Всички пратки са доставени!'],ready:['Van ready','Бусът е готов']
+ driveTram:['W / S to drive · H for bell','W / S за движение · H за звънец'],
+ stolen:['Car taken','Качваш се в чужда кола'],steal:['Steal car','Открадни кола'],
+ blockedExit:['No room to get out','Няма място за слизане'],
+ station:['Tram stop','Спирка'],ready:['Ready','Готово']
 }
 const stopsEn={
  'ж.к. Люлин 5':'Lyulin 5','бл. 539 ж.к. Люлин 5':'Block 539 · Lyulin 5',
@@ -48,19 +52,17 @@ let game,view,map,findPlace,mode='menu',look=0,tilt=0,drag=null,orbit=0,dirty=tr
 let toastTimer,tick=0,closed=false
 let dusk=store.get('lighting')!=='day'
 let quality=['high','light'].includes(store.get('graphics'))?store.get('graphics'):'auto'
-let best=+store.get('best')||0
+let rainy=store.get('rain')!=='off',financeError=false,nearest=null,active=null
+const visited=new Set()
+const tags=siteLabels($('beacons'),openSite)
 const keys=new Set(),stick={x:0,y:0,id:null}
 function notify(key,value){
- let suffix=value?' · '+value+'/'+(key==='dog'?game.dogs.length:key==='station'?game.city.stops.length:game.goals.length):''
+ const suffix=key==='dog'&&value?' · '+value+'/'+game.dogs.length:''
  text('message',say(key)+suffix)
  $('message').classList.add('on')
  clearTimeout(toastTimer)
  toastTimer=setTimeout(()=>$('message').classList.remove('on'),2450)
- if(key==='finish'){
-  if(!best||game.elapsed<best){best=game.elapsed;store.set('best',best)}
-  setTimeout(()=>{if(mode==='play'&&!closed&&game.done)panel('finish')},850)
- }
- if(!reduced&&['deliver','finish','dog','station','tramDone'].includes(key)){
+ if(!reduced&&key==='dog'){
   for(let i=0;i<24;i++){
    const el=document.createElement('i')
    el.style.cssText='position:fixed;left:50%;top:37%;width:7px;height:12px;background:'+['#ffca44','#f7724e','#51e4dd','#fff8dc'][i%4]
@@ -75,8 +77,9 @@ function language(){
  for(const el of document.querySelectorAll('[data-en]'))el.textContent=bg?el.dataset.bg:el.dataset.en
  document.title=tr('Lyulin Express · Sofia, Bulgaria','Lyulin Express · Люлин, София')
  text('language',tr('Български','English'))
+ $('job').ariaLabel=tr('Browse public finances (I)','Разгледай публичните финанси (I)')
  text('play',view?tr('Start playing  →','Играй  →'):tr('Loading…','Зареждане…'))
- $('back').href='../index.html?lang='+(bg?'bg':'en')
+ $('back').href='/dev/index.html?lang='+(bg?'bg':'en')
  $('how').ariaLabel=$('how').title=tr('How to play','Как се играе')
  for(const [id,en,bul] of [['pause','Pause','Пауза'],['atlas','Map','Карта'],['camera','Change camera (V)','Смени изгледа (V)'],['radar','Open map','Отвори картата'],['close','Close','Затвори'],['gas','Accelerate','Газ'],['reverse','Reverse','Назад'],['honk','Horn','Клаксон']]){
   $(id).ariaLabel=tr(en,bul);$(id).title=tr(en,bul)
@@ -114,10 +117,39 @@ function navigate(){
  if(game.ride===game.tram){game.tram.speed=0;game.leave();align()}
  resume()
 }
-function startWalk(shop){
- if(mode==='menu')$('play').click()
+function openSite(site){
+ if(!site)return
+ const item=site.items.length===1?site.items[0]:null
+ panel('spending',{site,item})
+}
+function markProject(item){
  const url=new URL(location.href)
- url.searchParams.set('place',shop.id)
+ url.searchParams.delete('place')
+ if(item)url.searchParams.set('project',item.id)
+ else url.searchParams.delete('project')
+ history.replaceState(null,'',url)
+}
+function atSite(site,item){
+ if(!site?.visit)return
+ destination=null;active=site
+ game.visit(site.visit)
+ visitCamera=true;align();tilt=site.visit.tilt
+ markProject(item)
+ $('message').classList.remove('on')
+ resume()
+}
+function routeSite(site,item){
+ if(!site?.pin)return
+ destination=null;active=site
+ markProject(item)
+ game.nav={...site.pin,place:{en:site.place,bg:site.place},site}
+ navigate()
+}
+function startWalk(shop){
+ active=null
+ if(mode==='menu')enterCity()
+ const url=new URL(location.href)
+ url.searchParams.delete('project');url.searchParams.set('place',shop.id)
  history.replaceState(null,'',url)
  destination=approach(shop,game.city.data.shops)
  game.visit(destination);visitCamera=true
@@ -211,7 +243,7 @@ function directory(html,gameOn){
  }
  show()
 }
-function panel(which){
+function panel(which,page={}){
  if(!which){resume();return}
  clear();closed=true;audio()
  const dialog=$('panel')
@@ -224,7 +256,12 @@ function panel(which){
  const help=tr('How to play','Как се играе')
  dialog.classList.toggle('map',which==='map')
  dialog.classList.toggle('directory',which==='shops')
- if(which==='shops'){
+ dialog.classList.toggle('budget',which==='spending')
+ if(which==='spending'){
+  text('heading',page.item?tr('Public record','Досие'):page.site?tr('At this location','На този адрес'):tr('Public finances','Публични финанси'))
+  html.replaceChildren()
+  spending({game,bg,open:p=>panel('spending',p),go:atSite,route:routeSite,visited,error:financeError})(html,page)
+ }else if(which==='shops'){
   text('heading',tr('Explore Lyulin','Разгледай Люлин'))
   directory(html,gameOn)
  }else if(which==='map'){
@@ -237,15 +274,16 @@ function panel(which){
     <a id="pano" href="${streetView(game.city.data.origin,p,look)}" target="_blank" rel="noopener noreferrer">Street View ↗</a></div>
    <div class="finder">${button('shops','Places','Места')}<input type="search" id="findPlace" autocomplete="off" placeholder="${prompt}" aria-label="${prompt}" aria-controls="matches"><div id="matches" aria-live="polite" hidden></div></div>
    <canvas id="atlasMap" width="1600" height="1280"></canvas>
-   <p>${tr('Tap the map to set a waypoint. Green squares are shops. V marks the van, orange dots are tram stops and hearts are dogs. Both links open your game location in Google Maps. Try Satellite if there’s no street panorama.','Докосни картата за цел. Зелените квадратчета са магазини. V е бусът. Оранжевите точки са спирки, сърцата са кучета. Двата линка отварят мястото в Google Карти. Ако няма панорама, избери „Сателит“.')}</p>
-   <div class="actions">${cancel}${button('route','Delivery route','Към доставката')}${shuttle}</div>`
+   <p>${tr('Select a glowing point to inspect spending, or tap elsewhere to set a waypoint. Green squares are shops. V marks the van, orange dots are tram stops and hearts are dogs. Both links open your game location in Google Maps. Try Satellite if there’s no street panorama.','Избери светеща точка за разходите или друго място за маршрут. Зелените квадратчета са магазини. V е бусът. Оранжевите точки са спирки, сърцата са кучета. Двата линка отварят мястото в Google Карти. Ако няма панорама, избери „Сателит“.')}</p>
+   <div class="actions">${cancel}${button('spending','Public finances','Публични финанси')+(game.nav?button('route','Clear route','Изчисти целта'):'')}${shuttle}</div>`
   text('current',tr(road.en||road.name,road.name)||tr('Lyulin · Sofia','Люлин · София'))
   const chart=$('atlasMap')
   if(!dialog.open)dialog.showModal()
   map.large(chart)
   chart.onclick=e=>{
    const rect=chart.getBoundingClientRect()
-   map.waypoint((e.clientX-rect.left)/rect.width,(e.clientY-rect.top)/rect.height)
+   const site=map.waypoint((e.clientX-rect.left)/rect.width,(e.clientY-rect.top)/rect.height,rect.width)
+   if(site){openSite(site);return}
    navigate()
   }
   const input=$('findPlace'),results=$('matches')
@@ -281,21 +319,20 @@ function panel(which){
   text('heading',help)
   const controls=touch.matches?
    [row(tr('Walk, run or steer','Ходене, бягане и завой'),tr('Left stick','Ляв стик')),row(tr('Look around','Огледай се'),tr('Drag the view','Плъзни по екрана')),row(tr('Drive or reverse','Газ и заден ход'),'▲ / ▼')]:
-   [row(tr('Move or drive','Движение и шофиране'),'W A S D · ↑ ← ↓ →'),row(tr('Look around','Огледай се'),tr('Drag or Q / C','Плъзни или Q / C')),row(tr('Enter, exit or pet','Качи се, слез или погали'),'E'),row(tr('Run · Jump or brake','Бягай · Скок или спирачка'),'Shift · Space'),row(tr('Map · Horn · Call van','Карта · Клаксон · Повикай буса'),'M · H · R'),row(tr('Shops & blocks','Магазини и блокове'),'B'),row(tr('Pause','Пауза'),'Esc')]
-  html.innerHTML=`<p>${tr('Follow the yellow route and stop inside each ring. Deliver on foot or by road. Get close to a parked car or a dog to interact.','Следвай жълтия маршрут и спри в кръга. Доставяй пеша или с автомобил. Приближи се до паркирана кола, за да се качиш, или до куче, за да го погалиш.')}</p>
-   ${controls.join('')}${row(tr('First or third person','Изглед от първо или трето лице'),touch.matches?tr('Camera','Камера'):'V')}<p>${tr('For a separate challenge, board tram 8 at a stop or from the map. Stop within 10 m of each stop to collect all nine stamps.','За отделно предизвикателство се качи на трамвай 8 от спирка или от картата. Спри в рамките на 10 м от всяка спирка, за да събереш деветте печата.')}</p>
+   [row(tr('Move or drive','Движение и шофиране'),'W A S D · ↑ ← ↓ →'),row(tr('Look around','Огледай се'),tr('Drag or Q / C','Плъзни или Q / C')),row(tr('Enter, exit or pet','Качи се, слез или погали'),'E'),row(tr('Run · Jump or brake','Бягай · Скок или спирачка'),'Shift · Space'),row(tr('Map · Horn · Call van','Карта · Клаксон · Повикай буса'),'M · H · R'),row(tr('Finances · Nearby site','Финанси · Близък обект'),'I · F'),row(tr('Shops & blocks','Магазини и блокове'),'B'),row(tr('Pause','Пауза'),'Esc')]
+  html.innerHTML=`<p>${tr('Select a glowing € marker, or use the top left button to browse spending. Yellow marks payments, orange marks records without verified transfers and red marks figures to check. Walk up to a parked car or take a slow-moving car.','Избери светещ знак € или отвори публичните финанси горе вляво. Жълто означава плащане, оранжево — запис без потвърден превод, червено — данни за проверка. Можеш да вземеш паркирана или бавно движеща се кола.')}</p>
+   ${controls.join('')}${row(tr('First or third person','Изглед от първо или трето лице'),touch.matches?tr('Camera','Камера'):'V')}<p>${tr('Board tram 8 from the map, pet a dog or browse shops and blocks. Select a record to see amounts, parties and sources.','Качи се на трамвай 8 от картата, погали куче или разгледай магазините и блоковете. Отвори запис за сумите, участниците и източниците.')}</p>
    <p>${tr('Mapped streets and block numbers. Facades, traffic, lights and speed signs are for gameplay only. Compare the view from the map.','Реални улици и номера на блокове. Фасадите, движението и сигнализацията са игрова възстановка. Сравни с панорамата от картата.')} <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap · ODbL</a></p>
    <details><summary>${tr('Landscape credits','Източници за пейзажа')}</summary><p><a href="https://registry.opendata.aws/terrain-tiles/" target="_blank" rel="noopener">Mapzen Terrain Tiles</a> · Europe terrain data produced using Copernicus data and information funded by the European Union – EU-DEM layers. Global GMTED2010 and SRTM terrain data courtesy of the U.S. Geological Survey. Sky · <a href="https://polyhaven.com/a/kloppenheim_03" target="_blank" rel="noopener">Greg Zaal / Poly Haven, CC0</a>.</p></details><div class="actions">${cancel}</div>`
  }else{
-  const finished=which==='finish'
-  text('heading',finished?say('finish'):tr('Taking a break','Почивка'))
+  text('heading',tr('Taking a break','Почивка'))
   html.innerHTML=`<div class="small">Lyulin Express</div>
-   ${row(tr('Parcels delivered','Доставени пратки'),game.delivered+' / 7')}
-   ${row(tr('Tram stamps','Печати от спирки'),game.stamps.size+' / 9')}
+   ${row(tr('Locations reviewed','Прегледани места'),visited.size+' / '+game.sites.length)}
    ${row(tr('Dogs greeted','Погалени кучета'),game.dogs.filter(d=>d.met).length+' / 5')}
    ${row(tr('Collisions','Сблъсъци'),game.hits)}
-   ${row(tr('Route time','Време за маршрута'),clock(game.elapsed))}
-   ${best?row(tr('Best time on this device','Рекорд на това устройство'),clock(best)):''}
+   <div class="quality"><label for="rain">${tr('Weather','Време')}</label>
+    <select id="rain"><option value="rain">${tr('Rain','Дъжд')}</option><option value="clear">${tr('Clear','Ясно')}</option></select>
+   </div>
    <div class="quality"><label for="lighting">${tr('Light','Светлина')}</label>
     <select id="lighting">
      <option value="day">${tr('Daylight','Дневна')}</option>
@@ -310,8 +347,13 @@ function panel(which){
     </select>
    </div>
    <div class="actions">${cancel}${button('shops','Places','Места')}${shuttle}${button('map','Map','Карта')}${button('help',help,help)}
-   ${button('restart','Restart deliveries','Започни доставките отначало')}${button('home','Back to the depot','В началото')}
+   ${button('spending','Public finances','Публични финанси')}${button('restart','Reset city','Възстанови града')}${button('home','Back to the van','При буса')}
+   <a class="pill" href="${atlasURL}">${tr('Public register','Публичен регистър')} ↗</a>
    ${button('lang','Български','English')}<a class="pill" href="${$('back').href}">${tr('Projects','Проекти')} ↗</a></div>`
+  $('rain').value=rainy?'rain':'clear'
+  $('rain').onchange=e=>{
+   rainy=e.target.value==='rain';store.set('rain',rainy?'on':'off');view.rain(rainy)
+  }
   $('lighting').value=dusk?'sunset':'day'
   $('lighting').onchange=e=>{
    store.set('lighting',e.target.value)
@@ -333,17 +375,15 @@ $('sheet').onclick=e=>{
  if(!key)return
  if(key==='resume'){resume();return}
  if(key==='lang'){toggle();panel('pause');return}
- if(key==='help'||key==='map'||key==='shops'){panel(key);return}
- if(key==='restart'&&!game.done&&game.delivered&& !confirm(tr('Restart the seven deliveries?','Започваш ли седемте доставки отначало?')))return
+ if(key==='help'||key==='map'||key==='shops'||key==='spending'){panel(key);return}
  resume()
  if(['home','restart','route'].includes(key)){
-  visitCamera=false;destination=null
+  visitCamera=false;destination=null;active=null
   const url=new URL(location.href)
-  url.searchParams.delete('place')
+  url.searchParams.delete('place');url.searchParams.delete('project')
   history.replaceState(null,'',url)
  }
  if(key==='route'){
-  if(game.freeWalk)game.travel('home')
   game.nav=null
   if(game.ride===game.tram){game.tram.speed=0;game.leave()}
  }else if(key==='restart')game.restart()
@@ -354,13 +394,25 @@ $('panel').oncancel=e=>{e.preventDefault();resume()}
 $('close').onclick=resume
 $('how').onclick=()=>panel('help')
 $('shops').onclick=()=>panel('shops')
+$('job').onclick=()=>panel('spending')
+$('inspect').onclick=()=>openSite(nearest)
 $('pause').onclick=()=>panel('pause')
 $('radar').onclick=$('atlas').onclick=()=>panel('map')
-$('play').onclick=()=>{
- if(!view||mode==='play')return
+function enterCity(){
+ if(mode==='play')return
  mode='play';document.body.dataset.mode=mode
  $('hud').hidden=false;$('start').hidden=true
  align();audio();lastTime=performance.now()
+}
+function explore(){
+ const first=game.sites.find(s=>s.visit&&s.items.some(r=>r.id==='c-538268'))||game.sites.find(s=>s.visit)
+ if(first)atSite(first)
+ else if(financeError)panel('spending')
+}
+$('play').onclick=()=>{
+ if(!view||mode==='play')return
+ enterCity()
+ explore()
 }
 function interact(){
  const was=game.ride
@@ -369,7 +421,9 @@ function interact(){
 }
 $('action').onclick=interact
 function press(code){
- if(code==='KeyE'||code==='KeyF')interact()
+ if(code==='KeyE')interact()
+ if(code==='KeyI')panel('spending')
+ if(code==='KeyF')openSite(nearest)
  if(code==='Space')game.jump()
  if(code==='KeyH')game.horn()
  if(code==='KeyV')switchView()
@@ -382,6 +436,7 @@ window.addEventListener('keydown',e=>{
  if(e.altKey||e.ctrlKey||e.metaKey)return
  if(closed){if(e.target.tagName!=='INPUT'&&e.code==='KeyM'&&$('panel').classList.contains('map'))resume();return}
  if(mode==='menu'){if(e.code==='Enter'&&document.activeElement===document.body)$('play').click();return}
+ if((e.code==='Enter'||e.code==='Space')&&e.target.matches('button:focus-visible'))return
  if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault()
  keys.add(e.code)
  if(!e.repeat)press(e.code)
@@ -408,13 +463,23 @@ pad.onlostpointercapture=()=>{stick.id=null;stick.x=stick.y=0;pad.firstElementCh
 const canvas=$('city')
 canvas.onpointerdown=e=>{
  if(mode!=='play')return
- canvas.setPointerCapture(e.pointerId);drag={id:e.pointerId,x:e.clientX,y:e.clientY}
+ canvas.setPointerCapture(e.pointerId);drag={id:e.pointerId,x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY}
 }
 canvas.onpointermove=e=>{
  if(drag?.id!==e.pointerId)return
  look-=(e.clientX-drag.x)*.006
  tilt=clamp(tilt+(e.clientY-drag.y)*.004,-.18,.74)
  drag.x=e.clientX;drag.y=e.clientY;orbit=1.1
+}
+canvas.onpointerup=e=>{
+ if(!drag||Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)>8)return
+ for(const s of game.sites){
+  if(!s.shown)continue
+  const p=view.project(s.pin,s.elevation)
+  if(!p.visible)continue
+  const r=clamp(innerHeight/Math.max(1,s.meters),23,86)
+  if(Math.hypot(e.clientX-p.x,e.clientY-p.y)<r){openSite(s);break}
+ }
 }
 canvas.onlostpointercapture=()=>drag=null
 canvas.oncontextmenu=e=>e.preventDefault()
@@ -427,15 +492,6 @@ function input(){
 }
 
 
-function nearestPlace(p){
- let choice=null,d=15**2
- for(const s of walks){
-  if(s.indoor||s.pinOnly||s.category==='block')continue
-  const gap=(s.x-p.x)**2+(s.z-p.z)**2
-  if(gap<d){d=gap;choice=s}
- }
- return choice
-}
 let lastMap=-1,previousAction='',prevType=''
 function hud(){
  const {player:p}=game,ride=game.ride,rail=p===game.tram
@@ -456,40 +512,35 @@ function hud(){
  }
  const speed=Math.abs(p.speed)
  text('speed',ride?Math.round(speed*3.6)+tr(' km/h',' км/ч'):'')
- text('timer',game.freeWalk?tr('Explore','Разходка'):clock(game.elapsed))
- let goal=game.target,hint,name,caption,progress
- if(rail){
-  const stops=game.city.stops.filter(s=>!game.stamps.has(s.name))
-  const direction=p.dir*(p.speed<0?-1:1)
-  goal=stops.filter(s=>(s.s-p.s)*direction>-10).sort((a,b)=>(a.s-b.s)*direction)[0]
-  const turnAround=!goal&&stops.length>0
-  if(!goal)goal=stops.sort((a,b)=>Math.abs(a.s-p.s)-Math.abs(b.s-p.s))[0]
-  name=goal?tr(stopsEn[goal.name]||goal.name,goal.name):say('tramDone')
-  hint=goal?tr('Stop within 10 m','Спри в рамките на 10 м'):tr('Stop and get out to deliver','Спри и слез за доставки')
-  if(turnAround)hint=tr('Reverse or turn at the end','Върни се назад или обърни накрая')
-  caption=tr('Tram 8','Трамвай 8')+' · '+game.stamps.size+'/9'
-  progress=game.stamps.size/9
- }else if(game.nav){
-  name=game.nav.place?tr(game.nav.place.en,game.nav.place.bg):tr('Waypoint','Избрана цел');hint=tr('Reset route on the map','Върни маршрута от картата')
-  caption=tr('Explore','Разходка');progress=0
- }else if(game.freeWalk){
-  const shop=destination&&dist(destination,p)<18?destination:nearestPlace(p)
-  const street=game.city.street(p.x,p.z,true)
-  name=shop?tr(shop.en,shop.bg):tr(street.en||street.name,street.name)||tr('Lyulin · Sofia','Люлин · София')
-  caption=tr('Street walk','Разходка в Люлин')
-  hint=shop?.pinOnly?tr('Approximate map location','Приблизително място на картата'):
-    shop?.indoor||shop?.mall?tr('Shared building entrance','Общ вход на сградата'):
-    tr('Open the map to explore','Избери място от картата')
-  progress=0
- }else if(goal){
-  caption=tr('Parcel','Пратка')+' '+(game.delivered+1)+'/7 · '+tr(...goal.title.slice(2))
-  name=tr(...goal.title)
-  hint=tr('Stop inside the ring','Спри в кръга')
-  progress=game.delivered/7
- }else{
-  caption=say('finish');name=tr('Free roam','Свободна игра')
-  hint=tr('Find five dogs or drive tram 8','Открий пет кучета или карай трамвай 8');progress=1
+ text('timer',ride?'':tr('On foot','Пеша'))
+ const goal=game.target
+ if(tick>lastMap+.092||dirty){
+  const nearby=game.sites.filter(s=>s.pin).sort((a,b)=>dist(p,a.pin)-dist(p,b.pin))
+  nearest=nearby[0]
+  if(active&&dist(active.pin,p)<45)nearest=active
  }
+ tags(game.sites,view,bg)
+ const inspect=$('inspect')
+ inspect.hidden=!nearest||dist(p,nearest.pin)>48||nearest.shown&&Array.from($('beacons').children).some(b=>b.site===nearest&&!b.hidden)
+ if(!inspect.hidden){
+  text('inspect','€  '+tr('Inspect','Провери')+' · '+nearest.place)
+  inspect.style.setProperty('--pin',colors[nearest.level])
+ }
+ const caption=tr('Public finances','Публични финанси')+'  ›'
+ let hint=tr('Browse records','Разгледай записите')+' · '+visited.size+' / '+game.sites.length
+ let name=nearest?nearest.place:tr('Spending register','Регистър на разходите')
+ const progress=visited.size/Math.max(1,game.sites.length)
+ if(game.nav){
+  name=game.nav.place?tr(game.nav.place.en,game.nav.place.bg):tr('Waypoint','Избрана цел')
+ }else if(rail){
+  const stop=game.city.stops.reduce((a,b)=>Math.abs(a.s-p.s)<Math.abs(b.s-p.s)?a:b)
+  name=tr('Tram 8','Трамвай 8')+' · '+tr(stopsEn[stop.name]||stop.name,stop.name)
+ }else if(destination&&dist(destination,p)<18){
+  name=tr(destination.en,destination.bg)
+ }else if(nearest){
+  name+=' · '+Math.round(dist(p,nearest.pin))+tr(' m',' м')
+ }
+ if(financeError)hint=tr('Register unavailable · Retry','Няма данни · Опитай пак')
  text('task',name);text('counter',caption);text('advice',hint)
  const width=(progress*100)+'%'
  if($('meter').style.width!==width)$('meter').style.width=width
@@ -504,8 +555,8 @@ function hud(){
   aim.style.left=clamp(x,68,w-68)+'px'
   const belowToast=touch.matches&&h>500&&$('message').classList.contains('on')
   aim.style.top=clamp(y,h<480?114:belowToast?h*.19+94:138,h*.62)+'px'
-  const metres=rail?Math.abs(goal.s-p.s):dist(p,goal)
-  const braking=ride&&!game.nav&&speed>3&&metres<speed*speed/(rail?26:34)+speed*.31+1
+  const metres=dist(p,goal)
+  const braking=ride&&speed>3&&metres<speed*speed/(rail?26:34)+speed*.31+1
   aim.classList.toggle('brake',!!braking)
   aim.firstElementChild.textContent=(braking?tr('Brake · ','Спри · '):'')+Math.round(metres)+tr(' m',' м')
   aim.lastElementChild.style.transform='rotate('+(-angle)+'rad)'
@@ -544,13 +595,14 @@ function animate(now){
    look+=turn(look,p.yaw)*(1-Math.exp(-dt*5.7))
    tilt*=Math.exp(-dt*2.1)
   }
-  sound.update(dt,p.type,Math.abs(p.speed),Math.abs(key.go),0)
+  sound.update(dt,p.type,Math.abs(p.speed),Math.abs(key.go),0,rainy)
  }
  view.frame(tick,dt,look,tilt,mode,key.brake||key.go*game.player.speed<0,dirty,!menu&&eye()&&game.petTime<=0,key.steer)
  if(!menu)hud()
  dirty=false
 }
 async function boot(){
+ const finance=loadFinance().catch(err=>{financeError=true;console.error('Spending register',err);return []})
  const [photo,district,features,relief,shops,detail]=await Promise.all([loadSky(),...['district','features','relief','shops','streetscape'].map(async name=>{
   const response=await fetch('./'+name+'.json')
   if(!response.ok)throw Error('Missing '+name)
@@ -561,17 +613,28 @@ async function boot(){
  view=graphics(canvas,game,matchMedia('(pointer:coarse)').matches||innerWidth<750,photo)
  walks=[...game.city.data.shops,...game.city.data.businesses,...game.city.data.blockViews,...metroViews(game.city)]
  if(quality!=='auto')view.qualityMode(quality)
+ game.sites=locateSites(game,await finance)
+ view.rain(rainy)
  if(dusk)view.lighting(true)
  align()
  animate(performance.now())
  $('shops').disabled=$('play').disabled=false
  language()
- const id=new URLSearchParams(location.search).get('place')
- const requested=walks.find(s=>s.id===id)
- if(requested){
-  // A shared URL opens without a user gesture. Wait for one before audio.
+ const params=new URLSearchParams(location.search)
+ const requested=walks.find(s=>s.id===params.get('place'))
+ const project=params.get('project')
+ if(requested||project||params.has('explore')){
   if(!navigator.userActivation?.isActive)muted=true
-  startWalk(requested)
+  enterCity()
+  if(requested)startWalk(requested)
+  else if(project){
+   const item=lookup(game.sites.flatMap(s=>s.items),project)
+   const site=item&&game.sites.find(s=>s.id===item.site)
+   if(site?.pin)atSite(site,item)
+   if(item&&project!==item.id)markProject({id:project})
+   view.frame(tick,0,look,tilt,mode,false,true,eye(),0);hud()
+   panel('spending',{site,item,requested:project,missing:!item})
+  }else explore()
  }
 }
 canvas.addEventListener('webglcontextlost',event=>{
@@ -582,6 +645,10 @@ canvas.addEventListener('webglcontextlost',event=>{
 canvas.addEventListener('webglcontextrestored',()=>location.reload())
 boot().catch(err=>{
  console.error(err)
- text('error',tr('The 3D scene could not load. Check your connection and WebGL 2 support, then reload.','Сцената не се зареди. Провери връзката и поддръжката на WebGL 2 и презареди.'))
+ text('error',tr('This view needs WebGL 2. ','За този изглед е нужен WebGL 2. '))
+ const fallback=document.createElement('a')
+ fallback.href=atlasURL
+ fallback.textContent=tr('Open the public register ↗','Отвори публичния регистър ↗')
+ $('error').append(fallback)
  $('play').disabled=false;text('play',tr('Reload','Презареди'));$('play').onclick=()=>location.reload()
 })

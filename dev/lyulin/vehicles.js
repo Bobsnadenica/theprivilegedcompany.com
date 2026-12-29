@@ -5,7 +5,7 @@ const paint = -1, ivory = 0xfff0cc, trim = 0x243344, tyre = 0x171f2a, chrome = 0
 const orange = 0xee5824, white = 0xffffff, sides = [-1,1]
 const art = {
  plain:[1860,886,32,32], enamel:[1948,886,32,32], metal:[1860,960,32,32], rubber:[1948,960,32,32], glass:[24,8,400,200], driver:[432,8,400,200], side:[840,8,240,200],
- riders:[1088,8,384,200], mark:[16,236,1088,320], parcel:[1112,236,320,320],
+ riders:[1088,8,384,200], mark:[16,236,1088,320], compass:[1112,236,320,320],
  board:[8,566,560,112], eight:[576,566,112,112], grille:[704,566,600,108],
  plate:[8,694,288,64], stop:[1312,566,256,108], light:[1576,566,256,108],
  cabin:[1840,686,200,170], cargo:[1480,8,296,200], label:[1784,8,256,160], wear:[1440,236,600,320]
@@ -49,13 +49,11 @@ function atlas() {
  function label(msg,x,y,color,font='bold 80px Arial'){
   c.textAlign='center';c.font=font;c.fillStyle=color;c.fillText(msg,x,y)
  }
- function parcel(x,y,s){
+ function compass(x,y,s){
   c.save();c.translate(x,y);c.scale(s,s)
-  poly('#172e43',0,-126,125,-62,125,62,0,126,-125,62,-125,-62)
-  poly('#ffb32a',0,-102,91,-57,0,-12,-91,-57)
-  poly('#ea6d29',-104,-40,-10,6,-10,100,-104,53)
-  poly('#ffe088',104,-40,10,6,10,100,104,53)
-  poly('#fff4d8',-61,-70,-35,-83,67,-32,67,13,39,26,39,-20)
+  c.beginPath();c.arc(0,-18,107,0,2*Math.PI);c.fillStyle='#172e43';c.fill()
+  poly('#172e43',-93,36,93,36,0,140)
+  label('€',0,40,'#ffb32a','bold 166px Arial')
   c.restore()
  }
  rect(0,0,2048,1024,'#fff')
@@ -64,7 +62,7 @@ function atlas() {
  surfacePanel('rubber',.86,0,18)
  for(const id of ['glass','side','driver','riders','cargo','cabin'])surfacePanel(id,.11,.08,3)
  for(const id of ['board','eight','stop','light'])surfacePanel(id,.19,.04,3)
- for(const id of ['mark','parcel'])surfacePanel(id,.38,.07,3)
+ for(const id of ['mark','compass'])surfacePanel(id,.38,.07,3)
  surfacePanel('grille',.49,.62,3)
  surfacePanel('wear',.31,.2,3)
  panel(art.label,(w,h)=>{
@@ -145,12 +143,12 @@ function atlas() {
  })
  panel(art.mark,(w,h)=>{
   rect(0,0,w,h,'#fff0cc')
-  parcel(180,160,1.09)
+  compass(180,160,1.09)
   for(let i=0;i<3;i++)rect(16+i*10,120+34*i,72,16,'#172e43')
   label('LYULIN',712,168,'#172e43','italic 1000 184px Arial')
   label('E X P R E S S',697,267,'#bb3e1a','italic 1000 86px Arial')
  })
- panel(art.parcel,(w,h)=>{rect(0,0,w,h,'#fff0cc');parcel(160,160,1)})
+ panel(art.compass,(w,h)=>{rect(0,0,w,h,'#fff0cc');compass(160,160,1)})
  for(const name of ['board','eight'])panel(art[name],(w,h)=>{
   rect(0,0,w,h,'#171c26')
   label('8',56,91,'#ffd265','bold 96px monospace')
@@ -405,7 +403,7 @@ function van(m,cheap){
   side(s,.991,1.307,-2.113,.576,.766,white,'mark',-.035)
   side(s,.989,1.207,-2.19,2.175,.032,0xe25d23)
   side(s,.989,.96,-2.19,2.175,.052,ivory)
-  side(s,.994,.817,-.091,.23,.321,white,'parcel')
+  side(s,.994,.817,-.091,.23,.321,white,'compass')
   end(-1,s*.398,1.368,-2.336,.733,.569,white,'cargo',.033,-.009)
   end(-1,s*.831,.712,-2.352,.126,.055,ivory)
   box(0,.461,s*2.32,1.918,.167,.138,trim)
@@ -445,7 +443,7 @@ function van(m,cheap){
   }
  }
  end(1,0,.766,2.33,.795,.239,white,'grille')
- end(1,0,1.052,2.33,.184,.174,white,'parcel')
+ end(1,0,1.052,2.33,.184,.174,white,'compass')
  end(-1,0,.739,-2.341,.993,.301,white,'mark')
  end(-1,0,1.089,-2.346,1.424,.167,trim)
  end(-1,0,1.115,-2.35,.49,.108,white,'plate')
@@ -458,23 +456,21 @@ function van(m,cheap){
   for(let i=-9;i<=9;i++)box(i*.071,.41,-2.42,.032,.011,.062,0x525864)
   box(0,2.39,-2.179,1.509,.048,.061,trim)
   box(0,2.362,-2.19,1.394,.027,.059,chrome)
-  for(const z of [-1.67,-1.25,-.83,-.41,.01,.43])box(0,2.391,z,1.44,.037,.19,0xa76c42)
-  for(const [x,z,width,h,d,col] of [[-.315,-1.301,.662,.464,.673,0xb36a39],[.331,-1.301,.568,.598,.712,0xdf9451],[0,-.354,1.244,.39,1.056,0x298781]]){
-   box(x,2.41+h/2,z,width,h,d,col)
-   box(x,2.41+h/2,z,.05,h+.008,d+.009,ivory)
-   box(x,2.41+h/2,z,width+.009,h+.01,.046,ivory)
-   end(-1,x+.145,2.51,z-d/2-.012,.194,.121,white,'label')
-   for(const s of sides){
-    box(x+s*width*.472,2.41+h/2,z,.014,h+.009,d+.004,0x775538)
-    side(s,width/2+s*x+.01,2.53,z-.274,z-.064,.131,white,'label')
-   }
+  // The field van carries a roof survey rig, a sealed case and radio aerial.
+  box(0,2.391,-.54,1.42,.056,2.42,trim)
+  for(const x of [-.51,.51]){
+   box(x,2.541,-1.07,.375,.264,.931,0x405366)
+   box(x,2.668,-1.07,.39,.04,.96,chrome)
+   for(const z of [-1.42,-.75])box(x,2.574,z,.414,.255,.041,tyre)
+   m.beam([x,2.394,-.49],[0,2.864,.01],.045,chrome)
+   m.beam([x,2.394,.529],[0,2.864,.01],.045,chrome)
   }
-  for(const x of [-.512,.512]){
-   box(x,2.594,-.35,.036,.431,1.079,trim)
-   m.beam([x,2.372,-1.859],[x,x>0?3.023:2.891,-1.67],.039,trim)
-   m.beam([x,x>0?3.023:2.891,-1.67],[x,x>0?3.023:2.891,-.928],.039,trim)
-   box(x,2.532,-1.837,.077,.061,.042,chrome)
-  }
+  m.beam([.62,2.406,-1.706],[.62,3.019,-1.88],.018,tyre)
+  box(0,2.86,0,.409,.15,.38,trim)
+  box(0,2.945,0,.425,.036,.394,0xffb839)
+  box(0,3.055,0,.279,.184,.284,0x263e52)
+  box(0,3.157,0,.291,.031,.298,chrome)
+  for(const side of [-1,1])box(.142*side,3.046,0,.01,.095,.135,0x6291a4)
  }
 }
 

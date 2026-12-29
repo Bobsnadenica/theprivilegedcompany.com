@@ -390,7 +390,7 @@ export function createPerson(seed=0,shopping=false){
     line(spine,ink,.009,[[x*.44,.448,.135],[x*.5,.357,.159]])
     line(spine,0xb13116,.012,[[x*1.27,.134,.113],[x*.74,.056,.158]])
   }
-  // Structured delivery bag, roll-top lip, side pockets and parcel emblem.
+  // Field backpack with roll-top lip, side pockets and location pin.
   const pack=bone(spine,0,.256,-.206)
   const body=0xfbab24
   form(pack,ink,0,0,-.021,[[-.255,.191,.117],[-.222,.222,.145],[.149,.222,.14],[.197,.18,.112]],8,.33)
@@ -406,10 +406,8 @@ export function createPerson(seed=0,shopping=false){
   }
   band(pack,cream,0,-.15,-.191,.113,.013,.008)
   const z=-.205
-  line(pack,ink,.012,[[0,.079,z],[.079,.041,z],[.079,-.042,z],[0,-.086,z],[-.079,-.042,z],[-.079,.041,z],[0,.079,z]],6)
-  line(pack,ink,.011,[[-.079,.041,z],[0,.001,z],[.079,.041,z]],6)
-  line(pack,ink,.01,[[0,.001,z],[0,-.086,z]],6)
-  line(pack,ink,.01,[[.04,.059,z],[-.038,.021,z],[-.038,-.012,z]],6)
+  line(pack,ink,.012,[[0,-.091,z],[-.068,.002,z],[-.068,.048,z],[-.038,.082,z],[.038,.082,z],[.068,.048,z],[.068,.002,z],[0,-.091,z]],6)
+  oval(pack,ink,0,.022,z,.027,.027,.011)
   line(pack,ink,.017,[[-.057,.211,-.094],[-.046,.237,-.096],[.046,.237,-.096],[.057,.211,-.094]],6)
 
   // Rounded jaw, ears and fringe. Eyelids blink by scaling one shared joint.

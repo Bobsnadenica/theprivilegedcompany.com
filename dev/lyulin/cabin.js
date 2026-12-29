@@ -57,10 +57,7 @@ function dashboard(type){
  box(0,-.443,-.497,4,.014,.035,0x535f69)
  box(0,-.47,-.487,4,.007,.026,accent)
  for(const s of pairs){
-  // Black windshield wipers resting at the base of the screen.
-  const a=[s*.04,-.394,-.797],v=[s*.724,-.375,-.828]
-  quad(a,v,[v[0],v[1]+.01,v[2]],[a[0],a[1]+.01,a[2]],0x11161b)
-  quad([s*.162,-.416,-.774],[s*.377,-.387,-.81],[s*.385,-.376,-.81],[s*.18,-.413,-.774],0x252731)
+  // The moving wipers and rain beads share a pivot model in weather.js.
   for(let i=0;i<15;i++)box(s*(.19+i*.019),-.413,-.689,.011,.014,.069,black)
   box(s*.414,-.439,-.48,.21,.115,.034,0x53616e)
   box(s*.414,-.438,-.468,.197,.104,.033,black)

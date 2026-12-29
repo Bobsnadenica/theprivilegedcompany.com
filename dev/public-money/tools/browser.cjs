@@ -289,6 +289,10 @@ const base=site+'/dev/public-money/index.html'
  await click('#iso')
  await p.goto(site+'/share/public-money/#map?focus=c-538268',{timeout:30000})
  await p.waitForSelector('#canvas.isometric .scroll [data-id="c-538268"]',{timeout:20000})
+ // Wait past Leaflet's zoom transition. A late zoomend used to remove this popup.
+ await p.waitForTimeout(425)
+ assert.equal(await p.locator('#canvas.isometric .scroll [data-id="c-538268"]').count(),1)
+ assert.equal(await p.locator('.scroll a[href*="project=c-538268"]').getAttribute('href'),'/share/lyulin/?lang=bg&project=c-538268')
  assert((await compact('.scroll')).includes('279534,84'))
  await click('.leaflet-popup-close-button')
  await p.fill('[name=address]','Люлин градина')

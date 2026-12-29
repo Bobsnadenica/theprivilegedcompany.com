@@ -98,6 +98,12 @@ function build(){
  const rank=g=>Number(!!g.paid.length)*10+Number(!!g.billed)*4+Number(!!g.flag)*2+Number(!!g.received.length)
  directory.sort((a,b)=>rank(b)-rank(a)||b.lead.year-a.lead.year||a.title.localeCompare(b.title,'bg'))
 }
+// Share the directory's reviewed matches with the street view. Its caller
+// must keep site transfers, contract transfers and comparisons separate.
+export function projectEvidence(r){
+ build()
+ return {group:byRow.get(r),direct:exact.get(r)}
+}
 function status(text,value,id){
  const amount=id?jump(id,value):esc(value)
  return `<span class="pj-status${value?' pj-known':''}">${esc(text)}${value?' <strong>'+amount+'</strong>':''}</span>`

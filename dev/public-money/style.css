@@ -485,3 +485,14 @@ nav a[aria-current]:after{content:'';position:absolute;inset:auto 0 0;height:3px
 #canvas .pinPreview{white-space:normal;max-width:245px;width:max-content;font:700 13px/1.35 Manrope,Arial,sans-serif;color:var(--ink);border:0;padding:9px 12px}
 #canvas .pinPreview small{font-size:12px}
 #canvas:has(.leaflet-popup) .pinPreview{visibility:hidden}
+
+#open4d{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:36px;padding:7px 12px;border-radius:5px;color:#422900;background:#ffd46c;font-weight:850;font-size:14px;white-space:nowrap}
+#open4d::before{content:"";width:8px;height:8px;background:#a44900;box-shadow:0 0 0 3px #ffd46c,0 0 0 4px #a44900;border-radius:50%;margin:0 6px 0 3px}
+#open4d:hover{background:#ffbf40;text-decoration:none}
+#mapOptions .switch{max-width:100%;flex-wrap:wrap}
+@media(max-width:500px){
+ #mapOptions .switch{width:100%;justify-content:space-between}
+ #mapOptions .switch button,#open4d{font-size:clamp(11px,3.55vw,13px);padding:6px}
+ #open4d{flex:1}
+ #open4d::before{display:none}
+}

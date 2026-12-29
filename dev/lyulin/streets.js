@@ -321,6 +321,51 @@ function crossingSign(){
  })
 }
 
+// One instanced draw for the lamp halos and warm pools on the pavement.
+// The halo sits below the lamp hood so geometry can occlude it. Skip ground
+// pools in the mirror render, which views the street from below.
+function sodium(storm){
+ const material=new T.ShaderMaterial({
+  depthWrite:false,transparent:true,blending:T.AdditiveBlending,side:T.DoubleSide,
+  uniforms:{dusk:storm?.dusk||{value:0},wet:storm?.wet||{value:0}},
+  vertexShader:`
+   uniform float wet,dusk;
+   varying vec2 offset;
+   varying float bulb,energy;
+   void main(){
+    vec3 centre=instanceMatrix[3].xyz;
+    vec4 eye=viewMatrix*vec4(centre,1.);
+    offset=position.xy*2.;
+    bulb=step(3.,centre.y);
+    energy=(dusk+.14*wet)*(1.-smoothstep(42.,136.,length(eye.xyz)));
+    if(bulb>.5){
+     eye.xy+=offset*vec2(2.15,1.56);
+    }else{
+     if(cameraPosition.y<0.)energy=0.;
+     eye=viewMatrix*instanceMatrix*vec4(position.x,0.,position.y,1.);
+    }
+    gl_Position=projectionMatrix*eye;
+   }`,
+  fragmentShader:`
+   uniform float wet;
+   varying vec2 offset;
+   varying float bulb,energy;
+   void main(){
+    float r2=dot(offset,offset);
+    float glow=pow(max(0.,1.-r2),3.);
+    if(bulb>.5){
+     glow*=.58/(1.+r2*53.)+2.7*exp(-780.*r2)+wet*.032;
+    }else{
+     glow*=.145+wet*.103;
+    }
+    gl_FragColor=vec4(vec3(1.,.601,.21)*glow*energy,1.);
+    #include <colorspace_fragment>
+   }`
+ })
+ material.forceSinglePass=true
+ return material
+}
+
 export function streets(scene,city,low,reflection){
  const points=city.junctions,ground=terrain(scene,city,low,points,reflection),random=rand(123)
  const group=new T.Group();scene.add(group)
@@ -349,6 +394,7 @@ export function streets(scene,city,low,reflection){
  const poles=batch(new T.CylinderGeometry(.41,.5,1,8),low?620:990)
  const sign=batch(new T.PlaneGeometry(),180,false,new T.MeshLambertMaterial({map:crossingSign()}))
  const lens=batch(new T.CircleGeometry(.5,10),200,false,new T.MeshBasicMaterial())
+ const lamps=batch(new T.PlaneGeometry(1,1),low?174:300,false,sodium(reflection?.storm))
  function object(x,z,r=160){
   const part={x,z,r,instances:[]};parts.push(part)
   return (g,color,dx,y,dz,w,h,d,yaw=0,roll=0)=>{
@@ -405,6 +451,8 @@ export function streets(scene,city,low,reflection){
   add(shapes,0x606a71,2.1*dx,7.973,2.1*dz,.994,.12,.397,yaw)
   add(shapes,0x394653,2.1*dx,7.917,2.1*dz,1.08,.098,.478,yaw)
   add(shapes,0xfff0ce,2.1*dx,7.829,2.1*dz,.988,.084,.349,yaw)
+  add(lamps,0xffffff,2.1*dx,7.745,2.1*dz,1,1,1)
+  if(!low)add(lamps,0xffffff,2.1*dx,.044,2.1*dz,9.3,1,13.2,yaw)
   add(shade,0x9ca6ad,0,.024,0,1.19,.01,1.16)
  }
  for(const [x,z] of city.data.lamps||[]){
@@ -593,7 +641,7 @@ export function streets(scene,city,low,reflection){
   cells.get(key).push(part)
  }
  let last={x:Infinity,z:Infinity},phase=-1
- const bright=[0xff3820,0xffb521,0x56f78b].map(c=>new T.Color(c)),dark=new T.Color(0x282926)
+ const bright=[0xff3820,0xffb521,0x56f78b].map(c=>new T.Color(c).multiplyScalar(3.55)),dark=new T.Color(0x282926)
  function updateSignal(seconds){
   const time=Math.floor(seconds)%24
   if(phase===time)return

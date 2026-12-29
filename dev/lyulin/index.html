@@ -3,24 +3,33 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Lyulin Express · Sofia, Bulgaria</title>
-<meta name="description" content="Drive a courier van, explore on foot or take the controls of tram 8 in a playful 3D version of Sofia’s Lyulin district. Free to play in your browser.">
+<base href="/dev/lyulin/">
+<title>Lyulin Express · Къде отиват парите в Люлин?</title>
+<meta name="description" content="Разгледай Люлин пеша, с кола или с трамвай. Избери светещ обект и провери плащанията, договорите и изпълнителите по документи.">
 <meta name="theme-color" content="#12233c">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<link rel="canonical" href="https://www.theprivilegedcompany.com/share/lyulin/">
 <meta property="og:type" content="website">
-<meta property="og:url" content="https://www.theprivilegedcompany.com/dev/lyulin/">
-<meta property="og:title" content="Lyulin Express · 3D Sofia">
-<meta property="og:description" content="Seven deliveries, nine tram stops and five dogs to meet. Explore Lyulin on foot, by car or by tram in your browser.">
-<meta property="og:image" content="https://www.theprivilegedcompany.com/dev/lyulin/cover.jpg">
-<meta property="og:image:secure_url" content="https://www.theprivilegedcompany.com/dev/lyulin/cover.jpg">
+<meta property="og:locale" content="bg_BG">
+<meta property="og:site_name" content="The Privileged Company">
+<meta property="og:url" content="https://www.theprivilegedcompany.com/share/lyulin/">
+<meta property="og:title" content="Люлин в 4D · Къде отиват парите ни?">
+<meta property="og:description" content="Карай трамвай № 8, погали куче и виж за какво харчи общината. От светещия обект до договора и плащанията.">
+<meta property="og:image" content="https://www.theprivilegedcompany.com/share/lyulin/cover.jpg">
+<meta property="og:image:secure_url" content="https://www.theprivilegedcompany.com/share/lyulin/cover.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:type" content="image/jpeg">
-<meta property="og:image:alt" content="A courier beside a yellow van on a street in Lyulin, Sofia.">
+<meta property="og:image:alt" content="Lyulin Express · Разходка из Люлин и публичните разходи на района.">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:image" content="https://www.theprivilegedcompany.com/dev/lyulin/cover.jpg">
+<meta name="twitter:title" content="Люлин в 4D · Къде отиват парите ни?">
+<meta name="twitter:description" content="Избери светещ обект в Люлин и провери договорите и плащанията.">
+<meta name="twitter:image" content="https://www.theprivilegedcompany.com/share/lyulin/cover.jpg">
 <link rel="icon" href="./icon.svg">
 <link rel="stylesheet" href="/assets/fonts/site.css">
 <link rel="stylesheet" href="./style.css">
+<link rel="stylesheet" href="./spending.css">
+<link rel="stylesheet" href="./finance-detail.css">
 </head>
 <body data-mode="menu">
 <canvas id="city" aria-label="Lyulin 3D"></canvas>
@@ -30,9 +39,9 @@
   <button class="pill" id="language">Български</button>
  </div>
  <div class="intro">
-  <div class="eyebrow"><svg viewBox="0 0 40 20" aria-hidden="true"><path fill="#fff" d="M0 0h40v7H0z"/><path fill="#00966e" d="M0 7h40v6H0z"/><path fill="#e84632" d="M0 13h40v7H0z"/></svg> <span data-en="Sofia, Bulgaria" data-bg="София, България">Sofia, Bulgaria</span></div>
+  <div class="eyebrow"><svg viewBox="0 0 40 20" aria-hidden="true"><path fill="#fff" d="M0 0h40v7H0z"/><path fill="#00966e" d="M0 7h40v6H0z"/><path fill="#e84632" d="M0 13h40v7H0z"/></svg> <span data-en="Sofia, Bulgaria · 4D" data-bg="София, България · 4D">Sofia, Bulgaria · 4D</span></div>
   <h1 aria-label="Lyulin Express"><span>Lyulin</span><strong>Express</strong></h1>
-  <p data-en="Deliver seven parcels, drive tram 8 or explore Lyulin’s shops on foot." data-bg="Достави седем пратки, карай трамвай № 8 или разгледай улиците и магазините на Люлин пеша."></p>
+  <p data-en="Drive a tram, pet a dog, check the municipal accounts to see if the mayor is stealing, then head to the mall. Welcome to Lyulin." data-bg="Карай трамвай, погали някое куче, виж дали кмета краде като провериш публичните финанси на общината, отиди в мола. Добре дошъл в Люлин."></p>
   <div class="actions">
    <button id="play" class="primary" disabled>Loading…</button>
    <button id="shops" class="pill" data-en="Shops & blocks" data-bg="Магазини и блокове" disabled>Shops &amp; blocks</button>
@@ -42,17 +51,19 @@
  </div>
 </main>
 <section id="hud" hidden>
- <div id="job" class="glass">
-  <div id="stamp"><img src="icon.svg" width="38" height="38" alt=""></div>
-  <div><div class="small" id="counter"></div><b id="task"></b><div id="advice"></div></div>
-  <div id="meter"></div>
- </div>
+ <div id="beacons"></div>
+ <button id="job" class="glass" aria-haspopup="dialog">
+  <span id="stamp">€</span>
+  <span class="jobcopy"><span class="small" id="counter"></span><b id="task"></b><span id="advice"></span></span>
+  <span id="meter"></span>
+ </button>
  <div class="right">
   <button id="mute" class="round" aria-label="Sound"></button>
   <button id="camera" class="round" aria-label="Change camera"><svg viewBox="0 0 24 24"><path d="M3 6h4l2-3h6l2 3h4q1 0 1 1v12q0 1-1 1H3q-1 0-1-1V7q0-1 1-1z"/><circle cx="12" cy="13" r="4"/></svg></button>
   <button id="atlas" class="round" aria-label="Map"><svg viewBox="0 0 24 24"><path d="m3 5 6-2 6 3 6-2v15l-6 2-6-3-6 2zM9 3v15m6-12v15"/></svg></button>
   <button id="pause" class="round" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke-width="4"/></svg></button>
  </div>
+ <button id="inspect" hidden></button>
  <button id="radar"><canvas width="410" height="410"></canvas><span>N</span></button>
  <div id="street"></div>
  <div id="clock" class="glass"><span id="limit" hidden></span><span id="speed"></span><span id="timer"></span></div>

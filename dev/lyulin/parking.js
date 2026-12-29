@@ -1,4 +1,4 @@
-import {dist,walk,project,rand,missions,spawn} from './world.js'
+import {dist,walk,project,rand,spawn} from './world.js'
 
 function inside(x,z,polygon){
  let within=false
@@ -13,7 +13,7 @@ function inside(x,z,polygon){
 // Parking areas are mapped polygons. Individual spaces are simulated.
 export function parked(city,existing=[]){
  const random=rand(7081),poses=[],lots=[],data=city.data
- const clear=[...missions(city),...city.stops,spawn,...(data.entrances||[]).map(([x,z])=>({x,z})),...(data.metro||[]).map(([x,z])=>({x,z}))]
+ const clear=[...city.stops,spawn,...(data.entrances||[]).map(([x,z])=>({x,z})),...(data.metro||[]).map(([x,z])=>({x,z}))]
  const shops=data.shops||[],exclusions=[]
  // Also protect mapped trunks that may be culled or omitted at low detail.
  for(const [x,z] of data.trees||[]){
