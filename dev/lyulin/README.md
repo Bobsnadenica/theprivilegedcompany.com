@@ -86,7 +86,7 @@ node dev/lyulin/tools/browser.cjs
 node dev/lyulin/tools/district.cjs
 ```
 
-The current 1200×630 poster in `cover.jpg` is original illustrated artwork created for this project with ChatGPT ImageGen (source image ID `exec-66a02774-0bb9-499e-bcef-f796278601f4`). The chart on the illustrative paper is decorative. `OUT=/tmp/lyulin-scene.jpg node dev/lyulin/tools/cover.cjs` writes a separate gameplay preview. Update the versioned share filename together with the HTML and share checks when changing artwork. Run `node dev/lyulin/tools/sync-share.mjs` after HTML or cover changes and `python3 dev/public-money/tools/sync_share.py` after public register HTML changes.
+The current 1200×630 poster in `cover.jpg` is original illustrated artwork created for this project with ChatGPT ImageGen (source image ID `exec-39d7e0cb-350c-4fbf-b0a4-4a7d7c358151`). The chart on the illustrative paper is decorative. `OUT=/tmp/lyulin-scene.jpg node dev/lyulin/tools/cover.cjs` writes a separate gameplay preview. Update the versioned share filename together with the HTML and share checks when changing artwork. Run `node dev/lyulin/tools/sync-share.mjs` after HTML or cover changes and `python3 dev/public-money/tools/sync_share.py` after public register HTML changes.
 
 Set `SITE` to the site origin to run the same browser checks after deployment. Browser tests open the game through the Projects search in English and Bulgarian, then use keyboard and emulated touch inputs.
 

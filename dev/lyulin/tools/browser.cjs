@@ -198,7 +198,7 @@ async function visit(browser,width,height,lang,touch){
   await click('#open4d')
   await page.waitForSelector('.site-tag:visible')
   assert.equal(new URL(page.url()).pathname,'/share/lyulin/')
-  assert.equal(await page.getAttribute('meta[property="og:image"]','content'),'https://www.theprivilegedcompany.com/share/lyulin/lyulin-budget-1.jpg')
+  assert.equal(await page.getAttribute('meta[property="og:image"]','content'),'https://www.theprivilegedcompany.com/share/lyulin/lyulin-express-2.jpg')
   await page.goto(host+'/share/public-money/#map?focus=c-478421')
   await page.waitForSelector('#open4d[href*="project=c-478421"]')
   await click('#open4d')
