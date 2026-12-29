@@ -1,6 +1,7 @@
 import {world,dist,turn,clamp} from './world.js'
+import {makeIndex,streetView,satellite} from './places.js'
 import {Game} from './game.js'
-import {graphics} from './scene.js'
+import {graphics,loadSky} from './scene.js'
 import {navigator as mapUI} from './map.js'
 import {createSound} from './sound.js'
 
@@ -22,7 +23,7 @@ const labels={
 }
 const stopsEn={
  'ж.к. Люлин 5':'Lyulin 5','бл. 539 ж.к. Люлин 5':'Block 539 · Lyulin 5',
- 'бул. Д-р Петър Дертлиев':'Dr. Peter Dertliev Blvd','Магазин Витоша':'Vitosha shop',
+ 'бул. Д-р Петър Дертлиев':'Dr. Petar Dertliev Blvd','Магазин Витоша':'Vitosha shop',
  'Община Люлин':'Lyulin district hall','метростанция Люлин':'Lyulin metro',
  'бул. Джавахарлал Неру':'Jawaharlal Nehru Blvd','бул. Луи Пастьор':'Louis Pasteur Blvd',
  'метростанция Западен парк':'Zapaden Park metro'
@@ -31,8 +32,19 @@ const say=key=>tr(...labels[key])
 const touch=matchMedia('(pointer:coarse),(max-width:800px)')
 const reduced=matchMedia('(prefers-reduced-motion:reduce)').matches
 const sound=createSound()
-let game,view,map,mode='menu',look=0,tilt=0,drag=null,orbit=0,dirty=true,muted=store.get('silent')==='1'
+const cameraMode={foot:store.get('eye.foot')==='1',ride:store.get('eye.ride')!=='0'}
+const eye=()=>cameraMode[game.ride?'ride':'foot']
+function switchView(){
+ const key=game.ride?'ride':'foot'
+ cameraMode[key]=!cameraMode[key]
+ store.set('eye.'+key,eye()?'1':'0')
+ align()
+}
+$('camera').onclick=switchView
+let game,view,map,findPlace,mode='menu',look=0,tilt=0,drag=null,orbit=0,dirty=true,muted=store.get('silent')==='1'
 let toastTimer,tick=0,closed=false
+let dusk=store.get('lighting')!=='day'
+let quality=['high','light'].includes(store.get('graphics'))?store.get('graphics'):'auto'
 let best=+store.get('best')||0
 const keys=new Set(),stick={x:0,y:0,id:null}
 function notify(key,value){
@@ -62,7 +74,7 @@ function language(){
  text('language',tr('Български','English'))
  text('play',view?tr('Start playing  →','Играй  →'):tr('Loading…','Зареждане…'))
  $('back').href='../index.html?lang='+(bg?'bg':'en')
- for(const [id,en,bul] of [['pause','Pause','Пауза'],['atlas','Map','Карта'],['radar','Open map','Отвори картата'],['close','Close','Затвори'],['gas','Accelerate','Газ'],['reverse','Reverse','Назад'],['honk','Horn','Клаксон']]){
+ for(const [id,en,bul] of [['pause','Pause','Пауза'],['atlas','Map','Карта'],['camera','Change camera (V)','Смени изгледа (V)'],['radar','Open map','Отвори картата'],['close','Close','Затвори'],['gas','Accelerate','Газ'],['reverse','Reverse','Назад'],['honk','Horn','Клаксон']]){
   $(id).ariaLabel=tr(en,bul);$(id).title=tr(en,bul)
  }
 }
@@ -108,15 +120,57 @@ function panel(which){
  dialog.classList.toggle('map',which==='map')
  if(which==='map'){
   text('heading',tr('Lyulin','Люлин'))
-  html.innerHTML=`<canvas id="atlasMap" width="1728" height="1200"></canvas>
-   <p>${tr('Tap to set a waypoint. Yellow shows the suggested route. V is your van. Orange dots mark tram stops, hearts mark dogs.','Докосни картата за цел. Жълтият маршрут е ориентировъчен. V е бусът. Оранжевите точки са спирки, сърцата са кучета.')}</p>
+  const p=game.player
+  const road=game.city.street(p.x,p.z,true)
+  const prompt=tr('Find a street, block or metro station','Улица, блок или метростанция')
+  html.innerHTML=`<div class="location"><span id="current"></span>
+    <a id="satellite" href="${satellite(game.city.data.origin,p)}" target="_blank" rel="noopener noreferrer">${tr('Satellite','Сателит')} ↗</a>
+    <a id="pano" href="${streetView(game.city.data.origin,p,look)}" target="_blank" rel="noopener noreferrer">Street View ↗</a></div>
+   <div class="finder"><input type="search" id="findPlace" autocomplete="off" placeholder="${prompt}" aria-label="${prompt}" aria-controls="matches"><div id="matches" aria-live="polite" hidden></div></div>
+   <canvas id="atlasMap" width="1728" height="1200"></canvas>
+   <p>${tr('Tap the map to set a waypoint. V marks the van, orange dots are tram stops and hearts are dogs. Both links open your game location in Google Maps. Try Satellite if there’s no street panorama.','Докосни картата за цел. V е бусът. Оранжевите точки са спирки, сърцата са кучета. Двата линка отварят мястото в Google Карти. Ако няма панорама, избери „Сателит“.')}</p>
    <div class="actions">${cancel}${button('route','Delivery route','Към доставката')}${shuttle}</div>`
-  const chart=$('atlasMap');map.large(chart)
+  text('current',tr(road.en||road.name,road.name)||tr('Lyulin · Sofia','Люлин · София'))
+  const chart=$('atlasMap')
+  if(!dialog.open)dialog.showModal()
+  map.large(chart)
+  function navigate(){
+   if(game.ride===game.tram){game.tram.speed=0;game.leave();align()}
+   resume()
+  }
   chart.onclick=e=>{
    const rect=chart.getBoundingClientRect()
    map.waypoint((e.clientX-rect.left)/rect.width,(e.clientY-rect.top)/rect.height)
-   if(game.ride===game.tram){game.tram.speed=0;game.leave();align()}
-   resume()
+   navigate()
+  }
+  const input=$('findPlace'),results=$('matches')
+  input.oninput=()=>{
+   results.replaceChildren()
+   results.hidden=!input.value.trim()
+   if(results.hidden)return
+   findPlace??=makeIndex(game.city)
+   const places=findPlace(input.value).slice(0,5)
+   if(!places.length)text('matches',tr('No match in the playable area','Няма съвпадение в района на играта'))
+   for(const place of places){
+    const button=document.createElement('button')
+    button.textContent=tr(place.en,place.bg)
+    const metres=document.createElement('small')
+    metres.textContent=Math.round(dist(p,place.point))+tr(' m',' м')
+    button.append(metres)
+    button.onclick=()=>{
+     game.nav={...game.city.clear(place.point,1),place}
+     navigate()
+    }
+    results.append(button)
+   }
+  }
+  input.onkeydown=e=>{
+   if(e.key==='Enter'||e.key==='ArrowDown'){
+    e.preventDefault()
+    const first=results.querySelector('button')
+    if(e.key==='Enter')first?.click()
+    else first?.focus()
+   }
   }
  }else if(which==='help'){
   text('heading',help)
@@ -124,8 +178,9 @@ function panel(which){
    [row(tr('Walk, run or steer','Ходене, бягане и завой'),tr('Left stick','Ляв стик')),row(tr('Look around','Огледай се'),tr('Drag the view','Плъзни по екрана')),row(tr('Drive or reverse','Газ и заден ход'),'▲ / ▼')]:
    [row(tr('Move or drive','Движение и шофиране'),'W A S D · ↑ ← ↓ →'),row(tr('Look around','Огледай се'),tr('Drag or Q / C','Плъзни или Q / C')),row(tr('Enter, exit or pet','Качи се, слез или погали'),'E'),row(tr('Run · Jump or brake','Бягай · Скок или спирачка'),'Shift · Space'),row(tr('Map · Horn · Call van','Карта · Клаксон · Повикай буса'),'M · H · R'),row(tr('Pause','Пауза'),'Esc')]
   html.innerHTML=`<p>${tr('Follow the yellow route and stop inside each ring. Deliver on foot or by road. Get close to a parked car or a dog to interact.','Следвай жълтия маршрут и спри в кръга. Доставяй пеша или с автомобил. Приближи се до паркирана кола, за да се качиш, или до куче, за да го погалиш.')}</p>
-   ${controls.join('')}<p>${tr('For a separate challenge, board tram 8 at a stop or from the map. Stop within 10 m of each stop to collect all nine stamps.','За отделно предизвикателство се качи на трамвай 8 от спирка или от картата. Спри в рамките на 10 м от всяка спирка, за да събереш деветте печата.')}</p>
-   <p>${tr('A fictional street adventure based on mapped roads. Buildings and traffic are stylized.','Измислено приключение по реални улици. Сградите и движението са стилизирани.')} <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap · ODbL</a></p><div class="actions">${cancel}</div>`
+   ${controls.join('')}${row(tr('First or third person','Изглед от първо или трето лице'),touch.matches?tr('Camera','Камера'):'V')}<p>${tr('For a separate challenge, board tram 8 at a stop or from the map. Stop within 10 m of each stop to collect all nine stamps.','За отделно предизвикателство се качи на трамвай 8 от спирка или от картата. Спри в рамките на 10 м от всяка спирка, за да събереш деветте печата.')}</p>
+   <p>${tr('Mapped streets and block numbers. Facades, traffic, lights and speed signs are for gameplay only. Compare the view from the map.','Реални улици и номера на блокове. Фасадите, движението и сигнализацията са игрова възстановка. Сравни с панорамата от картата.')} <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap · ODbL</a></p>
+   <details><summary>${tr('Landscape credits','Източници за пейзажа')}</summary><p><a href="https://registry.opendata.aws/terrain-tiles/" target="_blank" rel="noopener">Mapzen Terrain Tiles</a> · Europe terrain data produced using Copernicus data and information funded by the European Union – EU-DEM layers. Global GMTED2010 and SRTM terrain data courtesy of the U.S. Geological Survey. Sky · <a href="https://polyhaven.com/a/kloppenheim_03" target="_blank" rel="noopener">Greg Zaal / Poly Haven, CC0</a>.</p></details><div class="actions">${cancel}</div>`
  }else{
   const finished=which==='finish'
   text('heading',finished?say('finish'):tr('Taking a break','Почивка'))
@@ -135,9 +190,34 @@ function panel(which){
    ${row(tr('Dogs greeted','Погалени кучета'),game.dogs.filter(d=>d.met).length+' / 5')}
    ${row(tr('Route time','Време за маршрута'),clock(game.elapsed))}
    ${best?row(tr('Best time on this device','Рекорд на това устройство'),clock(best)):''}
+   <div class="quality"><label for="lighting">${tr('Light','Светлина')}</label>
+    <select id="lighting">
+     <option value="day">${tr('Daylight','Дневна')}</option>
+     <option value="sunset">${tr('Sunset','Залез')}</option>
+    </select>
+   </div>
+   <div class="quality"><label for="quality">${tr('Graphics','Графика')}</label>
+    <select id="quality">
+     <option value="auto">${tr('Automatic','Автоматично')}</option>
+     <option value="high">${tr('High detail','Висока детайлност')}</option>
+     <option value="light">${tr('Performance','За по-слаби устройства')}</option>
+    </select>
+   </div>
    <div class="actions">${cancel}${shuttle}${button('map','Map','Карта')}${button('help',help,help)}
    ${button('restart','Restart deliveries','Започни доставките отначало')}${button('home','Back to the depot','В началото')}
    ${button('lang','Български','English')}<a class="pill" href="${$('back').href}">${tr('Projects','Проекти')} ↗</a></div>`
+  $('lighting').value=dusk?'sunset':'day'
+  $('lighting').onchange=e=>{
+   store.set('lighting',e.target.value)
+   dusk=e.target.value==='sunset'
+   view.lighting(dusk)
+  }
+  $('quality').value=quality
+  $('quality').onchange=e=>{
+   quality=e.target.value
+   store.set('graphics',quality)
+   view.qualityMode(quality)
+  }
  }
  if(!dialog.open)dialog.showModal()
  dialog.scrollTop=0
@@ -178,13 +258,14 @@ function press(code){
  if(code==='KeyE'||code==='KeyF')interact()
  if(code==='Space')game.jump()
  if(code==='KeyH')game.horn()
+ if(code==='KeyV')switchView()
  if(code==='KeyR'){game.travel('van');align()}
  if(code==='KeyM')panel('map')
  if(code==='Escape'||code==='KeyP')panel('pause')
 }
 window.addEventListener('keydown',e=>{
  if(e.altKey||e.ctrlKey||e.metaKey)return
- if(closed){if(e.code==='KeyM'&&$('panel').classList.contains('map'))resume();return}
+ if(closed){if(e.target.tagName!=='INPUT'&&e.code==='KeyM'&&$('panel').classList.contains('map'))resume();return}
  if(mode==='menu'){if(e.code==='Enter'&&document.activeElement===document.body)$('play').click();return}
  if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault()
  keys.add(e.code)
@@ -243,6 +324,8 @@ function hud(){
  if(p.type!==prevType||dirty){
   prevType=p.type
   document.body.dataset.ride=p.type
+  document.body.dataset.view=eye()?'first':'follow'
+  $('camera').setAttribute('aria-pressed',String(eye()))
   text('jump',ride?tr('Brake','Спри'):say('jump'))
   text('honk',rail?'🔔':tr('Horn','Сигнал'))
   $('hint').innerHTML=rail?tr('W / S  Accelerate or reverse　 Space  Brake　 H  Bell','W / S  Газ или назад　 Space  Спри　 H  Звънец'):ride?tr('WASD  Drive　 Space  Brake　 H  Horn　 M  Map','WASD  Карай　 Space  Спри　 H  Клаксон　 M  Карта'):tr('WASD  Move　 Shift  Run　 Space  Jump　 Drag to look','WASD  Движение　 Shift  Бягай　 Space  Скок　 Плъзни за оглед')
@@ -263,7 +346,7 @@ function hud(){
   caption=tr('Tram 8','Трамвай 8')+' · '+game.stamps.size+'/9'
   progress=game.stamps.size/9
  }else if(game.nav){
-  name=tr('Waypoint','Избрана цел');hint=tr('Map to reset route','Върни маршрута от картата')
+  name=game.nav.place?tr(game.nav.place.en,game.nav.place.bg):tr('Waypoint','Избрана цел');hint=tr('Reset route on the map','Върни маршрута от картата')
   caption=tr('Explore','Разходка');progress=0
  }else if(goal){
   caption=tr('Parcel','Пратка')+' '+(game.delivered+1)+'/7 · '+tr(...goal.title.slice(2))
@@ -297,7 +380,11 @@ function hud(){
  if(tick>lastMap+.092||dirty){
   map.small();lastMap=tick
   const street=game.city.street(p.x,p.z,true)
-  text('street',street.name||tr('Lyulin · Sofia','Люлин · София'))
+  const road=ride&&!rail?game.city.street(p.x,p.z):null
+  const limit=road&&road.d<=road.w/2?road.limit:0
+  $('limit').hidden=!limit
+  if(limit)text('limit',String(limit))
+  text('street',tr(street.en||street.name,street.name)||tr('Lyulin · Sofia','Люлин · София'))
  }
 }
 let lastTime=0
@@ -315,25 +402,33 @@ function animate(now){
   const rotate=down('KeyQ')-down('KeyC')
   if(rotate){look+=dt*rotate*2.35;orbit=1.1}
   orbit-=dt
+  const bearing=game.player.yaw
   const steps=Math.ceil(dt*60)
   for(let i=0;i<steps;i++)game.step(dt/steps,key,look)
   const p=game.player
+  if(game.ride&&eye())look+=turn(bearing,p.yaw)
   if(game.ride&&!drag&&orbit<=0){
    look+=turn(look,p.yaw)*(1-Math.exp(-dt*5.7))
    tilt*=Math.exp(-dt*2.1)
   }
   sound.update(dt,p.type,Math.abs(p.speed),Math.abs(key.go),0)
  }
- view.frame(tick,dt,look,tilt,mode,key.brake||key.go*game.player.speed<0,dirty)
+ view.frame(tick,dt,look,tilt,mode,key.brake||key.go*game.player.speed<0,dirty,!menu&&eye()&&game.petTime<=0,key.steer)
  if(!menu)hud()
  dirty=false
 }
 async function boot(){
- const response=await fetch('./district.json')
- if(!response.ok)throw Error('Missing district')
- game=new Game(world(await response.json()),notify,event=>sound.play(event))
+ const [photo,district,features,relief]=await Promise.all([loadSky(),...['district','features','relief'].map(async name=>{
+  const response=await fetch('./'+name+'.json')
+  if(!response.ok)throw Error('Missing '+name)
+  return response.json()
+ })])
+ if(district.timestamp!==features.timestamp)throw Error('Mismatched map snapshots')
+ game=new Game(world({...district,...features,relief}),notify,event=>sound.play(event))
  map=mapUI(game,$('radar').firstElementChild)
- view=graphics(canvas,game,matchMedia('(pointer:coarse)').matches||innerWidth<750)
+ view=graphics(canvas,game,matchMedia('(pointer:coarse)').matches||innerWidth<750,photo)
+ if(quality!=='auto')view.qualityMode(quality)
+ if(dusk)view.lighting(true)
  align()
  animate(performance.now())
  $('play').disabled=false

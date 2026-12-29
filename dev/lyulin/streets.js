@@ -1,9 +1,84 @@
 import * as T from '../wreckshift/vendor/three.module.min.js'
-import {dist,walk,rand,start} from './world.js'
+import {dist,walk,rand,start,signalAt} from './world.js'
+import {paving} from './paving.js'
 
-function terrain(scene,city,low){
+const tau=Math.PI*2
+function texture(n,draw,repeat=false){
+ const canvas=document.createElement('canvas')
+ canvas.width=canvas.height=n
+ draw(canvas.getContext('2d'),n)
+ const tex=new T.CanvasTexture(canvas)
+ tex.colorSpace=T.SRGBColorSpace
+ if(repeat)tex.wrapS=tex.wrapT=T.RepeatWrapping
+ tex.anisotropy=4
+ return tex
+}
+
+// Three independently weathered surfaces share one packed detail texture.
+// Keep it fixed in world coordinates as the coarse map tiles recycle.
+function surfaceTexture(){
+ const rng=rand(1908)
+ const textureMap=texture(512,(c,n)=>{
+  const surfaces=[]
+  for(let k=0;k<3;k++){
+   const sheet=document.createElement('canvas')
+   sheet.width=sheet.height=n
+   const p=sheet.getContext('2d')
+   const bitmap=p.createImageData(n,n)
+   for(let i=0;i<bitmap.data.length;i+=4){
+    const value=134+(rng()+rng()-1)*(k===0?102:62)
+    bitmap.data[i]=bitmap.data[i+1]=bitmap.data[i+2]=value;bitmap.data[i+3]=255
+   }
+   p.putImageData(bitmap,0,0)
+   for(let j=0;j<390;j++){
+    const x=rng()*n,y=rng()*n,r=1+rng()**4*58
+    const grad=p.createRadialGradient(x,y,0,x,y,r)
+    grad.addColorStop(0,rng()<.5?'#00000023':'#ffffff21')
+    grad.addColorStop(1,'#80808000');p.fillStyle=grad;p.fillRect(x-r,y-r,2*r,2*r)
+   }
+   if(k===0){
+    for(let i=0;i<6200;i++){
+     p.fillStyle=rng()<.5?'#ffffff49':'#1212126a'
+     p.fillRect(rng()*n,rng()*n,1+rng()*2,rng()*5)
+    }
+   }else if(k===1){
+    // Branching hairline cracks, repairs and old seams.
+    for(let i=0;i<15;i++){
+     let x=40+rng()*(n-80),y=40+rng()*(n-80),a=tau*rng()
+     p.beginPath();p.moveTo(x,y)
+     for(let j=0;j<14;j++){
+      a+=rng()*1.1-.55;x+=Math.cos(a)*7;y+=Math.sin(a)*7
+      if(x<8||y<8||x>n-8||y>n-8)break
+      p.lineTo(x,y)
+      if(rng()<.13){p.lineTo(x+rng()*21,y+rng()*12);p.moveTo(x,y)}
+     }
+     p.lineWidth=3;p.strokeStyle='#23232322';p.stroke()
+     p.lineWidth=.85;p.strokeStyle='#16161694';p.stroke()
+    }
+   }else{
+    for(let x=0;x<n;x+=32)for(let y=0;y<n;y+=32){
+     p.fillStyle=rng()<.5?'#20202013':'#ffffff14'
+     p.fillRect(x,y,32,32)
+     p.strokeStyle='#343434';p.lineWidth=1;p.strokeRect(x,y,32,32)
+     p.strokeStyle='#ffffff59';p.strokeRect(x+1.5,y+1.5,29,29)
+    }
+   }
+   surfaces.push(p.getImageData(0,0,n,n).data)
+  }
+  const combined=c.createImageData(n,n)
+  for(let i=0;i<combined.data.length;i+=4){
+   for(let j=0;j<3;j++)combined.data[i+j]=surfaces[j][i]
+   combined.data[i+3]=255
+  }
+  c.putImageData(combined,0,0)
+ },true)
+ textureMap.colorSpace=T.NoColorSpace
+ return textureMap
+}
+
+function terrain(scene,city,low,points,reflection){
  const {roads,rails,ground,blocks}=city.data
- const features=[]
+ const features=[],fine=surfaceTexture(),rng=rand(93)
  function shape(xy,fill,stroke,width,dash=[],cap='round',padding=12){
   const p=new Path2D()
   let l=Infinity,r=-Infinity,t=Infinity,b=-Infinity
@@ -14,62 +89,79 @@ function terrain(scene,city,low){
   }
   features.push({p,fill,stroke,width,dash,cap,l:l-padding,r:r+padding,t:t-padding,b:b+padding})
  }
- const palette=['','#6ba5af','#92b460','#719d50','#c77646','#71ac69','#eaa567','#86888a','#c9beb0','#acaa96']
+ const palette=['','#6ba5af','#92a75e','#69844f','#be785a','#6a9c60','#d7a367','#818585','#b5b1a7','#a8aba0']
  for(const k of [9,8,2,3,7,5,4,6,1])for(const [kind,...xy] of ground)if(k===kind)shape(xy,palette[k])
  const paved=roads.filter(r=>r[0]>=4)
+ for(const [w,,, ...xy] of paved)shape(xy,null,'#63645c',w+(w>6?6.2:1.75))
  for(const [w,,, ...xy] of roads)if(w<4)shape(xy,null,'#c7bfaa',w)
- for(const [w,,, ...xy] of paved)shape(xy,null,'#b8b6aa',w+(w>6?5.8:1.55))
- for(const [w,,, ...xy] of paved)shape(xy,null,'#e1dbcb',w+.48)
- for(const [w,,, ...xy] of paved)shape(xy,null,'#424d59',w)
- for(const [w,,, ...xy] of paved)shape(xy,null,w<6?'#727579':'#60656c',w-.52)
- for(const [w,one,, ...xy] of paved)if(w>=6.5){
+ for(const [w,,, ...xy] of paved)shape(xy,null,'#beb8ae',w+(w>6?5.8:1.55))
+ for(const [w,,, ...xy] of paved)shape(xy,null,'#dbd6ca',w+.48)
+ for(const [w,,, ...xy] of paved)shape(xy,null,'#3f4347',w)
+ for(const [w,,, ...xy] of paved)shape(xy,null,w<6?'#74787b':'#616468',w-.52)
+ for(const [w,one,, ...xy] of paved)if(w>=6){
   const n=Math.max(2,Math.round(w/3.5))
-  for(let j=1;j<n;j++){
+  const offset=k=>{
    const path=[]
    for(let i=0;i<xy.length;i+=2){
     const a=Math.max(i-2,0),b=Math.min(xy.length-2,i+2),yaw=Math.atan2(xy[b]-xy[a],xy[b+1]-xy[a+1])
-    const m=walk({x:xy[i],z:xy[i+1]},yaw,0,w*(j/n-.5))
+    const m=walk({x:xy[i],z:xy[i+1]},yaw,0,k)
     path.push(m.x,m.z)
    }
-   shape(path,null,'#ece8d5',.14,[3,4],'butt')
+   return path
+  }
+  for(let j=0;j<n;j++){
+   const lane=w*((j+.5)/n-.5)
+   for(const dx of [-.78,.78])shape(offset(lane+dx),null,'#19213228',.48)
+  }
+  for(let j=1;j<n;j++){
+   const center=!one&&j===n/2
+   shape(offset(w*(j/n-.5)),null,center?'#f4eed764':'#f6f2ea65',center?.19:.16,[3.2,4.6],'butt')
+  }
+  if(w>7)for(const d of [-1,1])shape(offset(d*(w/2-.34)),null,'#e8e4d98a',.15)
+ }
+ for(const p of points)if(p.cross){
+  const {w,yaw}=p
+  for(let k=-w/2+.63;k<w/2-.3;k+=.92){
+   const a=walk(p,yaw,-1.7,k),b=walk(p,yaw,1.7,k)
+   shape([a.x,a.z,b.x,b.z],null,rng()<.4?'#e7e5d9':'#f6f2e6',.53,[],'butt')
+  }
+  if(p.signal)for(const s of p.one?[1]:[-1,1]){
+   const a=walk(p,yaw,-s*3.2,p.one?-w/2+.3:0),b=walk(p,yaw,-s*3.2,s*(w/2-.3))
+   shape([a.x,a.z,b.x,b.z],null,'#eee9df',.37,[],'butt')
   }
  }
  for(const path of rails){
   const xy=path.flat()
   shape(xy,null,'#93907d',2.92)
   shape(xy,null,'#655f55',2.3,[.22,.55],'butt')
-  shape(xy,null,'#e6d5aa',1.64)
+  shape(xy,null,'#dfd5ba',1.64)
   shape(xy,null,'#5d5851',1.36)
   shape(xy,null,'#918474',1.22)
   shape(xy,null,'#686459',1.22,[.22,.55],'butt')
  }
  for(const [,,, ...xy] of blocks)shape(xy,'#222630','#33362035',2.5)
- // Cache the road surface in a moving grid. Textures are repainted only on tile changes.
+ const groundMaterial=paving(fine,low,reflection)
  const size=178,n=low?768:1024,tiles=[]
  for(let i=0;i<9;i++){
   const canvas=document.createElement('canvas')
   canvas.width=canvas.height=n
   const map=new T.CanvasTexture(canvas)
   map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
-  const mat=new T.MeshLambertMaterial({map})
-  mat.onBeforeCompile=shader=>{
-   shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
-    vec2 g = floor(vMapUv*4400.);
-    diffuseColor.rgb *= .91 + .18 * fract(52.982 * fract(dot(g,vec2(.06711,.00584))));
-   `)
-  }
-  const mesh=new T.Mesh(new T.PlaneGeometry(size,size),mat)
+  const mesh=new T.Mesh(new T.PlaneGeometry(size,size),groundMaterial(map))
+  reflection?.ground?.push(mesh)
   mesh.rotation.x=-Math.PI/2;mesh.receiveShadow=true;scene.add(mesh)
   tiles.push({mesh,map,c:canvas.getContext('2d',{alpha:false})})
  }
+
  const far=new T.Mesh(new T.PlaneGeometry(4600,3600),new T.MeshLambertMaterial({color:0x9aaa79}))
+ reflection?.ground?.push(far)
  far.position.y=-.12;far.rotation.x=-Math.PI/2;far.receiveShadow=true;scene.add(far)
  function paint(tile,x,z){
   const {mesh,map,c}=tile
   tile.x=x;tile.z=z
   mesh.position.set(x+size/2,0,z+size/2)
   c.setTransform(n/size,0,0,n/size,-x*n/size,-z*n/size)
-  c.fillStyle='#a1bb70';c.fillRect(x,z,size,size)
+  c.fillStyle='#8fa865';c.fillRect(x,z,size,size)
   c.lineJoin='round'
   for(const f of features){
    if(x>f.r||x+size<f.l||z>f.b||z+size<f.t)continue
@@ -90,18 +182,163 @@ function terrain(scene,city,low){
  }
 }
 
-export function streets(scene,city,low){
- const ground=terrain(scene,city,low),random=rand(123)
+// Broadleaf sprays and tufts are drawn once, with transparent gaps through
+// the branches. Cutouts depth-test and cast their actual silhouette.
+function foliageMap(grass=false){
+ const rng=rand(grass?572:663)
+ return texture(grass?256:512,(p,n)=>{
+  if(grass){
+   for(let i=0;i<148;i++){
+    const x=(.12+rng()*.76)*n,y=n*(.14+rng()*.64)
+    const b=rng()*.5+.44
+    const grad=p.createLinearGradient(0,y,0,n)
+    grad.addColorStop(0,`rgb(${243*b},${255*b},${207*b})`)
+    grad.addColorStop(1,'#40352d')
+    p.fillStyle=grad;p.beginPath();p.moveTo(x-3,n)
+    p.quadraticCurveTo(x,y+15,x+(rng()-.5)*66,y)
+    p.lineTo(x+4,n);p.fill()
+   }
+   return
+  }
+  p.lineCap='round'
+  for(let i=0;i<74;i++){
+   const a=tau*rng(),r=Math.sqrt(rng())*.37*n
+   const x=n*.49+r*Math.cos(a),y=n*.51+r*Math.sin(a)
+   const light=.5+.4*(1-y/n)+rng()*.17
+   p.strokeStyle='#524d41';p.lineWidth=1.6
+   p.beginPath();p.moveTo(n*.48,n*.65);p.lineTo(x,y);p.stroke()
+   p.fillStyle=`rgb(${116*light},${132*light},${119*light})`
+   p.beginPath();p.ellipse(x,y,24,17,a,0,tau);p.fill()
+   for(let j=0;j<68;j++){
+    const t=rng()*tau,d=Math.sqrt(rng())*51
+    const u=x+d*Math.cos(t),v=y+d*Math.sin(t)
+    const b=light*(.63+rng()*.75)+(y-v)*.003
+    p.fillStyle=`rgb(${251*b},${253*b},${226*b})`
+    p.beginPath();p.ellipse(u,v,4+rng()*7,2.7+rng()*3.5,t+.5,0,tau);p.fill()
+   }
+  }
+ })
+}
+function leaves(grass=false,low=false){
+ const rng=rand(5521),pos=[],normals=[],uv=[],rgb=[],ix=[]
+ function card(x,y,z,w,h,angle,lean,shade){
+  const first=pos.length/3,dx=Math.cos(angle),dz=Math.sin(angle)
+  for(const [u,v] of [[0,0],[1,0],[1,1],[0,1]]){
+   const a=(u-.5)*w,b=(v-.5)*h
+   const px=x+dx*a-dz*b*lean,pz=z+dz*a+dx*b*lean
+   pos.push(px,y+b,pz)
+   const s=shade*(grass?.96:(v?.99:.67))
+   rgb.push(s,s,s);uv.push(u,v)
+   const n=new T.Vector3(px,(grass?.72:.24)+.23*v,pz).normalize()
+   normals.push(n.x,n.y,n.z)
+  }
+  ix.push(first,first+1,first+2,first,first+2,first+3)
+ }
+ if(grass){
+  for(let j=0;j<3;j++)card(0,.485,0,1,1,j*Math.PI/3,.17,1)
+ }else{
+  for(const [n,height,radius,size] of [[7,.48,.263,.5],[8,.663,.282,.543],[5,.813,.174,.412],[3,.888,.081,.311]]){
+   for(let j=0;j<n;j++){
+    const a=tau*j/n+height*4+rng()*.3
+    const x=Math.cos(a)*radius,z=Math.sin(a)*radius,y=height+(rng()-.5)*.084
+    const angle=a+Math.PI*.5+(rng()-.5)*.93
+    const shade=.55+height*.69+rng()*.16
+    card(x,y,z,size,size*.782,angle,.24+rng()*.58,shade)
+    if(!low||j%3===0)card(x,y,z,size*.88,size*.76,angle+Math.PI*.49,rng()-.5,shade*.95)
+   }
+  }
+ }
+ const g=new T.BufferGeometry()
+ for(const [key,data,n] of [['position',pos,3],['color',rgb,3],['normal',normals,3],['uv',uv,2]])g.setAttribute(key,new T.Float32BufferAttribute(data,n))
+ g.setIndex(ix)
+ const mat=new T.MeshLambertMaterial({vertexColors:true,map:foliageMap(grass),alphaTest:grass?.32:.38,side:T.DoubleSide})
+ mat.onBeforeCompile=shader=>{
+  // The normals point out of the crown, regardless of which face is visible.
+  shader.fragmentShader=shader.fragmentShader.replace('#include <normal_fragment_begin>',`#include <normal_fragment_begin>
+   normal*=faceDirection;`)
+ }
+ return {g,mat}
+}
+function branches(){
+ const pos=[],rgb=[],ix=[],rng=rand(92342)
+ function branch(p,q,r,t,n){
+  const a=new T.Vector3(...p),b=new T.Vector3(...q)
+  const d=b.clone().sub(a).normalize(),u=d.clone().cross(new T.Vector3(1,0,0)).normalize(),v=d.clone().cross(u)
+  const start=pos.length/3
+  for(let i=0;i<n;i++){
+   const off=u.clone().multiplyScalar(Math.cos(tau*i/n)).addScaledVector(v,Math.sin(tau*i/n))
+   for(const [c,w] of [[a,r],[b,t]]){
+    const l=.54+rng()*.54
+    pos.push(...c.clone().addScaledVector(off,w).toArray());rgb.push(l,l,l)
+   }
+   const j=start+i*2,k=start+((i+1)%n)*2
+   ix.push(j,k,j+1,k,k+1,j+1)
+  }
+ }
+ branch([0,0,0],[.01,.26,0],.038,.023,8)
+ branch([.01,.26,0],[-.021,.76,.024],.024,.008,7)
+ for(let i=0;i<8;i++){
+  const a=i*2.39,c=Math.cos(a),s=Math.sin(a),h=.235+i*.042
+  const joint=[c*.193,h+.148,s*.193]
+  branch([0,h,0],joint,.015,.011,4)
+  branch(joint,[c*.25,h+.294,s*.25],.011,.005,4)
+  branch(joint,[c*.29+s*.11,h+.21,s*.26-c*.11],.008,.002,3)
+ }
+ const geo=new T.BufferGeometry()
+ geo.setAttribute('position',new T.Float32BufferAttribute(pos,3))
+ geo.setAttribute('color',new T.Float32BufferAttribute(rgb,3));geo.setIndex(ix);geo.computeVertexNormals()
+ return geo
+}
+function shadeMap(){
+ return texture(128,(p,n)=>{
+  const grad=p.createRadialGradient(64,64,0,64,64,64)
+  grad.addColorStop(0,'rgba(22,28,21,.78)');grad.addColorStop(.28,'rgba(35,42,38,.44)')
+  grad.addColorStop(1,'rgba(55,56,38,0)')
+  p.fillStyle=grad;p.fillRect(0,0,n,n)
+ })
+}
+function crossingSign(){
+ return texture(128,(p,n)=>{
+  p.fillStyle='#fffcf6';p.fillRect(0,0,n,n)
+  p.fillStyle='#17539d';p.fillRect(5,5,n-10,n-10)
+  p.fillStyle='#f9f8ef';p.beginPath();p.moveTo(64,12);p.lineTo(120,109);p.lineTo(8,109);p.fill()
+  p.fillStyle=p.strokeStyle='#20272a';p.lineWidth=7;p.lineCap='round'
+  p.beginPath();p.arc(61,46,6,0,tau);p.fill()
+  for(const path of [[[60,58],[67,78],[53,94]],[[66,78],[79,94]],[[45,73],[60,58],[82,73]]]){
+   p.beginPath();for(const a of path)p.lineTo(...a);p.stroke()
+  }
+  for(let i=0;i<5;i++)p.fillRect(23+i*17,100,12,5)
+ })
+}
+
+export function streets(scene,city,low,reflection){
+ const points=city.junctions,ground=terrain(scene,city,low,points,reflection),random=rand(123)
  const group=new T.Group();scene.add(group)
  const parts=[],batches=[]
- const box=new T.BoxGeometry(),leaf=new T.DodecahedronGeometry(.5,0),ball=new T.IcosahedronGeometry(.53)
- function batch(geom,count,cast=true){
-  const m=new T.InstancedMesh(geom,new T.MeshLambertMaterial({flatShading:true}),count)
+ const box=new T.BoxGeometry()
+ function batch(geom,count,cast=true,material=new T.MeshLambertMaterial()){
+  const m=new T.InstancedMesh(geom,material,count)
   m.castShadow=cast;m.receiveShadow=true;m.frustumCulled=false
+  m.instanceMatrix.setUsage(T.DynamicDrawUsage)
   const i=batches.length
   batches.push(m);group.add(m);return i
  }
- const shapes=batch(box,low?1650:3100),canopy=batch(leaf,low?650:1500),detail=batch(ball,low?650:1450),paint=batch(box,950,false)
+ const leaf=leaves(false,low),tuft=leaves(true)
+ const worn=texture(128,(p,n)=>{
+  const rng=rand(134)
+  p.fillStyle='#eeeae4';p.fillRect(0,0,n,n)
+  p.globalCompositeOperation='destination-out'
+  for(let i=0;i<750;i++)p.fillRect(n*rng(),n*rng(),rng()*4,rng()*1.7)
+ })
+ const lines=batch(new T.PlaneGeometry(1,1).rotateX(-Math.PI/2),650,false,new T.MeshLambertMaterial({map:worn,alphaTest:.5}))
+ const shapes=batch(box,low?2550:4350),paint=batch(box,low?1300:2250,false)
+ const canopy=batch(leaf.g,low?300:545,true,leaf.mat)
+ const grass=batch(tuft.g,low?240:530,false,tuft.mat)
+ const trunk=batch(branches(),low?300:545,true,new T.MeshLambertMaterial({vertexColors:true}))
+ const shade=batch(new T.PlaneGeometry(1,1).rotateX(-Math.PI/2),low?480:920,false,new T.MeshBasicMaterial({map:shadeMap(),transparent:true,depthWrite:false}))
+ const poles=batch(new T.CylinderGeometry(.41,.5,1,8),low?620:990)
+ const sign=batch(new T.PlaneGeometry(),180,false,new T.MeshLambertMaterial({map:crossingSign()}))
+ const lens=batch(new T.CircleGeometry(.5,10),200,false,new T.MeshBasicMaterial())
  function object(x,z,r=160){
   const part={x,z,r,instances:[]};parts.push(part)
   return (g,color,dx,y,dz,w,h,d,yaw=0,roll=0)=>{
@@ -109,43 +346,162 @@ export function streets(scene,city,low){
    part.instances.push([g,m,new T.Color(color)])
   }
  }
- const foliage=['#75a143','#4b8c5c','#589443','#8cae3e','#a6b547','#487854','#d8a347','#609048']
+ const foliage=['#8dad49','#65935f','#67a34e','#9fb948','#b7bc51','#4d875f','#c6a147','#6c9c50']
  const planted=new Set()
  function tree(x,z){
   const cell=Math.round(x/4)+','+Math.round(z/4)
   if(planted.has(cell)||dist({x,z},start)<9)return
   planted.add(cell)
   const p=city.street(x,z)
-  if(p.d<p.w/2+.64||city.blocks(x,z,1.3)||city.track.closest(x,z).d<3.2)return
-  const height=4+random()*5,wide=height*(.45+random()*.42),add=object(x,z,low?115:165),c=foliage[Math.floor(random()*foliage.length)]
-  add(shapes,0x765040,0,height*.28,0,.33,height*.57,.32)
-  add(canopy,c,0,height*.68,0,wide,height*.79,wide,random()*2,.18)
-  add(detail,new T.Color(c).multiplyScalar(1.19),wide*.25,height*.74,wide*.16,wide*.7,height*.57,wide*.69,.33)
-  add(detail,new T.Color(c).multiplyScalar(.78),-wide*.24,height*.61,-wide*.12,wide*.63,height*.57,wide*.73,1)
-  add(paint,0x63814d,0,.018,0,1.05,.028,1.05)
+  if(p.d<p.w/2+.92||city.blocks(x,z,1.3)||city.track.closest(x,z).d<3.2)return
+  const tall=random()<.19
+  const height=(tall?9:5.7)+random()*5,wide=height*(tall?.29+random()*.095:.56+random()*.224)
+  const add=object(x,z,low?114:160),c=foliage[Math.floor(random()*foliage.length)],yaw=random()*tau
+  add(trunk,0x765540,0,0,0,wide,height,wide,yaw)
+  add(canopy,c,0,0,0,wide,height,wide,yaw)
+  add(shade,0xcccccc,0,.027,0,wide*.85,.01,wide*.84)
+  const close=object(x,z,low?40:65)
+  for(let i=0;i<4;i++){
+   const a=random()*tau,d=.4+random()*.57
+   close(grass,0x8caa4a,d*Math.cos(a),0,d*Math.sin(a),1.2,.23+random()*.32,1.25,random()*tau)
+  }
+  if(p.d>p.w/2+3.1&&random()<.58){
+   const size=.68+random()*1.23
+   close(canopy,0x7d9940,1,-.38,1.1,size,1,size,random()*tau)
+   close(shade,0xaaaaaa,1,.019,1.1,size*1.6,.01,size*1.6)
+  }
  }
+
+ const lampSites=[]
  function lamp(p,yaw,side){
-  const add=object(p.x,p.z,134),dx=side*Math.cos(yaw),dz=-side*Math.sin(yaw)
-  add(shapes,0x56606a,0,3.8,0,.13,7.6,.13)
-  add(shapes,0x394751,0,.57,0,.28,1.14,.28)
-  add(shapes,0xe9e3ce,0,1.05,0,.3,.16,.3)
-  add(shapes,0x66717a,dx,7.55,dz,2.1,.12,.12,yaw)
-  add(shapes,0x303947,2.1*dx,7.58,2.1*dz,1,.16,.39,yaw)
-  add(shapes,0xffedb5,2.1*dx,7.49,2.1*dz,.84,.05,.33,yaw)
-  if(random()<.5){
-   add(shapes,random()<.5?0xf37942:0x1d8599,.49*dx,4.7,.49*dz,.86,1.75,.045,yaw)
-   add(shapes,0xffe6bb,.49*dx,4.32,.49*dz,.86,.17,.054,yaw)
+  if(lampSites.some(t=>dist(t,p)<10)||city.blocks(p.x,p.z,.18))return
+  lampSites.push(p)
+  const add=object(p.x,p.z,147),dx=side*Math.cos(yaw),dz=-side*Math.sin(yaw)
+  add(poles,0x69717a,0,3.8,0,.159,7.6,.159)
+  add(poles,0x394751,0,.57,0,.282,1.14,.282)
+  add(poles,0x889396,0,1.18,0,.248,.17,.248)
+  add(poles,0xe9e3ce,0,1.62,0,.185,.25,.185)
+  add(shapes,0x828d97,.87*dx,7.673,.87*dz,1.915,.108,.107,yaw,.318*side)
+  add(shapes,0x7d8b91,.57*dx,7.127,.57*dz,1.555,.072,.077,yaw,.752*side)
+  add(shapes,0x606a71,2.1*dx,7.973,2.1*dz,.994,.12,.397,yaw)
+  add(shapes,0x394653,2.1*dx,7.917,2.1*dz,1.08,.098,.478,yaw)
+  add(shapes,0xfff0ce,2.1*dx,7.829,2.1*dz,.988,.084,.349,yaw)
+  add(shade,0x9ca6ad,0,.024,0,1.19,.01,1.16)
+ }
+ for(const [x,z] of city.data.lamps||[]){
+  const p=city.street(x,z)
+  if(Number.isFinite(p.d))lamp({x,z},p.yaw,Math.sign((p.x-x)*Math.cos(p.yaw)-(p.z-z)*Math.sin(p.yaw))||1)
+ }
+ function bench(p,yaw,side){
+  const add=object(p.x,p.z,82)
+  const dx=side*Math.cos(yaw),dz=-side*Math.sin(yaw)
+  for(const s of [-1,1]){
+   const at=walk({x:0,z:0},yaw,s*.794)
+   add(shapes,0x36434a,at.x,.235,at.z,.419,.47,.104,yaw)
+   add(shapes,0x36434a,at.x-dx*.234,.613,at.z-dz*.234,.061,.72,.078,yaw)
+  }
+  for(const s of [-1,0,1]){
+   add(shapes,0xb47744,s*.187*dx,.48,s*.187*dz,.178,.065,1.998,yaw)
+   add(shapes,0xa7643a,-dx*.266,.815+s*.143,-dz*.266,.056,.127,1.998,yaw)
+  }
+  const bin=walk({x:0,z:0},yaw,1.62)
+  add(poles,0x3a6060,bin.x,.37,bin.z,.451,.695,.451)
+  add(poles,0x283632,bin.x,.706,bin.z,.439,.061,.439)
+  add(poles,0x8e9da0,bin.x,.781,bin.z,.477,.094,.477)
+  add(shade,0xcacaca,0,.035,0,1.67,.01,3.762,yaw)
+ }
+ const tramSignals=[]
+ for(const p of points){
+  const {w,yaw,signal}=p
+  if(w<4.2)continue
+  if(p.cross){
+   const add=object(p.x,p.z,108)
+   for(let k=-w/2+.63;k<w/2-.3;k+=.92){
+    const u=walk({x:0,z:0},yaw,0,k)
+    add(lines,0xf4f2ef,u.x,.021,u.z,.53,1,3.4,yaw)
+   }
+  }
+  for(const d of p.one?[1]:[-1,1]){
+   const a=yaw+(d===1?Math.PI:0)
+   const site=walk(p,yaw,-d*(p.cross?2.3:.38),d*(w/2+.62))
+   if(city.blocks(site.x,site.z,.18))continue
+   const add=object(site.x,site.z,130),dx=Math.sin(a),dz=Math.cos(a)
+   const h=signal?4.13:3.18
+   add(poles,0x505c62,0,h/2,0,.129,h,.129)
+   add(poles,0x2d3e48,0,.266,0,.24,.53,.24)
+   if(p.cross)add(sign,0xffffff,.136*dx,signal?2.47:2.79,.136*dz,.751,.751,1,a)
+   if(signal){
+    add(shapes,0x161b22,.114*dx,3.584,.114*dz,.454,1.298,.274,a)
+    add(shapes,0xcdbca0,.084*dx,3.584,.084*dz,.495,1.355,.138,a)
+    const phase=p.phase
+    for(let i=0;i<3;i++){
+     const y=3.967-i*.38
+     add(shapes,0x172028,.349*dx,y+.153,.349*dz,.35,.052,.319,a)
+     add(lens,0x212b2b,.265*dx,y,.265*dz,.283,.283,1,a)
+     // Store signal identity on the queued lens, updated as one instanced draw.
+     parts.at(-1).instances.at(-1).push(phase,i)
+    }
+   }
+  }
+  if(p.signal){
+   const t=city.track.closest(p.x,p.z)
+   if(t.d<12&&!tramSignals.some(q=>dist(q,t)<17)){
+    tramSignals.push(t)
+    const s=walk(t,t.yaw,-3.6,-1.92),add=object(s.x,s.z,140)
+    add(poles,0x596068,0,1.93,0,.14,3.86,.14)
+    add(shapes,0x18202b,0,3.85,0,.597,.61,.284,t.yaw)
+    for(const dir of [-1,1]){
+     for(const [k,h] of [[-.169,3.983],[0,3.983],[.169,3.983],[0,3.72]]){
+      const o=walk({x:0,z:0},t.yaw,.151*dir,k)
+      add(lens,k===0?0xfff7ce:0x343b3c,o.x,h,o.z,.109,.109,1,t.yaw+(dir===1?0:Math.PI))
+     }
+    }
+   }
   }
  }
  for(const [w,one,, ...xy] of city.data.roads){
   if(w<6)continue
+  let travel=0
+  const lanes=Math.max(2,Math.round(w/3.5))
   for(let i=2;i<xy.length;i+=2){
    const p={x:xy[i-2],z:xy[i-1]},len=Math.hypot(xy[i]-p.x,xy[i+1]-p.z),yaw=Math.atan2(xy[i]-p.x,xy[i+1]-p.z)
+   // Preserve the dash phase across segments, matching the distant map.
+   for(let j=-(travel%7.8);j<len;j+=7.8){
+    const a=Math.max(0,j),b=Math.min(len,j+3.2)
+    if(b-a<.08)continue
+    const m=walk(p,yaw,(a+b)*.5),add=object(m.x,m.z,96)
+    for(let k=1;k<lanes;k++){
+     const q=walk({x:0,z:0},yaw,0,w*(k/lanes-.5))
+     add(lines,0xeae8df,q.x,.012,q.z,!one&&k===lanes/2?.17:.135,1,b-a,yaw)
+    }
+   }
+   travel+=len
+   if(len<5)continue
+   // Leave the curb open across junctions and pedestrian crossings.
+   const count=Math.ceil(len/5.5),step=len/count
+   for(const side of [-1,1])for(let j=0;j<count;j++){
+    const curb=walk(p,yaw,(j+.5)*step,side*(w/2+.083)),r=city.street(curb.x,curb.z)
+    if(r.d<r.w/2||points.some(t=>t.cross&&dist(t,curb)<w/2+.88))continue
+    const add=object(curb.x,curb.z,86)
+    add(paint,0xc8c3b9,0,.039,0,.232,.149,step-.035,yaw)
+    const gutter=walk({x:0,z:0},yaw,0,-.196*side)
+    add(paint,0x46494a,gutter.x,.009,gutter.z,.174,.017,step-.038,yaw)
+    if(random()<.18){
+     const drain=walk({x:0,z:0},yaw,0,-.34*side)
+     add(paint,0x353838,drain.x,.021,drain.z,.382,.018,.67,yaw)
+     for(let k=-2;k<=2;k++){
+      const slit=walk(drain,yaw,k*.108)
+      add(paint,0x737576,slit.x,.032,slit.z,.36,.011,.036,yaw)
+     }
+    }
+   }
    if(len<18)continue
    for(let j=9;j<len-4;j+=30){
     const side=one?1:random()<.5?-1:1
     const l=walk(p,yaw,j,side*(w/2+.44))
     if(city.street(l.x,l.z).d>w/2&&dist(l,start)>8)lamp(l,yaw,side)
+    const b=walk(p,yaw,j+5,side*(w/2+2.42))
+    if(w>6.5&&random()<.32&&city.street(b.x,b.z).d>w/2+2&&!city.blocks(b.x,b.z,1.3)&&city.track.closest(b.x,b.z).d>4.5)bench(b,yaw,side)
    }
    for(let j=7;j<len-3;j+=12+random()*5){
     for(const side of one?[1]:[-1,1]){
@@ -153,26 +509,31 @@ export function streets(scene,city,low){
      tree(t.x,t.z)
     }
    }
-   if(len>42){
-    const at=walk(p,yaw,6),add=object(at.x,at.z,102)
-    for(let k=-w/2+1;k<w/2-.4;k+=.85){
-     const u=walk({x:0,z:0},yaw,0,k)
-     add(paint,0xf5ebcc,u.x,.018,u.z,.46,.014,3,yaw)
-    }
-   }
   }
  }
  for(const [x,z] of city.data.trees)tree(x,z)
+ let nextPole=0
  for(const seg of city.track.segments){
   const {a,b,yaw,len}=seg
   const at={x:a,z:b}
   for(let j=0;j<len;j+=25){
-   const step=Math.min(25,len-j),p=walk(at,yaw,j+step/2),add=object(p.x,p.z,135)
-   add(shapes,0x343b45,0,5.46,0,.048,.048,step+.1,yaw)
-   if(len>18){
-    const q=walk({x:0,z:0},yaw,-step/2,-2.9)
-    add(shapes,0x5c6468,q.x,3,q.z,.15,6,.15)
-    add(shapes,0x495969,q.x+1.6*Math.cos(yaw)*-1,5.61,q.z+1.6*Math.sin(yaw),3.7,.09,.08,yaw)
+   const step=Math.min(25,len-j),p=walk(at,yaw,j+step/2),add=object(p.x,p.z,166)
+   add(shapes,0x343b45,0,5.342,0,.034,.034,step+.1,yaw)
+   add(shapes,0x52545a,0,5.811,0,.025,.025,step+.1,yaw)
+   add(poles,0x49484a,0,5.576,0,.022,.47,.022)
+   if(seg.at+j>=nextPole){
+    nextPole=seg.at+j+17
+    const q=walk({x:0,z:0},yaw,-step/2,-2.14),dx=-Math.cos(yaw),dz=Math.sin(yaw)
+    add(poles,0x5c6468,q.x,3.16,q.z,.185,6.32,.185)
+    add(poles,0x41494b,q.x,.625,q.z,.304,1.25,.304)
+    add(shapes,0x495969,q.x+1.26*dx,5.83,q.z+1.26*dz,2.78,.108,.087,yaw)
+    add(shapes,0x3a4449,q.x+1.03*dx,6.034,q.z+1.03*dz,2.11,.062,.062,yaw,.204)
+    add(shapes,0x464347,q.x+2.14*dx,5.588,q.z+2.14*dz,.074,.491,.074,yaw)
+   }
+   for(const dir of [-1,1]){
+    const rail=walk({x:0,z:0},yaw,0,dir*.653)
+    add(paint,0x474b4d,rail.x,.016,rail.z,.117,.052,step+.031,yaw)
+    add(paint,0xb0aca3,rail.x,.047,rail.z,.066,.028,step+.031,yaw)
    }
   }
  }
@@ -180,30 +541,61 @@ export function streets(scene,city,low){
   const p=walk(t,t.yaw,0,-3.3),add=object(p.x,p.z,186)
   add(shapes,0xcac6b5,0,.08,0,2.55,.16,17,t.yaw)
   add(shapes,0x137581,0,2.82,0,2.45,.24,7,t.yaw)
+  add(shapes,0x47535d,0,2.669,0,2.49,.088,7.05,t.yaw)
+  const strip=walk({x:0,z:0},t.yaw,0,1.057)
+  add(paint,0xf5c345,strip.x,.169,strip.z,.175,.023,16.9,t.yaw)
   for(const k of [-3,0,3]){
    const u=walk({x:0,z:0},t.yaw,k,-.95)
    add(shapes,0x303f51,u.x,1.42,u.z,.11,2.8,.11)
+   add(shapes,0x738b94,u.x,.454,u.z,.139,.587,.139)
   }
-  add(shapes,0xe88739,0,.67,0,.56,.14,4.8,t.yaw)
+  for(const k of [-2,0,2]){
+   const u=walk({x:0,z:0},t.yaw,k)
+   add(shapes,0x4c5560,u.x,.419,u.z,.47,.514,.116,t.yaw)
+  }
+  add(shapes,0xb47438,0,.67,0,.56,.14,4.8,t.yaw)
   const u=walk({x:0,z:0},t.yaw,5)
-  add(shapes,0x45535d,u.x,1.48,u.z,.09,2.96,.09)
-  add(shapes,0x164477,u.x,2.7,u.z,.75,.83,.11,t.yaw)
+  add(poles,0x45535d,u.x,1.48,u.z,.096,2.96,.096)
  }
- // Only populate instances near the camera. Geometry and materials never churn while driving.
- let last={x:Infinity,z:Infinity}
- return (x,z)=>{
-  ground(x,z)
-  if(dist(last,{x,z})<10)return
-  last={x,z}
-  for(const mesh of batches)mesh.count=0
-  for(const part of parts){
-   if((x-part.x)**2+(z-part.z)**2>part.r**2)continue
-   for(const [id,m,c] of part.instances){
-    const mesh=batches[id]
-    if(mesh.count>=mesh.instanceMatrix.count)continue
-    mesh.setMatrixAt(mesh.count,m);mesh.setColorAt(mesh.count++,c)
-   }
+ // Bucket by location. Moving ten metres only refreshes nearby instances.
+ const cells=new Map(),lights=[]
+ for(const part of parts){
+  const key=Math.floor(part.x/84)*10000+Math.floor(part.z/84)
+  if(!cells.has(key))cells.set(key,[])
+  cells.get(key).push(part)
+ }
+ let last={x:Infinity,z:Infinity},phase=-1
+ const bright=[0xff3820,0xffb521,0x56f78b].map(c=>new T.Color(c)),dark=new T.Color(0x282926)
+ function updateSignal(seconds){
+  const time=Math.floor(seconds)%24
+  if(phase===time)return
+  phase=time
+  for(const [i,d,k] of lights){
+   const active=signalAt(time,d)
+   batches[lens].setColorAt(i,active===k?bright[k]:dark)
   }
+  if(lights.length)batches[lens].instanceColor.needsUpdate=true
+ }
+ return (x,z,time=0)=>{
+  ground(x,z)
+  if(dist(last,{x,z})<10){updateSignal(time);return}
+  last={x,z};phase=-1;lights.length=0
+  for(const mesh of batches)mesh.count=0
+  for(let a=Math.floor((x-190)/84);a<=Math.floor((x+190)/84);a++)
+   for(let b=Math.floor((z-190)/84);b<=Math.floor((z+190)/84);b++){
+    const bucket=cells.get(a*10000+b)
+    if(!bucket)continue
+    for(const part of bucket){
+     if((x-part.x)**2+(z-part.z)**2>part.r**2)continue
+     for(const [id,m,c,d,k] of part.instances){
+      const mesh=batches[id]
+      if(mesh.count>=mesh.instanceMatrix.count)continue
+      if(d!==undefined)lights.push([mesh.count,d,k])
+      mesh.setMatrixAt(mesh.count,m);mesh.setColorAt(mesh.count++,c)
+     }
+    }
+   }
+  updateSignal(time)
   for(const mesh of batches){
    mesh.instanceMatrix.needsUpdate=true
    if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true

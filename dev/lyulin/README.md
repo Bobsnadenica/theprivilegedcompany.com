@@ -1,6 +1,6 @@
 # Lyulin Express
 
-A single-player courier game set in a stylized, roughly 2.8 × 1.9 km section of Lyulin, Sofia. It runs in a WebGL 2 browser. No sign-in, API key, location permission, backend or installation is required. The game stores the language, sound preference and best completed delivery time locally when storage is available.
+A single-player courier game set in a stylized, roughly 2.8 × 1.9 km section of Lyulin, Sofia. It runs in a WebGL 2 browser. No sign-in, API key, location permission, backend or installation is required. The game stores the camera, lighting, graphics, language and sound preferences and best completed delivery time locally when storage is available.
 
 ## Play
 
@@ -10,11 +10,22 @@ A single-player courier game set in a stylized, roughly 2.8 × 1.9 km section of
 - Call the van with **R**. The pause menu (**Esc**) has a return-to-depot option and a delivery restart. Restarting deliveries retains dogs and tram stamps for the current page session.
 - Touch controls use the left pad for walking or steering and the right buttons for acceleration, reversing, braking and jumping. Drag outside the controls to look around.
 
+- Switch cameras with **V** or the camera icon. Driving starts inside the vehicle. Pause to change sunset to daylight, or choose Automatic, High detail or Performance graphics.
+- Search the map in English or Bulgarian for a street, metro station or numbered block. Selecting a result routes toward a point nearby. **Satellite** and **Street View** open Google Maps with the current game position. Street photos can be unavailable or out of date. A new tab sends the game coordinates to Google only if you follow the link.
+
+## Rendering
+
+Buildings, road markings, trees and props are batched or instanced. Road and pavement surfaces use local [Poly Haven materials](textures/README.md) with color, normal and roughness maps. Buildings and vehicles use generated surface maps and emissive details. A filtered sky environment lights reflective materials. Areas of wet asphalt also sample a second camera mirrored across the road plane.
+
+The main render target uses half-float color where supported. A lower-resolution pass integrates shadowed sunlight along the view ray up to the nearest surface and combines it with an emissive bright pass. The final pass adds bloom, scattering, color grading and highlight compression. Automatic mode adjusts the reflection rate and render resolution, dropping the extra passes on slower devices. Performance uses direct rendering without the mirror or postprocessing. Lighting and traffic phases are simulated.
+
 ## Map and credits
 
-[Download the map database](./district.json). Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), made available under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/). The input was the [BBBike Sofia extract](https://download.bbbike.org/osm/bbbike/Sofia/) dated 2026-12-26 and the repository’s [processed Lyulin geometry](../public-money/data/iso-lyulin.json). Coordinates are local metres, east and south from 42.718° N, 23.254° E. The data includes a small buffer outside the play area.
+[Map geometry](./district.json) and [mapped features](./features.json). Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), made available under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/). The input was the [BBBike Sofia extract](https://download.bbbike.org/osm/bbbike/Sofia/) dated 2026-12-26 and the repository’s [processed Lyulin geometry](../public-money/data/iso-lyulin.json). Coordinates are local metres, east and south from 42.718° N, 23.254° E. The data includes a small buffer outside the play area.
 
-Street geometry, building footprints and the tram corridor come from mapped features. Road widths, heights, signs, building finishes, terrain, traffic and game destinations are illustrative. Routing allows pedestrian shortcuts and ignores traffic regulations. It is for gameplay only.
+Street geometry, building footprints, labeled residential blocks, crossings, traffic signals, entrances and the tram corridor come from mapped features. The geometry includes a buffer around the playable bounds. Only some buildings have measured heights or floor counts. The model uses estimates elsewhere. Road widths, heights, signs, building finishes, terrain, traffic and game destinations are illustrative. Routing allows pedestrian shortcuts and ignores traffic regulations. It is for gameplay only.
+
+The [surrounding relief](./relief.json) samples [Mapzen Terrain Tiles](https://registry.opendata.aws/terrain-tiles/). Europe terrain data produced using Copernicus data and information funded by the European Union – EU-DEM layers. Global GMTED2010 and SRTM terrain data courtesy of the U.S. Geological Survey. See [terrain attribution](https://github.com/tilezen/joerd/blob/master/docs/attribution.md). This is a reduced angular mesh for the skyline. Playable streets stay level. The sky uses [Kloppenheim 03 by Greg Zaal](https://polyhaven.com/a/kloppenheim_03), CC0, converted from the tonemapped panorama to 3072 × 1536 WebP. The game samples only the sky and applies its own light and atmosphere.
 
 Original procedural scenery, characters, vehicles and synthesized sound effects. The social preview is captured from the game. Rendering uses the repository’s local copy of [Three.js](../wreckshift/vendor/THREE-LICENSE.txt). [Manrope](../../assets/fonts/manrope-OFL.txt) is served locally.
 
@@ -32,3 +43,5 @@ node dev/lyulin/tools/browser.cjs
 Set `SITE` to the site origin to run the same browser checks after deployment. Browser tests open the game through the Projects search in English and Bulgarian, then use keyboard and emulated touch inputs.
 
 To regenerate only the district data, install Python osmium and run `python3 dev/lyulin/tools/district.py /path/to/Sofia.osm.pbf`. Use the same dated extract as the processed geometry. Review the track way ID, stop list, mission points and spawn positions before switching snapshots. The PBF is a build input and is never fetched by the player.
+
+Regenerate street and building details with the same snapshot using `python3 dev/lyulin/tools/features.py /path/to/Sofia.osm.pbf`. The script checks the map timestamp and matches geometry before applying metadata. For the distant skyline run `python3 dev/lyulin/tools/relief.py /path/to/temporary-cache` with Pillow installed. This samples public zoom 10 Terrarium elevations during generation. No terrain or map service is accessed during play.

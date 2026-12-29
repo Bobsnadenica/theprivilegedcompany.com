@@ -16,7 +16,7 @@ export class Game{
   this.tram=fixed('tram',{},0)
   this.placeTram(rail.s-12,1)
   this.traffic=[];this.ride=null
-  this.time=0;this.jumped=0;this.vy=0;this.petTime=0;this.hits=0
+  this.time=0;this.trafficTime=0;this.jumped=0;this.vy=0;this.petTime=0;this.hits=0
   this.elapsed=0;this.delivered=0;this.stamps=new Set()
   this.nav=null;this.lastImpact=-10;this.toot=0
   const dog=(p,yaw)=>this.dogs.push({...city.clear(p,1),yaw,index:this.dogs.length,met:false})
@@ -148,6 +148,7 @@ export class Game{
   car.speed=car.limit
  }
  flow(dt){
+  this.trafficTime+=dt
   for(const t of this.traffic){
    if(dist(t,this.player)>215){this.relocate(t);continue}
    const e=t.edge
@@ -158,9 +159,11 @@ export class Game{
    }
    // Include the pedestrian's immediate crossing path, even when approaching from the side.
    const cross=!this.ride && dist(t,this.player)<4.3+t.speed*.45
-   const brake=cross||blocked(this.player)||this.traffic.some(o=>o!==t&&blocked(o))||this.cars.some(blocked)||blocked(this.tram)
+   const red=this.city.redAhead(t,this.trafficTime)
+   const brake=red||cross||blocked(this.player)||this.traffic.some(o=>o!==t&&blocked(o))||this.cars.some(blocked)||blocked(this.tram)
    t.speed=approach(t.speed,brake?0:t.limit,dt*(brake?14:3))
-   t.idle=t.speed<.5?(t.idle||0)+dt:0
+   t.braking=brake
+   t.idle=!red&&t.speed<.5?(t.idle||0)+dt:0
    if(t.idle>8&&dist(t,this.player)>48){this.relocate(t);continue}
    const before=t.offset
    t.offset+=t.speed*dt

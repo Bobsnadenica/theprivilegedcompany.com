@@ -3,61 +3,14 @@ import {createBuildings} from './buildings.js'
 import {createVehicle} from './vehicles.js'
 import {createPerson,createDog} from './people.js'
 import {createCrowd} from './crowd.js'
+import {landmarks} from './landmarks.js'
 import {streets} from './streets.js'
-import {clamp,walk,dist,turn,start,home,rand} from './world.js'
+import {clamp,walk,dist,turn,start,home} from './world.js'
 
-function panorama(scene){
- const dome=new T.Group();scene.add(dome)
- const sky=new T.Mesh(new T.SphereGeometry(730,40,22),new T.ShaderMaterial({
-  side:T.BackSide,depthWrite:false,
-  vertexShader:`varying vec3 dir;
-  void main(){dir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
-  fragmentShader:`varying vec3 dir;
-  void main(){
-   vec3 d=normalize(dir);
-   vec3 color=mix(vec3(.99,.88,.68),vec3(.098,.456,.88),smoothstep(-.05,.48,d.y));
-   color=mix(color,vec3(.025,.16,.53),smoothstep(.47,1.,d.y));
-   float sun=max(0.,dot(d,normalize(vec3(-.72,.72,-.44))));
-   color+=vec3(1.,.72,.33)*(.38*pow(sun,15.)+.55*pow(sun,220.)+2.*pow(sun,2400.));
-   gl_FragColor=vec4(color,1.);
-   #include <colorspace_fragment>
-  }`
- }))
- sky.renderOrder=-10;dome.add(sky)
- const random=rand(444)
- for(let layer=0;layer<3;layer++){
-  const pts=[],colors=[],r=600-layer*54
-  const base=new T.Color([0x95b5ce,0x829fb8,0x92adb4][layer])
-  for(let i=0;i<384;i++){
-   const h=j=>{
-    const a=2*Math.PI*j/384
-    const peak=Math.pow(Math.max(0,Math.cos(a-.24)),10)
-    return [Math.sin(a)*r,24+(2-layer)*13+peak*(92-layer*32)+Math.sin(a*7+layer)*12+Math.sin(a*18+layer)*6+Math.sin(a*51)*3,Math.cos(a)*r]
-   }
-   const a=h(i),b=h(i+1),c=[a[0],-35,a[2]],d=[b[0],-35,b[2]]
-   pts.push(...a,...b,...c,...c,...d,...b)
-   const top=base.clone().multiplyScalar(.92+random()*.15),bottom=new T.Color(0xe4ddca)
-   if(a[1]>126)top.lerp(new T.Color(0xfffaf1),.6)
-   for(const v of [top,top,bottom,bottom,bottom,top])colors.push(v.r,v.g,v.b)
-  }
-  const geo=new T.BufferGeometry()
-  geo.setAttribute('position',new T.Float32BufferAttribute(pts,3));geo.setAttribute('color',new T.Float32BufferAttribute(colors,3))
-  const mountain=new T.Mesh(geo,new T.MeshBasicMaterial({side:T.DoubleSide,vertexColors:true,fog:false}))
-  mountain.renderOrder=-7;dome.add(mountain)
- }
- const cloud=new T.InstancedMesh(new T.DodecahedronGeometry(1,0),new T.MeshBasicMaterial({color:0xfff9eb,fog:false}),150)
- for(let i=0;i<25;i++){
-  const a=i/25*Math.PI*2,h=100+random()*190
-  for(let j=0;j<6;j++){
-   const scale=7+random()*24
-   const mat=new T.Matrix4().makeScale(scale*1.6,scale*.62,scale*1.6)
-   mat.setPosition(480*Math.sin(a+j*.046),h+scale*.42,480*Math.cos(a+j*.046))
-   cloud.setMatrixAt(i*6+j,mat)
-  }
- }
- dome.add(cloud)
- return (cam,time)=>{dome.position.copy(cam.position);cloud.rotation.y=time*.0015}
-}
+import {createCabin} from './cabin.js'
+import {effects} from './effects.js'
+import {panorama,daylight,sunset} from './horizon.js'
+
 function shadeTexture(){
  const canvas=document.createElement('canvas');canvas.width=canvas.height=64
  const c=canvas.getContext('2d'),g=c.createRadialGradient(32,32,2,32,32,32)
@@ -86,21 +39,40 @@ function goalPost(scene){
   rim.scale.y=1+.38*Math.cos(time*3)
  }
 }
-export function graphics(canvas,game,low){
+export function graphics(canvas,game,low,photo=null){
  const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance',alpha:false})
- const scene=new T.Scene(),camera=new T.PerspectiveCamera(56,1,.14,850)
- scene.fog=new T.FogExp2(0xf4e8d5,.0044)
- const sky=panorama(scene)
- const sun=new T.DirectionalLight(0xffecd0,2.38)
+ const scene=new T.Scene(),camera=new T.PerspectiveCamera(56,1,.06,850)
+ scene.add(camera)
+ const dash=createCabin(camera)
+ scene.fog=new T.FogExp2(0xcfdbe3,.00405)
+ const sunPosition=daylight.clone()
+ const sky=panorama(scene,game.city.data.relief,photo,low,sunPosition)
+ const fx=effects(renderer,scene,camera,low,sunPosition)
+ const sun=new T.DirectionalLight(0xfff1d8,2.12)
  sun.shadow.mapSize.setScalar(low?1024:2048)
  Object.assign(sun.shadow.camera,{left:-52,right:52,bottom:-52,top:52,near:1,far:240})
  sun.shadow.bias=-.0002;sun.shadow.normalBias=.032;sun.castShadow=true
  renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap
  renderer.shadowMap.autoUpdate=false
- scene.add(sun,sun.target,new T.HemisphereLight(0xe2f3ff,0xffdbbb,1.84))
+ const fill=new T.HemisphereLight(0xe1eeff,0xb6ab99,1.66)
+ const key=new T.DirectionalLight(0xffeddb,0)
+ key.position.set(-2,3,-4)
+ scene.add(sun,sun.target,fill,key)
+ function lighting(dusk){
+  sunPosition.copy(dusk?sunset:daylight)
+  sun.color.setHex(dusk?0xffb263:0xfff1d8)
+  sun.intensity=dusk?2.65:2.12
+  fill.color.setHex(dusk?0xb0c3f4:0xe1eeff)
+  fill.groundColor.setHex(dusk?0xa38a83:0xb6ab99)
+  fill.intensity=dusk?.87:1.66
+  scene.environmentIntensity=dusk?.17:.4
+  scene.fog.color.setHex(dusk?0xb2817b:0xcfdbe3)
+  renderer.shadowMap.needsUpdate=true
+ }
  const city=game.city
- const buildings=createBuildings(scene,city.data.blocks)
- const ground=streets(scene,city,low)
+ const buildings=createBuildings(scene,city.data.blocks,city.data.facts)
+ const ground=streets(scene,city,low,fx.reflect)
+ const signs=landmarks(scene,city,low)
  const crowd=createCrowd(scene,city,low)
  const post=goalPost(scene)
  const shadow=new T.MeshBasicMaterial({map:shadeTexture(),transparent:true,depthWrite:false})
@@ -128,8 +100,8 @@ export function graphics(canvas,game,low){
  const fleet=[...game.cars,game.tram,...game.traffic].map((v,i)=>{
   let model,position,current
   const traffic=game.traffic.includes(v)
-  return (dt,p,brake,menu)=>{
-   const d=dist(p,v),visible=d<(low?128:198)
+  return (dt,p,brake,menu,first)=>{
+   const d=dist(p,v),visible=!(first&&v===p)&&d<(low?128:198)
    if(!visible){if(position)position(false);return}
    const occupied=traffic||game.ride===v
    if(!model){
@@ -139,25 +111,27 @@ export function graphics(canvas,game,low){
    if(current!==occupied){model.userData.setOccupied(occupied);current=occupied}
    position(!menu||i===0||v===game.tram||d>12)
    model.rotation.z=occupied?(v.lean||0):0
-   model.userData.tick(v.speed*dt,brake&&v===p)
+   model.userData.tick(v.speed*dt,traffic?v.braking:brake&&v===p)
   }
  })
- let scale=1
+ let scale=1,quality="auto"
  function resize(){
   const w=innerWidth,h=innerHeight
   renderer.setPixelRatio(Math.min(devicePixelRatio||1,low?1.6:2,Math.sqrt((low?880000:2080000)/(w*h)))*scale)
   renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()
+  fx.resize()
  }
  resize()
  let lastShadow=-1,frames=0,total=0
  const target=new T.Vector3(),pos=new T.Vector3()
- function frame(time,dt,look,tilt,mode,braking,snap=false){
+ function frame(time,dt,look,tilt,mode,braking,snap=false,first=false,steer=0){
   const menu=mode==='menu',p=game.player,tram=p===game.tram,onFoot=!game.ride,portrait=camera.aspect<.95
-  ground(p.x,p.z);buildings(p.x,p.z)
+  key.intensity=menu?1.18:0
+  ground(p.x,p.z,game.trafficTime);buildings(p.x,p.z);signs(p.x,p.z)
   crowd(menu?dt*.34:dt,time,p,game.traffic)
-  for(const set of fleet)set(dt,p,braking,menu)
+  for(const set of fleet)set(dt,p,braking,menu,first)
   for(const dog of dogs)dog(time,p)
-  showHero(onFoot,game.jumped)
+  showHero(onFoot&&!first,game.jumped)
   hero.userData.tick(time,game.person.speed,game.jumped>.015,game.petTime>0)
   post(!menu&&!tram?game.target:null,time,game.nav)
   const speed=Math.abs(p.speed)
@@ -170,6 +144,13 @@ export function graphics(canvas,game,low){
    target.set(focus.x,portrait?2.45:1.55,focus.z)
    hero.rotation.y=Math.atan2(eye.x-game.person.x,eye.z-game.person.z)-.23
    fov=portrait?70:42
+  }else if(first){
+   const eye=onFoot?p:walk(p,p.yaw,tram?4.7:p.type==='van'?.84:.25,tram?0:-.34)
+   const height=onFoot?1.67+game.jumped:tram?2.16:p.type==='van'?1.68:1.23
+   pos.set(eye.x,height,eye.z)
+   const direction=walk(eye,look,1)
+   target.set(direction.x,height-Math.tan(tilt+(onFoot?.052:.09)),direction.z)
+   fov=portrait?78:72
   }else{
    // Briefly frame the courier and dog together, then restore the player’s heading.
    const pet=game.petTime>0?Math.min(1,game.petTime*2.7,(1.6-game.petTime)*2.7):0
@@ -194,16 +175,20 @@ export function graphics(canvas,game,low){
   camera.position.copy(pos);camera.lookAt(target)
   camera.fov+=(fov-camera.fov)*((menu||snap)?1:1-Math.exp(-dt*5))
   camera.updateProjectionMatrix();sky(camera,time)
+  dash(first&&!onFoot?p.type:null,p.speed,steer,dt,camera.aspect)
   if(time-lastShadow>(low?.095:.043)||snap){
    sun.target.position.set(p.x,0,p.z)
-   sun.position.set(p.x-70,92,p.z-46)
+   sun.position.copy(sunPosition).multiplyScalar(118).add(sun.target.position)
    lastShadow=time;renderer.shadowMap.needsUpdate=true
   }
-  renderer.render(scene,camera)
+  fx.draw(sun,time,snap)
   if(!menu&&dt>0){
    total+=dt;frames++
    if(frames===90){
-    if(total>3.1&&scale>.71){scale-=.14;resize()}
+    if(quality==='auto'&&total>3.1){
+     if(scale>.73){scale-=.14;resize()}
+     else if(total>3.75)fx.qualityMode(quality,true)
+    }
     frames=total=0
    }
   }
@@ -213,5 +198,17 @@ export function graphics(canvas,game,low){
   temp.set(p.x,height,p.z).project(camera)
   return {x:(.5+.5*temp.x)*innerWidth,y:(.5-.5*temp.y)*innerHeight,visible:temp.z<1&&temp.z>-1&&Math.abs(temp.x)<1&&Math.abs(temp.y)<1}
  }
- return {resize,frame,project,renderer}
+ function qualityMode(mode){
+  quality=mode
+  scale=mode==='light'?.85:1
+  frames=total=0
+  fx.qualityMode(mode)
+  resize()
+ }
+ return {resize,frame,project,renderer,qualityMode,lighting}
+}
+
+export async function loadSky(){
+ try{return await new T.TextureLoader().loadAsync(new URL('./sky.webp',import.meta.url).href)}
+ catch{return null}
 }

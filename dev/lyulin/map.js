@@ -52,10 +52,16 @@ export function navigator(game,mini){
   if(large){
    const compact=canvas.clientWidth<540
    c.font='900 '+(compact?87:56)+'px Manrope, sans-serif';c.textAlign='center'
-   const district=document.documentElement.lang==='bg'?'Люлин ':'Lyulin '
-   for(const [x,z,n] of [[130,-707,1],[-325,-618,2],[-686,-326,3],[-947,25,4],[-1182,368,5],[-112,716,6],[628,654,7],[582,-398,8],[982,-112,9],[1210,295,10]]){
+   const bg=document.documentElement.lang==='bg'
+   for(const [east,south,label] of city.data.quarters){
+    const z=clamp(south,-785,985)
+    const n=label.match(/\d+/)?.[0]
+    const edge=south< -900?'↑ ':east>1400?'→ ':''
+    const title=edge+(n?(bg?'Люлин ':'Lyulin ')+n:(bg?'Център':'Centre'))
     c.fillStyle='#fff5d5';c.strokeStyle='#15394b';c.lineWidth=compact?24:12
-    c.strokeText(district+n,x,z);c.fillText(district+n,x,z)
+    const sx=east+(n==='2'?-56:n==='1'?103:n==='7'?-130:0)
+    const sz=z+(n==='7'?101:0)
+    c.strokeText(title,clamp(sx,-1190,1130),sz);c.fillText(title,clamp(sx,-1190,1130),sz)
    }
   }
   const tram=p===game.tram
@@ -65,6 +71,7 @@ export function navigator(game,mini){
    c.strokeStyle='#0e223e';c.lineWidth=13*unit;c.stroke()
    c.strokeStyle='#ffcd4b';c.lineWidth=7*unit;c.stroke()
   }
+  for(const [x,z] of city.data.metro)spot({x,z},'#a1d3ff',large?13:10,'M')
   for(const s of city.stops)spot(s,game.stamps.has(s.name)?'#9ae8bd':'#ff936b',large?10:8)
   for(const dog of game.dogs)if(!dog.met)spot(dog,'#ffaacc',large?12:9,large?'♥':'')
   if(!tram)spot(game.tram,'#ff815e',14,'8')

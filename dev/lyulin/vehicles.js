@@ -4,19 +4,41 @@ import * as T from '../wreckshift/vendor/three.module.min.js'
 const paint = -1, ivory = 0xfff0cc, trim = 0x243344, tyre = 0x171f2a, chrome = 0xb9c6c7
 const orange = 0xee5824, white = 0xffffff, sides = [-1,1]
 const art = {
- plain:[4,4,8,8], glass:[24,8,400,200], driver:[432,8,400,200], side:[840,8,240,200],
+ plain:[1860,886,32,32], enamel:[1948,886,32,32], metal:[1860,960,32,32], rubber:[1948,960,32,32], glass:[24,8,400,200], driver:[432,8,400,200], side:[840,8,240,200],
  riders:[1088,8,384,200], mark:[16,236,1088,320], parcel:[1112,236,320,320],
  board:[8,566,560,112], eight:[576,566,112,112], grille:[704,566,600,108],
- plate:[8,694,288,64], stop:[1312,566,256,108], light:[1576,566,256,108]
+ plate:[8,694,288,64], stop:[1312,566,256,108], light:[1576,566,256,108],
+ cabin:[1840,686,200,170], cargo:[1480,8,296,200], label:[1784,8,256,160], wear:[1440,236,600,320]
 }
 function atlas() {
  const canvas=document.createElement('canvas')
  canvas.width=2048;canvas.height=1024
- const c=canvas.getContext('2d')
+ // The packed surface map uses linear green for roughness, blue for metalness.
+ // Reuse the artwork's exact UVs for deposits on the paint and fluted lamp lenses.
+ function dataLayer(scale=.5){
+  const layer=document.createElement('canvas')
+  layer.width=2048*scale; layer.height=1024*scale
+  const ctx=layer.getContext('2d')
+  ctx.scale(scale,scale)
+  return ctx
+ }
+ const c=canvas.getContext('2d'),surface=dataLayer(),lit=dataLayer()
+ const finish=(r,m=0)=>'rgb(0,'+Math.round(255*r)+','+Math.round(255*m)+')'
+ surface.fillStyle=finish(.75)
+ surface.fillRect(0,0,2048,1024)
+ lit.fillStyle='black'
+ lit.fillRect(0,0,2048,1024)
+ function surfacePanel(id,r,m,gutter=0){
+  const [x,y,w,h]=art[id]
+  surface.fillStyle=finish(r,m)
+  surface.fillRect(x-gutter,y-gutter,w+gutter*2,h+gutter*2)
+ }
  function panel([x,y,w,h],draw) {
-  c.save(); c.translate(x,y)
-  c.beginPath(); c.rect(0,0,w,h); c.clip()
-  draw(w,h); c.restore()
+  for(const ctx of [c,surface,lit]){
+   ctx.save();ctx.translate(x,y)
+   ctx.beginPath();ctx.rect(0,0,w,h);ctx.clip()
+  }
+  draw(w,h); c.restore(); surface.restore(); lit.restore()
  }
  function rect(x,y,w,h,color){c.fillStyle=color;c.fillRect(x,y,w,h)}
  function poly(color,...points){
@@ -36,8 +58,39 @@ function atlas() {
   poly('#fff4d8',-61,-70,-35,-83,67,-32,67,13,39,26,39,-20)
   c.restore()
  }
- rect(0,0,20,20,'#fff')
- for (const id of ['glass','driver','side','riders'])panel(art[id],(w,h)=>{
+ rect(0,0,2048,1024,'#fff')
+ surfacePanel('enamel',.295,.21,18)
+ surfacePanel('metal',.23,.72,18)
+ surfacePanel('rubber',.86,0,18)
+ for(const id of ['glass','side','driver','riders','cargo','cabin'])surfacePanel(id,.11,.08,3)
+ for(const id of ['board','eight','stop','light'])surfacePanel(id,.19,.04,3)
+ for(const id of ['mark','parcel'])surfacePanel(id,.38,.07,3)
+ surfacePanel('grille',.49,.62,3)
+ surfacePanel('wear',.31,.2,3)
+ panel(art.label,(w,h)=>{
+  rect(0,0,w,h,'#fff8e6')
+  label('LX   ↑↑',w/2,52,'#172436','bold 46px Arial')
+  for(let i=12;i<w-10;i+=8)rect(i,69,2+(i*19%5),72,'#172436')
+ })
+ panel(art.wear,(w,h)=>{
+  rect(0,0,w,h,'#fff')
+  const grad=c.createLinearGradient(0,0,0,h)
+  grad.addColorStop(0,'#ccbbab00');grad.addColorStop(.8,'#99745937');grad.addColorStop(1,'#614a36ae')
+  rect(0,0,w,h,grad)
+  const grime=surface.createLinearGradient(0,0,0,h)
+  grime.addColorStop(0,finish(.31,.2));grime.addColorStop(.7,finish(.42,.12));grime.addColorStop(1,finish(.75))
+  surface.fillStyle=grime;surface.fillRect(0,0,w,h)
+  surface.fillStyle=finish(.87)
+  let seed=127
+  const random=()=>((seed=seed*16807%2147483647)/2147483647)
+  for(let i=0;i<2900;i++){
+   const x=random(),j=random(),y=h*(1-j*j*(.33+Math.abs(x-.5)))
+   const width=random()*7+1,height=random()*4+1
+   rect(x*w,y,width,height,i%3?'#3e2d243d':'#fff2dc75')
+   if(i%3)surface.fillRect(x*w,y,width,height)
+  }
+ })
+ for (const id of ['glass','driver','side','riders','cargo','cabin'])panel(art[id],(w,h)=>{
   const grad=c.createLinearGradient(0,0,0,h)
   grad.addColorStop(0,'#2d4d62');grad.addColorStop(.52,'#678995');grad.addColorStop(.54,'#436275');grad.addColorStop(1,'#193247')
   rect(0,0,w,h,grad)
@@ -45,7 +98,21 @@ function atlas() {
    rect(x-28,90,56,48,'#2e4050')
    rect(x-45,132,90,70,'#243444')
   }
-  if(id!=='glass')for(const x of id==='riders'?[65,207,310]:[w*(id==='driver'?.74:.48)]){
+  if(id==='cargo'){
+   rect(0,62,w,124,'#1c344b')
+   for(const [x,y,d] of [[22,83,98],[127,104,155],[67,133,126]]){
+    rect(x,y,d,78,'#705348');rect(x+5,y+4,d-10,74,'#856344')
+    rect(x+d*.5,y,13,78,'#bea882');rect(x+12,y+10,29,17,'#d9b88c')
+   }
+   rect(0,0,w,h,'#16334fa1')
+   for(let j=25;j<h;j+=21)rect(0,j,w,1,'#e1d4ae69')
+  }else if(id==='cabin'){
+   for(const x of [23,113])rect(x,26,6,h,'#667579')
+   for(const x of [19,135]){
+    rect(x,100,65,57,'#28515d')
+    rect(x,97,65,7,'#40697a')
+   }
+  }else if(id!=='glass')for(const x of id==='riders'?[65,207,310]:[w*(id==='driver'?.74:.48)]){
    const skin=x===65?'#b17859':'#e6a777'
    const coat=x===207?'#dd7549':x===65?'#426875':'#1f565e'
    rect(x-15,110,30,30,skin)
@@ -65,9 +132,16 @@ function atlas() {
    }
   }
   rect(0,176,w,25,'#253c51')
-  poly('#89cee92e',0,0,w,0,w,155,0,64)
-  for(const x of [w*.14,w*.25,w*.89])poly('#d7fafb30',x,0,x+18,0,x-72,h,x-90,h)
+  poly('#89cee91a',0,0,w,0,w,155,0,64)
+  for(const x of [w*.14,w*.25,w*.89])poly('#d7fafb19',x,0,x+18,0,x-72,h,x-90,h)
   rect(0,0,w,14,'#1d334976');rect(0,h-6,w,6,'#b6d9d65c')
+  if(id==='cabin'||id==='riders'){
+   const wash=lit.createLinearGradient(0,0,0,h)
+   wash.addColorStop(0,'#705a3f');wash.addColorStop(.32,'#332818');wash.addColorStop(1,'#080705')
+   lit.fillStyle=wash;lit.fillRect(0,0,w,h)
+   lit.fillStyle='#ffefc2';lit.fillRect(w*.12,16,w*.76,7)
+   rect(w*.12,16,w*.76,7,'#ffdea6')
+  }
  })
  panel(art.mark,(w,h)=>{
   rect(0,0,w,h,'#fff0cc')
@@ -83,6 +157,7 @@ function atlas() {
   if(name==='board')label('ЛЮЛИН 5',331,84,'#ffb62f','bold 76px Arial')
   for(let x=0;x<w;x+=5)rect(x,0,1,h,'#171c2666')
   for(let y=0;y<h;y+=5)rect(0,y,w,1,'#171c2688')
+  lit.drawImage(canvas,...art[name],0,0,w,h)
  })
  panel(art.grille,(w,h)=>{
   rect(0,0,w,h,'#13202d')
@@ -93,26 +168,62 @@ function atlas() {
   label('BG',14,54,'#fff','bold 16px Arial')
   label('LX '+String(1000+(n*741+2571)%9000)+' XP',158,49,'#192a38','bold 44px Arial')
  })
+ function lamp(ctx,tail,braking=false){
+  const w=256,h=108
+  const glow=ctx.createRadialGradient(w/2,h/2,1,w/2,h/2,140)
+  glow.addColorStop(0,tail?(braking?'#ff1915':'#b51009'):'#ffec96')
+  glow.addColorStop(.76,tail?(braking?'#f00d06':'#8c0204'):'#fa9636')
+  glow.addColorStop(1,tail?'#650502':'#92511a')
+  ctx.fillStyle=glow;ctx.fillRect(0,0,w,h)
+  for(let x=6;x<w;x+=12){
+   ctx.fillStyle='#00000044';ctx.fillRect(x,0,3,h)
+  }
+  ctx.fillStyle=tail?(braking?'#ff3426':'#c8180a'):'#fffbc8'
+  for(const y of [26,67])ctx.fillRect(10,y,w-20,12)
+ }
  for (const id of ['stop','light'])panel(art[id],(w,h)=>{
   const tail=id==='stop'
-  rect(0,0,w,h,tail?'#e82d27':'#ffdc8a')
-  rect(6,7,w-12,h*.43,tail?'#ff6657':'#fffde0')
-  for(let x=0;x<w;x+=11)rect(x,0,3,h,'#472d321f')
+  rect(0,0,w,h,tail?'#911107':'#c3a073')
+  rect(6,7,w-12,h*.43,tail?'#ce1d11':'#e0dbbc')
+  surface.fillStyle=finish(.36,.03)
+  for(let x=6;x<w;x+=12){
+   rect(x,0,3,h,'#472d3266')
+   surface.fillRect(x,0,3,h)
+  }
+  lamp(lit,tail)
  })
- const map=new T.CanvasTexture(canvas)
- map.colorSpace=T.SRGBColorSpace
- map.anisotropy=4
- return map
+ function texture(image,colorSpace=T.NoColorSpace){
+  const map=new T.CanvasTexture(image)
+  map.colorSpace=colorSpace
+  map.anisotropy=2
+  return map
+ }
+ // Reserve HDR headroom for braking. One small alternate emission mask
+ // lets the rear lights change on every model without extra meshes or draws.
+ lit.fillStyle='rgba(0,0,0,.39)'
+ lit.fillRect(0,0,2048,1024)
+ const stopping=dataLayer(.25)
+ stopping.drawImage(lit.canvas,0,0,2048,1024)
+ stopping.translate(art.stop[0],art.stop[1])
+ lamp(stopping,true,true)
+ const map=texture(canvas,T.SRGBColorSpace),packed=texture(surface.canvas)
+ const emissiveMap=texture(lit.canvas,T.SRGBColorSpace)
+ return {map,roughnessMap:packed,metalnessMap:packed,emissiveMap,brakeMap:texture(stopping.canvas,T.SRGBColorSpace)}
 }
 function plate(n){
  const [x,y,w,h]=art.plate
  return [x+n%6*304,y+Math.floor(n/6)*78,w,h]
 }
 
-// Batch hard-surface facets, including all trim and painted reflections.
+// Batch the body, glazing, trim and lamps into one geometry.
 function builder(){
  const pos=[],uv=[],rgb=[],ix=[],painted=[],plates=[],driver=[],tone=new T.Color()
  function quad(a,b,c,d,color,texture='plain'){
+  if(texture==='plain'){
+   if(color===chrome)texture='metal'
+   else if(color===paint||color===ivory||color===orange)texture='enamel'
+   else if(color===tyre)texture='rubber'
+  }
   const i=pos.length/3, [x,y,w,h]=art[texture]
   if(color===paint)painted.push(i)
   if(texture==='plate')plates.push(i)
@@ -194,7 +305,7 @@ function wheelArch(model,x,y,z,r,half,cheap){
   let back=-half
   for(const center of [-z,z]){
    const edge=center-r
-   model.side(s,x,y,back,edge,r+.02,paint)
+   model.side(s,x,y,back,edge,r+.02,paint,'wear')
    for(let i=0;i<10;i++){
     const a=i*Math.PI/10,b=(i+1)*Math.PI/10
     const pt=(angle,rad)=>[s*x,y+rad*Math.sin(angle),center-rad*Math.cos(angle)]
@@ -207,14 +318,14 @@ function wheelArch(model,x,y,z,r,half,cheap){
    }
    back=center+r
   }
-  model.side(s,x,y,back,half,r+.02,paint)
+  model.side(s,x,y,back,half,r+.02,paint,'wear')
   model.box(s*(x-.06),y,0,.115,.07,2*(z-r),trim)
  }
  model.box(0,y+.105,0,(x-.24)*2,.36,half*2,tyre)
  for(const s of sides)model.box(0,y+r/2+.011,s*(half-.135),x*2-.005,r+.021,.28,paint)
 }
 
-function compact(m,brakes,cheap){
+function compact(m,cheap){
  const {side,end,box,shell}=m
  wheelArch(m,.91,.33,1.31,.405,1.98,cheap)
  shell([[.75,.91,-2,2,.095],[.85,.916,-2.015,2.035,.112],[.93,.89,-1.98,2,.105],[.96,.86,-1.94,.97,.09]],paint)
@@ -242,7 +353,7 @@ function compact(m,brakes,cheap){
   end(s,0,.358,s*2.116,.485,.109,white,'plate')
   end(1,s*.57,.615,2.021,.336,.182,white,'light')
   end(1,s*.78,.615,2.023,.066,.182,0xff8822)
-  brakes.end(-1,s*.593,.605,-2.026,.405,.198,white,'stop')
+  end(-1,s*.593,.605,-2.026,.405,.198,white,'stop')
   end(-1,s*.762,.73,-2.028,.084,.072,0xffb227)
   if(!cheap){
    end(-1,s*.46,.622,-2.028,.101,.063,ivory)
@@ -263,14 +374,23 @@ function compact(m,brakes,cheap){
  }
  box(0,1.481,-1.565,1.519,.049,.223,trim)
  box(0,1.517,-1.565,1.511,.043,.213,paint)
- brakes.end(-1,0,1.458,-1.654,.397,.036,white,'stop')
+ end(-1,0,1.458,-1.654,.397,.036,white,'stop')
  if(!cheap){
   box(0,1.563,-.492,.978,.015,.777,trim)
   box(0,1.572,-.492,.938,.011,.738,0x526d7c)
   m.beam([.42,1.02,-1.874],[-.057,1.08,-1.851],.022,trim)
+  m.beam([-.34,1.041,-1.885],[.25,1.11,-1.842],.015,tyre)
+  for(const s of sides){
+   box(s*.895,.327,-1.792,.148,.247,.043,tyre)
+   box(s*.582,.473,-2.116,.147,.025,.02,0xc53428)
+   m.beam([s*.605,.965,1.877],[s*.478,.968,.948],.012,chrome)
+   m.beam([s*.61,1.016,.9],[s*.11,1.068,.833],.024,tyre)
+  }
+  m.beam([-.407,1.542,-1.32],[-.407,1.813,-1.526],.012,tyre)
+  end(-1,0,.543,-2.121,1.52,.038,trim,'wear')
  }
 }
-function van(m,brakes,cheap){
+function van(m,cheap){
  const {side,end,box,shell}=m
  wheelArch(m,.976,.365,1.461,.442,2.211,cheap)
  shell([[.826,.976,-2.318,2.313,.103],[1.195,.984,-2.32,2.312,.12],[1.276,.972,-2.31,2.295,.114]],paint)
@@ -286,14 +406,14 @@ function van(m,brakes,cheap){
   side(s,.989,1.207,-2.19,2.175,.032,0xe25d23)
   side(s,.989,.96,-2.19,2.175,.052,ivory)
   side(s,.994,.817,-.091,.23,.321,white,'parcel')
-  end(-1,s*.398,1.368,-2.336,.733,.569,white,'glass',.033,-.009)
+  end(-1,s*.398,1.368,-2.336,.733,.569,white,'cargo',.033,-.009)
   end(-1,s*.831,.712,-2.352,.126,.055,ivory)
   box(0,.461,s*2.32,1.918,.167,.138,trim)
   box(0,.547,s*2.331,1.909,.059,.139,chrome)
   end(1,s*.675,.736,2.327,.319,.276,trim)
   end(1,s*.675,.768,2.334,.265,.211,white,'light')
   end(1,s*.683,1.054,2.327,.23,.069,0xff841f)
-  brakes.end(-1,s*.831,.67,-2.344,.129,.428,white,'stop')
+  end(-1,s*.831,.67,-2.344,.129,.428,white,'stop')
   end(-1,s*.831,.96,-2.351,.127,.097,0xff9f28)
   if(!cheap){
    box(s*.984,.869,.648,.021,.807,.016,trim)
@@ -306,6 +426,22 @@ function van(m,brakes,cheap){
    for(const z of [-1.983,-.523,1.463])box(s*.739,2.269,z,.078,.115,.1,trim)
    box(0,2.359,s*.89-.517,1.66,.063,.071,chrome)
    m.beam([s*.695,1.392,2.311],[s*.049,1.429,2.3],.024,trim)
+   m.beam([s*.758,1.35,-2.353],[s*.229,1.475,-2.353],.021,tyre)
+   m.beam([s*.592,1.412,-2.361],[s*.084,1.464,-2.361],.016,tyre)
+   box(s*.838,1.473,-2.303,.017,1.222,.031,0x635748)
+   box(s*.892,.309,-1.943,.175,.332,.034,tyre)
+   end(-1,s*.892,.181,-1.964,.156,.145,0x51545d,'wear')
+   box(s*.569,.449,-2.399,.258,.049,.021,tyre)
+   end(-1,s*.569,.436,-2.414,.201,.026,0xff5238)
+   for(const [y,z] of [[1.222,-2.336],[1.874,-2.309]]){
+    box(s*.831,y,z,.182,.056,.073,trim)
+    box(s*.831,y,z-.012,.166,.037,.067,chrome)
+    box(s*.864,y,z-.03,.042,.078,.043,chrome)
+   }
+   box(s*.513,1.168,-2.357,.204,.048,.045,chrome)
+   box(s*.827,2.134,-2.297,.106,.043,.041,0xff9033)
+   box(s*.742,2.37,-2.176,.059,.139,.071,chrome)
+   for(const z of [-1.679,-.834,.043,.855,1.69])box(s*.984,.862,z,.023,.042,.109,0xffb039)
   }
  }
  end(1,0,.766,2.33,.795,.239,white,'grille')
@@ -315,20 +451,34 @@ function van(m,brakes,cheap){
  end(-1,0,1.115,-2.35,.49,.108,white,'plate')
  end(1,0,.426,2.396,.49,.108,white,'plate')
  box(0,1.666,-2.336,.04,.839,.033,ivory)
- brakes.end(-1,0,2.047,-2.306,.478,.044,white,'stop')
+ end(-1,0,2.047,-2.306,.478,.044,white,'stop')
  if(!cheap){
+  end(-1,0,.582,-2.325,1.462,.224,paint,'wear')
+  box(0,.381,-2.395,1.388,.052,.134,tyre)
+  for(let i=-9;i<=9;i++)box(i*.071,.41,-2.42,.032,.011,.062,0x525864)
+  box(0,2.39,-2.179,1.509,.048,.061,trim)
+  box(0,2.362,-2.19,1.394,.027,.059,chrome)
   for(const z of [-1.67,-1.25,-.83,-.41,.01,.43])box(0,2.391,z,1.44,.037,.19,0xa76c42)
   for(const [x,z,width,h,d,col] of [[-.315,-1.301,.662,.464,.673,0xb36a39],[.331,-1.301,.568,.598,.712,0xdf9451],[0,-.354,1.244,.39,1.056,0x298781]]){
    box(x,2.41+h/2,z,width,h,d,col)
    box(x,2.41+h/2,z,.05,h+.008,d+.009,ivory)
    box(x,2.41+h/2,z,width+.009,h+.01,.046,ivory)
-   end(-1,x+.118,2.524,z-d/2-.012,.16,.098,ivory)
+   end(-1,x+.145,2.51,z-d/2-.012,.194,.121,white,'label')
+   for(const s of sides){
+    box(x+s*width*.472,2.41+h/2,z,.014,h+.009,d+.004,0x775538)
+    side(s,width/2+s*x+.01,2.53,z-.274,z-.064,.131,white,'label')
+   }
   }
-  for(const x of [-.512,.512])box(x,2.594,-.35,.036,.431,1.079,trim)
+  for(const x of [-.512,.512]){
+   box(x,2.594,-.35,.036,.431,1.079,trim)
+   m.beam([x,2.372,-1.859],[x,x>0?3.023:2.891,-1.67],.039,trim)
+   m.beam([x,x>0?3.023:2.891,-1.67],[x,x>0?3.023:2.891,-.928],.039,trim)
+   box(x,2.532,-1.837,.077,.061,.042,chrome)
+  }
  }
 }
 
-function tram(m,brakes,cheap){
+function tram(m,cheap){
  const {side,end,box,shell,beam}=m
  box(0,.622,0,1.614,.602,11.19,tyre)
  shell([[.566,1.027,-5.88,5.88,.234],[.897,1.14,-6,6,.25],[1.542,1.166,-6,6,.246]],orange)
@@ -344,13 +494,13 @@ function tram(m,brakes,cheap){
     for (const d of sides){
      const u=z+d*.299
      side(s,1.189,.476,u-.277,u+.277,2.158,orange)
-     side(s,1.194,1.015,u-.2,u+.2,1.497,white,'glass')
+     side(s,1.194,1.015,u-.2,u+.2,1.497,white,'cabin')
      side(s,1.197,.698,u-.17,u+.17,.041,ivory)
     }
     box(-1.172,.442,z,.123,.056,1.239,chrome)
    }else{
     side(s,1.177,1.577,z-.65,z+.65,1.048,trim,'plain',-.033)
-    side(s,1.184,1.621,z-.608,z+.608,.956,white,i===7?(s>0?'side':'glass'):i%3===0?'glass':'riders',-.03)
+    side(s,1.184,1.621,z-.608,z+.608,.956,white,i===7?(s>0?'side':'glass'):i%3===1?'riders':'cabin',-.03)
     side(s,1.186,2.338,z-.613,z+.613,.039,0x203446,'plain',-.027)
     if(i===7)side(s,1.185,2.043,z-.564,z-.125,.419,white,'eight')
     if(!cheap){
@@ -367,9 +517,13 @@ function tram(m,brakes,cheap){
   end(s,0,1.052,6.028*s,.472,.231,white,'eight')
   for(const j of sides){
    end(s,j*.649,1.018,s*6.034,.34,.262,trim)
-   const part=s>0?m:brakes
-   part.end(s,j*.649,1.041,s*6.046,.28,.192,white,s>0?'light':'stop')
+   end(s,j*.649,1.041,s*6.046,.28,.192,white,s>0?'light':'stop')
    if(!cheap){
+    beam([j*.154,1.551,s*6.082],[j*.453,2.164,s*5.985],.026,trim)
+    beam([j*.496,1.876,s*6.038],[j*.381,2.496,s*5.947],.035,tyre)
+    box(j*.853,2.829,s*5.824,.092,.057,.063,0xffaf31)
+    box(j*.634,.752,6.113*s,.304,.029,.03,chrome)
+    end(s,j*.627,.621,5.917*s,.422,.186,orange,'wear',s*.074)
     box(s*1.17,.633,j*3.667,.021,.214,2.253,trim)
     box(j*.914,2.484,s*5.758,.902,.046,.071,trim)
     box(j*1.278,2.298,s*5.751,.112,.391,.174,trim)
@@ -384,16 +538,24 @@ function tram(m,brakes,cheap){
  }
  box(0,4.204,-3.914,.948,.095,.105,trim)
  box(0,5.264,-1.88,1.578,.072,.317,trim)
+ if(!cheap){
+  for(let i=-8;i<=8;i++)box(0,3.349,.32+i*.177,1.302,.041,.067,trim)
+  for(const s of sides){
+   beam([s*.37,3.356,-1.933],[-s*.37,4.201,-3.859],.036,trim)
+   beam([s*.763,5.261,-1.88],[s*.967,5.12,-1.88],.041,chrome)
+   for(let i=0;i<5;i++)box(s*.369,3.336+i*.024,-2.09,.207,.014,.194,chrome)
+  }
+ }
 }
 const templates=new Map(),finishes=new Map()
-let body,brake
+let body,brake,parked
 function template(type,cheap){
  const key=type+cheap
  if(!templates.has(key)){
-  const m=builder(),lights=cheap?m:builder()
+  const m=builder()
   const [radius,width,axles]=type==='tram'?[.358,.654,[-4.37,-2.99,2.99,4.37]]:
    type==='van'?[.365,.958,[-1.461,1.461]]:[.33,.896,[-1.31,1.31]]
-  ;({tram,van,car:compact})[type](m,lights,cheap)
+  ;({tram,van,car:compact})[type](m,cheap)
   let wheel
   if(cheap)for(const z of axles)wheels(m,width,radius,z,radius,true,type==='tram')
   else {
@@ -401,7 +563,7 @@ function template(type,cheap){
    wheels(axle,width,0,0,radius,false,type==='tram')
    wheel=axle.finish().g
   }
-  templates.set(key,{...m.finish(),lights:cheap?null:lights.finish().g,radius,axles,wheel})
+  templates.set(key,{...m.finish(),radius,axles,wheel})
  }
  return templates.get(key)
 }
@@ -434,9 +596,11 @@ function finish(base,color,n,occupied){
 }
 export function createVehicle(type,color,number=1,cheap=false){
  if(!body){
-  const map=atlas()
-  body=new T.MeshPhongMaterial({map,vertexColors:true,shininess:28,specular:0x212324})
-  brake=new T.MeshBasicMaterial({map,color:0xffe6ce,toneMapped:false})
+  const {brakeMap,...maps}=atlas()
+  body=new T.MeshStandardMaterial({...maps,vertexColors:true,metalness:1,roughness:1,
+   emissive:0xffffff,emissiveIntensity:9.5})
+  parked=body.clone();parked.emissiveIntensity=0
+  brake=body.clone();brake.emissiveMap=brakeMap
  }
  const root=new T.Group(),base=template(type,cheap)
  function add(g){
@@ -453,18 +617,21 @@ export function createVehicle(type,color,number=1,cheap=false){
   return finishes.get(key)
  }
  const frame=add(chassis(true))
- root.userData.setOccupied=occupied=>{frame.geometry=chassis(Boolean(occupied))}
+ let running=true
+ root.userData.setOccupied=occupied=>{
+  running=occupied||type==='tram'
+  frame.geometry=chassis(Boolean(occupied))
+  frame.material=running?body:parked
+ }
  root.name='Lyulin '+type
- if(cheap){root.userData.tick=()=>{};return root}
- const axles=base.axles.map(z=>{
+ const axles=cheap?[]:base.axles.map(z=>{
   const axle=add(base.wheel)
   axle.position.set(0,base.radius,z)
   return axle
  })
- const tail=add(base.lights)
  root.userData.tick=(distanceDelta,braking)=>{
   for(const axle of axles)axle.rotation.x=(axle.rotation.x+distanceDelta/base.radius)%(2*Math.PI)
-  tail.material=braking?brake:body
+  frame.material=running?(braking?brake:body):parked
  }
  return root
 }

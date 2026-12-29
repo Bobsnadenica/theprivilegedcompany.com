@@ -1,0 +1,193 @@
+import * as T from '../wreckshift/vendor/three.module.min.js'
+
+// One full-screen triangle. No composer, extra dependency or second WebGL context.
+const vertex=`varying vec2 vUv;
+void main(){
+ vUv=position.xy*.5+.5;
+ gl_Position=vec4(position.xy,0.,1.);
+}`
+
+// RGB carries only bright light. Alpha carries shadowed single scattering from
+// the camera to the visible surface. Sampling the sun's existing shadow map
+// keeps shafts behind objects, and avoids another geometry pass for fog.
+const scatter=`varying vec2 vUv;
+uniform sampler2D frame,depth;
+uniform highp sampler2DShadow shadow;
+uniform mat4 inverseProjection,cameraWorld,worldToShadow;
+uniform vec3 sun;
+uniform vec2 pixel;
+uniform float threshold;
+vec3 highlight(vec2 offset){
+ vec3 c=texture2D(frame,vUv+offset*pixel).rgb;
+ float peak=max(c.r,max(c.g,c.b));
+ return min(c,vec3(6.))*smoothstep(threshold,threshold*1.35,peak);
+}
+void main(){
+ vec3 flare=.25*(highlight(vec2(-1,-1))+highlight(vec2(1,-1))+
+                   highlight(vec2(1,1))+highlight(vec2(-1,1)));
+ vec4 view=inverseProjection*vec4(vUv*2.-1.,texture2D(depth,vUv).r*2.-1.,1.);
+ vec3 toSurface=mat3(cameraWorld)*(view.xyz/view.w);
+ vec3 ray=normalize(toSurface);
+ float len=min(43.,length(toSurface));
+ float jitter=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+ vec3 origin=(worldToShadow*cameraWorld[3]).xyz;
+ vec3 stepRay=mat3(worldToShadow)*ray*len/float(STEPS);
+ vec3 p=origin+jitter*stepRay;
+ float lit=0.;
+ for(int i=0;i<STEPS;i++){
+  lit+=texture(shadow,p);
+  p+=stepRay;
+ }
+ float towards=max(0.,dot(ray,sun));
+ float phase=sun.y<.3?.24+2.5*pow(towards,12.):.35+1.85*pow(towards,6.);
+ float inscatter=(lit/float(STEPS))*phase*(1.-exp(-len*.0021));
+ gl_FragColor=vec4(flare,inscatter);
+}`
+
+const blur=`varying vec2 vUv;
+uniform sampler2D lightMap;
+uniform vec2 stepUv;
+void main(){
+ vec4 center=texture2D(lightMap,vUv);
+ vec4 nearPair=texture2D(lightMap,vUv+stepUv*1.385)+texture2D(lightMap,vUv-stepUv*1.385);
+ vec4 farPair=texture2D(lightMap,vUv+stepUv*3.23)+texture2D(lightMap,vUv-stepUv*3.23);
+ vec3 bloom=.227*center.rgb+.316*nearPair.rgb+.0705*farPair.rgb;
+ gl_FragColor=vec4(bloom,center.a*.66+.17*nearPair.a);
+}`
+
+const grade=`varying vec2 vUv;
+uniform sampler2D frame,lightMap;
+uniform vec2 pixel;
+uniform float strength;
+uniform vec3 sun;
+float brightness(vec3 c){return dot(c,vec3(.2126,.7152,.0722));}
+vec3 antialias(){
+ vec3 c=texture2D(frame,vUv).rgb;
+ vec3 a=texture2D(frame,vUv+.55*pixel).rgb,b=texture2D(frame,vUv-.55*pixel).rgb;
+ vec3 d=texture2D(frame,vUv+.55*pixel*vec2(1.,-1.)).rgb,e=texture2D(frame,vUv-.55*pixel*vec2(1.,-1.)).rgb;
+ float diff=abs(brightness(a-b))+abs(brightness(d-e));
+ return mix(c,(a+b+d+e)*.25,smoothstep(.058,.37,diff)*.46);
+}
+void main(){
+ vec3 base=antialias();
+ vec4 light=texture2D(lightMap,vUv)*strength;
+ vec3 c=base*(1.-min(.3,light.a)) + light.a*(sun.y<.3?vec3(1.0,.485,.176):vec3(1.,.823,.577))+light.rgb*.34;
+ // Cool shade, warm highlights, gradual shoulder to preserve detail on bright surfaces.
+ float luma=brightness(c);
+ c=mix(vec3(luma),c,1.065);
+ c=max(vec3(0.),c*mix(vec3(.964,1.,1.048),vec3(1.055,1.017,.956),smoothstep(.03,.78,luma)));
+ c=1.09*c-.004;
+ c=mix(c,.68+.32*(1.-exp(-max(c-.68,vec3(0.))/.32)),step(.68,c));
+ vec2 q=vUv-.5;
+ c*=1.-.145*dot(q,q);
+ gl_FragColor=vec4(max(c,vec3(0.)),1.);
+ #include <colorspace_fragment>
+}`
+
+export function effects(renderer,scene,camera,low,sunPosition){
+ const hdr=renderer.extensions.has('EXT_color_buffer_float')||renderer.extensions.has('EXT_color_buffer_half_float')
+ const type=hdr?T.HalfFloatType:T.UnsignedByteType
+ // Capture only the sky and real skyline, once, before populating the scene.
+ if(hdr){
+  const pmrem=new T.PMREMGenerator(renderer)
+  const env=pmrem.fromScene(scene,0,.1,850,{size:low?64:128})
+  scene.environment=env.texture
+  scene.environmentIntensity=.4
+  pmrem.dispose()
+ }
+
+ const mirror=new T.PerspectiveCamera()
+ const mirrorTarget=new T.WebGLRenderTarget(1,1,{type})
+ const reflect={map:mirrorTarget.texture,matrix:new T.Matrix4(),enabled:{value:0},ground:[]}
+ const uv=new T.Matrix4().set(.5,0,0,.5,0,.5,0,.5,0,0,.5,.5,0,0,0,1)
+ const forward=new T.Vector3()
+ const buffer=new T.WebGLRenderTarget(1,1,{type,samples:low?0:Math.min(renderer.capabilities.maxSamples,4),depthTexture:new T.DepthTexture(1,1)})
+ const haze=new T.WebGLRenderTarget(1,1,{type,depthBuffer:false})
+ const ping=new T.WebGLRenderTarget(1,1,{type,depthBuffer:false})
+ const pixel=new T.Vector2()
+ const triangle=new T.BufferGeometry()
+ triangle.setAttribute('position',new T.Float32BufferAttribute([-1,-1,0,3,-1,0,-1,3,0],3))
+ const ortho=new T.OrthographicCamera(-1,1,1,-1,0,1)
+ function pass(src,values){
+  const uniforms=Object.fromEntries(Object.entries(values).map(([name,value])=>[name,{value}]))
+  const material=new T.ShaderMaterial({vertexShader:vertex,fragmentShader:src,uniforms,
+   defines:{STEPS:low?10:22},depthWrite:false,depthTest:false})
+  const mesh=new T.Mesh(triangle,material)
+  mesh.frustumCulled=false
+  return {uniforms,draw:dest=>{renderer.setRenderTarget(dest);renderer.render(mesh,ortho)}}
+ }
+ const source=pass(scatter,{
+  frame:buffer.texture,depth:buffer.depthTexture,shadow:null,inverseProjection:camera.projectionMatrixInverse,
+  cameraWorld:camera.matrixWorld,worldToShadow:null,sun:sunPosition,pixel,threshold:hdr?1.02:.87
+ })
+ const filter=pass(blur,{lightMap:null,stepUv:new T.Vector2()})
+ const finish=pass(grade,{frame:buffer.texture,lightMap:haze.texture,pixel,strength:1,sun:sunPosition})
+ let quality='auto',economy=false,previous=-Infinity
+ function resize(){
+  const {width:w,height:h}=renderer.domElement
+  buffer.setSize(w,h)
+  pixel.set(1/w,1/h)
+  const k=low?5:4
+  haze.setSize(Math.ceil(w/k),Math.ceil(h/k))
+  ping.setSize(haze.width,haze.height)
+  const ratio=Math.min(.55,(low?420:736)/Math.max(w,h))
+  mirrorTarget.setSize(Math.ceil(w*ratio),Math.ceil(h*ratio))
+  previous=-Infinity
+ }
+ function qualityMode(mode,slow=false){
+  quality=mode
+  economy=mode==='light'||(mode==='auto'&&slow)
+  previous=-Infinity
+ }
+ function drawReflection(time){
+  camera.updateMatrixWorld()
+  mirror.position.copy(camera.position)
+  mirror.position.y*=-1
+  camera.getWorldDirection(forward)
+  forward.y*=-1
+  mirror.lookAt(forward.add(mirror.position))
+  mirror.projectionMatrix.copy(camera.projectionMatrix)
+  mirror.projectionMatrixInverse.copy(camera.projectionMatrixInverse)
+  mirror.updateMatrixWorld()
+  reflect.matrix.copy(uv).multiply(mirror.projectionMatrix).multiply(mirror.matrixWorldInverse)
+  // Exclude the dash and ground receivers to avoid texture feedback.
+  camera.visible=false
+  for(const ground of reflect.ground)ground.visible=false
+  try{
+   renderer.setRenderTarget(mirrorTarget)
+   renderer.render(scene,mirror)
+  }finally{
+   for(const ground of reflect.ground)ground.visible=true
+   camera.visible=true
+  }
+  previous=time
+ }
+ function draw(sun,time,snap){
+  const interval=quality==='high'?0:low?.098:.032
+  const wet=!economy&&reflect.ground.length>0
+  reflect.enabled.value=wet?1:0
+  if(wet&&(snap||time-previous>=interval))drawReflection(time)
+  if(economy){
+   renderer.setRenderTarget(null)
+   renderer.render(scene,camera)
+   return
+  }
+  renderer.setRenderTarget(buffer)
+  renderer.render(scene,camera)
+  const tex=sun.shadow.map?.depthTexture
+  if(tex){
+   source.uniforms.shadow.value=tex
+   source.uniforms.worldToShadow.value=sun.shadow.matrix
+   source.draw(haze)
+   filter.uniforms.lightMap.value=haze.texture
+   filter.uniforms.stepUv.value.set(1.4/haze.width,0)
+   filter.draw(ping)
+   filter.uniforms.lightMap.value=ping.texture
+   filter.uniforms.stepUv.value.set(0,1.4/haze.height)
+   filter.draw(haze)
+  }
+  finish.uniforms.strength.value=tex?1:0
+  finish.draw(null)
+ }
+ return {reflect,resize,draw,qualityMode}
+}

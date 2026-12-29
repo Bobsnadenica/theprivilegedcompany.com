@@ -50,6 +50,27 @@ function grid(size){
   at:(x,z)=>cells.get(cell(x)*10000+cell(z))||empty
  }
 }
+// Project only mapped zebra crossings and signal nodes onto the carriageway.
+// Two separately mapped carriageways keep their own crossing width.
+function intersections(street,data){
+ const points=[]
+ const add=(x,z,signal,cross)=>{
+  const r=street(x,z)
+  if(!Number.isFinite(r.d)||r.d>r.w/2+1.5)return
+  const p=points.find(p=>dist(p,r)<4.4)
+  if(p){p.signal||=signal;return}
+  points.push({...r,signal,cross,phase:Math.abs(Math.sin(r.yaw))>.7?1:0})
+ }
+ for(const [x,z,signal] of data.crossings||[])add(x,z,!!signal,true)
+ for(const [x,z] of data.signals||[])add(x,z,true,false)
+ return points
+}
+// 0 red, 1 amber, 2 green. Both the renderer and traffic use game time.
+export function signalAt(seconds,phase){
+ const t=(seconds+phase*12)%24
+ return t<9?2:t<11?1:0
+}
+
 export function world(data){
  const walls=grid(40),streets=grid(45),track=line(data.track),nodes=new Map(),edges=[]
  const [x0,z0,x1,z1]=data.bounds
@@ -77,12 +98,12 @@ export function world(data){
   if(!nodes.has(id))nodes.set(id,{x,z,next:[],out:[]})
   return nodes.get(id)
  }
- for(const [w,one,id,...pts] of data.roads){
+ for(const [index,[w,one,id,...pts]] of data.roads.entries()){
   if(w<4)continue
   for(let i=2;i<pts.length;i+=2){
    const a=pts[i-2],b=pts[i-1],c=pts[i],d=pts[i+1],len=Math.hypot(c-a,d-b)
    if(len<.1)continue
-   const e={a,b,c,d,len,w,one,name:data.streets[id],yaw:Math.atan2(c-a,d-b)}
+   const e={a,b,c,d,len,w,one,name:data.streets[id],en:data.names?.[id],limit:data.limits?.[index],yaw:Math.atan2(c-a,d-b)}
    streets.add(a,b,c,d,30,e)
    const n=Math.ceil(len/24)
    let from=node(a,b)
@@ -146,18 +167,30 @@ export function world(data){
   }
   return p
  }
- return {data,blocks,street,edges,track,stops,inside,routes,clear}
+ const junctions=intersections(street,data)
+ const lights=grid(36)
+ for(const j of junctions)if(j.signal)lights.add(j.x,j.z,j.x,j.z,20,j)
+ function redAhead(car,time){
+  const c=Math.cos(car.yaw),s=Math.sin(car.yaw)
+  const ahead=4.4+car.speed*car.speed/28
+  return lights.at(car.x,car.z).some(j=>{
+   if(signalAt(time,j.phase)===2||Math.abs(Math.cos(j.yaw-car.yaw))<.8)return false
+   const x=j.x-car.x,z=j.z-car.z,forward=x*s+z*c
+   return forward>2.7&&forward<ahead&&Math.abs(x*c-z*s)<j.w/2+.5
+  })
+ }
+ return {data,blocks,street,edges,track,stops,inside,routes,clear,junctions,redAhead}
 }
 export function missions(city){
  // Drop zones are fictional meeting points on public streets, not private addresses.
  const stops=[
   [-478,549,'Vitosha stop','Спирка „Витоша“','Warm bread','Топъл хляб'],
-  [-690,842,'Dr. Peter Dertliev Blvd','Бул. „Д-р Петър Дертлиев“','A new tire','Нова гума'],
+  [-690,842,'Dr. Petar Dertliev Blvd','Бул. „Д-р Петър Дертлиев“','A new tire','Нова гума'],
   [-1224,569,'Lyulin 5','Люлин 5','Toolbox','Инструменти'],
-  [-231,216,'District hall','Районната община','Letters','Писма'],
-  [192,-80,'Lyulin metro','Метростанция „Люлин“','A lost backpack','Забравена раница'],
+  [-379,34,'District hall','Районната община','Letters','Писма'],
+  [265,-39,'Lyulin metro','Метростанция „Люлин“','A lost backpack','Забравена раница'],
   [939,495,'Louis Pasteur Blvd','Бул. „Луи Пастьор“','Flowers','Цветя'],
-  [1214,667,'Zapaden Park','Западен парк','The last parcel','Последната пратка']
+  [1173,632,'Zapaden Park','Западен парк','The last parcel','Последната пратка']
  ]
  return stops.map(([x,z,...title])=>{
   const r=city.street(x,z,true),p=city.clear(Number.isFinite(r.d)?{x:r.x,z:r.z}:{x,z},2)

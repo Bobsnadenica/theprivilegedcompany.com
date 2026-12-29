@@ -1,0 +1,101 @@
+import * as T from '../wreckshift/vendor/three.module.min.js'
+
+// Align the sunlight to the bright spot in the CC0 sky. Only the sky is sampled.
+// The land silhouette and its parallax come from elevation samples around Lyulin.
+export const daylight=new T.Vector3(-.92,1.4,.42).normalize()
+export const sunset=new T.Vector3(-.73,.178,.69).normalize()
+export function panorama(scene,relief,photo,low,sunPosition){
+ const dome=new T.Group()
+ scene.add(dome)
+ if(photo){
+  photo.colorSpace=T.SRGBColorSpace
+  photo.wrapS=T.RepeatWrapping
+ }
+ const sky=new T.Mesh(new T.SphereGeometry(735,52,30),new T.ShaderMaterial({
+  uniforms:{sky:{value:photo},photo:{value:!!photo},sun:{value:sunPosition}},
+  side:T.BackSide,depthWrite:false,
+  vertexShader:`varying vec3 dir;
+  void main(){dir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
+  fragmentShader:`varying vec3 dir;
+  uniform sampler2D sky;
+  uniform bool photo;
+  uniform vec3 sun;
+  void main(){
+   vec3 d=normalize(dir);
+   vec3 haze=vec3(.69,.755,.795);
+   float alt=asin(max(.0,d.y));
+   float u=.596+(atan(d.x,d.z)-atan(sun.x,sun.z))/6.2831853;
+   float v=.5+(.071+alt*.953)/3.14159265;
+   vec3 c=photo?texture2D(sky,vec2(u,v)).rgb:mix(haze,vec3(.035,.22,.52),smoothstep(.0,.68,d.y));
+   float s=clamp(dot(d,sun),0.,1.);
+   c=mix(haze,c*vec3(1.,1.02,1.04),smoothstep(-.012,.135,d.y));
+   c+=vec3(1.,.84,.6)*(.32*pow(s,30.)+2.2*pow(s,4400.));
+   if(sun.y<.3){
+    float facing=clamp(dot(normalize(vec3(d.x,.001,d.z)),sun),0.,1.);
+    float edge=pow(1.-clamp(d.y,0.,1.),4.);
+    vec3 dusk=mix(vec3(.095,.153,.285),vec3(.69,.236,.103),edge*(.5+.5*facing));
+    float density=dot(c,vec3(.3,.55,.15));
+    c=c*vec3(.25,.234,.33)+dusk*(.47+density*.66);
+    c+=vec3(1.,.51,.125)*(.28*pow(s,6.)+1.24*pow(s,120.)+1.5*pow(s,1150.));
+    c+=vec3(6.,4.7,2.1)*smoothstep(.99991,.99997,s);
+   }
+   gl_FragColor=vec4(c,1.);
+   #include <colorspace_fragment>
+  }`
+ }))
+ sky.renderOrder=-12
+ dome.add(sky)
+ if(relief){
+  const {base,rings,steps,heights}=relief
+  const mesh=new T.BufferGeometry()
+  const pts=[],index=[],stride=low?2:1,columns=steps/stride
+  // Connect the inner rim to the fog below the horizon. Without this skirt
+  // a camera below a nearby ridge can see sky underneath the terrain.
+  for(let i=0;i<=rings.length;i++){
+   for(let j=0;j<columns;j++){
+    const a=2*Math.PI*j/columns,r=rings[Math.max(0,i-1)]
+    const y=i===0?-1200:heights[(i-1)*steps+j*stride]-base
+    pts.push(Math.sin(a)*r,y,Math.cos(a)*r)
+    if(i===0)continue
+    const l=(i-1)*columns+j,k=(i-1)*columns+(j+1)%columns
+    index.push(l,l+columns,k,k,l+columns,k+columns)
+   }
+  }
+  mesh.setAttribute('position',new T.Float32BufferAttribute(pts,3))
+  mesh.setIndex(index)
+  mesh.computeVertexNormals()
+  const terrain=new T.Mesh(mesh,new T.ShaderMaterial({
+   side:T.DoubleSide,depthWrite:true,
+   uniforms:{sun:{value:sunPosition},fogTint:{value:scene.fog.color}},
+   vertexShader:`varying vec3 tint;
+   uniform vec3 sun,fogTint;
+   void main(){
+    vec3 n=normal.y<0.?-normal:normal;
+    vec3 offset=position-cameraPosition;
+    float r=length(offset);
+    // Compress only the depth range, preserving the angle of every ridge.
+    float depth=330.+r*.007;
+    vec3 pt=normalize(offset)*depth;
+    gl_Position=projectionMatrix*viewMatrix*vec4(cameraPosition+pt,1.);
+    float exposure=max(0.,dot(n,sun));
+    vec3 land=mix(vec3(.033,.077,.055),vec3(.14,.155,.15),smoothstep(1050.,1520.,position.y));
+    land*=.35+exposure*1.24;
+    tint=mix(land,vec3(.59,.686,.82),1.-.86*exp(-r*.000052));
+    if(sun.y<.3){
+     float toward=pow(max(0.,dot(normalize(offset),sun)),6.);
+     tint=mix(tint*vec3(.31,.22,.33),vec3(.84,.376,.13),toward*min(.7,r*.000026));
+    }
+    tint=mix(fogTint,tint,smoothstep(-60.,100.,position.y)*.65+.35*smoothstep(2200.,6900.,r));
+   }`,
+   fragmentShader:`varying vec3 tint;
+   void main(){
+    gl_FragColor=vec4(tint,1.);
+    #include <colorspace_fragment>
+   }`
+  }))
+  terrain.frustumCulled=false
+  terrain.renderOrder=-10
+  scene.add(terrain)
+ }
+ return cam=>dome.position.copy(cam.position)
+}

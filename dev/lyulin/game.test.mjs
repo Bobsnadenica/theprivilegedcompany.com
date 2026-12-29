@@ -3,9 +3,11 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {world,dist,walk,spawn} from './world.js'
 import {Game} from './game.js'
+import {makeIndex,satellite,streetView,locationAt} from './places.js'
 
 const data=JSON.parse(readFileSync(new URL('./district.json',import.meta.url)))
-const city=world(data)
+const features=JSON.parse(readFileSync(new URL('./features.json',import.meta.url)))
+const city=world({...data,...features})
 const idle={go:0,steer:0}
 const forward={go:1,steer:0,run:true}
 
@@ -106,4 +108,47 @@ test('map transport uses current position when switching directly from a car',()
  g.travel('home')
  assert.ok(!g.ride)
  assert.equal(g.action.key,'van')
+})
+test('georeferencing and map links use in-game coordinates and compass headings',()=>{
+ assert.equal(features.timestamp,data.timestamp)
+ const pos={x:0,z:0}
+ for(const [yaw,expected] of [[0,180],[Math.PI,0],[Math.PI/2,90],[-Math.PI/2,270]]){
+  const pt=locationAt(data.origin,pos,yaw)
+  assert.ok(Math.abs(pt.lat-42.718)<1e-8)
+  assert.equal(pt.lon,23.254)
+  assert.equal(pt.heading,expected)
+ }
+ const van=new Game(city).van
+ const pano=new URL(streetView(data.origin,van,van.yaw))
+ assert.equal(pano.searchParams.get('viewpoint'),'42.714189,23.249239')
+ assert.equal(pano.searchParams.get('heading'),'216.2')
+ const aerial=new URL(satellite(data.origin,van))
+ assert.equal(aerial.searchParams.get('basemap'),'satellite')
+ assert.equal(aerial.searchParams.get('center'),pano.searchParams.get('viewpoint'))
+})
+
+test('landmark data, block search and terrain agree with the playable district',()=>{
+ const relief=JSON.parse(readFileSync(new URL('./relief.json',import.meta.url)))
+ assert.deepEqual(relief.origin,data.origin)
+ assert.equal(relief.heights.length,relief.steps*relief.rings.length)
+ assert.ok(relief.base>480&&relief.base<700)
+ assert.ok(Math.max(...relief.heights)>2100)
+ assert.equal(features.entrances.length,16)
+ assert.ok(features.crossings.length>250)
+ const find=makeIndex(city)
+ const result=find('блок 610')[0]
+ assert.equal(result.en,'Block 610')
+ assert.ok(!city.blocks(result.point.x,result.point.z,1))
+ assert.deepEqual(find('Pancho')[0],find('Панчо')[0])
+ assert.equal(find('metro').length,2)
+ assert.equal(city.street(-387.7,425.5).limit,50)
+ assert.ok(find('zzzzzz').length===0)
+})
+
+test('approaching traffic reacts to the same phase as the signal lenses',()=>{
+ const signal=city.junctions.find(j=>j.signal)
+ const car={...walk(signal,signal.yaw,-5),yaw:signal.yaw,speed:9}
+ const green=signal.phase*12
+ assert.equal(city.redAhead(car,green),false)
+ assert.equal(city.redAhead(car,green+12),true)
 })
