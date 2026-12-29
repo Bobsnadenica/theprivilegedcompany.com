@@ -1276,7 +1276,7 @@ function surface() {
 
 // Cull coarse cells before the frustum test. Fine meshes are built on first
 // approach; a bounded cache keeps a cross-district drive light on mobile.
-export function createBuildings(scene,blocks,facts={},shops=[]) {
+export function createBuildings(scene,blocks,facts={},shops=[],shells) {
   const size=136
   const cells=new Map()
   const fronts=new Map()
@@ -1285,6 +1285,11 @@ export function createBuildings(scene,blocks,facts={},shops=[]) {
     fronts.get(shop.block).push(shop)
   }
   const structures=survey(blocks,facts,fronts)
+  if(shells)for(const [id,s] of structures.entries()){
+    const key=s.fact.footprint??id
+    if(!shells.has(key))shells.set(key,[])
+    shells.get(key).push(s)
+  }
   const mat=surface()
   for(const [id,block] of blocks.entries()) {
     let cx=0,cz=0,n=0

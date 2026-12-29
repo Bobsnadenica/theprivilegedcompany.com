@@ -234,7 +234,8 @@ function terrain(scene,city,low,points,reflection){
   shape(xy,null,'#686459',1.22,[.22,.55],'butt')
  }
  for(const [id,b] of blocks.entries())if(!city.data.canopies?.has(id))shape(b.slice(3),'#222630','#33362035',2.5)
- const groundMaterial=paving(fine,low,reflection)
+ city.apertures={value:[new T.Vector4(1e6,1e6,0,1),new T.Vector4(1e6,1e6,0,1)]}
+ const groundMaterial=paving(fine,low,reflection,city.apertures)
  const size=178,n=low?768:1024,tiles=[]
  for(let i=0;i<9;i++){
   const canvas=document.createElement('canvas')
@@ -249,7 +250,7 @@ function terrain(scene,city,low,points,reflection){
 
  const far=new T.Mesh(new T.PlaneGeometry(5400,5000),new T.MeshLambertMaterial({color:0x9aaa79}))
  reflection?.ground?.push(far)
- far.position.y=-.12;far.rotation.x=-Math.PI/2;far.receiveShadow=true;scene.add(far)
+ far.position.y=-7;far.rotation.x=-Math.PI/2;far.receiveShadow=true;scene.add(far)
  function paint(tile,x,z){
   const {mesh,map,c}=tile
   tile.x=x;tile.z=z

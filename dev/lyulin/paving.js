@@ -180,7 +180,7 @@ const puddles=`
 
 // Load each local map once for all nine recycling terrain tiles. If texture
 // downloads fail, keep the generated road and pavement detail usable.
-export function paving(fine,low,reflection){
+export function paving(fine,low,reflection,apertures){
  const loader=new T.TextureLoader(),ready={value:0}
  let loaded=0
  function source(name,color=false){
@@ -192,7 +192,7 @@ export function paving(fine,low,reflection){
   return {value:tex}
  }
  const shared={
-  streetDetail:{value:fine},wetAreas:{value:rainMap()},hasPaving:ready,
+  apertures,streetDetail:{value:fine},wetAreas:{value:rainMap()},hasPaving:ready,
   asphaltColor:source('asphalt_02_diff',true),asphaltNormal:source('asphalt_02_nor_gl'),asphaltRough:source('asphalt_02_rough'),
   concreteColor:source('concrete_floor_02_diff',true),concreteNormal:source('concrete_floor_02_nor_gl'),concreteRough:source('concrete_floor_02_rough'),
   rainTime:reflection?.storm?.clock||{value:0},wet:reflection?.storm?.wet||{value:0},falling:reflection?.storm?.motion||{value:0},
@@ -208,7 +208,14 @@ export function paving(fine,low,reflection){
     groundXZ=groundPos.xz;
     rainClip=rainProjection*groundPos;
    `)
-   shader.fragmentShader=varyings+uniforms+shader.fragmentShader
+   shader.fragmentShader='uniform vec4 apertures[2];\n'+varyings+uniforms+shader.fragmentShader
+    .replace('#include <clipping_planes_fragment>',`#include <clipping_planes_fragment>
+     for(int i=0;i<2;++i){
+      vec4 door=apertures[i];
+      vec2 offset=groundXZ-door.xy;
+      float along=dot(offset,door.zw);
+      if(along>.62&&along<6.015&&abs(dot(offset,vec2(door.w,-door.z)))<1.46)discard;
+     }`)
     .replace('#include <map_fragment>',surface)
     .replace('#include <roughnessmap_fragment>','float roughnessFactor=groundRoughness;')
     .replace('#include <normal_fragment_maps>',normals)

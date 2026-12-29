@@ -6,6 +6,9 @@ import {figures,siteTransfers} from './site-statement.js'
 import {purpose} from './finance-detail.js'
 import {nearbySite,spendingLines,headline} from './walk-money.js'
 import {cents,rows,sources} from '../public-money/model.js'
+import {linkFunding,buildingEvidence} from './funding.js'
+import {footprints,snapshot} from './footprints.js'
+import {cityData} from './streetscape.js'
 
 const district=JSON.parse(await readFile(new URL('./district.json',import.meta.url)))
 const paths=new Set()
@@ -175,4 +178,33 @@ test('Street dossier changes on approach without oscillating between neighbourin
  assert.equal(nearbySite(sites,{x:16,z:0},a),a)
  assert.equal(nearbySite(sites,{x:25,z:0},a,a),b)
  assert.equal(nearbySite([],{x:25,z:0}),undefined)
+})
+
+test('Lit buildings use mapped premises and specific works or disbursed grants',async()=>{
+ const read=async n=>JSON.parse(await readFile(new URL('./'+n+'.json',import.meta.url)))
+ const data=cityData(district,await read('features'),null,await read('shops'),await read('streetscape'))
+ assert.equal(snapshot,data.timestamp)
+ for(const refs of Object.values(footprints)){
+  for(const [idx,way] of refs)assert.equal(data.blocks[idx][2],way%997)
+ }
+ const sites=[...new Set(entries.map(p=>p.site))].map(id=>({...address(id),pin:true}))
+ linkFunding(data,sites)
+ const lit=sites.filter(s=>s.funding)
+ assert.equal(lit.length,15)
+ assert.equal(lit.filter(s=>s.funding.blocks.length).length,13)
+ const proof=id=>lit.find(s=>s.id===id).funding
+ assert.deepEqual(proof('w26667686').blocks,[871])
+ assert.equal(proof('w26667686').primary.label,'Договор')
+ assert.equal(proof('w16781455').primary.label,'Платено по договор')
+ assert.equal(proof('w16781147').primary.label,'Преводи за обекта')
+ assert.equal(proof('w17262498').primary.paid,false)
+ assert.ok(proof('w17262498').area.length>3)
+ for(const id of ['c-317967-context','c-453574','c-571290','eu-c194527','metro-extension']){
+  assert.equal(buildingEvidence(at(id)),null,id)
+ }
+ assert.equal(buildingEvidence(at('stem-79')).label,'Финансиране')
+ const newBuilding={bg:'Строителство на нова сграда',kind:'award',contract:'example',paid:null}
+ assert.equal(buildingEvidence(newBuilding).label,'Договор')
+ assert.equal(buildingEvidence({...newBuilding,kind:'notice'}),null)
+ assert.equal(buildingEvidence({...newBuilding,contract:null}),null)
 })

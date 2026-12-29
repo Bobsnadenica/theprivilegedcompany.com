@@ -47,7 +47,7 @@ export function architecture(data){
   const base=data.facts[id]||{}
   const parts=data.sections[id]||[null]
   for(const part of parts){
-   const f={...base,...part}
+   const f={...base,...part,footprint:id}
    if(part?.levels&&!part.height)delete f.height
    const floors=f.levels||(part?.height?Math.max(1,Math.round(part.height/3)):block[1])
    const kind=['apartments','residential'].includes(f.kind)?1:block[0]

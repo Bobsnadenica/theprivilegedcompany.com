@@ -141,3 +141,62 @@ body[data-ride=foot] #job #advice {display:none}
  #receipt .amount-row {min-height:20px;line-height:1.15}
  #receipt [data-title] {margin-bottom:3px}
 }
+
+/* The title art and social preview share a composition. Keep the title inside
+   the viewport, including on narrow screens and ultrawide desktops. */
+#start{display:flex;flex-direction:column;justify-content:end;align-items:stretch;background:#091620;color:#fffbef;overflow-y:auto}
+#start .key-art{position:absolute;inset:0;z-index:-2;width:100%;height:100%;object-fit:cover;object-position:0 36%}
+#start:before{content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,#06122252,transparent 16%,transparent 69%,#05131dde 88%,#07131efc)}
+#start .top{top:var(--top)}
+#start h1{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+#start .intro{display:grid;align-items:center;grid-template-columns:1fr auto;gap:7px 3vw;margin:0;padding:24px 4vw calc(var(--bottom) + 10px);width:100%;text-align:left}
+#start .intro .actions{position:static;width:auto;grid-area:1/2/3/3;gap:10px;justify-content:center;flex-wrap:wrap}
+#start .intro p{display:block;position:static;margin:0;width:auto;padding:0;max-width:49em;color:#e1e9ed;font-size:clamp(13px,1vw,17px);text-wrap:pretty}
+#start .eyebrow{justify-content:start;color:#ffdc76;font-size:clamp(11px,.96vw,16px);letter-spacing:.1em}
+#start .pill{background:#0d202fea;border-color:#ebe9dc5e}
+#start .pill:hover{background:#285368}
+#start .primary{color:#1d170d;background:#ffca33;min-width:145px;border-radius:12px;box-shadow:0 3px 0 #c88221;font-weight:900}
+#start .primary:hover{background:#ffe17f}
+#play:disabled{background:linear-gradient(105deg,#ffbd24 24%,#fff5b4 44%,#ffbd24 66%) 100%/250%;animation:waiting 1.65s linear infinite}
+@keyframes waiting{to{background-position:-80%}}
+#error{grid-column:1/-1;color:#ffda8b}
+#error:empty{display:none}
+@media(min-aspect-ratio:19/10){
+ #start .key-art{object-fit:contain;object-position:50% 20%;background:#081621}
+ #start:before{background:linear-gradient(0deg,#07131e 0,#07131eec 10%,transparent 25%)}
+}
+@media(max-aspect-ratio:157/100){
+ #start .key-art{height:83%;object-position:0 20%}
+ #start:before{background:linear-gradient(180deg,#06122257,transparent 14%,transparent 61%,#091620 82%)}
+ #start .intro{display:flex;align-items:center;flex-direction:column;text-align:center;padding:8px 4vw calc(var(--bottom) + 15px);gap:10px}
+ #start .intro .actions{margin-top:7px}
+}
+@media(max-aspect-ratio:1/1){
+ #start .key-art{height:min(62%,70vw);top:clamp(58px,11vh,140px);object-position:1% 50%}
+ #start:before{inset:clamp(58px,11vh,140px) 0 auto;height:min(62%,70vw);background:linear-gradient(#091620 0%,transparent 7%,transparent 83%,#091620)}
+ #start .intro{flex:1;justify-content:center;margin-top:calc(clamp(58px,11vh,140px) + min(60svh,69vw));padding:10px 6% calc(var(--bottom) + 9px)}
+ #start .intro p{font-size:clamp(14px,1.9vh,18px);max-width:33em}
+ #start .intro .actions{width:min(100%,440px)}
+ #start .intro .actions #play{flex:1 0 100%;font-size:18px}
+}
+@media(max-height:650px) and (orientation:landscape){
+ #start .intro{display:flex;justify-content:center;padding-bottom:max(18px,env(safe-area-inset-bottom))}
+ #start .intro .actions{margin:0}
+ #start .intro p,#start .eyebrow{display:none}
+ #start .intro .actions .primary{min-height:44px}
+ #start:before{background:linear-gradient(0deg,#07131ee8,transparent 27%)}
+}
+@media(max-height:630px) and (orientation:portrait){
+ #start .eyebrow{display:none}
+ #start .intro p{font-size:12px}
+ #start .intro{gap:4px;padding-top:0}
+ #start .intro .actions{gap:6px}
+}
+@media(prefers-reduced-motion:reduce){#play:disabled{animation:none}}
+body[data-passage] :is(#aim,#receipt,#beacons,#jump,#inspect,#camera,#limit){display:none!important}
+#panel .funding-list{margin:2px 0 15px;border-color:#ffc843a8;color:#ffe599;background:#213449}
+body[data-passage] #job,body[data-metro-door] #job{height:auto;min-height:var(--head)}
+body[data-passage] #job{padding-right:10px}
+body[data-passage] #job #advice,body[data-metro-door]:has(#receipt.folded) #job #advice{display:block;color:#ffdf8d;white-space:normal;line-height:1.25;font-size:12px;padding-top:3px}
+body[data-metro-door] #action{padding:10px 18px;font-size:14px;min-height:40px;background:#102338ed;color:#ffe9ac;border:1px solid #ffd57380;box-shadow:none}
+.site-tag.funded .tag-amount{font-variant-numeric:tabular-nums;white-space:normal;overflow:visible}

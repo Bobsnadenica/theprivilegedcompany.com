@@ -133,7 +133,7 @@ function motion(seed,animal=false){
   return m
 }
 
-// Neighbours share the courier's skin builder, but have adult proportions,
+// Neighbours share the player's skin builder, but have adult proportions,
 // individually tailored clothes and a weight-bearing, distance-driven gait.
 function resident(seed,shopping){
   const {bone,form,oval,band,line,finish}=rig()
@@ -367,130 +367,168 @@ function resident(seed,shopping){
 export function createPerson(seed=0,shopping=false){
   if(seed!==0)return resident(seed,shopping)
   const {bone,form,oval,band,line,finish}=rig()
-  const face=0xe99d6d,hair=0x4c2b27,jacket=0xf35622,jeans=0x293556,trim=0x183a62,shoes=white
-  const root=bone(null,0,.785,0),spine=bone(root,0,.018),head=bone(spine,0,.518,.012)
-  const eyes=bone(head,0,.2)
-  const joints=[]
-  const n=12
-  // Tailored jacket and raised collar.
-  form(spine,jacket,0,0,0,[[-.055,.186,.131],[.015,.224,.165],[.16,.205,.149],[.33,.236,.16],[.415,.24,.14],[.473,.185,.126],[.49,.103,.101]],n,.78)
-  band(spine,0xc73815,0,-.021,0,.215,.025,.157,.76,n)
-  band(root,jeans,0,.006,0,.212,.088,.134,.82,n)
-  band(spine,face,0,.501,0,.095,.086,.091)
-  form(spine,trim,0,0,0,[[.448,.135,.124,-.026],[.469,.169,.15,-.025],[.513,.15,.123,-.033]],n)
-  line(spine,trim,.012,[[0,.01,.163],[0,.16,.154],[0,.33,.166],[0,.485,.126]])
-  line(spine,cream,.008,[[.018,.016,.166],[.018,.16,.156],[.018,.33,.168],[.018,.46,.136]])
-  band(spine,trim,-.1,.339,.15,.058,.043,.012,.34)
-  band(spine,gold,-.1,.34,.164,.037,.021,.005,.35)
-  for(const side of [-1,1]){
-    const x=side*.128
-    line(spine,ink,.031,[[x,.046,-.2],[x*1.35,.098,-.098],[x*1.25,.18,.116],[x*1.22,.348,.142],[x,.467,.112],[x,.513,-.002],[x,.448,-.176]],6)
-    line(spine,0x445470,.017,[[x*1.25,.217,.138],[x*1.22,.35,.163],[x,.467,.142]],6)
-    band(spine,gold,x*1.23,.226,.159,.033,.016,.014)
-    line(spine,ink,.009,[[x*.44,.448,.135],[x*.5,.357,.159]])
-    line(spine,0xb13116,.012,[[x*1.27,.134,.113],[x*.74,.056,.158]])
+  const skin=0xbc805f,ear=0x9d5a40,fade=0x49332b,hair=0x251d1c,stubble=0x594036
+  const jersey=0x253136,panel=0x1c242c,rib=0x141b20,piping=0xe6e1d7,leather=0x724532,edge=0x3f291f
+  const root=bone(null,0,.926),spine=bone(root,0,.026),head=bone(spine,0,.554,.019)
+  const eyes=bone(head,0,.146),joints=[]
+  // Lightly padded track top. The waist follows the hips when the shoulders turn.
+  form(root,panel,0,0,0,[[-.101,.15,.082,-.009],[-.045,.179,.124,-.012],[.07,.157,.109]],18)
+  form(spine,jersey,0,0,0,[[-.055,.177,.12,-.008,0,.86],[-.014,.18,.124,-.004,0,.75],
+    [.006,.19,.139,0,0,.71],[.024,.193,.14,.006,0,.66],[.043,.18,.134,.002,0,.56],
+    [.079,.183,.134,0,0,.45],[.14,.167,.122,.003],[.206,.174,.129,.001],
+    [.302,.197,.145,.004],[.368,.218,.153,.008],[.408,.228,.136,-.003],
+    [.466,.209,.117],[.486,.183,.101],[.509,.11,.086]],24,.86,root)
+  band(spine,rib,0,-.038,-.007,.182,.025,.13,.86,20)
+  form(spine,skin,0,0,0,[[.438,.085,.084],[.532,.064,.067,.007],[.629,.061,.063,.022]],18)
+  form(spine,rib,0,0,0,[[.457,.127,.106],[.5,.098,.094],[.557,.088,.085,.003]],20)
+  line(spine,0x657277,.004,[[0,-.04,.134],[0,.028,.147],[0,.143,.13],[0,.357,.161],[0,.464,.119],[0,.554,.092]],6)
+  band(spine,0xb7b5a9,0,.52,.103,.005,.021,.005)
+  for(const k of [-1,1]){
+    line(spine,rib,.006,[[k*.167,.165,.053],[k*.127,.087,.112],[k*.118,.068,.117]],6)
+    line(spine,0x435155,.003,[[k*.18,.338,-.07],[k*.121,.36,-.122],[0,.368,-.148]],6)
   }
-  // Field backpack with roll-top lip, side pockets and location pin.
-  const pack=bone(spine,0,.256,-.206)
-  const body=0xfbab24
-  form(pack,ink,0,0,-.021,[[-.255,.191,.117],[-.222,.222,.145],[.149,.222,.14],[.197,.18,.112]],8,.33)
-  band(pack,body,0,-.019,-.034,.215,.185,.153,.31)
-  band(pack,0xffce44,0,.173,-.031,.226,.044,.162,.29)
-  band(pack,ink,0,.112,-.191,.206,.011,.008)
-  for (const side of [-1,1]){
-    const x=.153*side
-    band(pack,ink,x,-.036,-.192,.02,.155,.008)
-    band(pack,0x657185,x,.082,-.201,.031,.026,.008)
-    band(pack,0xe67519,side*.216,-.09,-.035,.035,.086,.092)
-    band(pack,cream,side*.217,-.129,-.034,.036,.012,.093)
+  // Folded heather hood. The outer lip rolls away from the back of the neck.
+  form(spine,0x73787b,0,0,-.099,[[.294,.037,.023,-.05],[.308,.094,.035,-.054],
+    [.369,.132,.049,-.056],[.412,.149,.061,-.049],[.467,.153,.072,-.02],
+    [.508,.131,.069,.011],[.527,.106,.049,.032]],24)
+  for(const k of [-1,1]){
+    line(spine,0x939698,.019,[[0,.312,-.18],[k*.088,.36,-.192],[k*.132,.445,-.165],[k*.145,.482,-.073],[k*.103,.517,.002],[k*.082,.515,.055]],8)
+    line(spine,0x53575a,.006,[[k*.016,.336,-.196],[k*.077,.393,-.206],[k*.105,.448,-.192]],6)
+    line(spine,0xa7a6a2,.004,[[k*.074,.508,.067],[k*.066,.445,.113],[k*.061,.332,.158]],5)
   }
-  band(pack,cream,0,-.15,-.191,.113,.013,.008)
-  const z=-.205
-  line(pack,ink,.012,[[0,-.091,z],[-.068,.002,z],[-.068,.048,z],[-.038,.082,z],[.038,.082,z],[.068,.048,z],[.068,.002,z],[0,-.091,z]],6)
-  oval(pack,ink,0,.022,z,.027,.027,.011)
-  line(pack,ink,.017,[[-.057,.211,-.094],[-.046,.237,-.096],[.046,.237,-.096],[.057,.211,-.094]],6)
-
-  // Rounded jaw, ears and fringe. Eyelids blink by scaling one shared joint.
-  form(head,face,0,0,0,[[.017,.084,.085,.042],[.054,.161,.15,.034],[.135,.213,.194,.013],[.245,.217,.198],[.338,.209,.182],[.414,.165,.141],[.45,.085,.081]],16,.79)
-  for(const side of [-1,1]){
-    oval(head,face,side*.21,.169,-.008,.048,.069,.047)
-    oval(head,0xb94832,side*.229,.17,.022,.021,.032,.014)
-    oval(head,white,side*.238,.153,.029,.012,.014,.017)
-    oval(eyes,ink,side*.086,0,.195,.024,.038,.019,8)
-    oval(eyes,white,side*.08,.013,.212,.007,.009,.006,4)
-    oval(head,0xe6805c,side*.13,.145,.179,.033,.014,.009)
-    line(head,hair,.012,[[side*.043,.256,.199],[side*.085,.264,.198],[side*.125,.26,.18]],5)
+  line(spine,0x555b61,.003,[[0,.309,-.185],[0,.39,-.213],[0,.47,-.194],[0,.5,-.156]])
+  // Cross-body document pouch and a woven shoulder strap.
+  const strap=[[-.125,.111,-.158],[-.061,.193,-.145],[.036,.327,-.166],[.11,.407,-.196],[.157,.485,-.101],[.161,.49,.022],[.112,.386,.144],[.032,.267,.148],[-.096,.128,.121],[-.167,.05,.058],[-.19,.019,-.046]]
+  for(let n=-2;n<=2;n++)line(spine,n===-2||n===2?edge:leather,.007,strap.map(([x,y,z])=>[x+n*.008,y-n*.006,z]),6)
+  const bag=bone(spine,-.104,.064,-.151)
+  band(bag,edge,0,0,0,.129,.098,.052,.25,16)
+  band(bag,leather,0,-.002,-.009,.12,.089,.056,.29,16)
+  band(bag,0x8e5637,0,.039,-.062,.121,.049,.012,.22,16)
+  for(const k of [-1,1]){
+    band(bag,edge,.077*k,.014,-.074,.011,.057,.006)
+    band(bag,0xc0a074,.077*k,.003,-.077,.014,.009,.006)
   }
-  oval(head,new T.Color(face).multiplyScalar(.86),0,.153,.208,.023,.024,.022)
-  line(head,0x6a2a27,.007,[[-.054,.105,.197],[-.019,.096,.2],[.02,.096,.2],[.051,.111,.197]],5)
-  form(head,hair,0,0,0,[[.06,.125,.066,-.12],[.194,.216,.139,-.086],[.315,.235,.17,-.065],[.389,.227,.211,-.007],[.467,.167,.172],[.49,.099,.094]],n)
-  for(const side of [-1,1])oval(head,hair,side*.193,.277,.033,.041,.09,.089)
-  const hat=0x2556a5
-  form(head,hat,0,0,0,[[.329,.242,.235],[.369,.25,.241],[.443,.235,.222],[.507,.165,.16],[.529,.081,.079]],n)
-  form(head,hat,0,0,0,[[.303,.2,.151,.208],[.326,.214,.164,.204],[.349,.192,.148,.182]],n,.73)
-  band(head,0x173568,0,.327,0,.246,.013,.234,.85,n)
-  oval(head,gold,0,.531,0,.026,.014,.026)
-  band(head,0x173568,0,.346,-.231,.099,.024,.016)
-  band(head,gold,-.062,.344,-.246,.017,.017,.005)
-  line(head,cream,.013,[[-.052,.436,.222],[-.023,.39,.243],[.032,.39,.239]])
-  line(head,gold,.013,[[.002,.436,.223],[.037,.436,.22],[.059,.407,.224]])
-  for(const s of [-1,1]){
-    line(head,0x3569be,.005,[[0,.533,0],[s*.121,.503,-.116],[s*.178,.434,-.166],[s*.184,.353,-.176]])
-    oval(head,hair,s*.12,.304,.151,.054,.039,.037)
+  line(bag,0xb78964,.0018,[[-.106,.078,-.075],[-.106,-.002,-.075],[.106,-.002,-.075],[.106,.078,-.075]])
+  // Adult head with a tapered jaw, shaded beard line and swept, cropped hair.
+  form(head,skin,0,0,0,[[.027,.03,.046,.048],[.042,.055,.064,.034],[.073,.075,.078,.018],
+    [.11,.079,.09,.009],[.131,.084,.093,.003],[.152,.081,.094],[.173,.084,.098],
+    [.211,.081,.094],[.242,.077,.081],[.268,.056,.061],[.277,.026,.03]],28,.875)
+  form(head,stubble,0,0,0,[[.021,.028,.034,.064],[.03,.046,.051,.052],[.051,.065,.067,.034],
+    [.067,.074,.075,.024],[.084,.078,.054,.021]],24,.84)
+  form(head,skin,0,0,0,[[.095,.015,.013,.096],[.107,.018,.02,.1],[.119,.012,.02,.098],[.16,.009,.014,.087]],12)
+  line(head,0x754133,.0038,[[-.027,.076,.098],[0,.074,.104],[.027,.076,.098]],6)
+  line(head,fade,.005,[[-.03,.077,.095],[-.016,.087,.101],[0,.087,.101],[.016,.087,.101],[.03,.077,.095]],5)
+  for(const k of [-1,1]){
+    oval(head,skin,k*.083,.119,-.007,.014,.031,.019,12,7)
+    oval(head,ear,k*.09,.119,0,.008,.019,.011,10,6)
+    oval(eyes,ear,k*.035,0,.086,.02,.008,.006,12,6)
+    oval(eyes,0xe2cbbc,k*.035,0,.089,.013,.0046,.005,12,6)
+    oval(eyes,hair,k*.033,0,.094,.005,.005,.0027,10,5)
+    line(head,hair,.0048,[[k*.014,.158,.099],[k*.04,.165,.091],[k*.06,.162,.076]],7)
+    line(head,stubble,.0055,[[k*.053,.052,.084],[k*.072,.082,.046],[k*.078,.131,.023]],7)
   }
-  for(const side of [-1,1]){
-    const hip=bone(root,side*.115),knee=bone(hip,0,-.345),foot=bone(knee,0,-.345)
-    const arm=bone(spine,side*.278,.411),elbow=bone(arm,0,-.266)
-    joints.push({side,hip,knee,foot,arm,elbow})
-    form(hip,jeans,0,0,0,[[-.44,.076,.085,0,0,1],[-.351,.088,.105,.015,0,.55],[-.269,.096,.103],[0,.113,.129],[.045,.098,.119]],8,.84,knee)
-    form(knee,jeans,0,0,0,[[-.323,.07,.07],[-.251,.071,.074],[-.13,.089,.095],[-.044,.08,.096],[.009,.083,.086,.015]],8)
-    band(knee,0x3e4c6a,0,-.3,0,.076,.028,.075)
-    band(foot,cream,0,-.08,.044,.106,.027,.175,.42)
-    form(foot,shoes,0,0,0,[[-.065,.104,.172,.044],[-.022,.105,.169,.047],[.012,.094,.132,.022],[.067,.084,.092,-.005]],8,.64)
-    band(foot,trim,0,-.023,-.1,.062,.025,.024)
-    line(foot,jacket,.012,[[side*.101,-.025,.105],[side*.099,.018,.024],[side*.093,.012,-.049]])
-    line(foot,trim,.008,[[-.052,.017,.119],[.052,.017,.119]])
-    form(arm,jacket,0,0,0,[[-.308,.086,.093,0,0,.9],[-.247,.099,.107,0,0,.32],[-.149,.092,.099],[-.044,.106,.109],[.042,.088,.096],[.073,.052,.062]],8,.9,elbow)
-    form(elbow,jacket,0,0,0,[[-.226,.07,.07],[-.167,.088,.086],[-.071,.092,.102],[.012,.092,.097]],8)
-    band(elbow,trim,0,-.217,0,.069,.031,.075)
-    band(elbow,cream,0,-.145,0,.091,.012,.092)
-    band(arm,0xc83414,0,-.139,0,.097,.012,.102)
-    oval(elbow,face,0,-.299,.006,.068,.084,.073)
-    oval(elbow,face,-side*.042,-.28,.062,.04,.05,.034)
+  form(head,fade,0,0,-.018,[[.065,.044,.024,-.045],[.101,.071,.051,-.015],[.151,.084,.083,-.007],
+    [.2,.087,.097],[.238,.081,.095]],24)
+  form(head,hair,0,0,0,[[.117,.068,.053,-.043],[.168,.086,.077,-.029],[.201,.089,.092,-.013],
+    [.215,.088,.108,-.001],[.245,.09,.112,.002],[.269,.078,.091,.012],[.281,.049,.055,.019]],28)
+  for(let i=-6;i<=6;i++){
+    const x=i*.0125,h=.29-.03*(i/6)**2
+    line(head,i%3===0?0x372623:0x2c2220,.014,[[x,.22,.094-i*i*.0011],[x-.012,h-.031,.106-i*i*.0013],
+      [x-.016,h,.069-i*i*.001],[x+.009,h-.007,.018],[x+.013,h-.029,-.045],[x,.214,-.089+i*i*.00088]],8)
   }
-
-  const motionState=motion(seed)
-  function animate(time,speed,air,act){
-    const m=motionState
+  for(const k of [-1,1]){
+    const hip=bone(root,k*.094),knee=bone(hip,0,-.425),foot=bone(knee,0,-.425)
+    const arm=bone(spine,k*.213,.433),elbow=bone(arm,0,-.309),hand=bone(elbow,0,-.244)
+    joints.push({k,hip,knee,foot,arm,elbow,hand})
+    // Tapered track trousers, ribbed cuffs and stitched side stripes.
+    const thigh=[[-.491,.067,.074,0,0,1],[-.439,.067,.082,.006,0,.64],[-.413,.075,.082,.005,0,.43],
+      [-.391,.069,.076,.004,0,.23],[-.331,.073,.085],[-.222,.086,.096,.008],[-.099,.095,.113,.002],[.024,.088,.119,-.004]]
+    const calf=[[-.39,.052,.059],[-.366,.058,.063],[-.34,.057,.068,.007],[-.315,.054,.059],
+      [-.261,.059,.069,-.006],[-.154,.072,.077,-.016],[-.11,.074,.078,-.011],[-.042,.067,.073],[.003,.067,.074]]
+    form(hip,panel,0,0,0,thigh,16,.91,knee)
+    form(knee,panel,0,0,0,calf,16)
+    band(knee,rib,0,-.386,0,.055,.026,.062,.77,14)
+    // Split the piping at joints so the stripes flex as the knees bend.
+    const stripes=(joint,rows)=>{for(const n of [-1,0,1]){
+      const angle=.52+n*.27
+      line(joint,piping,.0057,rows.map(([y,w,d,z=0])=>[k*(w+.002)*cos(angle),y,z-(d+.002)*sin(angle)]),6)
+    }}
+    stripes(hip,thigh.slice(1,-1))
+    stripes(knee,calf.slice(1))
+    band(foot,0x6a6e69,0,-.078,.044,.067,.013,.144,.51,18)
+    form(foot,piping,0,0,0,[[-.074,.069,.146,.044],[-.049,.072,.149,.046],[-.039,.068,.144,.045]],18,.56)
+    form(foot,0x454d50,0,0,0,[[-.047,.07,.147,.044],[-.027,.07,.146,.044],[-.002,.066,.13,.032],[.033,.061,.084,-.004],[.064,.057,.066,-.014]],18,.78)
+    band(foot,0xb89668,0,.004,-.084,.045,.02,.014)
+    for(let i=0;i<4;i++)line(foot,piping,.0038,[[-.036,.03-.009*i,.066+.019*i],[0,.038-.009*i,.069+.019*i],[.036,.03-.009*i,.066+.019*i]],5)
+    for(let i=0;i<3;i++)line(foot,piping,.007,[[k*.067,-.037,.007+i*.022],[k*.057,.018,.037+i*.022]],6)
+    const sleeve=[[-.347,.06,.062,0,0,.97],[-.307,.06,.065,0,0,.56],[-.277,.057,.067,0,0,.18],[-.235,.064,.074],
+      [-.176,.068,.076],[-.093,.073,.078],[-.036,.079,.086],[.011,.076,.08],[.047,.058,.063,0,-k*.016],[.064,.031,.054,0,-k*.048]]
+    const lower=[[-.223,.047,.046],[-.198,.054,.055],[-.18,.05,.054,.005],[-.124,.058,.056],[-.068,.064,.065],[-.037,.06,.06],[.01,.058,.066]]
+    form(arm,jersey,0,0,0,sleeve,16,.92,elbow)
+    form(elbow,jersey,0,0,0,lower,16)
+    band(elbow,rib,0,-.227,0,.047,.022,.048,.87,14)
+    stripes(arm,sleeve.slice(1,-2))
+    stripes(elbow,lower)
+    for(const n of [-1,0,1]){
+      const angle=.52+n*.27
+      line(arm,piping,.0057,[[k*.078*cos(angle),.011,-.082*sin(angle)],[k*.04*cos(angle),.045,-.065*sin(angle)],[0,.063,-.043*sin(angle)],[-k*.071,.068,-.043*sin(angle)]],6)
+    }
+    form(hand,skin,0,0,0,[[-.108,.019,.039,.006],[-.083,.022,.045,.006],[-.037,.024,.044,.005],[.009,.026,.033]],12)
+    for(let n=0;n<4;n++){
+      const z=n*.018-.022,l=.139+.022*Math.sin((n+.18)*.94)
+      line(hand,skin,.0102,[[0,-.087,z],[0,-.124,z+.005],[-k*.014,-l,z+.01],[-k*.028,-l+.008,z+.01]],8)
+    }
+    line(hand,skin,.014,[[-k*.012,-.042,.025],[-k*.024,-.074,.052],[-k*.028,-.106,.048]],8)
+    if(k>0){
+      band(hand,rib,0,-.006,0,.031,.012,.038,.8)
+      oval(hand,0xb3b6b1,.032,-.006,0,.006,.02,.021,10,6)
+    }
+  }
+  const motionState=motion(0)
+  let last=0,phase=0
+  function animate(time,speed=0,air,act,bank=0,slope=0){
+    const m=motionState,dt=clip(time-last,0,.1)
+    last=time
     m.update(time,speed,air,act)
-    const t=time+seed*3.2, p=m.phase,run=m.run, pet=m.action, jump=m.air
-    const walk=m.walk*(1-pet)*(1-jump), swing=cos(p),beat=cos(2*p)
-    root.position.y=(.781+sin(t*3)*.005+walk*(-.024+run*.016-(.021+run*.031)*beat)-pet*.214-jump*.069)*root.scale.y
-    root.position.x=.027*sin(p)*walk
-    spine.rotation.set(.033+run*.235+pet*.72+jump*.16+walk*.02*beat,-swing*walk*.175,walk*sin(p)*.052+pet*.121)
-    pack.position.y=.256-walk*(.017+.012*run)*sin(2*p)-pet*.018
-    head.rotation.set(-spine.rotation.x*.72+.022*sin(t*3)+pet*.94,-spine.rotation.y*.7+.17*sin(1.38*t)*(1-walk),-.03*sin(t*1.5)-pet*.09)
-    eyes.scale.y=1-.94*Math.max(0,1-abs(((t+.25)%3.17)-1.44)/.067)
-    for(const {side,hip,knee,foot,arm,elbow} of joints){
-      const theta=p+(side<0?PI:0),stride=cos(theta),flight=Math.max(0,-sin(theta))
-      // Analytic two-link leg IK keeps the planted shoe close to the floor.
-      const z=walk*stride*(.239+.09*run)+jump*(side>0?.23:-.28)+pet*(side>0?.108:-.206)
-      const pitch=walk*(-stride*.2+flight*(.32+.52*run))+jump*(side>0?.12:.79)
-      const lift=walk*flight**1.5*(.119+run*.238)+jump*(side>0?.3:.175)+Math.max(-pitch*.1,pitch*.2)
-      const drop=root.position.y/root.scale.y-.108-lift
-      const bend=2*Math.acos(clip(Math.hypot(drop,z)/.69))
+    const {run,action:pet,air:jump}=m
+    const walking=m.walk*(1-pet)*(1-jump)
+    const stairs=clip(abs(slope)*4)
+    const cycle=mix(1.48+run*1.63,1.22+run*.85,stairs)
+    phase=(phase+Math.min(2.42,speed/cycle)*dt)%1
+    const p=phase*TAU,swing=cos(p),beat=cos(2*p)
+    root.position.y=.924+.003*sin(time*2.9)+walking*(-.035-(.024+.024*run)*beat-.052*stairs)-pet*.196-jump*.087
+    root.position.x=.022*sin(p)*walking+.018*(1-walking)*sin(time*1.1)
+    spine.rotation.set(.035+run*.212+pet*.75+jump*.2+walking*(.023*beat+slope*.4),-swing*walking*.137,walking*(sin(p)*.035-.135*bank)+pet*.1)
+    spine.rotation.z+=.028*(1-walking)*sin(time*1.1)
+    bag.position.y=.064-walking*(.008+.015*run)*sin(2*p-.6)
+    bag.rotation.set(-.04-.077*run*sin(2*p),.27+.045*walking*swing,-.12)
+    head.rotation.set(-spine.rotation.x*.74+.017*sin(time*2.7)+pet*.85,-spine.rotation.y*.6+.22*sin(1.17*time)*(1-walking)+bank*.28,-.02*sin(time*1.4))
+    eyes.scale.y=1-.93*Math.max(0,1-abs((time%3.61)-1.44)/.07)
+    for(const {k,hip,knee,foot,arm,elbow,hand} of joints){
+      const u=(phase+(k<0?.5:0))%1
+      const contact=.5-.218*run,progress=clip((u-contact)/(1-contact))
+      const flight=sin(PI*progress)
+      const reach=(u<contact?contact/2-u:(smooth(progress)-.5)*contact)*cycle
+      const z=walking*reach+jump*(k>0?.23:-.28)+pet*(k>0?.108:-.206)
+      const pitch=walking*(-swing*k*.14+flight*(.24+.52*run))+jump*(k>0?.12:.79)
+      const lift=walking*flight*(.094+run*.185+.088*stairs)+jump*(k>0?.3:.175)+Math.max(-pitch*.1,pitch*.173)
+      const drop=root.position.y-.091-lift-2*z*slope,bend=2*Math.acos(clip(Math.hypot(drop,z)/.85))
       hip.rotation.x=Math.atan2(-z,drop)-bend*.5
+      hip.rotation.z=k*(.018+.046*(1-walking))
       knee.rotation.x=bend
       foot.rotation.x=pitch-hip.rotation.x-bend
-      arm.rotation.set(.124+stride*walk*(.57+run*.31)+.03*sin(t*2+side)+jump*side*.8,0,side*(.14+.073*walk+.26*jump))
-      elbow.rotation.x=-.24-.22*walk-.82*run
+      foot.rotation.z=-hip.rotation.z
+      foot.rotation.y=k*.114*(1-run)
+      arm.rotation.set(.153+cos(p+.28)*k*walking*(.43+.4*run)+.032*sin(time*2+k)+jump*k*.8+.36*run,0,k*(.104+.06*walking+.26*jump))
+      elbow.rotation.x=-.26-.16*walking-.84*run
+      hand.rotation.x=-.095-.1*run
       if(pet){
-        arm.rotation.x=mix(arm.rotation.x,side<0?-1.49+.12*sin(8*t):-.71,pet)
-        elbow.rotation.x=mix(elbow.rotation.x,side<0?-.45:-.59,pet)
+        arm.rotation.x=mix(arm.rotation.x,k<0?-1.49+.12*sin(8*time):-.71,pet)
+        elbow.rotation.x=mix(elbow.rotation.x,k<0?-.45:-.59,pet)
       }
     }
   }
-  return finish(animate,'Courier')
+  return finish(animate,'Investigator')
 }
 
 export function createDog(seed=1){

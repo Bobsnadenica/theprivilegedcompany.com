@@ -181,10 +181,10 @@ export function effects(renderer,scene,camera,low,sunPosition){
   }
   previous=time
  }
- function draw(sun,time,snap){
-  storm.frame(time,renderer.domElement.height,economy)
+ function draw(sun,time,snap,sheltered=false){
+  storm.frame(time,renderer.domElement.height,economy,sheltered)
   const interval=quality==='high'?0:low?.098:.032
-  const wet=!economy&&reflect.ground.length>0
+  const wet=!economy&&!sheltered&&reflect.ground.length>0
   reflect.enabled.value=wet?1:0
   if(wet&&(snap||time-previous>=interval))drawReflection(time)
   if(economy){

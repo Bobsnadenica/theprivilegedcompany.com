@@ -25,7 +25,7 @@ async function check(browser,width,height,touch){
   assert.ok(ok,width+' unreachable '+selector)
  }
  const enter=async()=>{
-  await wait('body[data-ride=foot] #action:has-text("Влез в подлеза")')
+  await wait('body[data-ride=foot] #action:has-text("Към перона")')
   if(touch)await click('#action')
   else await p.keyboard.press('e')
   await wait('body[data-ride=metro] #stationInfo:not(:empty)')

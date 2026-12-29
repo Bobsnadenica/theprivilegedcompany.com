@@ -1,3 +1,4 @@
+import {advancePassage,stairEntry} from './passage.js'
 import {dist,walk,clamp,turn,rand,home,spawn,start} from './world.js'
 import {moveCar,settle,stop,vehicleContacts} from './physics.js'
 import {servicesStep,connections,alight} from './service.js'
@@ -71,12 +72,14 @@ export class Game{
   return true
  }
  get action(){
+  if(this.passage)return
   if(this.ride?.type==='bus')return {key:this.ride.dwell?'leave':this.ride.exit?'requested':'request',item:this.ride}
   if(this.ride)return {key:'leave',item:this.ride}
   let choice=null,score=Infinity
   const check=(item,key,max)=>{
    const d=dist(this.person,item.platform||item)
    if(d>=max||d>=score)return
+   if((key==='van'||key==='car'||key==='pet')&&!this.clearPath(this.person,item))return
    if(key==='steal'){
     // A red light or yielding driver creates a short opportunity. Don't
     // reach through railings or walls.
@@ -108,6 +111,7 @@ export class Game{
    this.driverExit={...exit,yaw:Math.atan2(item.x-exit.x,item.z-exit.z)}
    this.sound('horn');this.notify('stolen')
   }
+  this.resetWalk()
   this.ride=item;stop(item);this.loose.delete(item);this.petTime=0;this.jumped=this.vy=0
   this.sound(item===this.tram?'bell':'enter')
   if(item===this.tram)this.notify('driveTram')
@@ -134,7 +138,7 @@ export class Game{
     const q=walk(v,v.yaw,offset,side)
     if(!this.city.inside(q,1)||this.city.obstacle(q.x,q.z,.43)||this.city.blocks(q.x,q.z,.43))continue
     if(!this.clearPath(walk(v,v.yaw,offset),q))continue
-    if(clear(q,this.tram)&&this.cars.every(c=>clear(q,c))&&this.traffic.every(c=>clear(q,c)))return q
+    if(clear(q,this.tram)&&(!this.city.buses||this.city.buses.every(c=>clear(q,c)))&&this.cars.every(c=>clear(q,c))&&this.traffic.every(c=>clear(q,c)))return q
    }
   }
   return null
@@ -148,6 +152,7 @@ export class Game{
   stop(v)
   this.ride=null
   Object.assign(this.person,fixed('foot',p,v.yaw))
+  this.resetWalk()
   this.sound('exit')
  }
  interact(){
@@ -157,6 +162,7 @@ export class Game{
   if(a.key==='services')return
   if(a.key==='leave'){this.leave();return}
   if(a.key==='pet'){
+   this.resetWalk()
    const p=this.person,d=a.item
    p.yaw=Math.atan2(d.x-p.x,d.z-p.z)
    Object.assign(p,this.city.clear(walk(d,p.yaw,-1.13),.35))
@@ -168,7 +174,7 @@ export class Game{
   else this.enter(a.item)
  }
  jump(){
-  if(this.ride||this.jumped>0||this.petTime>0)return
+  if(this.passage||this.ride||this.jumped>0||this.petTime>0)return
   this.vy=7.6;this.sound('jump')
  }
  horn(){
@@ -208,6 +214,7 @@ export class Game{
   return true
  }
  visit(shop){
+  this.resetWalk()
   if(this.ride)stop(this.ride)
   this.ride=null;this.nav=null
   this.shock=null;this.petTime=this.jumped=this.vy=0
@@ -224,6 +231,7 @@ export class Game{
   for(const t of this.traffic)if(dist(p,t)<6)this.relocate(t)
  }
  travel(where){
+  this.resetWalk()
   const origin=this.player
   if(this.ride)stop(this.ride)
   this.ride=null;this.nav=null
@@ -334,9 +342,9 @@ export class Game{
     return forward>0&&forward<(q.type==='bus'?10:5.4)+t.speed*.38&&Math.abs(dx*c-dz*s)<(q.type==='bus'?2.32:1.86)
    }
    // Include the pedestrian's immediate crossing path, even when approaching from the side.
-   const cross=!this.ride && dist(t,this.player)<4.3+t.speed*.45
+   const cross=!this.ride&&!this.passage&& dist(t,this.player)<4.3+t.speed*.45
    const red=this.city.redAhead(t,this.trafficTime)
-   const brake=red||cross||blocked(this.player)||this.traffic.some(o=>o!==t&&blocked(o))||this.cars.some(blocked)||blocked(this.tram)||!!this.city.buses?.some(blocked)
+   const brake=red||cross||!this.passage&&blocked(this.player)||this.traffic.some(o=>o!==t&&blocked(o))||this.cars.some(blocked)||blocked(this.tram)||!!this.city.buses?.some(blocked)
    t.speed=approach(t.speed,brake?0:t.limit,dt*(brake?14:3))
    t.braking=brake
    t.idle=!red&&t.speed<.5?(t.idle||0)+dt:0
@@ -348,7 +356,7 @@ export class Game{
    const limit=dt*(t.speed+3),error=dist(t,p)
    const m=error>limit?limit/error:1
    const next={x:t.x+(p.x-t.x)*m,z:t.z+(p.z-t.z)*m}
-   if(dist(next,this.player)<(this.ride?4.6:3.1)&&dist(next,this.player)<dist(t,this.player)){
+   if(!this.passage&&dist(next,this.player)<(this.ride?4.6:3.1)&&dist(next,this.player)<dist(t,this.player)){
     t.speed=0;t.offset=before
     continue
    }
@@ -362,45 +370,118 @@ export class Game{
    }
   }
  }
+ resetWalk(){
+  this.passage=null;this.crossed=null;this.cameraTurn=0
+  this.person.speed=this.person.pace=this.person.bank=0
+  this.person.strideYaw=this.person.yaw
+ }
  foot(dt,key,look){
   const p=this.person
   this.jumped+=this.vy*dt;this.vy-=15*dt
   if(this.jumped<=0){this.jumped=0;this.vy=0}
-  const move=Math.min(1,Math.hypot(key.go,key.steer))
-  p.speed=approach(p.speed,this.petTime>0?0:move*(key.run?6.6:1.75),dt*25)
-  if(this.petTime>0)return
-  const yaw=move>.01?look+Math.atan2(key.steer,key.go):p.yaw
-  p.yaw+=turn(p.yaw,yaw)*Math.min(dt*15,1)
-  const next=walk(p,yaw,p.speed*dt)
-  const obstacles=[...this.cars,this.tram,...this.traffic,...(this.city.buses||[])]
+  const move=this.petTime>0?0:Math.min(1,Math.hypot(key.go,key.steer))
+  const direction=move>.01?look+Math.atan2(key.steer,key.go):p.yaw
+  const diff=turn(p.yaw,direction)
+  const pivot=clamp(diff,-dt*9.5,dt*9.5)
+  p.yaw+=pivot
+  p.bank=((p.bank||0)+((move?clamp(diff,-1,1):0)-(p.bank||0))*(1-Math.exp(-8*dt)))
+  const pace=p.pace||0
+  const inertia=pace>.42&&Math.abs(diff)<2.4
+  const last=p.strideYaw??p.yaw
+  const yaw=p.strideYaw=inertia?last+turn(last,direction)*(1-Math.exp(-dt*21)):direction
+  const target=move*(key.run?(this.passage?4.8:6.5):1.88)*(Math.abs(diff)>1.75?.36:1)
+  p.pace=approach(pace,target,dt*(target<pace?23:key.run?13:9))
+  const beforeX=p.x,beforeZ=p.z
+  const step=p.pace*dt
+  if(this.passage){
+   const {delta,exit}=advancePassage(this.passage,p,yaw,step)
+   this.cameraTurn=delta;p.strideYaw+=delta
+   if(exit){this.crossed=exit;this.passage=null}
+  }else if(step>0){
+   const next=walk(p,yaw,step)
+   const trip=stairEntry(this.city.passages||[],p,next)
+   if(trip){
+    this.passage=trip
+    this.jumped=this.vy=0
+    Object.assign(p,{x:next.x,z:next.z})
+   }else this.slideFoot(p,next)
+  }
+  const moved=Math.hypot(p.x-beforeX,p.z-beforeZ)
+  p.speed=moved/dt
+  if(p.speed<.05&&step>.001)p.pace=0
+  this.distanceWalked+=moved
+ }
+ slideFoot(p,next){
+  const city=this.city,obstacles=[...this.cars,this.tram,...this.traffic,...(city.buses||[])]
+  // Signed distance to an oriented vehicle. Rounded corners let the player
+  // brush past a bumper, and an overlapping vehicle never traps the walker.
+  const clearance=(v,x,z,contact)=>{
+   const dx=x-v.x,dz=z-v.z,c=Math.cos(v.yaw),s=Math.sin(v.yaw)
+   const large=v.type==='tram'||v.type==='bus',van=v.type==='van'
+   const u=dx*c-dz*s,w=dx*s+dz*c
+   const a=Math.abs(u)-(large?1.18:van?.94:.87)
+   const b=Math.abs(w)-(large?6.05:van?2.36:2.01)
+   const outside=Math.hypot(Math.max(0,a),Math.max(0,b))
+   if(contact){
+    const lateral=Math.sign(u)*(outside?Math.max(0,a)/outside:Number(a>=b))
+    const along=Math.sign(w)*(outside?Math.max(0,b)/outside:Number(b>a))
+    contact.x=lateral*c+along*s
+    contact.z=along*c-lateral*s
+   }
+   return outside+Math.min(0,Math.max(a,b))
+  }
+  let vehicle
   const ok=(x,z)=>{
-   if(!this.city.inside({x,z},1)||this.city.blocks(x,z,.34)||this.city.obstacle(x,z,.3,this.jumped>1.16))return false
+   if(!city.inside({x,z},1)||city.blocks(x,z,.32)||city.obstacle(x,z,.32,this.jumped>1.16))return false
    for(const v of obstacles){
-    if(this.jumped>1.3&&v.type==='car')continue
-    const dx=x-v.x,dz=z-v.z,c=Math.cos(v.yaw),s=Math.sin(v.yaw)
-    const large=v===this.tram||v.type==='bus'
-    const width=large?1.55:1.16,length=large?6.3:2.33
-    if(Math.abs(dx*c-dz*s)>=width||Math.abs(dx*s+dz*c)>=length)continue
-    // Allow a way out if a car turned across the player or they landed on one.
-    const u=p.x-v.x,w=p.z-v.z
-    if(Math.abs(u*c-w*s)>=width||Math.abs(u*s+w*c)>=length||u*u+w*w>=dx*dx+dz*dz)return false
+    if(Math.abs(x-v.x)>7||Math.abs(z-v.z)>7||this.jumped>1.3&&v.type==='car')continue
+    const d=clearance(v,x,z)
+    if(d<.32&&d<=clearance(v,p.x,p.z)+1e-8){vehicle=v;return false}
    }
    return true
   }
-  const beforeX=p.x,beforeZ=p.z
+  if(ok(next.x,next.z)){p.x=next.x;p.z=next.z;return}
+  if(vehicle){
+   const normal={}
+   const depth=.3201-clearance(vehicle,next.x,next.z,normal)
+   const x=next.x+normal.x*depth,z=next.z+normal.z*depth
+   // Project along the contacted panel, even when parked diagonally.
+   if(depth<.14&&ok(x,z)){p.x=x;p.z=z;return}
+  }
+  const wall=city.obstacle(next.x,next.z,.32,this.jumped>1.16)
+  if(wall?.d>.0001){
+   const x=next.x+(next.x-wall.x)*(wall.depth+.0001)/wall.d
+   const z=next.z+(next.z-wall.z)*(wall.depth+.0001)/wall.d
+   if(ok(x,z)){p.x=x;p.z=z;return}
+  }
   if(ok(next.x,p.z))p.x=next.x
   if(ok(p.x,next.z))p.z=next.z
-  this.distanceWalked+=Math.hypot(p.x-beforeX,p.z-beforeZ)
  }
  drive(dt,key){
   const v=this.ride,speed=v.speed,van=v.type==='van'
-  const road=this.city.street(v.x,v.z),onRoad=road.d<road.w/2+1
-  const max=onRoad?(van?23:32):11
-  const brake=key.brake||speed*key.go<0
-  v.speed=approach(speed,key.brake?0:key.go*(key.go<0?8:max),dt*(brake?17:!key.go?4:van?7:10))
-  const steer=key.steer*clamp(v.speed/4,-1,1)*clamp(1.86-Math.abs(v.speed)*.035,.85,1.86)
-  v.lean=steer*Math.abs(v.speed)*.002
-  moveCar(this,v,dt,steer)
+  const road=this.city.street(v.x,v.z),onRoad=road.d<road.w/2+.5
+  const limit=onRoad?(van?23:33):12
+  const reversing=speed*key.go<0,handbrake=!!key.brake,fast=Math.abs(speed)
+  const target=handbrake||reversing?0:key.go*(key.go<0?8:limit)
+  const throttle=(van?9.3:12.6)*(1-.56*clamp(fast/limit,0,1))
+  const rolling=(onRoad?1.95:5.5)+speed*speed*.006
+  const force=handbrake?16:reversing?14:!key.go?rolling:throttle
+  v.speed=approach(speed,target,dt*force)
+  // Limit lateral acceleration with speed. The front wheels return to
+  // centre faster than turn-in. A loaded van responds more slowly.
+  const rate=key.steer?(van?6:8.5):12
+  v.steering=(v.steering||0)+(key.steer-(v.steering||0))*(1-Math.exp(-dt*rate))
+  const base=van?2.92:2.62
+  const lock=clamp(Math.atan(base*(van?10:13)/(fast*fast+6)),.051,.57)
+  v.wheelAngle=v.steering*lock
+  const steer=v.speed*Math.tan(v.wheelAngle)/base
+  const corner=steer*fast
+  // Side velocity is positive to the driver's left. The rear slips outward
+  // when the handbrake is pulled, then regains grip as it is released.
+  if(handbrake&&fast>3)v.slide=(v.slide||0)-corner*dt*.93
+  v.lean=(v.lean||0)+(-clamp(corner*.006,-.085,.085)-(v.lean||0))*(1-Math.exp(-dt*7))
+  v.pitch=(v.pitch||0)+((speed-v.speed)/dt*.003-(v.pitch||0))*(1-Math.exp(-dt*9))
+  moveCar(this,v,dt,steer*(handbrake?1.48:1),handbrake)
  }
  impact(kind,speed,x,z,nx,nz,v,other){
   if(v!==this.player&&other!==this.player&&dist(this.player,{x,z})>18)return
@@ -453,6 +534,6 @@ export class Game{
   servicesStep(this,dt)
   settle(this,dt)
   this.flow(dt)
-  if(this.nav&&dist(this.player,this.nav)<10){this.nav=null;this.notify('here')}
+  if(!this.passage&&this.nav&&dist(this.player,this.nav)<10){this.nav=null;this.notify('here')}
  }
 }

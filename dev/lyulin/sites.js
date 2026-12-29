@@ -51,8 +51,18 @@ function locate({city,cars},s){
      if(city.blocks(m.x,m.z,.4)||city.obstacle(m.x,m.z,.6,true)||city.obstacle(m.x,m.z,2.85,true)?.kind==='tree'){visible=false;break}
     }
     if(!visible)continue
+    // In a narrow courtyard leave a full camera arm behind the player.
+    // The stretch between the marker and q has already passed the sightline test.
+    let landing=q
+    if(occlusion&&d>=9){
+     for(const shift of [2,3.8]){
+      const near=walk(q,yaw,-shift),eye=walk(near,yaw,3.9),pavement=city.street(near.x,near.z)
+      if(clear(near,1)&&pavement.d>pavement.w/2+.5&&
+         !city.blocks(eye.x,eye.z,.7,1.5)){landing=near;break}
+     }
+    }
     s.pin=pin
-    s.visit={...q,door:[pin.x,pin.z],tilt:-.145}
+    s.visit={...landing,door:[pin.x,pin.z],tilt:-.145}
     score=quality
     break
    }

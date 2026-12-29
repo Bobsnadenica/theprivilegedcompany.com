@@ -1,3 +1,5 @@
+import {linkFunding} from './funding.js'
+import {linkPassages,beginPassage} from './passage.js'
 import {mapping} from './coordinates.js'
 import {transitData,placeTransit,arrive} from './transit.js'
 import {extra,mountPulse} from '../public-money/pulse.js'
@@ -35,7 +37,7 @@ const store={
 const bg=true
 const text=(id,value)=>{if($(id).textContent!==value)$(id).textContent=value}
 const labels={
- metro:'Влез в подлеза',blockedDoor:'Изходът е зает. Избери друг вход.',
+ metro:'Към перона',blockedDoor:'Изходът е зает. Избери друг вход.',
  plan:'Виж документа',works:'Виж източника',services:'Градски транспорт',request:'Слизам на следващата',requested:'Заявено слизане',
  dog:'Кучето се радва',
  foot:'Пеша',van:'Карай буса',car:'Карай колата',tram:'Карай трамвая',pet:'Погали кучето',leave:'Слез',board:'Качи се на трамвай 8',
@@ -54,9 +56,17 @@ const sound=createSound()
 let highView=store.get('highView')==='1'
 let walks=[],destination=null
 let stations=[],hall=null,drawMetro,metroDossier
-function enterStation(door){
- clear()
+function enterStation(door,key){
+ if(!key)clear()
  hall=enterMetro(door)
+ if(key){
+  hall.x=-4.25
+  hall.yaw=Math.PI/2
+  hall.look=hall.yaw-Math.atan2(key.steer,key.go)
+ }
+ game.resetWalk()
+ document.body.removeAttribute('data-passage')
+ document.body.removeAttribute('data-metro-door')
  drawMetro??=underground(view.renderer,reduced)
  document.body.dataset.ride='metro'
  $('underground').hidden=false
@@ -81,6 +91,19 @@ function leaveStation(door){
  $('underground').hidden=true
  sound.play('exit')
 }
+function walkOut(door,key){
+ const trip=beginPassage(door,7.2)
+ const p=trip.path.sample(trip.s)
+ game.resetWalk()
+ game.passage=trip
+ trip.forward=!trip.forward
+ const yaw=door.yaw+Math.PI
+ Object.assign(game.person,{x:p.x,z:p.z,yaw,strideYaw:yaw})
+ look=yaw-Math.atan2(key.steer,key.go)
+ active=hall=null;dirty=true;tilt=orbit=0
+ $('underground').hidden=true
+ sound.play('exit')
+}
 function departure(station){
  if(!boardMetro(hall,station,reduced))return
  clear();resume()
@@ -96,6 +119,7 @@ function metroFrame(key,dt){
  if(moveMetro(hall,key,dt)){clear();sound.play('stop')}
  const {station,ride}=hall
  const door=closestDoor(hall)
+ if(!ride&&door.passage&&hall.x< -7.18){walkOut(door,key);return}
  const step=metroAction()
  $('action').hidden=!!ride
  const label=step==='leave'?door.label:step==='board'?'Избери станция':'Избери изход'
@@ -120,7 +144,7 @@ function metroFrame(key,dt){
 }
 $('exits').onclick=()=>panel('exits')
 $('train').onclick=()=>panel('train')
-$('metroStart').onclick=()=>startWalk(walks.find(p=>p.id==='metro-Lyulin'))
+$('projectStart').onclick=()=>{enterCity();explore()}
 function switchView(){
  highView=!highView
  store.set('highView',highView?'1':'0')
@@ -208,6 +232,7 @@ function atSite(site,item){
  if(!site?.visit)return
  destination=null;active=site;preferredRecord=item
  game.visit(site.visit)
+ if($('receipt').classList.contains('folded'))$('receipt').querySelector('[data-fold]').click()
  align();tilt=site.outline ? .025 : site.visit.tilt
  markProject(item)
  $('message').classList.remove('on')
@@ -230,6 +255,7 @@ function startWalk(shop){
  game.visit(destination)
  align();tilt=destination.tilt??-.135
  if(destination.heading!=null)look=game.person.yaw=destination.heading
+ if(shop.brand==='Metro')tilt=0
  $('message').classList.remove('on')
  resume()
 }
@@ -371,7 +397,7 @@ function panel(which,page={}){
   renderFinance(html,metroDossier,true)
  }else if(which==='pause'&&hall){
   text('heading','Метро · '+hall.station.name)
-  html.innerHTML='<p>Върви до стълбите и избери изход. За пътуване натисни „Качи се“. Входовете са по карта, подземните пространства са игрова възстановка.</p><div class="actions">'+cancel+
+  html.innerHTML='<p>Изкачи стълбите за изход или избери от списъка. За пътуване натисни „Качи се“. Входовете са по карта, подземните пространства са игрова възстановка.</p><div class="actions">'+cancel+
    (hall.ride?'':button('exits','Изходи')+button('train','Пътувай')+(metroDossier?button('metroMoney','€ Досие за метрото'):''))+'</div>'
  }else if(which==='journeys'){
   text('heading','Градски транспорт')
@@ -384,6 +410,13 @@ function panel(which,page={}){
   html.replaceChildren()
   if(!page.site&&!page.list&&!financeError&&(!page.missing||ids[page.requested]?.month)){
    const wrap=document.createElement('div')
+   if(game.sites.some(s=>s.funding)){
+    const buildings=document.createElement('button')
+    buildings.className='pill funding-list'
+    buildings.textContent='Сгради с договори и финансиране  ›'
+    buildings.onclick=()=>panel('spending',{list:true,level:'buildings'})
+    html.append(buildings)
+   }
    html.append(wrap)
    const params=new URLSearchParams({view:page.view||'overview',layer:page.layer||'funds'})
    if(page.requested)params.set('transfer',page.requested)
@@ -435,7 +468,7 @@ function panel(which,page={}){
    jump:'Посочи място или избери резултат от търсенето. Ще се озовеш пеша на най-близкото свободно място.',
    route:'Избери цел за маршрут. Б е бусът, 8 е трамваят, сърцата са кучета, а зелените квадрати са магазини.',
    plans:'Червено · разрешение по имот. Оранжево · строеж по карта. Избери точка за източниците. Етапът на терен не е потвърден.',
-   inspect:'Избери цветна точка за документи и плащания. Жълто — има превод, оранжево — непотвърден, червено — за проверка.'
+   inspect:'Избери цветна точка за документи и плащания. Жълто — има превод, оранжево — договор или план, червено — за проверка.'
   }
   text('mapHelp',tips[action])
   const input=$('findPlace'),results=$('matches')
@@ -533,9 +566,9 @@ function panel(which,page={}){
   const controls=touch.matches?
    [row('Ходене и бягане','Ляв стик'),row('Завой с кола','← / →'),row('Огледай се','Плъзни по екрана'),row('Газ и заден ход','▲ / ▼')]:
    [row('Движение и шофиране','W A S D · ↑ ← ↓ →'),row('Огледай се','Плъзни или Q / C'),row('Качи се, слез или погали','E'),row('Бягай · Скок или спирачка','Shift · Space'),row('Карта · Клаксон · Повикай буса','M · H · R'),row('Финанси · Близък обект','I · F'),row('Магазини и блокове','B'),row('Пауза','Esc')]
-  html.innerHTML=`<p>Докато вървиш, виждаш най-близкия обект и сумите по документи. Избери знак € за всички записи. Жълто означава плащане, оранжево — запис без потвърден превод, червено — данни за проверка. Можеш да вземеш паркирана или бавно движеща се кола.</p>
+  html.innerHTML=`<p>Докато вървиш, виждаш най-близкия обект и сумите по документи. Избери знак € за всички записи. Докосни светеща фасада за договора или финансирането на обекта. При училища и градини контурът обозначава сградите в двора. Жълто означава плащане, оранжево — договор или план, червено — данни за проверка. Можеш да вземеш паркирана или бавно движеща се кола.</p>
    ${controls.join('')}${row('Висок или близък изглед от трето лице',touch.matches?'Камера':'V')}<p>Кликни върху картата за телепорт или избери „Маршрут“. Качи се на трамвай 8, погали куче или разгледай магазините и блоковете. Отвори запис за сумите, участниците и източниците.</p>
-   <p>От „Метро“ или „Места“ стигаш до станция. До входа избери „Влез в подлеза“. Можеш да излезеш от другата страна или да пътуваш до друга станция. Подлезите са игрова възстановка.</p>
+   <p>Слез по стълбите на метрото и следвай жълтата линия до отсрещния тротоар. За влаковете завий при табелата „Перон“ или избери „Към перона“. Подлезите са игрова възстановка.</p>
    <p>Реални улици и номера на блокове. Фасадите, движението и сигнализацията са игрова възстановка. Сравни с панорамата от картата. <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap · ODbL</a></p>
    <details><summary>Източници за пейзажа</summary><p><a href="https://registry.opendata.aws/terrain-tiles/" target="_blank" rel="noopener">Mapzen Terrain Tiles</a> · Европейски релеф по данни на Copernicus, финансирани от ЕС (EU-DEM). Глобален релеф от U.S. Geological Survey (GMTED2010 и SRTM). Небе · <a href="https://polyhaven.com/a/kloppenheim_03" target="_blank" rel="noopener">Greg Zaal / Poly Haven, CC0</a>.</p></details><div class="actions">${cancel}</div>`
  }else{
@@ -599,7 +632,11 @@ $('sheet').onclick=e=>{
  if(key==='route'){
   game.nav=null
   if(game.ride===game.tram){game.tram.speed=0;game.leave()}
- }else if(key==='restart')game.restart()
+ }else if(key==='restart'){
+  game.restart()
+  startAtMetro()
+  return
+ }
  else game.travel(key)
  align()
 }
@@ -607,7 +644,7 @@ $('panel').oncancel=e=>{e.preventDefault();resume()}
 $('close').onclick=resume
 $('how').onclick=()=>panel('help')
 $('shops').onclick=()=>panel('shops')
-$('numbers').onclick=()=>{enterCity();panel('spending')}
+$('numbers').onclick=()=>{startAtMetro();panel('spending')}
 $('job').onclick=()=>panel('spending')
 $('inspect').onclick=()=>openSite(nearest)
 $('pause').onclick=()=>panel('pause')
@@ -623,12 +660,20 @@ function explore(){
  if(first)atSite(first)
  else if(financeError)panel('spending')
 }
-$('play').onclick=()=>{
- if(!view||mode==='play')return
- enterCity()
- explore()
+function startAtMetro(){
+ const station=walks.find(p=>p.id==='metro-Lyulin')
+ if(station){
+  startWalk(station)
+  if(!$('receipt').classList.contains('folded'))$('receipt').querySelector('[data-fold]').click()
+ }
+ else {enterCity();explore()}
 }
+$('play').onclick=()=>{if(view&&mode==='menu')startAtMetro()}
 function currentAction(){
+ if(game.passage){
+  const {path,s}=game.passage
+  return Math.abs(s-path.length/2)<4?{key:'metro',item:s<path.length/2?path.a:path.b}:null
+ }
  if(!game.ride&&destination?.plan&&dist(destination,game.person)<16)return {key:destination.plan.parcel?'plan':'works',item:destination.plan}
  const act=game.action
  if(!game.ride){
@@ -656,6 +701,7 @@ function interact(){
  if(act?.key==='metro'){enterStation(act.item);return}
  if(act?.key==='plan'||act?.key==='works'){panel('plan',{plan:act.item});return}
  if(act?.key==='services'){panel('journeys',{from:act.item});return}
+ if(game.passage)return
  const was=game.ride
  game.interact()
  if(was!==game.ride){
@@ -674,7 +720,7 @@ function press(code){
   return
  }
  if(code==='KeyI')panel('spending')
- if(code==='KeyF')openSite(nearest)
+ if(code==='KeyF'&&!game.passage)openSite(nearest)
  if(code==='Space')game.jump()
  if(code==='KeyH')game.horn()
  if(code==='KeyV')switchView()
@@ -728,14 +774,16 @@ canvas.onpointermove=e=>{
  drag.x=e.clientX;drag.y=e.clientY;orbit=1.1
 }
 canvas.onpointerup=e=>{
- if(hall||!drag||Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)>8)return
+ if(hall||game.passage||!drag||Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)>8)return
  for(const s of game.sites){
   if(!s.shown)continue
   const p=view.project(s.pin,s.elevation)
   if(!p.visible)continue
   const r=clamp(innerHeight/Math.max(1,s.meters),23,86)
-  if(Math.hypot(e.clientX-p.x,e.clientY-p.y)<r){openSite(s);break}
+  if(Math.hypot(e.clientX-p.x,e.clientY-p.y)<r){openSite(s);return}
  }
+ const building=view.pick(e.clientX,e.clientY)
+ if(building)openSite(building,building.funding.primary.item)
 }
 canvas.onlostpointercapture=()=>drag=null
 canvas.oncontextmenu=e=>e.preventDefault()
@@ -752,8 +800,13 @@ let lastMap=-1,previousAction='',prevType=''
 function hud(){
  const {player:p}=game,ride=game.ride,rail=p===game.tram
  const riding=p.type==='bus'
+ const trip=game.passage
+ if(!!trip!==document.body.hasAttribute('data-passage')){
+  document.body.toggleAttribute('data-passage',!!trip);dirty=true
+ }
  const act=currentAction()?.key||''
  if(act!==previousAction||dirty){
+  document.body.toggleAttribute('data-metro-door',act==='metro'&&!trip)
   previousAction=act
   $('action').hidden=!act
   if(act)$('action').innerHTML='<kbd>E</kbd>'+say(act)
@@ -770,8 +823,21 @@ function hud(){
  const speed=Math.abs(p.speed)
  text('speed',ride?Math.round(speed*3.6)+' км/ч':'')
  text('timer',ride?'':'Пеша')
+ if(trip){
+  const {s,path,forward}=trip
+  const to=forward?path.b:path.a
+  const remaining=forward?path.length-s:s
+  text('counter','Метро · '+to.station.name+'  ›')
+  text('task',to.label+' · '+Math.ceil(remaining)+' м')
+  text('advice',act?(forward?'Надясно':'Наляво')+' към перона · Напред за изход':'Следвай жълтата линия')
+  text('street',to.street)
+  text('hint','W / S  Напред и назад　 A / D  Встрани　 Shift  Бягай')
+  $('meter').style.width=((1-remaining/path.length)*100)+'%'
+  if(tick>lastMap+.092||dirty){map.small();lastMap=tick}
+  return
+ }
  const goal=game.target
- if(tick>lastMap+.092||dirty){
+  if(tick>lastMap+.092||dirty){
   nearest=nearbySite(game.sites,p,nearest,active)
   card(nearest,p,!!game.nav||destination&&dist(destination,p)<18,active===nearest?preferredRecord:null)
   preferredRecord=null
@@ -805,6 +871,10 @@ function hud(){
   }else if(destination.plan)hint=destination.plan.parcel?'Имот '+destination.plan.parcel+' · НАГ':'По карта · OpenStreetMap'
  }else if(nearest){
   name+=' · '+Math.round(dist(p,nearest.pin))+' м'
+ }
+ if(act==='metro'){
+  hint='Слез по стълбите, за да пресечеш'
+  if(!game.nav)name='Метро · '+nearEntrance(stations,p).station.name
  }
  if(financeError)hint='Няма данни · Опитай пак'
  text('task',name);text('counter',caption);text('advice',hint)
@@ -841,31 +911,41 @@ let lastTime=0
 function animate(now){
  requestAnimationFrame(animate)
  if(document.hidden||closed||!view)return
- if(mode==='menu'&&!dirty&&(reduced||now-lastTime<44))return
+ if(mode==='menu')return
  const dt=clamp((now-lastTime)/1000,.001,.1)
  lastTime=now;tick+=dt
- const menu=mode==='menu'
  const key=input()
  if(hall){metroFrame(key,dt);return}
- if(menu){
-  game.flow(dt)
- }else{
-  const rotate=down('KeyQ')-down('KeyC')
-  if(rotate){look+=dt*rotate*2.35;orbit=1.1}
-  orbit-=dt
-  const passenger=game.ride?.type==='bus'
-  const steps=Math.ceil(dt*60)
-  for(let i=0;i<steps;i++)game.step(dt/steps,key,look)
-  const p=game.player
-  if(passenger&&!game.ride){align();markProject(null)}
-  if(game.ride&&!drag&&orbit<=0){
-   look+=turn(look,p.yaw)*(1-Math.exp(-dt*5.7))
-   tilt*=Math.exp(-dt*2.1)
+ const rotate=down('KeyQ')-down('KeyC')
+ if(rotate){look+=dt*rotate*2.35;orbit=1.1}
+ orbit-=dt
+ const passenger=game.ride?.type==='bus'
+ const steps=Math.ceil(dt*60)
+ for(let i=0;i<steps;i++){
+  game.step(dt/steps,key,look)
+  look+=game.cameraTurn||0
+  game.cameraTurn=0
+  if(game.passage?.platform){
+   enterStation(game.passage.origin,key)
+   return
   }
-  sound.update(dt,p.type,Math.abs(p.speed),Math.abs(key.go),0,rainy)
  }
+ if(game.crossed){
+  const door=game.crossed
+  game.crossed=active=null
+  destination={x:door.x,z:door.z,bg:door.station.name+' · '+door.label}
+  if(!game.nav)markProject(null,'point=metro-'+door.source.url.split('/').at(-1))
+  dirty=true
+ }
+ const p=game.player
+ if(passenger&&!game.ride){align();markProject(null)}
+ if(game.ride&&!drag&&orbit<=0){
+  look+=turn(look,p.yaw)*(1-Math.exp(-dt*5.7))
+  tilt*=Math.exp(-dt*2.1)
+ }
+ sound.update(dt,p.type,Math.abs(p.speed),Math.abs(key.go),0,rainy&&!game.passage)
  view.frame(tick,dt,look,tilt,mode,key.brake||key.go*game.player.speed<0,dirty,highView)
- if(!menu)hud()
+ hud()
  dirty=false
 }
 async function boot(){
@@ -890,9 +970,11 @@ async function boot(){
  walks=[...game.city.data.shops,...game.city.data.businesses,...game.city.data.blockViews,...metroViews(game.city)]
  if(quality!=='auto')view.qualityMode(quality)
  game.sites=locateSites(game,await finance)
+ linkFunding(city.data,game.sites)
  stations=metroLine(city)
+ city.passages=linkPassages(stations)
  metroDossier=game.sites.flatMap(s=>s.items).find(r=>r.kind==='metroLand')
- $('metroStart').disabled=!stations.length||!walks.some(p=>p.id==='metro-Lyulin')
+ $('projectStart').disabled=false
  view.rain(rainy)
  if(dusk)view.lighting(true)
  align()

@@ -1,3 +1,5 @@
+import {facades} from './facades.js'
+import {underpass,followStairs} from './underpass.js'
 import * as T from '../wreckshift/vendor/three.module.min.js'
 import {blueprint} from './planning.js'
 import {playparks} from './playparks.js'
@@ -14,7 +16,7 @@ import {createPerson,createDog} from './people.js'
 import {createCrowd} from './crowd.js'
 import {landmarks} from './landmarks.js'
 import {streets} from './streets.js'
-import {clamp,walk,dist,turn,start,home} from './world.js'
+import {clamp,walk,dist,turn} from './world.js'
 
 import {effects} from './effects.js'
 import {panorama,daylight,sunset} from './horizon.js'
@@ -74,13 +76,15 @@ export function graphics(canvas,game,low,photo=null){
   renderer.shadowMap.needsUpdate=true
  }
  const city=game.city
- const buildings=createBuildings(scene,...architecture(city.data))
+ city.shells=new Map()
+ const buildings=createBuildings(scene,...architecture(city.data),city.shells)
  const outlets=localShops(scene,city,low)
  const pumps=forecourts(scene,city)
  const stores=shopfronts(scene,city,low)
  const clearView={value:0}
  const ground=streets(scene,city,low,fx.reflect,clearView)
  const signs=landmarks(scene,city,low)
+ const tunnels=underpass(scene,city)
  const fences=barriers(scene,city,low)
  const parks=playparks(scene,city,low)
  const drawPlans=blueprint(scene,city)
@@ -122,6 +126,7 @@ export function graphics(canvas,game,low,photo=null){
   }
   return !hit||age>.52||reduced?0:Math.sin(age*56)*Math.exp(-age*8)*hit.force
  }
+ const funding=facades(scene,city,reduced)
  const lights=beacons(scene,low,reduced)
  const crowd=createCrowd(scene,city,low)
  const post=goalPost(scene)
@@ -130,13 +135,15 @@ export function graphics(canvas,game,low,photo=null){
   const blob=new T.Mesh(new T.PlaneGeometry(w,l),shadow)
   blob.rotation.x=-Math.PI/2
   scene.add(mesh,blob)
-  return function(visible,y=0){
+  function position(visible,y=0,floor=0){
    mesh.visible=blob.visible=visible
    if(visible){
     mesh.position.set(obj.x,y,obj.z);mesh.rotation.order='YXZ';mesh.rotation.y=obj.yaw
-    blob.position.set(obj.x,.035,obj.z);blob.rotation.z=obj.yaw
+    blob.position.set(obj.x,floor+.035,obj.z);blob.rotation.z=obj.yaw
    }
   }
+  position.detach=()=>scene.remove(mesh,blob)
+  return position
  }
  const hero=createPerson(),showHero=add(game.person,hero,1.8,1.45)
  const dogs=game.dogs.map((d,i)=>{
@@ -150,22 +157,28 @@ export function graphics(canvas,game,low,photo=null){
  const fleet=[...game.cars,game.tram,...game.traffic,...city.buses].map((v,i)=>{
   let model,position,current
   const traffic=game.traffic.includes(v),bus=v.type==='bus',long=bus||v===game.tram
-  return (dt,p,brake,menu)=>{
+  let cheap=low&&traffic||v.type==='car'&&!traffic&&i>8
+  return (dt,p,brake)=>{
    const d=dist(p,v),visible=d<(low?128:198)
    if(!visible){if(position)position(false);return}
    const occupied=bus||traffic&&!v.taken||game.ride===v
+   // Upgrade only the occupied vehicle on budget devices. Its wheel hubs
+   // turn independently, while the nearby parked cars stay single meshes.
+   if(cheap&&v===game.ride){
+    position?.detach();model=current=null;cheap=false
+   }
    if(!model){
-    model=createVehicle(bus&&v.route.mode==='ТБ'?'trolley':v.type,v.color,i+1,low&&traffic||v.type==='car'&&!traffic&&i>8)
+    model=createVehicle(bus&&v.route.mode==='ТБ'?'trolley':v.type,v.color,i+1,cheap)
     if(bus)busDisplay(model,v.route)
     position=add(v,model,long?4.3:3.45,long?16:6.7)
    }
    if(current!==occupied){model.userData.setOccupied(occupied);current=occupied}
-   position(!menu||i===0||v===game.tram||d>12)
+   position(true)
    model.userData.damage(v.damage)
    model.rotation.z=(occupied?v.lean||0:0)+clamp((v.slide||0)*.009,-.092,.092)
-   model.rotation.x=(v.rattle||0)*.027*Math.sin(game.time*57)
+   model.rotation.x=(v.pitch||0)+(v.rattle||0)*.027*Math.sin(game.time*57)
    if(v.curb)curbPose(v,model)
-   model.userData.tick(v.speed*dt,bus||traffic&&!v.taken?v.braking:brake&&v===p)
+   model.userData.tick(v.speed*dt,bus||traffic&&!v.taken?v.braking:brake&&v===p,v.wheelAngle||0)
   }
  })
  let scale=1,quality="auto"
@@ -179,76 +192,76 @@ export function graphics(canvas,game,low,photo=null){
  let lastShadow=-1,frames=0,total=0,zoom=0
  const target=new T.Vector3(),pos=new T.Vector3()
  function frame(time,dt,look,tilt,mode,braking,snap=false,highView=false){
-  const menu=mode==='menu',p=game.player,tram=p===game.tram||p.type==='bus',onFoot=!game.ride,portrait=camera.aspect<.95
-  key.intensity=menu?1.18:0
+  if(mode==='menu')return
+  const p=game.player,tram=p===game.tram||p.type==='bus',onFoot=!game.ride,portrait=camera.aspect<.95
+  const trip=game.passage
+  const surface=trip?.path.sample(trip.s)
+  const floor=surface?.y||0
+  const incline=trip?trip.path.sample(trip.s+Math.cos(p.yaw-surface.yaw)*.5).y-floor:0
+  tunnels(p,trip)
+  key.intensity=trip?1.33:0
   ground(p.x,p.z,game.trafficTime);buildings(p.x,p.z);signs(p.x,p.z);stores(p.x,p.z);outlets(p.x,p.z);pumps(p.x,p.z)
   fences(p.x,p.z);parks(p.x,p.z);drawPlans(p)
-  const hitSpeed=crowd(menu?dt*.34:dt,time,p,game.traffic,game.driverExit)
-  if(hitSpeed>0&&!menu)game.pedestrianContact(hitSpeed)
+  const hitSpeed=crowd(dt,time,p,game.traffic,game.driverExit)
+  if(hitSpeed>0&&!trip)game.pedestrianContact(hitSpeed)
   const jolt=impactFX()
-  for(const set of fleet)set(dt,p,braking,menu)
+  for(const set of fleet)set(dt,p,braking)
   for(const dog of dogs)dog(time,p)
-  showHero(onFoot,game.jumped)
-  hero.userData.tick(time,game.person.speed,game.jumped>.015,game.petTime>0)
-  post(!menu&&!tram&&!game.nav?.site?game.target:null,time)
+  showHero(onFoot,floor+game.jumped,floor)
+  hero.userData.tick(time,game.person.speed,game.jumped>.015,game.petTime>0,p.bank||0,incline)
+  post(!trip&&!tram&&!game.nav?.site?game.target:null,time)
   const speed=Math.abs(p.speed)
   let fov=portrait?68:59
-  if(menu){
-   const a=start.yaw+1.32+Math.sin(time*.17)*.045
-   const t=walk(home,start.yaw,-.45,1.45),d=portrait?9:7.6
-   const eye=walk(t,a,-d),focus=walk(t,a,0,portrait?-.78:-d*.408)
-   pos.set(eye.x,1.55+Math.sin(time*.25)*.17,eye.z)
-   target.set(focus.x,portrait?2.45:1.55,focus.z)
-   hero.rotation.y=Math.atan2(eye.x-game.person.x,eye.z-game.person.z)-.23
-   fov=portrait?70:42
-  }else{
-   // Briefly frame the courier and dog together, then restore the player’s heading.
-   const pet=game.petTime>0?Math.min(1,game.petTime*2.7,(1.6-game.petTime)*2.7):0
-   const frame=pet*pet*(3-2*pet)
-   const focus=frame?walk(p,p.yaw,.58*frame):p
-   const passenger=p.type==='bus'
-   const heading=look+(passenger?-.204:0)+frame*turn(look,p.yaw+(turn(p.yaw,look)>0?1.15:-1.15))
-   const height=passenger?1.63:tram?2.55:onFoot?1.34+game.jumped*.5-.55*frame:1.62
-   zoom+=(Number(highView)-zoom)*(reduced?1:1-Math.exp(-dt*9))
-   const lift=zoom*(1-frame)
-   const distance=(passenger?18.9:tram?15.6:onFoot?5.5-2*frame:9.2)+(portrait?(onFoot?1:2):0)+lift*(tram?7:4)
-   const angle=clamp(tilt+(passenger?.267:tram?.33:onFoot?.265:.3)+.36*lift,.1,1.14)
-   // Aim a little above and beside the player so the subject never covers a marker.
-   const side=passenger?-1.08:tram?2.45:(onFoot&&!portrait ? .7*(1-frame) : 0)
-   const y=height+Math.sin(angle)*distance
-   let length=Math.cos(angle)*distance
-   for(let j=.6;j<length;j+=.36){
-    const t=walk(focus,heading,-j,side*j/length)
-    if(city.blocks(t.x,t.z,.22,height+(y-height)*j/length)){length=Math.max(.4,j-.38);break}
-   }
-   const fraction=length/(Math.cos(angle)*distance)
-   const eye=walk(focus,heading,-length,side*fraction)
-   // Near a facade swing up, rather than pushing the camera through the avatar.
-   const rise=onFoot?Math.max(0,3.8-length):Math.max(0,(tram?9:5)-length)
-   pos.set(eye.x,height+(y-height)*fraction+rise,eye.z)
-   const aim=walk(focus,heading,0,onFoot?side*.87*fraction:0)
-   target.set(aim.x,height+(onFoot?.37*(1-frame):.35),aim.z)
-   fov+=Math.min(11,speed*.39)
+  // Briefly frame the player and dog together, then restore the player’s heading.
+  const pet=game.petTime>0?Math.min(1,game.petTime*2.7,(1.6-game.petTime)*2.7):0
+  const frame=pet*pet*(3-2*pet)
+  const focus=frame?walk(p,p.yaw,.58*frame):p
+  const passenger=p.type==='bus'
+  const heading=look+(passenger?-.204:0)+frame*turn(look,p.yaw+(turn(p.yaw,look)>0?1.15:-1.15))
+  const height=passenger?1.63:tram?2.55:onFoot?.92+game.jumped*.5-.31*frame:1.34
+  const nearStairs=highView&&onFoot&&city.metroViews.some(d=>dist(p,d)<5)
+  zoom+=(Number(highView&&!trip&&!nearStairs)-zoom)*(reduced?1:1-Math.exp(-dt*9))
+  const lift=zoom*(1-frame)
+  const distance=(passenger?18.9:tram?15.6:onFoot?3.72-1.10*frame:7.15+speed*.039)+(portrait?(onFoot?.46:1.6):0)+lift*(tram?7:4)
+  const angle=clamp(tilt+(passenger?.267:tram?.33:onFoot?.333:.275)+.36*lift,.1,1.14)
+  // Aim a little above and beside the player so the subject never covers a marker.
+  const side=passenger?-1.08:tram?2.45:(onFoot&&!portrait ? .54*(1-frame) : 0)
+  const y=height+Math.sin(angle)*distance
+  let length=Math.cos(angle)*distance
+  for(let j=.6;j<length;j+=.36){
+   const t=walk(focus,heading,-j,side*j/length)
+   if(city.blocks(t.x,t.z,.22,height+(y-height)*j/length)){length=Math.max(.4,j-.38);break}
   }
-  if(!menu&&!reduced){
+  const fraction=length/(Math.cos(angle)*distance)
+  const eye=walk(focus,heading,-length,side*fraction)
+  // Near a facade swing up, rather than pushing the camera through the avatar.
+  const rise=onFoot?Math.max(0,2.25-length)*.74:Math.max(0,(tram?9:5)-length)
+  pos.set(eye.x,height+(y-height)*fraction+rise,eye.z)
+  const aim=walk(focus,heading,onFoot?Math.max(0,2.35-length)*.62:0,onFoot?side*.87*fraction:0)
+  target.set(aim.x,height+(onFoot?.37*(1-frame):.35),aim.z)
+  fov+=Math.min(10,speed*.38)
+  if(trip)followStairs(trip,look,tilt,pos,target)
+  if(!reduced){
    const bounce=(p.rattle||0)*Math.sin(time*53)*.048
    pos.y+=bounce+jolt*.114
    target.y+=bounce*.55-jolt*.08
   }
   // The look heading is already damped. Follow the subject at full speed.
   camera.position.copy(pos);camera.lookAt(target)
-  clearView.value=menu?0:pos.distanceTo(target)+.75
-  if(jolt&&!menu)camera.rotateZ(.023*jolt)
-  camera.fov+=(fov-camera.fov)*((menu||snap)?1:1-Math.exp(-dt*5))
+  clearView.value=pos.distanceTo(target)+.75
+  if(jolt)camera.rotateZ(.023*jolt)
+  camera.fov+=(fov-camera.fov)*(snap?1:1-Math.exp(-dt*5))
   camera.updateProjectionMatrix();sky(camera,time)
   if(time-lastShadow>(low?.095:.043)||snap){
    sun.target.position.set(p.x,0,p.z)
    sun.position.copy(sunPosition).multiplyScalar(118).add(sun.target.position)
    lastShadow=time;renderer.shadowMap.needsUpdate=true
   }
-  lights(menu?[]:game.sites||[],p,camera,time)
-  fx.draw(sun,time,snap)
-  if(!menu&&dt>0){
+  const visibleSites=trip?[]:game.sites||[]
+  funding.draw(visibleSites,p,time)
+  lights(visibleSites,p,camera,time)
+  fx.draw(sun,time,snap,floor<-.52)
+  if(dt>0){
    total+=dt;frames++
    if(frames===90){
     if(quality==='auto'&&total>3.1){
@@ -271,7 +284,7 @@ export function graphics(canvas,game,low,photo=null){
   fx.qualityMode(mode)
   resize()
  }
- return {resize,frame,project,renderer,qualityMode,lighting,rain:fx.rain}
+ return {resize,frame,project,pick:(x,y)=>funding.pick(camera,x,y),renderer,qualityMode,lighting,rain:fx.rain}
 }
 
 export async function loadSky(){

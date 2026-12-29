@@ -85,6 +85,10 @@ export function spending({game,bg,open,go,route,visited,error}){
   if(item){
    visited.add(site.id)
    const article=el('div')
+   if(site.funding?.records.some(r=>r.item===item)){
+    const area=site.funding.area?'Обозначен е дворът по карта.':site.funding.blocks.length>1?'Обозначени са сградите в двора.':'Фасадата е осветена на картата.'
+    sheet.append(el('p','budget-note',area+' Избери „Виж на място“ за 3D изглед.'))
+   }
    sheet.append(article,actions,nav)
    renderFinance(article,item,bg,requested)
    return
@@ -99,10 +103,11 @@ export function spending({game,bg,open,go,route,visited,error}){
   const list=el('div','budget-list')
   const choices=(site?[site]:[...game.sites]).sort((a,b)=>dist(a,game.player)-dist(b,game.player))
   let level=page.level||''
-  for(const key of ['',...Object.keys(levels)]){
+  for(const key of ['',...(!site&&choices.some(s=>s.funding)?['buildings']:[]),...Object.keys(levels)]){
    const b=btn('pill','',()=>{level=key;fill()})
    b.dataset.level=key
-   if(key)marker(b,key,label(key))
+   if(key==='buildings')b.textContent='Сгради'
+   else if(key)marker(b,key,label(key))
    else b.textContent=tr('All','Всички')
    filter.append(b)
   }
@@ -111,11 +116,20 @@ export function spending({game,bg,open,go,route,visited,error}){
    const q=normal(input.value)
    const entries=[]
    for(const s of choices){
-    const hits=s.items.filter(p=>(!overview||p.kind!=='ledger')&&(!level||level===p.level)&&(!q||normal([p.id,p.search,p.place,p.authority,p.company,p.contract,p.year].join(' ')).includes(q)))
-    for(const p of hits)entries.push([s,p])
+    const candidates=level==='buildings'?(s.funding?.records||[]).map(r=>r.item):s.items
+    for(const p of candidates){
+     if(overview&&p.kind==='ledger')continue
+     if(level&&level!=='buildings'&&level!==p.level)continue
+     if(q&&!normal([p.id,p.search,s.place,p.authority,p.company,p.contract,p.year].join(' ')).includes(q))continue
+     entries.push([s,p])
+    }
    }
    list.replaceChildren()
-   amount.textContent=entries.length+tr(' records',' записа')
+   amount.textContent=entries.length+(entries.length===1?' запис':' записа')
+   if(level==='buildings'){
+    const count=new Set(entries.map(([s])=>s)).size
+    amount.textContent=count+(count===1?' обект · ':' обекта · ')+amount.textContent
+   }
    if(!entries.length)list.append(el('p','',tr('No matches','Няма съвпадения')))
    function more(start){
     for(const [s,p] of entries.slice(start,start+24)){
@@ -134,7 +148,14 @@ export function spending({game,bg,open,go,route,visited,error}){
      if(p.level==='check')marker(pricing,p.level,label('check'))
      pricing.append(el('span','budget-basis',title))
      if(value!=null)pricing.append(el('b','',money.format(value)))
-     if(!overview&&!transfers&&p.level!=='check')marker(copy,p.level,label(p.level))
+     if(level==='buildings'){
+      const proof=s.funding.records.find(r=>r.item===p)
+      if(proof.paid){
+       const paid=el('div','budget-price budget-transfer')
+       paid.append(el('span','budget-basis',proof.grant?'Получено':proof.label),el('b','',money.format(p.paid)))
+       pricing.append(paid)
+      }else if(p.level!=='check')marker(copy,p.level,'Договор')
+     }else if(!overview&&!transfers&&p.level!=='check')marker(copy,p.level,label(p.level))
      row.append(copy,pricing)
      list.append(row)
     }
@@ -176,6 +197,7 @@ export function siteLabels(container,open,receipt){
  }
  new ResizeObserver(measure).observe(receipt)
  window.addEventListener('resize',measure)
+ const price=new Intl.NumberFormat('bg-BG',{style:'currency',currency:'EUR'})
  const pool=Array.from({length:5},()=>{
   const b=btn('site-tag','',()=>open(b.site))
   b.hidden=true
@@ -199,7 +221,8 @@ export function siteLabels(container,open,receipt){
     y=Math.round(pt.y+20)
     if(x<55||x+55>innerWidth||x-55<edge+5&&y-42<bottom+4)continue
    }
-   if(y<=(innerHeight<480?86:135)||used.some(r=>Math.abs(x-r.x)<w+12&&Math.abs(y-r.y)<98))continue
+   const blocked=x-w/2<edge+6&&y<176
+   if((blocked&&receipt.classList.contains('folded'))||y<=(innerHeight<480?86:s.funding&&!blocked?98:135)||used.some(r=>Math.abs(x-r.x)<w+12&&Math.abs(y-r.y)<98))continue
    const b=pool[used.length]
    const same=bottom>0&&focused===s
    if(b.site!==s||b.bg!==bg||b.compact!==compact||b.same!==same){
@@ -210,10 +233,15 @@ export function siteLabels(container,open,receipt){
     const record=headline(s)
     const info=spendingLines(record)
     b.ariaLabel=s.place+' · '+s.items.length+' записа'
-    b.lastChild.textContent=same?(s.items.length===1?'Виж досието ›':s.items.length+' записа ›'):info.marker
-    b.title=s.place+' · '+info.title+' · '+info.marker
+    const primary=s.funding?.primary
+    const value=primary?.paid?record.paid:record.amount
+    const label=primary?.label==='Платено по договор'?'Платено':primary?.label==='Преводи за обекта'?'За обекта':primary?.grant?'Получено':primary?.label
+    const caption=primary&&value!=null?label+' · '+price.format(value):info.marker
+    b.lastChild.textContent=same?(s.items.length===1?'Виж досието ›':s.items.length+' записа ›'):caption
+    b.title=s.place+' · '+info.title+' · '+caption
+    b.classList.toggle('funded',!!primary)
    }
-   const sub=(s.outline?'Контур по проект':s.level==='planned'?(bg?'Непотвърдено':'Unverified'):levels[s.level][bg?1:0])+' · '+Math.round(s.meters)+(bg?' м':' m')
+   const sub=(s.funding&&s.level!=='check'?(s.funding.area?'Терен':'Сграда')+' · '+s.funding.primary.item.year:s.outline?'Контур по проект':s.level==='planned'?(bg?'Непотвърдено':'Unverified'):levels[s.level][bg?1:0])+' · '+Math.round(s.meters)+(bg?' м':' m')
    if(b.children[1].textContent!==sub)b.children[1].textContent=sub
    b.style.transform=`translate3d(${x}px,${y}px,0) translate(-50%,-100%)`
    b.hidden=false;used.push({x,y})

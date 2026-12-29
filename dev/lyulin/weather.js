@@ -153,8 +153,8 @@ export function weather(camera,scene,low,sunPosition){
  const glass=windshield(camera,clock)
  let last=-1
  const baseFog=scene.fog.density
- function frame(time,height,economy){
-  const dt=time-last,active=wet.value>0&&!reduced.matches
+ function frame(time,height,economy,sheltered){
+  const dt=time-last,active=wet.value>0&&!reduced.matches&&!sheltered
   last=time
   motion.value=active?1:0
   dusk.value=sunPosition.y<.3?1:0

@@ -1,3 +1,4 @@
+import {stairAxes} from './passage.js'
 import * as T from '../wreckshift/vendor/three.module.min.js'
 import {dist,walk,start} from './world.js'
 
@@ -110,84 +111,14 @@ function labels(scene,low,city){
  return {board,render}
 }
 
-// Intersect each camera ray with the descending stairs and tiled return walls.
-// The aperture is one horizontal quad per exit, so the shared pavement mesh
-// stays intact and a reflection camera underneath will not draw the interior.
-function staircase(){
- return new T.ShaderMaterial({
-  vertexShader:`
-    varying vec3 aperture;
-    varying vec3 ray;
-    void main(){
-      vec4 world=instanceMatrix*vec4(position,1.);
-      vec3 across=instanceMatrix[0].xyz;
-      vec3 along=instanceMatrix[2].xyz;
-      vec3 eyeRay=world.xyz-cameraPosition;
-      ray=vec3(dot(eyeRay,normalize(across)),eyeRay.y,dot(eyeRay,normalize(along)));
-      aperture=vec3(position.x*length(across),(position.z+.5)*length(along),length(along));
-      gl_Position=projectionMatrix*viewMatrix*world;
-    }`,
-  fragmentShader:`
-    varying vec3 aperture;
-    varying vec3 ray;
-    void main(){
-      if(ray.y>=-.01)discard;
-      vec2 d=ray.xz/(-ray.y);
-      vec2 p=aperture.xy;
-      float end=aperture.z;
-      float side=(1.44-sign(d.x)*p.x)/max(.0001,abs(d.x));
-      float back=(d.y>0.?end-p.y:p.y)/max(.0001,abs(d.y));
-      float wall=min(side,back);
-      // First horizontal tread intersected, or its riser when seen in reverse.
-      float run=.31, rise=.17;
-      float stepNumber=ceil(max(.0001,p.y)/max(.00001,run-d.y*rise));
-      float depth=stepNumber*rise;
-      bool vertical=p.y+d.y*depth<(stepNumber-1.)*run;
-      if(vertical)depth=(p.y-(stepNumber-1.)*run)/max(.0001,-d.y);
-      vec2 hit=p+d*min(wall,depth);
-      vec3 color;
-      if(wall<depth){
-        float along=side<back?hit.y:hit.x;
-        vec2 tile=fract(vec2(along,wall*2.)*1.35);
-        color=vec3(.39,.415,.43)*(.67+.33*step(.024,min(tile.x,tile.y)));
-        if(abs(wall-.44)<.072)color=vec3(.016,.09,.19);
-        if(side<back){
-          float rail=abs(wall-hit.y*rise/run+.89);
-          if(rail<.04)color=vec3(.61,.65,.68);
-          else if(rail<.098)color*=.46;
-        }
-        if(back<side&&d.y>0.){
-          color=vec3(.039,.052,.059);
-          if(wall<.49)color=vec3(.2,.22,.21);
-          if(abs(hit.x)<.94&&abs(wall-.69)<.039)color=vec3(2.,1.72,1.3);
-          if(abs(hit.x)<1.07&&wall>1.){
-            color=vec3(.015,.023,.03);
-            if(abs(wall-1.09)<.05)color=vec3(.59,.48,.26);
-            if(abs(hit.x)>.95||abs(hit.x)<.024)color=vec3(.34,.37,.38);
-          }
-        }
-      }else{
-        float foot=fract(hit.y/run);
-        float nosing=smoothstep(.916,.964,foot);
-        color=mix(vec3(.23,.241,.255),vec3(.73,.71,.64),nosing);
-        if(vertical)color=vec3(.093,.1,.112);
-        if(abs(hit.x)>1.24)color*=.69;
-        if(stepNumber==1.&&foot<.28)color=vec3(.99,.62,.034);
-      }
-      color*=.68*exp(-min(depth,wall)*.69);
-      gl_FragColor=vec4(color,1.);
-      #include <colorspace_fragment>
-    }`
- })
-}
-
 // Preserve each mapped access point. Choose the most open of the two
 // pavement directions, or a perpendicular return if the pavement turns.
-function entranceAxis(city,p,station){
+function entranceAxis(city,p,station,preferred){
  const road=city.street(p.x,p.z)
  const main=city.street(p.x,p.z,true)
  const bearing=Math.atan2(station.x-p.x,station.z-p.z)
  const choices=[main.yaw,road.yaw,main.yaw+Math.PI*.5,road.yaw+Math.PI*.5,bearing]
+ if(preferred!=null)choices.unshift(preferred,preferred+.25,preferred-.25,preferred+.53,preferred-.53)
  let best=null,score=-Infinity
  for(const [i,base] of choices.entries()){
   if(!Number.isFinite(base))continue
@@ -201,7 +132,7 @@ function entranceAxis(city,p,station){
     if(!fits)break
     length=d
    }
-   const rank=length+Math.cos(yaw-bearing)*.27-i*.042
+   const rank=length+(preferred==null?Math.cos(yaw-bearing)*.27:1.55*Math.cos(yaw-preferred))-i*.012
    if(rank>score){score=rank;best={yaw,length}}
   }
  }
@@ -211,7 +142,8 @@ function entranceAxis(city,p,station){
 function metro(city,sign,low){
  city.metroViews=[]
  const navy=0x113851,blue=0x11608a,steel=0xa9bbc0,slate=0x546771
- for(const [x,z,ref] of city.data.entrances||[]){
+ const axis=stairAxes(city.data.entrances||[])
+ for(const [x,z,ref,source] of city.data.entrances||[]){
   const p={x,z}
   let station
   for(const [mx,mz,name] of city.data.metro||[]){
@@ -219,7 +151,7 @@ function metro(city,sign,low){
    if(!station||d<station.d)station={x:mx,z:mz,name,d}
   }
   if(!station)continue
-  const {yaw,length}=entranceAxis(city,p,station)
+  const {yaw,length}=entranceAxis(city,p,station,axis(source))
   const en={'Люлин':'Lyulin','Сливница':'Slivnitsa','Западен парк':'Zapaden Park'}[station.name]
   const box=sign(p,yaw,3.55,.86,2.965,'metro',station.name,en,ref)
   const rail=(s,d,t,e,r,kind='metal')=>{
@@ -299,9 +231,8 @@ function metro(city,sign,low){
   }
   box(0xeabb44,0,.072,.46,2.87,.018,.34)
   for(let i=0;i<17;i++)box(0xffdb64,(i-8)*.16,.088,.455,.082,.021,.241)
-  box(0xffffff,0,.071,(depth+.63)/2,2.88,1,depth-.63,4)
   rail(-1.59,depth,1.59,depth,.17,'wall')
-  rail(-1.59,.66,1.59,.66,.067,'wall')
+  rail(-1.59,.66,1.59,.66,.067,'threshold')
  }
 }
 
@@ -403,7 +334,6 @@ export function landmarks(scene,city,low){
   [new T.CylinderGeometry(.5,.5,1,8),new T.MeshLambertMaterial(),192],
   [cube,new T.MeshStandardMaterial({roughness:.23,metalness:.25,transparent:true,opacity:.46,depthWrite:false}),156],
   [cube,new T.MeshBasicMaterial({color:new T.Color(2.4,2.4,2.4)}),120],
-  [new T.PlaneGeometry().rotateX(-Math.PI*.5),staircase(),24]
  ].map(([g,material,count],i)=>{
   const mesh=new T.InstancedMesh(g,material,count)
   mesh.frustumCulled=false;mesh.castShadow=i<2;mesh.receiveShadow=i<2

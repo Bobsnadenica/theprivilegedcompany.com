@@ -287,9 +287,9 @@ function builder(){
  return {box,shell,side,end,beam,quad,finish}
 }
 
-function wheels(model,x,y,z,r,cheap,rail=false){
+function wheels(model,x,y,z,r,cheap,rail=false,faces=sides){
  const n=cheap?10:16,step=2*Math.PI/n
- for(const s of sides){
+ for(const s of faces){
   const pt=(off,rad,i)=>[s*(x+off*r),y+r*rad*Math.cos(step*i),z+r*rad*Math.sin(step*i)]
   for(let i=0;i<n;i++){
    const j=i+s
@@ -589,14 +589,19 @@ function template(type,cheap){
   else if(type==='van')van(m,cheap)
   else if(type==='hatch')compact(m,cheap)
   else passengerCar(m,type,cheap,wheelArch)
-  let wheel
+  let wheel,front
   if(cheap)for(const z of axles)wheels(m,width,radius,z,radius,true,type==='tram')
   else {
    const axle=builder()
    wheels(axle,width,0,0,radius,false,type==='tram')
    wheel=axle.finish().g
+   if(!bus&&type!=='tram')front=sides.map(side=>{
+    const tyre=builder()
+    wheels(tyre,.31*radius,0,0,radius,false,false,[side])
+    return {shape:tyre.finish().g,x:side*(width-.31*radius)}
+   })
   }
-  templates.set(key,{...m.finish(),radius,axles,wheel})
+  templates.set(key,{...m.finish(),radius,axles,wheel,front})
  }
  return templates.get(key)
 }
@@ -688,13 +693,22 @@ export function createVehicle(type,color,number=1,cheap=false){
   frame.material=running?body:parked
  }
  root.name='Lyulin '+type
- const axles=cheap?[]:base.axles.map(z=>{
-  const axle=add(base.wheel)
-  axle.position.set(0,base.radius,z)
-  return axle
+ const axles=cheap?[]:base.axles.flatMap(z=>{
+  if(z>0&&base.front)return base.front.map(({shape,x})=>{
+   const tyre=add(shape)
+   tyre.position.set(x,base.radius,z)
+   tyre.rotation.order='YXZ'
+   return tyre
+  })
+  const rear=add(base.wheel)
+  rear.position.set(0,base.radius,z)
+  return [rear]
  })
- root.userData.tick=(distanceDelta,braking)=>{
-  for(const axle of axles)axle.rotation.x=(axle.rotation.x+distanceDelta/base.radius)%(2*Math.PI)
+ root.userData.tick=(distanceDelta,braking,steer=0)=>{
+  for(const axle of axles){
+   axle.rotation.y=axle.position.z>0?steer:0
+   axle.rotation.x=(axle.rotation.x+distanceDelta/base.radius)%(2*Math.PI)
+  }
   frame.material=running?(braking?brake:body):parked
  }
  return root

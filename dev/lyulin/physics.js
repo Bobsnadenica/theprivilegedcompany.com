@@ -10,7 +10,7 @@ const bodies={
  tram:{r:1.24,axles:[-4.9,-3.3,-1.65,0,1.65,3.3,4.9],mass:28,inertia:Infinity}
 }
 export function stop(v){
- v.speed=v.slide=v.spin=v.lean=v.rattle=0
+ v.speed=v.slide=v.spin=v.lean=v.rattle=v.steering=v.wheelAngle=v.pitch=0
 }
 function velocity(v){
  const sin=Math.sin(v.yaw),cos=Math.cos(v.yaw),side=v.slide||0
@@ -65,8 +65,11 @@ function wall(game,v){
  let contact
  for(const offset of body.axles){
   const pt=walk(v,v.yaw,offset),hit=game.city.obstacle(pt.x,pt.z,body.r)
-  if(!hit||hit.d<.00001||hit.depth<=(contact?.depth||0))continue
-  contact={...hit,nx:(pt.x-hit.x)/hit.d,nz:(pt.z-hit.z)/hit.d}
+  if(!hit||hit.depth<=(contact?.depth||0))continue
+  if(hit.d<.00001){
+   const angle=Math.sin(v.yaw-hit.yaw)>0?hit.yaw-Math.PI/2:hit.yaw+Math.PI/2
+   contact={...hit,nx:Math.sin(angle),nz:Math.cos(angle)}
+  }else contact={...hit,nx:(pt.x-hit.x)/hit.d,nz:(pt.z-hit.z)/hit.d}
  }
  if(contact)solve(game,v,contact,null)
 }
@@ -78,8 +81,8 @@ function pair(game,v,o){
   const p=walk(v,v.yaw,u)
   for(const w of b.axles){
    const q=walk(o,o.yaw,w),d=dist(p,q),depth=a.r+b.r-d
-   if(depth<=(contact?.depth||0)||d<.00001)continue
-   const nx=(p.x-q.x)/d,nz=(p.z-q.z)/d
+   if(depth<=(contact?.depth||0))continue
+   const nx=d>.00001?(p.x-q.x)/d:Math.cos(v.yaw),nz=d>.00001?(p.z-q.z)/d:-Math.sin(v.yaw)
    contact={x:p.x-nx*a.r,z:p.z-nz*a.r,nx,nz,depth,kind:'vehicle'}
   }
  }
@@ -91,10 +94,16 @@ export function vehicleContacts(game,v){
  for(const bus of game.city.buses||[])pair(game,v,bus)
  if(v!==game.tram)pair(game,v,game.tram)
 }
-export function moveCar(game,v,dt,steer=0){
- const previous={x:v.x,z:v.z}
+export function moveCar(game,v,dt,steer=0,handbrake=false){
+ // Resolve intermediate poses as well as the end pose. This protects thin
+ // rails and posts at speed, even when a browser frame takes 100 ms.
+ const steps=Math.max(1,Math.ceil(dt*(Math.hypot(v.speed,v.slide||0)+2.5*Math.abs(steer+(v.spin||0)))/.32))
+ for(let i=0;i<steps;i++)integrate(game,v,dt/steps,steer,handbrake)
+}
+function integrate(game,v,dt,steer,handbrake){
+ const previous={x:v.x,z:v.z,yaw:v.yaw}
  const slip=Math.abs(v.slide||0)
- v.slide=(v.slide||0)*Math.exp(-dt*(slip>3?2.65:7.8))
+ v.slide=(v.slide||0)*Math.exp(-dt*(handbrake?1.55:slip>3?3.6:8.7))
  v.spin=(v.spin||0)*Math.exp(-dt*3.4)
  // Steering turns the tyres, but impact yaw alone cannot rotate linear
  // momentum. Preserve the pre-spin velocity, then let tyre friction act.
@@ -112,7 +121,7 @@ export function moveCar(game,v,dt,steer=0){
  }
  vehicleContacts(game,v)
  // A second pass resolves the opposite corner when turning into a wall.
- wall(game,v);wall(game,v)
+ wall(game,v);wall(game,v);wall(game,v)
  if(game.city.blocks(v.x,v.z)){
   Object.assign(v,previous)
   stop(v)

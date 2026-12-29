@@ -8,6 +8,7 @@ import {Scene} from '../wreckshift/vendor/three.module.min.js'
 import {Game} from './game.js'
 import {cityData,architecture,approach} from './streetscape.js'
 import {makeIndex,satellite,streetView,locationAt} from './places.js'
+import {moveCar} from './physics.js'
 
 const data=JSON.parse(readFileSync(new URL('./district.json',import.meta.url)))
 const features=JSON.parse(readFileSync(new URL('./features.json',import.meta.url)))
@@ -422,4 +423,53 @@ test('teleport parks the occupied vehicle, clears a route and lands on foot off 
   assert.ok(city.track.closest(p.x,p.z).d>=2&&rd.d>rd.w/2)
   assert.ok(g.cars.every(c=>dist(c,p)>=3))
  }
+})
+
+
+test('A fast car cannot tunnel through a rail during a long browser frame',()=>{
+ const g=testLane(),v=g.van
+ g.city.addBarrier(-10,0,10,0,.03,'metal')
+ Object.assign(v,{z:-3.1,speed:32})
+ moveCar(g,v,.1)
+ assert.ok(v.z< -2.46)
+ assert.ok(v.speed<=0)
+ assert.equal(g.shock.kind,'metal')
+})
+
+test('Steering builds up, recentres, reverses direction and gives the rear tyres slip on the handbrake',()=>{
+ const g=testLane(),v=g.van
+ v.speed=8
+ const left={go:1,steer:1}
+ g.drive(1/60,left)
+ const first=v.steering
+ assert.ok(first>0&&first<.3&&v.yaw>0)
+ for(let i=0;i<15;i++)g.drive(1/60,left)
+ assert.ok(v.steering>first&&v.wheelAngle>0)
+ const fast=v.speed
+ g.drive(1/60,{...left,brake:true})
+ assert.ok(v.speed<fast&&v.slide<0)
+ for(let i=0;i<30;i++)g.drive(1/60,idle)
+ assert.ok(Math.abs(v.wheelAngle)<.005)
+ v.speed=-3
+ const before=v.yaw
+ g.drive(1/60,{go:-1,steer:1})
+ assert.ok(v.yaw<before)
+})
+
+test('A walker can slide along an angled parked car but cannot walk through it or enter through a wall',()=>{
+ const g=testLane(),v=g.van
+ g.ride=null
+ v.yaw=Math.PI/4;v.speed=0
+ const p=g.person
+ Object.assign(p,walk(v,v.yaw,0,2.1),{yaw:v.yaw+Math.PI/2})
+ g.resetWalk()
+ for(let i=0;i<45;i++)g.foot(1/60,forward,v.yaw+Math.PI/2)
+ const offset=()=>Math.abs((p.x-v.x)*Math.cos(v.yaw)-(p.z-v.z)*Math.sin(v.yaw))
+ assert.ok(offset()>1.24&&offset()<1.38)
+ const before={...p}
+ for(let i=0;i<10;i++)g.foot(1/60,forward,v.yaw+.4)
+ assert.ok(offset()>1.24&&dist(before,p)>.14)
+ const a=walk(v,v.yaw,-3,.62),b=walk(v,v.yaw,3,.62)
+ g.city.addBarrier(a.x,a.z,b.x,b.z,.06,'wall')
+ assert.notEqual(g.action?.item,v)
 })

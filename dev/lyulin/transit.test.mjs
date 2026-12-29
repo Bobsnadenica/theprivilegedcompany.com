@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {Scene} from '../wreckshift/vendor/three.module.min.js'
 import {mapping} from './coordinates.js'
-import {dist,world} from './world.js'
+import {dist,world,walk,turn} from './world.js'
 import {Game} from './game.js'
 import {metroLine,nearEntrance,exitPoint,enterMetro,boardMetro,moveMetro,closestDoor,bay} from './metro.js'
 import {cityData} from './streetscape.js'
@@ -11,6 +11,7 @@ import {transitData,placeTransit,arrive} from './transit.js'
 import {makeIndex} from './places.js'
 import {playparks} from './playparks.js'
 import {pointQuery} from '../public-money/district.js'
+import {linkPassages,beginPassage,stairAxes,depth,flight,advancePassage} from './passage.js'
 
 const read=k=>JSON.parse(readFileSync(new URL(k+'.json',import.meta.url)))
 const raw=cityData(read('district'),read('features'),null,read('shops'),read('streetscape'))
@@ -129,4 +130,63 @@ test('Walk through a hall, climb its stairs and take the metro in both direction
    assert.equal(hall.station,s)
   }
  }
+})
+
+
+function passageWorld(){
+ const axis=stairAxes(city.data.entrances)
+ const line=metroLine(city)
+ for(const d of line.flatMap(s=>s.doors))d.yaw=axis(d.source)
+ const links=linkPassages(line)
+ assert.equal(links.length,12)
+ assert.equal(new Set(links.flatMap(route=>[route.a,route.b])).size,24)
+ return links
+}
+
+test('Walking straight crosses all mapped underpasses both ways without an action key',()=>{
+ const links=passageWorld()
+ const g=new Game({...city,passages:links})
+ g.cars=g.traffic=[]
+ for(const path of links){
+  assert.equal(path.a.station,path.b.station)
+  assert.ok(path.length>flight*2+10)
+  assert.ok(dist(path.sample(0),path.a)<.001)
+  assert.ok(dist(path.sample(path.length),path.b)<.001)
+  assert.ok(Math.abs(turn(path.sample(path.length).yaw,path.b.yaw+Math.PI))<.001)
+  assert.equal(path.sample(path.length/2).y,-depth)
+  for(const d of [path.a,path.b]){
+   const to=d===path.a?path.b:path.a
+   g.resetWalk()
+   const p=g.person
+   const start=walk(d,d.yaw,-.035)
+   Object.assign(p,start,{yaw:d.yaw,strideYaw:d.yaw})
+   let look=d.yaw,lowest=0
+   for(let i=0;i<2400&&!g.crossed;i++){
+    const prev={x:p.x,z:p.z}
+    g.foot(1/60,{go:1,steer:0,run:true},look)
+    look+=g.cameraTurn
+    assert.ok(dist(prev,p)<.12,'No change of scene or jump in position')
+    assert.ok(!g.passage?.platform)
+    if(g.passage)lowest=Math.min(lowest,path.sample(g.passage.s).y)
+   }
+   assert.equal(lowest,-depth)
+   assert.ok(g.crossed===to,d.source.url)
+   assert.ok(dist(p,to)<.1)
+   assert.ok(Math.abs(turn(look,to.yaw+Math.PI))<.0001)
+  }
+ }
+})
+
+test('Corridor walls, deliberate platform turns and walking back to the same exit',()=>{
+ const path=passageWorld()[0],p={yaw:0}
+ const trip=beginPassage(path.a,flight+1)
+ advancePassage(trip,p,path.sample(trip.s).yaw-Math.PI/2,1.3)
+ assert.ok(trip.side<1.04&&!trip.platform)
+ trip.s=path.length/2
+ advancePassage(trip,p,path.sample(trip.s).yaw,.05)
+ assert.ok(!trip.platform)
+ advancePassage(trip,p,path.sample(trip.s).yaw-Math.PI/2,.045)
+ assert.ok(trip.platform)
+ const back=beginPassage(path.b,.02)
+ assert.ok(advancePassage(back,p,path.b.yaw+Math.PI,.05).exit===path.b)
 })

@@ -73,6 +73,7 @@ export function board(game,route,index){
  const candidates=game.city.buses.filter(v=>v.route===route)
  const bus=candidates.find(v=>Math.abs(v.s-stop.s)<9)||candidates.reduce((a,b)=>Math.abs(a.s-stop.s)>Math.abs(b.s-stop.s)?a:b)
  if(game.ride&&game.ride.type!=='bus')game.ride.speed=0
+ game.resetWalk()
  game.nav=null;game.ride=bus
  game.jumped=game.vy=game.petTime=0
  bus.dwell=3.6;bus.speed=0;bus.next=index+1;bus.exit=false
@@ -107,7 +108,7 @@ export function servicesStep(game,dt){
     // A terminal is the end of our playable section. A bus waiting to
     // restart must clear the platform for the next arrival, even when
     // the opposite direction starts within sight of this same stop.
-    if(near&&player.type!=='bus'&&dist(bus,player)<35){bus.dwell=1;continue}
+    if(near&&!game.passage&&player.type!=='bus'&&dist(bus,player)<35){bus.dwell=1;continue}
     const start=route.sample(0)
     if(dist(player,start)<211||city.buses.some(v=>v!==bus&&dist(v,start)<14)){
      bus.x=bus.z=-10000;bus.dwell=1
@@ -128,7 +129,7 @@ export function servicesStep(game,dt){
     const a=dx*Math.sin(bus.yaw)+dz*Math.cos(bus.yaw)
     return a>0&&a<(v.type==='bus'?13:8.6)+bus.speed*.75&&Math.abs(dx*Math.cos(bus.yaw)-dz*Math.sin(bus.yaw))<2.1
    }
-   if(bus!==player&&ahead(player)||city.buses.some(v=>v!==bus&&ahead(v)))speed=0
+   if(!game.passage&&bus!==player&&ahead(player)||city.buses.some(v=>v!==bus&&ahead(v)))speed=0
    if(game.traffic.some(v=>ahead(v)))speed=Math.min(speed,3)
    const bend=route.sample(bus.s+13)
    if(Math.abs((bend.x-bus.x)*Math.cos(bus.yaw)-(bend.z-bus.z)*Math.sin(bus.yaw))>2.7)speed=Math.min(speed,5.1)

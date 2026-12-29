@@ -26,6 +26,7 @@ export function nearbySite(sites,p,last,selected){
 // Never add rows at the same address. Procurement, site evidence and the
 // payer's ledger may all describe the very same transfer.
 export function headline(site){
+ if(site.funding?.primary)return site.funding.primary.item
  const priority=p=>(p.level==='check'?32:0)+(p.paid!=null?16:0)+
   (p.kind==='award'||p.kind==='schoolDeal'?8:0)+(p.amount!=null?4:0)+(p.kind!=='ledger'?2:0)
  return site.items.reduce((a,b)=>priority(a)>=priority(b)?a:b)
