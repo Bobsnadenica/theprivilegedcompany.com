@@ -17,10 +17,10 @@ async function visit(browser,width,height,lang,touch){
  const bg=lang==='bg'
  await page.addInitScript(()=>{localStorage.setItem('lyulin.lang','en');localStorage.setItem('lyulin.eye.foot','1');localStorage.setItem('lyulin.eye.ride','1')})
  await page.goto(host+'/dev/index.html?lang='+lang)
- const link='a[href="lyulin/?lang=bg"]'
+ const link='a[href="/share/lyulin/"]'
  await page.fill('#project-search',bg?'Люлин':'Lyulin')
  await click(link)
- await page.waitForURL(host+'/dev/lyulin/?lang=bg')
+ await page.waitForURL(host+'/share/lyulin/')
  await page.waitForSelector('#play:enabled')
  assert.equal(await page.locator('#error').textContent(),'')
  assert.equal(await page.locator('html').getAttribute('lang'),'bg')
@@ -187,8 +187,15 @@ async function visit(browser,width,height,lang,touch){
  await click('#pause')
  await click('[data-do=home]')
  assert.equal(new URL(page.url()).searchParams.get('place'),null)
- await page.goto(host+'/dev/lyulin/?lang='+lang+'&place=block-625')
+ if(!touch){
+  await page.goto(host+'/dev/lyulin/?lang=bg')
+  await page.waitForURL(host+'/share/lyulin/')
+  await page.waitForSelector('#play:enabled')
+  assert.equal(await page.getAttribute('meta[property="og:url"]','content'),'https://www.theprivilegedcompany.com/share/lyulin/')
+ }
+ await page.goto(host+'/dev/lyulin/'+(touch?'':'index.html')+'?lang='+lang+'&place=block-625#view')
  await view('follow')
+ assert.equal(page.url(),host+'/share/lyulin/?lang='+lang+'&place=block-625#view')
  assert.equal(await page.locator('html').getAttribute('lang'),'bg')
  await page.waitForFunction(()=>document.querySelector('#task').textContent.includes('625'))
  if(!touch||width<500){

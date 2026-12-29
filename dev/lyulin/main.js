@@ -16,6 +16,13 @@ import {connect,board} from './service.js'
 import {plans,approachPlan,planCard,nearbyPlan} from './planning.js'
 import {journeys} from './journeys.js'
 
+// Keep old bookmarks playable and make copying the address use the public preview.
+// The document's <base> keeps assets under /dev/lyulin/ without a second load.
+if(location.pathname==='/dev/lyulin/'||location.pathname==='/dev/lyulin/index.html'){
+ const query=location.search==='?lang=bg'?'':location.search
+ history.replaceState(history.state,'','/share/lyulin/'+query+location.hash)
+}
+
 const $=id=>document.getElementById(id)
 const store={
  get(k){try{return localStorage.getItem('lyulin.'+k)}catch{return null}},
