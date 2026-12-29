@@ -1,3 +1,4 @@
+import {designs} from './designs.js'
 export const $=s=>document.querySelector(s)
 export const esc=x=>String(x??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 export const link=(url,title)=>`<a target="_blank" rel="noopener noreferrer" href="${esc(url)}">${esc(title)} ↗</a>`
@@ -120,6 +121,14 @@ export async function load(){
    ids[id].search+=' '+item.note.split(' г.')[0].toLowerCase()
   }
   for(const id of item.comparison)ids[id].candidate=item
+ }
+ for(const design of designs){
+  const r=ids[design.id]
+  if(!r||r.order!==design.order)continue
+  r.design=design
+  r.point=[...design.center,'design-'+design.id,design.label]
+  r.place=design.label
+  r.search+=' '+design.parcel+' '+design.label.toLowerCase()
  }
  for(const permit of data.permits.sources){
   for(const id of permit.ids){

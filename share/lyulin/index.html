@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="en">
+<html lang="bg">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <base href="/dev/lyulin/">
-<title>Lyulin Express · Къде отиват парите в Люлин?</title>
+<title>Люлин Експрес · Къде отиват парите в Люлин?</title>
 <meta name="description" content="Разгледай Люлин пеша, с кола или с трамвай. Избери светещ обект и провери плащанията, договорите и изпълнителите по документи.">
 <meta name="theme-color" content="#12233c">
 <meta name="robots" content="index, follow, max-image-preview:large">
@@ -20,7 +20,7 @@
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:type" content="image/jpeg">
-<meta property="og:image:alt" content="Lyulin Express · Разходка из Люлин и публичните разходи на района.">
+<meta property="og:image:alt" content="Люлин Експрес · Разходка из Люлин и публичните разходи на района.">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Люлин в 4D · Къде отиват парите ни?">
 <meta name="twitter:description" content="Избери светещ обект в Люлин и провери договорите и плащанията.">
@@ -32,20 +32,19 @@
 <link rel="stylesheet" href="./finance-detail.css">
 </head>
 <body data-mode="menu">
-<canvas id="city" aria-label="Lyulin 3D"></canvas>
+<canvas id="city" aria-label="Люлин в 3D"></canvas>
 <main id="start">
  <div class="top">
-  <a id="back" class="pill" href="../index.html">← <span data-en="Projects" data-bg="Проекти">Projects</span></a>
-  <button class="pill" id="language">Български</button>
+  <a id="back" class="pill" href="../index.html?lang=bg">← <span>Проекти</span></a>
  </div>
  <div class="intro">
-  <div class="eyebrow"><svg viewBox="0 0 40 20" aria-hidden="true"><path fill="#fff" d="M0 0h40v7H0z"/><path fill="#00966e" d="M0 7h40v6H0z"/><path fill="#e84632" d="M0 13h40v7H0z"/></svg> <span data-en="Sofia, Bulgaria · 4D" data-bg="София, България · 4D">Sofia, Bulgaria · 4D</span></div>
-  <h1 aria-label="Lyulin Express"><span>Lyulin</span><strong>Express</strong></h1>
-  <p data-en="Drive a tram, pet a dog, check the municipal accounts to see if the mayor is stealing, then head to the mall. Welcome to Lyulin." data-bg="Карай трамвай, погали някое куче, виж дали кмета краде като провериш публичните финанси на общината, отиди в мола. Добре дошъл в Люлин."></p>
+  <div class="eyebrow"><svg viewBox="0 0 40 20" aria-hidden="true"><path fill="#fff" d="M0 0h40v7H0z"/><path fill="#00966e" d="M0 7h40v6H0z"/><path fill="#e84632" d="M0 13h40v7H0z"/></svg> <span>София, България · 4D</span></div>
+  <h1 aria-label="Люлин Експрес"><span>Люлин</span><strong>Експрес</strong></h1>
+  <p>Карай трамвай, погали някое куче, виж дали кмета краде като провериш публичните финанси на общината, отиди в мола. Добре дошъл в Люлин.</p>
   <div class="actions">
-   <button id="play" class="primary" disabled>Loading…</button>
-   <button id="shops" class="pill" data-en="Shops & blocks" data-bg="Магазини и блокове" disabled>Shops &amp; blocks</button>
-   <button id="how" class="pill" data-en="How to play" data-bg="Как се играе">How to play</button>
+   <button id="play" class="primary" disabled>Зареждане…</button>
+   <button id="shops" class="pill" disabled>Магазини и блокове</button>
+   <button id="how" class="pill">Как се играе</button>
   </div>
   <div id="error" role="alert"></div>
  </div>
@@ -58,13 +57,13 @@
   <span id="meter"></span>
  </button>
  <div class="right">
-  <button id="mute" class="round" aria-label="Sound"></button>
-  <button id="camera" class="round" aria-label="Change camera"><svg viewBox="0 0 24 24"><path d="M3 6h4l2-3h6l2 3h4q1 0 1 1v12q0 1-1 1H3q-1 0-1-1V7q0-1 1-1z"/><circle cx="12" cy="13" r="4"/></svg></button>
-  <button id="atlas" class="round" aria-label="Map"><svg viewBox="0 0 24 24"><path d="m3 5 6-2 6 3 6-2v15l-6 2-6-3-6 2zM9 3v15m6-12v15"/></svg></button>
-  <button id="pause" class="round" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke-width="4"/></svg></button>
+  <button id="mute" class="round" aria-label="Звук"></button>
+  <button id="camera" class="round" aria-label="Висока камера (V)"><svg viewBox="0 0 24 24"><path d="M3 6h4l2-3h6l2 3h4q1 0 1 1v12q0 1-1 1H3q-1 0-1-1V7q0-1 1-1z"/><circle cx="12" cy="13" r="4"/></svg></button>
+  <button id="atlas" class="round" aria-label="Карта"><svg viewBox="0 0 24 24"><path d="m3 5 6-2 6 3 6-2v15l-6 2-6-3-6 2zM9 3v15m6-12v15"/></svg></button>
+  <button id="pause" class="round" aria-label="Пауза"><svg viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke-width="4"/></svg></button>
  </div>
  <button id="inspect" hidden></button>
- <button id="radar"><canvas width="410" height="410"></canvas><span>N</span></button>
+ <button id="radar"><canvas width="410" height="410"></canvas><span>С</span></button>
  <div id="street"></div>
  <div id="clock" class="glass"><span id="limit" hidden></span><span id="speed"></span><span id="timer"></span></div>
  <div id="aim"><span></span><i></i></div>
@@ -80,10 +79,10 @@
  </div>
 </section>
 <dialog id="panel" aria-labelledby="heading">
- <div class="row"><h2 id="heading"></h2><button id="close" class="round" aria-label="Close">×</button></div>
+ <div class="row"><h2 id="heading"></h2><button id="close" class="round" aria-label="Затвори">×</button></div>
  <div id="sheet"></div>
 </dialog>
-<a id="osm" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>
-<noscript>Enable JavaScript to play. За играта е нужен JavaScript.</noscript>
+<a id="osm" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© Сътрудници на OpenStreetMap</a>
+<noscript>За играта е нужен JavaScript.</noscript>
 <script type="module" src="./main.js"></script>
 </body></html>

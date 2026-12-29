@@ -103,7 +103,7 @@ function entry(row,origin,ledger){
  const en=ledger?'Treasury transfers · '+row.place:subject(row)
  const relatedIds=[...new Set([...(g?.records||[]),...payments].filter(r=>r.id!==id).map(r=>r.id))]
  return {
-  id,...mapping(row.point,origin),site,place:row.place,point:row.point,
+  id,...mapping(row.point,origin),outline:row.design?.ring.map(p=>mapping(p,origin)),site,place:row.place,point:row.point,
   year:row.year,kind:ledger?'ledger':row.type,bg,en,
   level:flags.length?'check':paid!=null?'paid':'planned',
   amount:key?euros(row,key):null,amountLabel:{bg:fields[key]||'',en:amountNames[key]||''},paid,

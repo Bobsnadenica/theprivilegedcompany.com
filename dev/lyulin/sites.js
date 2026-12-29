@@ -8,7 +8,7 @@ export const levels={paid:['Payment recorded','Има плащане'],planned:[
 export function locateSites(game,records){
  const groups=new Map()
  for(const item of records){
-  if(!groups.has(item.site))groups.set(item.site,{id:item.site,x:item.x,z:item.z,place:item.place,items:[]})
+  if(!groups.has(item.site))groups.set(item.site,{id:item.site,x:item.x,z:item.z,place:item.place,outline:item.outline,items:[]})
   const site=groups.get(item.site)
   site.items.push(item)
   if(!site.level||rank[item.level]>rank[site.level])site.level=item.level
@@ -37,7 +37,13 @@ function locate({city,cars},s){
     if(!clear(q,1))continue
     const rd=city.street(q.x,q.z)
     if(rd.d<rd.w/2+.6)continue
-    const quality=d-offset*.39-Math.min(rd.d-rd.w/2,10)*.34-Math.min(road.d-road.w/2,12)*.15
+    // Prefer a clear space for both chase cameras behind the visitor.
+    let occlusion=0
+    for(const back of [2,4,6,8]){
+     const eye=walk(q,yaw,back)
+     if(city.blocks(eye.x,eye.z,2.2,2)||city.obstacle(eye.x,eye.z,3.7,true)?.kind==='tree'){occlusion=7;break}
+    }
+    const quality=d-occlusion-offset*.39-Math.min(rd.d-rd.w/2,10)*.34-Math.min(road.d-road.w/2,12)*.15
     if(quality<=score)break
     let visible=true
     for(let k=1;k<d;k+=.85){

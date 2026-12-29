@@ -145,12 +145,9 @@ h2{font-size:clamp(24px,3vw,34px);line-height:1.18;letter-spacing:-.045em;margin
 }
 #camera[aria-pressed=true]{color:var(--yellow);border-color:#ffcc42b0}
 #limit{display:grid;place-items:center;min-width:32px;height:32px;border:4px solid #d8332b;background:white;color:#1b222a;font:900 15px/1 Manrope,Arial,sans-serif;border-radius:100%}
-body[data-view=first]:not([data-ride=foot]) #hint{display:none}
-body[data-view=first]:not([data-ride=foot]) #action{left:auto;right:var(--edge);bottom:calc(var(--bottom) + 82px);transform:none;font-size:14px;min-height:44px;padding:8px 18px}
 @media(pointer:coarse),(max-width:800px){
  #job{max-width:calc(100% - 216px)}
  #limit{min-width:25px;height:25px;border-width:3px;font-size:11px}
- body[data-view=first]:not([data-ride=foot]) #action{bottom:calc(var(--bottom) + 162px)}
 }
 @media(max-width:500px){
  #mute{position:absolute;right:0;top:98px}
@@ -158,7 +155,6 @@ body[data-view=first]:not([data-ride=foot]) #action{left:auto;right:var(--edge);
 }
 @media(max-height:500px) and (min-width:501px){
  #job{max-width:31%}
- body[data-view=first]:not([data-ride=foot]) #action{bottom:calc(var(--bottom) + 4px);right:calc(var(--edge) + 141px);padding:8px 10px}
  #clock{padding:3px 6px}
 }
 #panel.map .location{display:flex;align-items:center;justify-content:space-between;font-size:13px;gap:14px;margin:6px 0}
@@ -183,7 +179,7 @@ body[data-view=first]:not([data-ride=foot]) #action{left:auto;right:var(--edge);
 @media(max-height:500px){
  #panel.map{width:94vw;padding:12px}
  #panel.map #sheet{display:grid;grid-template-columns:48% 49%;column-gap:3%;align-items:start}
- #atlasMap{grid-column:1;grid-row:1/5;margin-top:3px}
+ #atlasMap{grid-column:1;grid-row:1/6;margin-top:3px}
  #panel.map .location,#panel.map p{margin:0;font-size:11px}
  #matches{max-height:42vh}
  #panel.map .actions button{font-size:12px;padding:8px 10px;min-height:36px}
@@ -196,9 +192,6 @@ body[data-view=first]:not([data-ride=foot]) #action{left:auto;right:var(--edge);
 .quality{display:flex;align-items:center;justify-content:space-between;font-size:14px;gap:8px;margin:12px 0}
 #lighting,#quality{border:1px solid #fff4;color:var(--cream);background:#0b1c32;border-radius:11px;font:inherit;max-width:70%;padding:10px 12px;min-height:44px;cursor:pointer}
 @media(max-width:500px) and (min-height:501px){
- body[data-view=first]:not([data-ride=foot]) #action{left:50%;right:auto;transform:translateX(-50%)}
- body[data-view=first] .touch #honk{right:var(--edge);bottom:calc(var(--bottom) + 157px)}
- body[data-view=first] #stick{left:var(--edge);transform:scale(.91);transform-origin:left bottom}
 }
 
 /* Shop directory and the compact storefront shortcut in the map. */
@@ -258,4 +251,15 @@ body[data-view=first]:not([data-ride=foot]) #action{left:auto;right:var(--edge);
  #panel.directory p{display:none}
  #shopSearch{margin-top:7px}
  #shopList{max-height:clamp(172px,92dvh - 245px,380px)}
+}
+
+#mapModes{display:flex;gap:4px;padding:4px;margin-top:8px;border-radius:13px;background:#091d30}
+#mapModes button{flex:1;padding:9px 2px;color:#c2d5ee;font-size:clamp(12px,2vw,14px);border-radius:10px;font-weight:800;min-height:40px}
+#mapModes button[aria-pressed=true]{color:var(--ink);background:var(--yellow)}
+#mapModes button:focus-visible{outline-offset:0}
+#findPlace:disabled{opacity:.55}
+#mapHelp{line-height:1.45}
+@media(max-height:500px){
+ #mapModes{margin-top:5px}
+ #mapModes button{min-height:33px;padding:5px 1px}
 }

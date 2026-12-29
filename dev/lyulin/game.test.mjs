@@ -397,3 +397,29 @@ test('a blocked vehicle door uses the opposite side or keeps the player inside',
  assert.equal(g.ride,g.van)
  assert.equal(events.at(-1),'blockedExit')
 })
+
+test('teleport parks the occupied vehicle, clears a route and lands on foot off the road and track',()=>{
+ const g=new Game(city)
+ g.travel('tram')
+ g.tram.speed=8
+ g.nav={x:22,z:3}
+ const before={...g.tram}
+ assert.equal(g.teleport({x:Infinity,z:9},0),false)
+ assert.equal(g.player,g.tram)
+ assert.equal(g.tram.speed,8)
+ assert.equal(g.teleport(before,0),true)
+ assert.equal(g.player,g.person)
+ assert.equal(g.tram.speed,0)
+ assert.equal(g.nav,null)
+ assert.equal(g.person.speed,0)
+ assert.ok(dist(g.person,g.tram)>=7)
+ const [west,north,east,south]=city.data.bounds
+ for(let x=west+23;x<east;x+=161)for(let z=north+44;z<south;z+=201){
+  assert.ok(g.teleport({x,z},.5),[x,z])
+  const p=g.person,rd=city.street(p.x,p.z)
+  assert.ok(dist({x,z},p)<=120.001&&city.inside(p,2))
+  assert.ok(!city.blocks(p.x,p.z,.6)&&!city.obstacle(p.x,p.z,.55))
+  assert.ok(city.track.closest(p.x,p.z).d>=2&&rd.d>rd.w/2)
+  assert.ok(g.cars.every(c=>dist(c,p)>=3))
+ }
+})

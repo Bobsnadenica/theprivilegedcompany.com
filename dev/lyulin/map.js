@@ -4,6 +4,7 @@ export function navigator(game,mini){
  const {city}=game
  const local=(city.data.businesses||[]).filter(s=>!s.indoor)
  const [x0,z0,x1,z1]=city.data.bounds
+ const dotRadius=width=>width<540?9:7.6
  const W=x1-x0+60,H=z1-z0+70,X=30-x0,Z=35-z0
  const base=document.createElement('canvas')
  base.width=W*.625;base.height=H*.625
@@ -56,11 +57,10 @@ export function navigator(game,mini){
   if(large){
    const compact=canvas.clientWidth<540
    c.font='900 '+(compact?103:72)+'px Manrope, sans-serif';c.textAlign='center'
-   const bg=document.documentElement.lang==='bg'
    for(const [east,south,label] of city.data.quarters){
     const z=clamp(south,z0+85,z1-85)
     const n=label.match(/\d+/)?.[0]
-    const title=(n?(bg?'Люлин ':'Lyulin ')+n:(bg?'Център':'Centre'))
+    const title=n?'Люлин '+n:'Център'
     c.fillStyle='#fff5d5';c.strokeStyle='#15394b';c.lineWidth=compact?24:12
     const sx=east+(n==='2'?-56:n==='1'?103:n==='7'?-130:0)
     const sz=z+(n==='7'?101:0)
@@ -100,16 +100,24 @@ export function navigator(game,mini){
     c.strokeText(s.brand,s.x,s.z+size*1.35);c.fillText(s.brand,s.x,s.z+size*1.35)
    }
   }
-  for(const [x,z] of city.data.metro)spot({x,z},'#a1d3ff',large?13:10,'M')
+  for(const [x,z] of city.data.metro)spot({x,z},'#a1d3ff',large?13:10,'М')
   for(const s of city.stops)spot(s,'#86b2cd',large?10:8)
   for(const dog of game.dogs)if(!dog.met)spot(dog,'#ffaacc',large?12:9,large?'♥':'')
   if(!tram)spot(game.tram,'#ff815e',14,'8')
-  if(game.player!==game.van)spot(game.van,'#fff9e9',13,'V')
+  if(game.player!==game.van)spot(game.van,'#fff9e9',13,'Б')
   if(!large&&!tram)for(const car of game.cars.slice(1))if(car!==p)spot(car,'#c6eeff',6)
   if(t&&!tram)spot(t,game.nav?'#5be6fc':'#ffdc45',14,'◆')
   for(const s of game.sites||[]){
+   if(!s.outline||!large&&dist(s,p)>240)continue
+   c.save()
+   path(c,s.outline.flatMap(v=>[v.x,v.z]));c.closePath()
+   c.fillStyle='#ff475d59';c.fill()
+   c.strokeStyle='#ff5669';c.lineWidth=2*unit;c.setLineDash([6*unit,4*unit]);c.stroke()
+   c.restore()
+  }
+  for(const s of game.sites||[]){
    if(!s.pin||!large&&dist(s.pin,p)>140)continue
-   const size=large?(canvas.clientWidth<540?9:7.6):11
+   const size=large?dotRadius(canvas.clientWidth):11
    const loc=large?s:s.pin
    c.shadowColor=colors[s.level];c.shadowBlur=large?8:4
    spot(loc,colors[s.level],size,s.level==='check'?'!':large?'':'€')
@@ -120,16 +128,18 @@ export function navigator(game,mini){
   c.fillStyle='#5be6fc';c.strokeStyle='#10213a';c.lineWidth=3.5;c.fill();c.stroke()
   c.restore()
  }
- function waypoint(x,y,width=720){
-  const [a,b,c,d]=city.data.bounds
-  const p={x:clamp(x*W-X,a+6,c-6),z:clamp(y*H-Z,b+6,d-6)}
-  const sites=(game.sites||[]).filter(s=>s.pin&&dist(s,p)<Math.max(49,12*W/Math.max(1,width)))
-  if(sites.length)return sites.sort((a,b)=>dist(a,p)-dist(b,p))[0]
-  // Make even tiny icons easy to select on a phone.
-  const markers=[game.van,game.tram,...game.dogs.filter(d=>!d.met),...city.stops,...city.data.shops]
-  const nearest=markers.reduce((a,b)=>dist(p,a)<dist(p,b)?a:b)
-  const target=dist(p,nearest)<60?nearest:p
-  game.nav={...city.clear({x:target.x,z:target.z},1),place:target.brand?target:null}
+ function pick(x,y,canvas,precision){
+  // Invert the same uniform scale as draw(), including the map padding.
+  const point={x:clamp(x*W-X,x0+9,x1-9),z:clamp(y*H-Z,z0+9,z1-9)}
+  // A generous touch target helps with dossiers but would pull a
+  // teleport over a hundred metres away on a narrow phone.
+  const width=canvas.clientWidth
+  const radius=precision ? (dotRadius(width)+1.35)*2.45*W/canvas.width : Math.max(42,12*W/width)
+  let site=null
+  for(const s of game.sites||[]){
+   if(s.pin&&dist(s,point)<radius&&(!site||dist(s,point)<dist(site,point)))site=s
+  }
+  return {point,site}
  }
- return {small:()=>draw(mini),large:c=>draw(c,true),waypoint}
+ return {small:()=>draw(mini),large:c=>draw(c,true),pick}
 }

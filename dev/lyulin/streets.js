@@ -366,7 +366,7 @@ function sodium(storm){
  return material
 }
 
-export function streets(scene,city,low,reflection){
+export function streets(scene,city,low,reflection,clearView){
  const points=city.junctions,ground=terrain(scene,city,low,points,reflection),random=rand(123)
  const group=new T.Group();scene.add(group)
  const parts=[],batches=[]
@@ -390,6 +390,24 @@ export function streets(scene,city,low,reflection){
  const canopy=batch(leaf.g,low?300:545,true,leaf.mat)
  const grass=batch(tuft.g,low?240:530,false,tuft.mat)
  const trunk=batch(branches(),low?300:545,true,new T.MeshLambertMaterial({vertexColors:true}))
+ // Fade foreground foliage only where it masks the third-person camera.
+ // Keep the original shadow and collision geometry.
+ for(const i of [canopy,trunk]){
+  const mat=batches[i].material,setup=mat.onBeforeCompile
+  mat.onBeforeCompile=function(shader,renderer){
+   setup.call(this,shader,renderer)
+   shader.uniforms.clearView=clearView
+   shader.vertexShader='varying vec3 sight;\n'+shader.vertexShader.replace('#include <project_vertex>',
+    '#include <project_vertex>\n sight=-mvPosition.xyz;')
+   shader.fragmentShader='varying vec3 sight; uniform float clearView;\n'+shader.fragmentShader.replace('#include <clipping_planes_fragment>',`#include <clipping_planes_fragment>
+    if(sight.z<clearView){
+     float radius=length(sight.xy)/max(1.0,sight.z);
+     float mask=(1.-smoothstep(.26,.57,radius))*smoothstep(0.,1.,clearView-sight.z);
+     if(mask>fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584)))))discard;
+    }`)
+  }
+  mat.customProgramCacheKey=()=>i===canopy?'foliage-view':'trunk-view'
+ }
  const shade=batch(new T.PlaneGeometry(1,1).rotateX(-Math.PI/2),low?480:920,false,new T.MeshBasicMaterial({map:shadeMap(),transparent:true,depthWrite:false}))
  const poles=batch(new T.CylinderGeometry(.41,.5,1,8),low?620:990)
  const sign=batch(new T.PlaneGeometry(),180,false,new T.MeshLambertMaterial({map:crossingSign()}))

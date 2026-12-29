@@ -1,10 +1,10 @@
 # Lyulin Express
 
-[Explore public finances in Lyulin](https://www.theprivilegedcompany.com/share/lyulin/?lang=bg&explore=1) on foot, by car or on tram 8. The game covers a stylized 3.94 × 3.13 km section of Sofia in a WebGL 2 browser. It needs no sign-in, API key, location permission or installation. Camera, weather, lighting, graphics, language and sound settings are stored on this device when available. Viewed locations are tracked only during the current session.
+[Explore public finances in Lyulin](https://www.theprivilegedcompany.com/share/lyulin/?lang=bg&explore=1) on foot, by car or on tram 8. The game covers a stylized 3.94 × 3.13 km section of Sofia in a WebGL 2 browser. It needs no sign-in, API key, location permission or installation. The game is in Bulgarian, including links opened with older language parameters. Camera, weather, lighting, graphics and sound settings are stored on this device when available. Viewed locations are tracked only during the current session.
 
 ## Follow the money
 
-- Select a glowing € marker, tap a colored dot on the map or use **F** to inspect the nearest location. **I** or the top left button opens the full index. Search by institution, contractor or document. Choose a record to see the amounts, evidence, contracting authority and transfer dates. Pick a bar on the monthly chart to narrow the timeline. Use **Walk here** to visit immediately or **Directions** to navigate there.
+- Select a glowing € marker, select **Досиета** and tap a colored dot on the map or use **F** to inspect the nearest location. **I** or the top left button opens the full index. Search by institution, contractor or document. Choose a record to see the amounts, evidence, contracting authority and transfer dates. Pick a bar on the monthly chart to narrow the timeline. Use **Walk here** to visit immediately or **Directions** to navigate there.
 - Yellow indicates a published payment match. Orange indicates a record without a verified transfer. Red flags a specific discrepancy between documents, which alone cannot establish misconduct. A site with several records prioritizes red, then yellow, then orange. An unknown payment amount is distinct from zero.
 - [The public register](../public-money/README.md) supplies the geographic references, currency conversion, audit notes and reviewed matches. The game loads those same local files and links to the original records. It includes 386 geolocated document rows and 36 institution or site ledgers with 1,469 transfers. Ledgers and project records overlap. Do not add them together. A school’s address can represent a payer, and a payment naming a site may have no confirmed link to a specific contract.
 - Of 85 locations, 83 are inside the playable footprint. The others remain accessible through the index. The map uses source coordinates. A beacon appears at a nearby accessible approach to avoid walls, parked vehicles and trees. Neither scenery nor marker placement establishes actual construction or completion.
@@ -12,18 +12,20 @@
 
 ## Play
 
+- A dashed red trace is a passable design outline. See [the parking tender near block 957](https://www.theprivilegedcompany.com/share/lyulin/?project=c-619962) and [the source geometry notes](../public-money/README.md#проектни-контури). No site progress or payment is inferred.
+
 - Walk and drive with **WASD** or the arrow keys. Sprint with **Shift**, jump or brake with **Space**, drag to look around and sound the horn or tram bell with **H**.
 - Press **E** or use the on-screen action to drive a parked vehicle, take a stopped or slow car from traffic, greet a dog or board a tram. The driver needs a clear exit. Slow down before getting out.
-- Press **M** or tap the map to set a waypoint, switch to tram 8 or return to the spending index. The tram reverses at the ends. Call the van with **R**. Pause with **Esc** to change the weather, return to the van or reset the city.
+- Press **M** or tap the minimap. **Телепорт** moves you on foot to the nearest available spot or a marked location. A vehicle stays behind. **Маршрут** sets a waypoint. **Досиета** opens financial records. You can also switch to tram 8. The tram reverses at the ends. Call the van with **R**. Pause with **Esc** to change the weather, return to the van or reset the city.
 - Touch controls use the left pad for walking or steering and the right buttons for acceleration, reversing, braking and jumping. Drag outside the controls to look around.
 
-- Switch cameras with **V** or the camera icon. Driving starts inside the vehicle. Pause to change sunset to daylight, or choose Automatic, High detail or Performance graphics.
-- **Shops & blocks** on the opening screen or **B** during play opens the walking tour. Search by block number, business name, street or service. The category list includes shops, fuel stations, residential blocks and metro entrances. **Walk here** starts a first-person visit. Use **Route** during play to navigate there instead. Store interiors and underground train service are outside the playable area. Copy the address after selecting a place to share the same starting view, for example [block 625](./?lang=en&place=block-625) or [West Mall](./?lang=en&place=w1025184332). The map’s route button keeps the actual door approach even when the shared view starts further back.
-- Search the map in English or Bulgarian for a shop, street, metro station or numbered block. Selecting a result routes toward a point nearby. **Satellite** and **Street View** open Google Maps with the current game position. Street photos can be unavailable or out of date. A new tab sends the game coordinates to Google only if you follow the link.
+- Press **V** or tap the camera to switch between two third-person distances on foot, in a car or on the tram. Pause to change sunset to daylight, or choose Automatic, High detail or Performance graphics.
+- **Shops & blocks** on the opening screen or **B** during play opens the walking tour. Search by block number, business name, street or service. The category list includes shops, fuel stations, residential blocks and metro entrances. **Виж на място** starts a third-person visit. Use **Route** during play to navigate there instead. Store interiors and underground train service are outside the playable area. Copy the address after selecting a place to share the same starting view, for example [block 625](./?lang=en&place=block-625) or [West Mall](./?lang=en&place=w1025184332). The map’s route button keeps the actual door approach even when the shared view starts further back.
+- Search the map in English or Bulgarian for a shop, street, metro station or numbered block. Selecting a result follows the selected map action. **Satellite** and **Street View** open Google Maps with the current game position. Street photos can be unavailable or out of date. A new tab sends the game coordinates to Google only if you follow the link.
 
 ## Street life and collisions
 
-Walking speed is 1.75 m/s and eye height is 1.67 m. Parked cars include simulated bays in mapped parking areas. Parking positions and access restrictions in the game have no bearing on real parking rights. Residents and shoppers walk, try to avoid traffic and can fall and recover after impacts. An impact gives no reward.
+Walking speed is 1.75 m/s. Parked cars include simulated bays in mapped parking areas. Parking positions and access restrictions in the game have no bearing on real parking rights. Residents and shoppers walk, try to avoid traffic and can fall and recover after impacts. An impact gives no reward.
 
 Vehicles use overlapping rounded footprints and mass, inertia, contact speed and impact angle to estimate momentum transfer, skids and rotation. The game deforms the struck parts of vehicle meshes and adds material-specific sounds and brief camera movement. Rails embedded in the road give an axle jolt. Hard obstacles include buildings, tree trunks, lamp posts, metro railings and roadside barriers. The game uses a simplified planar simulation. The tram stays on its track. Resetting the city restores the vehicles. Reduced motion suppresses camera jolts and impact particles.
 
@@ -31,7 +33,7 @@ Vehicles use overlapping rounded footprints and mass, inertia, contact speed and
 
 Buildings, road markings, trees and props are batched or instanced. Road and pavement surfaces use local [Poly Haven materials](textures/README.md) with color, normal and roughness maps. Buildings and vehicles use generated surface maps and emissive details. A filtered sky environment lights reflective materials. Areas of wet asphalt also sample a second camera mirrored across the road plane.
 
-The main render target uses half-float color where supported. A lower-resolution pass integrates shadowed sunlight along the view ray up to the nearest surface and combines it with an emissive bright pass. The final pass adds bloom, scattering, color grading and highlight compression. Automatic mode adjusts the reflection rate and render resolution, dropping the extra passes on slower devices. Performance uses direct rendering without the mirror or postprocessing. Lighting and traffic phases are simulated. Rain adds depth-tested streaks, wet asphalt, ripples, cabin droplets, wipers, mist and locally synthesized rain noise. Reduced motion suppresses moving rain and wipers.
+The main render target uses half-float color where supported. A lower-resolution pass integrates shadowed sunlight along the view ray up to the nearest surface and combines it with an emissive bright pass. The final pass adds bloom, scattering, color grading and highlight compression. Automatic mode adjusts the reflection rate and render resolution, dropping the extra passes on slower devices. Performance uses direct rendering without the mirror or postprocessing. Lighting and traffic phases are simulated. Rain adds depth-tested streaks, wet asphalt, ripples, mist and locally synthesized rain noise. Reduced motion suppresses moving rain.
 
 ## Map and credits
 
@@ -55,7 +57,7 @@ The play equipment at mapped playgrounds is illustrative. Regenerate its candida
 
 ## Development
 
-Serve the repository root with `python3 -m http.server 5393 --bind 127.0.0.1` and open [the game](http://127.0.0.1:5393/dev/lyulin/?lang=en). Use `?lang=bg` for Bulgarian.
+Serve the repository root with `python3 -m http.server 5393 --bind 127.0.0.1` and open [the game](http://127.0.0.1:5393/dev/lyulin/).
 
 From the repository root, with current Node.js, Chrome and Playwright available:
 

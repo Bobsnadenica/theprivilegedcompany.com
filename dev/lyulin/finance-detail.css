@@ -135,3 +135,9 @@
 .finance-bars button[aria-pressed=true]::after,.finance-bars button:hover::after{background:#70efd5}
 .finance-bars span{height:3px;background:#405165}
 .finance-months .finance-note{font-size:12px;margin-top:8px}
+
+.design-status{border-left:3px dashed #e94358;padding:6px 12px;margin:12px 0;font-size:14px;line-height:1.55}
+.design-status p{margin:5px 0}
+.design-status details{margin-top:7px}
+.design-status summary{cursor:pointer;font-weight:800}
+.design-status a{display:block;color:inherit;text-decoration:underline;padding:5px 0}

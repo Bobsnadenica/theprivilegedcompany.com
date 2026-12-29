@@ -85,3 +85,18 @@ test('Use reviewed payment relationships and convert the source-currency sum onl
  assert.equal(metro.paid,1954601.83)
  assert.ok(metro.payments.some(t=>t.metroInternal))
 })
+
+test('The tender uses the surveyed slab, without creating a payment or a permit',()=>{
+ const plan=at('c-619962')
+ assert.equal(plan.record.order,plan.record.design.order)
+ assert.equal(plan.record.design.parcel,'68134.4358.288')
+ assert.equal(plan.record.permit,undefined)
+ assert.equal(plan.level,'planned')
+ assert.equal(plan.paid,null)
+ assert.equal(plan.amount,2100000)
+ assert.equal(plan.outline.length,8)
+ assert.ok(Math.hypot(plan.x-833.29,plan.z-219.44)<.1)
+ const [a,b,c]=plan.outline
+ assert.ok(Math.abs(Math.hypot(a.x-b.x,a.z-b.z)-16.61)<.12)
+ assert.ok(Math.abs(Math.hypot(b.x-c.x,b.z-c.z)-102.18)<.35)
+})

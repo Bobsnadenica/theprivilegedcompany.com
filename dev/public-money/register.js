@@ -1,3 +1,4 @@
+import {designDetails} from './designs.js'
 import {badge,issueBox,ask} from './audit.js'
 import {breakdown,paidStatus,bills} from './projects.js'
 import {$,curFor,esc,state,rows,labels,months,fields,unknown,unit,fx,money,sum,shareURL,date,sources,ids,data,link,group,subtotal,docs,jump} from './model.js'
@@ -34,6 +35,7 @@ function popup(rr,single){
  function more(i){
   list.querySelector('.morePins')?.remove()
   list.insertAdjacentHTML('beforeend',sorted.slice(i,i+12).map(x=>`<div>${badge(x)}${jump(x.id,x.title)}
+   ${x.design?'<small><b>Проектен контур · строителният етап не е потвърден</b></small>':''}
    <small>${x.date?date(x.date):x.year+' г.'} · ${fields[selectedKey(x)]||'Без сума'}${val(x)==null?'':' · '+show(x)} ${esc(x.vat)}</small>
    ${x.month?'':paidStatus(x)}
    ${x.company?'<small>'+esc(x.company)+'</small>':''}
@@ -56,6 +58,12 @@ function renderMap(){
   const area=iso?iso.circle(center,+near.radius.value,ring):L.circle(center,{...ring,radius:+near.radius.value})
   area.addTo(pins)
   L.circleMarker(display(center),{radius:6,color:'white',fillColor:'#1962ad',fillOpacity:1,interactive:false}).addTo(pins)
+ }
+ for(const r of visible){
+  if(!r.design)continue
+  L.polygon(r.design.ring.map(display),{
+   color:'#ba183a',weight:2.5,dashArray:'6 4',fillOpacity:.17,className:'design-outline'
+  }).addTo(pins).bindPopup(()=>popup([r],true),{maxWidth:Math.min(290,map.getSize().x-65)})
  }
  const clusters=[]
  let focusPin
@@ -311,12 +319,13 @@ export function detail(id){
  ${evidence(r)}
  ${r.id==='c-478421'?`<p>${link(sources['d-src-49'].url+'#page=6','Предходен бюджет за укрепване на ДГ 64 · 2024 г., с. 6')}</p>`:''}
  ${pairs([['Организация',r.authority],['Изпълнител / получател',r.company],['ЕИК',r.eik],['ЕИК на училището',r.schoolEik],['Гласове',r.votes],['Фактура №',r.invoice],['Дата на фактурата',r.invoiceDate&&date(r.invoiceDate)],['Поземлен имот',r.metroParcel],['Площ на имота',r.metroArea&&r.metroArea+' м²'],['ДДС',r.vat],[r.month?'Дата на превода':['decision','civic'].includes(r.type)?'Дата на документа':'Дата на договора',r.date&&date(r.date)],['Поръчка',r.order],['Договор',r.contract],['Финансиране',r.funding],['Количество',r.quantity],['Начало',shownDate(r.start)],['Срок',shownDate(r.end)],['Анекс',r.amendedDate&&date(r.amendedDate)],['Гаранция',r.warranty],['Адрес',r.address],['Микрорайон',r.micro&&'Люлин '+r.micro],['Проект',r.projectId],['Оферти',r.offers]].filter(([k,v])=>v!=null||k==='Изпълнител / получател'&&!!r.paid))}
- ${pt?`<p><a href="#map?focus=${r.id}" data-place>Виж на картата →</a> · <a href="${walkURL(r.id)}">Виж в 4D →</a><br>Ориентир · ${esc(r.place)} · ${pt[2].startsWith('parcel-')?link(permit.secondary,point(pt).join(', ')):link('https://www.openstreetmap.org/'+(pt[2][0]==='n'?'node':'way')+'/'+pt[2].slice(1),point(pt).join(', '))}</p>`:''}
+ ${pt?`<p><a href="#map?focus=${r.id}" data-place>Виж на картата →</a> · <a href="${walkURL(r.id)}">Виж в 4D →</a><br>Ориентир · ${esc(r.place)} · ${r.design?link(r.design.links[0][1],'Проект · '+point(pt).join(', ')):pt[2].startsWith('parcel-')?link(permit.secondary,point(pt).join(', ')):link('https://www.openstreetmap.org/'+(pt[2][0]==='n'?'node':'way')+'/'+pt[2].slice(1),point(pt).join(', '))}</p>`:''}
  ${permit?`<div class="note"><b>${link(permit.url,permit.title)}</b><p>${esc(permit.ref)} ${link(permit.secondary,'BGPermit · вторичен източник')}</p>Свързано по обект. Разрешението не потвърждава изпълнение или плащане по договор.</div>`:''}
  <h3>Откъде знаем?</h3><p>${esc(src.org)} · ${esc(src.title)}<br><b>${esc(r.ref)}</b><br>Дата на документа · ${date(src.date)} · Проверен на ${date(src.accessed)}</p>
  <div class="links">${docs(r).map(url=>link(url,url.includes('mrrb.bg')?'МРРБ · XLSX':url.includes('app.eop')?'Досие в ЦАИС':url.includes('data.egov.bg')?'СЕБРА · изходен файл':url.includes('sigma.midt')?'СИГМА':url.includes('reshava.sofia')?'Решава София':url.includes('lyulin.sofia')?(r.type==='school'||r.type==='schoolDeal'?'Адрес на институцията':'Документ на района'):url.includes('opdata')?'OPData · вторичен източник':url.includes('dv.parliament')?'Държавен вестник':'Оригинален документ')).join('')}</div>
  ${related.length?'<h3>Свързани записи по поръчка или решение</h3>'+related.map(t=>jump(t.id,t.year+' · '+t.title+(t.month?' · '+date(t.date):'')+(t.key?' · '+money(t[t.key],curFor(t,t.key)):''))).join('<br>'):''}
  <div class="links"><button id="copy">Копирай връзка</button></div>`
+ if(r.design)$('#name').after(designDetails(r.design))
  if(!dlg.open)dlg.showModal()
  else dlg.querySelector('form button').focus({preventScroll:true})
  dlg.scrollTop=0

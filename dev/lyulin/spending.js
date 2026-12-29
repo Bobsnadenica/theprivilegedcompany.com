@@ -177,7 +177,7 @@ export function siteLabels(container,open){
     b.firstChild.textContent=s.place
     b.title=s.place
    }
-   const sub=(s.level==='planned'?(bg?'Непотвърдено':'Unverified'):levels[s.level][bg?1:0])+' · '+Math.round(s.meters)+(bg?' м':' m')
+   const sub=(s.outline?'Контур по проект':s.level==='planned'?(bg?'Непотвърдено':'Unverified'):levels[s.level][bg?1:0])+' · '+Math.round(s.meters)+(bg?' м':' m')
    if(b.lastChild.textContent!==sub)b.lastChild.textContent=sub
    b.style.transform=`translate3d(${x}px,${y}px,0) translate(-50%,-100%)`
    b.hidden=false;used.push({x,y})

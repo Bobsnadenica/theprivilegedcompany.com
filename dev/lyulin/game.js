@@ -15,6 +15,7 @@ export class Game{
   const rail=track.closest(start.x,start.z)
   this.tram=fixed('tram',{},0)
   this.placeTram(rail.s-12,1)
+  this.water=city.data.ground.filter(r=>r[0]===1)
   this.traffic=[];this.ride=null
   this.distanceWalked=0;this.time=0;this.trafficTime=0;this.jumped=0;this.vy=0;this.petTime=0;this.hits=0
   this.driverExit=null;this.station=null;this.taken=new Set()
@@ -163,6 +164,39 @@ export class Game{
  }
  horn(){
   if(this.ride&&this.toot<=0){this.sound(this.ride===this.tram?'bell':'horn');this.toot=.4}
+ }
+ // Find a walkable arrival before leaving a moving vehicle. Never return
+ // a blocked point as a fallback, even inside a large building footprint.
+ landing(point){
+  const city=this.city
+  if(!city.inside(point))return null
+  const wet=({x,z})=>this.water.some(ring=>{
+   let inside=false
+   for(let i=1,j=ring.length-2;i<ring.length;j=i,i+=2){
+    const a=ring[i],b=ring[i+1],c=ring[j],d=ring[j+1]
+    if((b>z)!==(d>z)&&x<(c-a)*(z-b)/(d-b)+a)inside=!inside
+   }
+   return inside
+  })
+  for(let r=0;r<=120;r+=1.5){
+   const count=Math.max(1,Math.ceil(r*3))
+   for(let i=0;i<count;i++){
+    const q=walk(point,i*Math.PI*2/count,r)
+    if(!city.inside(q,2)||city.blocks(q.x,q.z,.65)||city.obstacle(q.x,q.z,.6))continue
+    const rd=city.street(q.x,q.z)
+    if(rd.d<rd.w/2+.6||city.track.closest(q.x,q.z).d<2||wet(q))continue
+    if(dist(q,this.tram)<7||this.cars.some(v=>dist(v,q)<3)||this.traffic.some(v=>dist(v,q)<4))continue
+    return q
+   }
+  }
+  return null
+ }
+ teleport(point,yaw){
+  const p=this.landing(point)
+  if(!p)return false
+  this.visit({...p,door:[point.x,point.z]})
+  if(dist(point,p)<.01)this.person.yaw=yaw
+  return true
  }
  visit(shop){
   if(this.ride)stop(this.ride)

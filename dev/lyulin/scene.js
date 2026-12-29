@@ -15,7 +15,6 @@ import {landmarks} from './landmarks.js'
 import {streets} from './streets.js'
 import {clamp,walk,dist,turn,start,home} from './world.js'
 
-import {createCabin} from './cabin.js'
 import {effects} from './effects.js'
 import {panorama,daylight,sunset} from './horizon.js'
 
@@ -48,7 +47,6 @@ export function graphics(canvas,game,low,photo=null){
  const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance',alpha:false})
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(56,1,.06,850)
  scene.add(camera)
- const dash=createCabin(camera)
  scene.fog=new T.FogExp2(0xcfdbe3,.00405)
  const sunPosition=daylight.clone()
  const sky=panorama(scene,game.city.data.relief,photo,low,sunPosition)
@@ -79,7 +77,8 @@ export function graphics(canvas,game,low,photo=null){
  const outlets=localShops(scene,city,low)
  const pumps=forecourts(scene,city)
  const stores=shopfronts(scene,city,low)
- const ground=streets(scene,city,low,fx.reflect)
+ const clearView={value:0}
+ const ground=streets(scene,city,low,fx.reflect,clearView)
  const signs=landmarks(scene,city,low)
  const fences=barriers(scene,city,low)
  const parks=playparks(scene,city,low)
@@ -149,8 +148,8 @@ export function graphics(canvas,game,low,photo=null){
  const fleet=[...game.cars,game.tram,...game.traffic].map((v,i)=>{
   let model,position,current
   const traffic=game.traffic.includes(v)
-  return (dt,p,brake,menu,first)=>{
-   const d=dist(p,v),visible=!(first&&v===p)&&d<(low?128:198)
+  return (dt,p,brake,menu)=>{
+   const d=dist(p,v),visible=d<(low?128:198)
    if(!visible){if(position)position(false);return}
    const occupied=traffic&&!v.taken||game.ride===v
    if(!model){
@@ -173,9 +172,9 @@ export function graphics(canvas,game,low,photo=null){
   fx.resize()
  }
  resize()
- let lastShadow=-1,frames=0,total=0
+ let lastShadow=-1,frames=0,total=0,zoom=0
  const target=new T.Vector3(),pos=new T.Vector3()
- function frame(time,dt,look,tilt,mode,braking,snap=false,first=false,steer=0){
+ function frame(time,dt,look,tilt,mode,braking,snap=false,highView=false){
   const menu=mode==='menu',p=game.player,tram=p===game.tram,onFoot=!game.ride,portrait=camera.aspect<.95
   key.intensity=menu?1.18:0
   ground(p.x,p.z,game.trafficTime);buildings(p.x,p.z);signs(p.x,p.z);stores(p.x,p.z);outlets(p.x,p.z);pumps(p.x,p.z)
@@ -183,9 +182,9 @@ export function graphics(canvas,game,low,photo=null){
   const hitSpeed=crowd(menu?dt*.34:dt,time,p,game.traffic,game.driverExit)
   if(hitSpeed>0&&!menu)game.pedestrianContact(hitSpeed)
   const jolt=impactFX()
-  for(const set of fleet)set(dt,p,braking,menu,first)
+  for(const set of fleet)set(dt,p,braking,menu)
   for(const dog of dogs)dog(time,p)
-  showHero(onFoot&&!first,game.jumped)
+  showHero(onFoot,game.jumped)
   hero.userData.tick(time,game.person.speed,game.jumped>.015,game.petTime>0)
   post(!menu&&!tram&&!game.nav?.site?game.target:null,time)
   const speed=Math.abs(p.speed)
@@ -198,13 +197,6 @@ export function graphics(canvas,game,low,photo=null){
    target.set(focus.x,portrait?2.45:1.55,focus.z)
    hero.rotation.y=Math.atan2(eye.x-game.person.x,eye.z-game.person.z)-.23
    fov=portrait?70:42
-  }else if(first){
-   const eye=onFoot?p:walk(p,p.yaw,tram?4.7:p.type==='van'?.84:.25,tram?0:-.34)
-   const height=onFoot?1.67+game.jumped:tram?2.16:p.type==='van'?1.68:1.23
-   pos.set(eye.x,height,eye.z)
-   const direction=walk(eye,look,1)
-   target.set(direction.x,height-Math.tan(tilt+(onFoot?.052:.09)),direction.z)
-   fov=portrait?78:72
   }else{
    // Briefly frame the courier and dog together, then restore the player’s heading.
    const pet=game.petTime>0?Math.min(1,game.petTime*2.7,(1.6-game.petTime)*2.7):0
@@ -212,31 +204,38 @@ export function graphics(canvas,game,low,photo=null){
    const focus=frame?walk(p,p.yaw,.58*frame):p
    const heading=look+frame*turn(look,p.yaw+(turn(p.yaw,look)>0?1.15:-1.15))
    const height=tram?2.55:onFoot?1.34+game.jumped*.5-.55*frame:1.62
-   const distance=(tram?14:onFoot?5.3-2*frame:8.7)+(portrait&&onFoot?1:0)
-   const angle=tilt+(tram?.25:onFoot?.19:.25)
+   zoom+=(Number(highView)-zoom)*(reduced?1:1-Math.exp(-dt*9))
+   const lift=zoom*(1-frame)
+   const distance=(tram?15.6:onFoot?5.5-2*frame:9.2)+(portrait?(onFoot?1:2):0)+lift*(tram?7:4)
+   const angle=clamp(tilt+(tram?.33:onFoot?.265:.3)+.36*lift,.1,1.14)
+   // Aim a little above and beside the player so the subject never covers a marker.
+   const side=tram?2.45:(onFoot&&!portrait ? .7*(1-frame) : 0)
    const y=height+Math.sin(angle)*distance
    let length=Math.cos(angle)*distance
    for(let j=.6;j<length;j+=.36){
-    const t=walk(focus,heading,-j)
+    const t=walk(focus,heading,-j,side*j/length)
     if(city.blocks(t.x,t.z,.22,height+(y-height)*j/length)){length=Math.max(.4,j-.38);break}
    }
-   const eye=walk(focus,heading,-length,tram?2.45:0)
-   pos.set(eye.x,height+(y-height)*length/(Math.cos(angle)*distance),eye.z)
-   target.set(focus.x,height,focus.z)
+   const fraction=length/(Math.cos(angle)*distance)
+   const eye=walk(focus,heading,-length,side*fraction)
+   // Near a facade swing up, rather than pushing the camera through the avatar.
+   const rise=onFoot?Math.max(0,3.8-length):Math.max(0,(tram?9:5)-length)
+   pos.set(eye.x,height+(y-height)*fraction+rise,eye.z)
+   const aim=walk(focus,heading,0,onFoot?side*.87*fraction:0)
+   target.set(aim.x,height+(onFoot?.37*(1-frame):.35),aim.z)
    fov+=Math.min(11,speed*.39)
   }
   if(!menu&&!reduced){
    const bounce=(p.rattle||0)*Math.sin(time*53)*.048
-   const stride=first&&onFoot&&!game.jumped?Math.sin(game.distanceWalked*6.5)*Math.min(.032,speed*.013):0
-   pos.y+=bounce+stride+jolt*.114
-   target.y+=stride*.85+bounce*.55+jolt*(first?.08:-.08)
+   pos.y+=bounce+jolt*.114
+   target.y+=bounce*.55-jolt*.08
   }
   // The look heading is already damped. Follow the subject at full speed.
   camera.position.copy(pos);camera.lookAt(target)
+  clearView.value=menu?0:pos.distanceTo(target)+.75
   if(jolt&&!menu)camera.rotateZ(.023*jolt)
   camera.fov+=(fov-camera.fov)*((menu||snap)?1:1-Math.exp(-dt*5))
   camera.updateProjectionMatrix();sky(camera,time)
-  dash(first&&!onFoot?p.type:null,p.speed,steer,dt,camera.aspect)
   if(time-lastShadow>(low?.095:.043)||snap){
    sun.target.position.set(p.x,0,p.z)
    sun.position.copy(sunPosition).multiplyScalar(118).add(sun.target.position)

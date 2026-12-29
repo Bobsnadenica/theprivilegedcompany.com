@@ -51,11 +51,19 @@ const base=site+'/dev/public-money/index.html'
  })
  assert.deepEqual(routing,[40,113])
  await euro()
- assert.equal(await el('[property="og:url"]').getAttribute('content'),'https://www.theprivilegedcompany.com/share/public-money/')
- assert((await el('[property="og:image"]').getAttribute('content')).endsWith('/share/public-money/cover.jpg'))
+ const preview=async path=>{
+  const origin='https://www.theprivilegedcompany.com'
+  assert.equal(await el('[property="og:url"]').getAttribute('content'),origin+path)
+  assert.equal(await el('link[rel=canonical]').getAttribute('href'),origin+path)
+  for(const key of ['[property="og:image"]','[property="og:image:secure_url"]','[name="twitter:image"]']){
+   assert.equal(await el(key).getAttribute('content'),origin+'/share/public-money/lyulin-map.jpg')
+  }
+ }
+ await preview('/dev/public-money/index.html')
  const cover=await p.evaluate(async()=>{
   const image=new Image()
-  image.src='/share/public-money/cover.jpg'; await image.decode()
+  image.src=new URL(document.querySelector('[property="og:image"]').content).pathname
+  await image.decode()
   return [image.naturalWidth,image.naturalHeight]
  })
  assert.deepEqual(cover,[1200,630])
@@ -267,6 +275,7 @@ const base=site+'/dev/public-money/index.html'
  assert.equal(rows.find(r=>r.id==='p-254-142739').paid,258678.84)
  await p.setViewportSize({width:390,height:844})
  await p.goto(site+'/share/public-money/?id=c-478421',{timeout:30000})
+ await preview('/share/public-money/')
  await p.waitForSelector('dialog[open]',{timeout:20000})
  assert((await compact('#sheet')).includes('1126757,90'))
  assert((await compact('#sheet')).includes('РЛН25-ДГ55-19'))

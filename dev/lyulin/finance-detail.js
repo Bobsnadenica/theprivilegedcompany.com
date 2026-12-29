@@ -1,3 +1,4 @@
+import {designDetails} from '../public-money/designs.js'
 import {labels,fields,docs,sources,ids,date,sum} from '../public-money/model.js'
 import {projectEvidence} from '../public-money/projects.js'
 import {draft,mailURL} from '../public-money/audit.js'
@@ -103,6 +104,7 @@ export function showDetail(host,p,bg,requestedId,{amountNames,kindNames,euros}){
   if(r.grantPaid!=null&&p.paid==null)note(values,tr(
    'The grant figure covers the whole project. Payments to suppliers have not been verified.',
    'Финансирането е за целия проект. Няма потвърдена разбивка на преводите към изпълнители.'))
+  if(r.design)root.append(designDetails(r.design))
   const basic=add(root,'div',null,'facts')
   const award=['schoolDeal','award'].includes(r.type)
   pair(basic,award?tr('Contracting authority','Възложител'):tr('Organisation','Организация'),r.authority)
