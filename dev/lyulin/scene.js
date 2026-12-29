@@ -1,4 +1,5 @@
 import * as T from '../wreckshift/vendor/three.module.min.js'
+import {blueprint} from './planning.js'
 import {playparks} from './playparks.js'
 import {beacons} from './beacons.js'
 import {parked,curbPose} from './parking.js'
@@ -8,7 +9,7 @@ import {forecourts} from './forecourts.js'
 import {localShops} from './local-shops.js'
 import {shopfronts} from './shopfronts.js'
 import {createBuildings} from './buildings.js'
-import {createVehicle} from './vehicles.js'
+import {createVehicle,busDisplay} from './vehicles.js'
 import {createPerson,createDog} from './people.js'
 import {createCrowd} from './crowd.js'
 import {landmarks} from './landmarks.js'
@@ -82,6 +83,7 @@ export function graphics(canvas,game,low,photo=null){
  const signs=landmarks(scene,city,low)
  const fences=barriers(scene,city,low)
  const parks=playparks(scene,city,low)
+ const drawPlans=blueprint(scene,city)
  game.park(parked(city,game.cars))
  // A mapped traffic sign or tram shelter can occupy the viewing point.
  // Move the visitor one step, retaining the building's real entrance.
@@ -145,16 +147,17 @@ export function graphics(canvas,game,low,photo=null){
    if(visible)mesh.userData.tick(time,0,false,(game.petTime>0&&game.petting===d)||dist(p,d)<3)
   }
  })
- const fleet=[...game.cars,game.tram,...game.traffic].map((v,i)=>{
+ const fleet=[...game.cars,game.tram,...game.traffic,...city.buses].map((v,i)=>{
   let model,position,current
-  const traffic=game.traffic.includes(v)
+  const traffic=game.traffic.includes(v),bus=v.type==='bus',long=bus||v===game.tram
   return (dt,p,brake,menu)=>{
    const d=dist(p,v),visible=d<(low?128:198)
    if(!visible){if(position)position(false);return}
-   const occupied=traffic&&!v.taken||game.ride===v
+   const occupied=bus||traffic&&!v.taken||game.ride===v
    if(!model){
-    model=createVehicle(v.type,v.color,i+1,traffic||v.type==='car'&&i>8)
-    position=add(v,model,v===game.tram?4.3:3.45,v===game.tram?16:6.7)
+    model=createVehicle(bus&&v.route.mode==='ТБ'?'trolley':v.type,v.color,i+1,low&&traffic||v.type==='car'&&!traffic&&i>8)
+    if(bus)busDisplay(model,v.route)
+    position=add(v,model,long?4.3:3.45,long?16:6.7)
    }
    if(current!==occupied){model.userData.setOccupied(occupied);current=occupied}
    position(!menu||i===0||v===game.tram||d>12)
@@ -162,7 +165,7 @@ export function graphics(canvas,game,low,photo=null){
    model.rotation.z=(occupied?v.lean||0:0)+clamp((v.slide||0)*.009,-.092,.092)
    model.rotation.x=(v.rattle||0)*.027*Math.sin(game.time*57)
    if(v.curb)curbPose(v,model)
-   model.userData.tick(v.speed*dt,traffic&&!v.taken?v.braking:brake&&v===p)
+   model.userData.tick(v.speed*dt,bus||traffic&&!v.taken?v.braking:brake&&v===p)
   }
  })
  let scale=1,quality="auto"
@@ -176,10 +179,10 @@ export function graphics(canvas,game,low,photo=null){
  let lastShadow=-1,frames=0,total=0,zoom=0
  const target=new T.Vector3(),pos=new T.Vector3()
  function frame(time,dt,look,tilt,mode,braking,snap=false,highView=false){
-  const menu=mode==='menu',p=game.player,tram=p===game.tram,onFoot=!game.ride,portrait=camera.aspect<.95
+  const menu=mode==='menu',p=game.player,tram=p===game.tram||p.type==='bus',onFoot=!game.ride,portrait=camera.aspect<.95
   key.intensity=menu?1.18:0
   ground(p.x,p.z,game.trafficTime);buildings(p.x,p.z);signs(p.x,p.z);stores(p.x,p.z);outlets(p.x,p.z);pumps(p.x,p.z)
-  fences(p.x,p.z);parks(p.x,p.z)
+  fences(p.x,p.z);parks(p.x,p.z);drawPlans(p)
   const hitSpeed=crowd(menu?dt*.34:dt,time,p,game.traffic,game.driverExit)
   if(hitSpeed>0&&!menu)game.pedestrianContact(hitSpeed)
   const jolt=impactFX()
@@ -203,14 +206,15 @@ export function graphics(canvas,game,low,photo=null){
    const pet=game.petTime>0?Math.min(1,game.petTime*2.7,(1.6-game.petTime)*2.7):0
    const frame=pet*pet*(3-2*pet)
    const focus=frame?walk(p,p.yaw,.58*frame):p
-   const heading=look+frame*turn(look,p.yaw+(turn(p.yaw,look)>0?1.15:-1.15))
-   const height=tram?2.55:onFoot?1.34+game.jumped*.5-.55*frame:1.62
+   const passenger=p.type==='bus'
+   const heading=look+(passenger?-.204:0)+frame*turn(look,p.yaw+(turn(p.yaw,look)>0?1.15:-1.15))
+   const height=passenger?1.63:tram?2.55:onFoot?1.34+game.jumped*.5-.55*frame:1.62
    zoom+=(Number(highView)-zoom)*(reduced?1:1-Math.exp(-dt*9))
    const lift=zoom*(1-frame)
-   const distance=(tram?15.6:onFoot?5.5-2*frame:9.2)+(portrait?(onFoot?1:2):0)+lift*(tram?7:4)
-   const angle=clamp(tilt+(tram?.33:onFoot?.265:.3)+.36*lift,.1,1.14)
+   const distance=(passenger?18.9:tram?15.6:onFoot?5.5-2*frame:9.2)+(portrait?(onFoot?1:2):0)+lift*(tram?7:4)
+   const angle=clamp(tilt+(passenger?.267:tram?.33:onFoot?.265:.3)+.36*lift,.1,1.14)
    // Aim a little above and beside the player so the subject never covers a marker.
-   const side=tram?2.45:(onFoot&&!portrait ? .7*(1-frame) : 0)
+   const side=passenger?-1.08:tram?2.45:(onFoot&&!portrait ? .7*(1-frame) : 0)
    const y=height+Math.sin(angle)*distance
    let length=Math.cos(angle)*distance
    for(let j=.6;j<length;j+=.36){

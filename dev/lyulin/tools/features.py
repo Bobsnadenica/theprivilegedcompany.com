@@ -15,13 +15,13 @@ data = json.loads((ROOT/'district.json').read_text())
 x0,z0,x1,z1 = data['bounds']
 footprints = {tuple(b[2:]):i for i,b in enumerate(data['blocks'])}
 segments = {tuple(b[3:]):i for i,b in enumerate(data['roads']) if b[0]>=4}
-out = {k:[] for k in ('signals','crossings','lamps','metro','entrances','bus','quarters','places','fences')}
-facts, limits, names = {}, {}, {}
+out = {k:[] for k in ('signals','crossings','lamps','metro','entrances','bus','quarters','places','fences','fixtures')}
+facts, limits, names, surfaces = {}, {}, {}, {}
 crossings = {}
 with osmium.io.Reader(sys.argv[1]) as reader:
     assert reader.header().get('osmosis_replication_timestamp') == data['timestamp'], 'Rebuild district from matching inputs'
 for obj in osmium.FileProcessor(sys.argv[1]).with_locations().with_filter(
-        osmium.filter.KeyFilter('building','highway','railway','amenity','place','barrier')):
+        osmium.filter.KeyFilter('building','highway','railway','amenity','place','barrier','man_made','power')):
     t = obj.tags
     if obj.is_node():
         x,z = [i/2 for i in local(obj.lat,obj.lon)]
@@ -32,6 +32,15 @@ for obj in osmium.FileProcessor(sys.argv[1]).with_locations().with_filter(
             out['quarters'].append([x,z,name])
         if not (x0<x<x1 and z0<z<z1):
             continue
+        amenity=t.get('amenity')
+        fixture=amenity if amenity in ('waste_disposal','recycling','bench','waste_basket','parcel_locker') else None
+        if t.get('man_made')=='carpet_hanger':
+            fixture='carpet_hanger'
+        if t.get('barrier')=='bollard':
+            fixture='bollard'
+        if fixture and t.get('access') not in ('private','no'):
+            material=next((k for k in ('glass','paper','plastic') if t.get('recycling:'+k)=='yes'),'')
+            out['fixtures'].append([x,z,fixture,material])
         hw = t.get('highway')
         if hw=='crossing' and t.get('crossing')!='no':
             signal = t.get('crossing')=='traffic_signals' or t.get('crossing:signals')=='yes'
@@ -70,6 +79,8 @@ for obj in osmium.FileProcessor(sys.argv[1]).with_locations().with_filter(
             continue
         kind = t['building']
         f = {'kind':kind}
+        if kind=='construction':
+            f['way']=obj.id
         for tag,field in [('building:levels','levels'),('height','height')]:
             value = number(t.get(tag))
             if value and value<= (45 if field=='levels' else 150):
@@ -94,6 +105,8 @@ for obj in osmium.FileProcessor(sys.argv[1]).with_locations().with_filter(
             for n in obj.nodes:
                 if n.ref in crossings:
                     crossings[n.ref][4] = True
+        if t.get('surface'):
+            surfaces[idx]=t['surface']
         speed = t.get('maxspeed','')
         if speed.isdigit() and 5<=int(speed)<=100:
             limits[idx] = int(speed)
@@ -101,7 +114,7 @@ for obj in osmium.FileProcessor(sys.argv[1]).with_locations().with_filter(
         if name in data['streets'] and name and t.get('name:en'):
             names[data['streets'].index(name)] = t['name:en']
 
-out.update(crossings=list(crossings.values()), facts=facts, limits=limits, names=names, timestamp=data['timestamp'])
+out.update(crossings=list(crossings.values()), facts=facts, surfaces=surfaces, limits=limits, names=names, timestamp=data['timestamp'])
 print({k:len(v) for k,v in out.items()},Counter(k for item in facts.values() for k in item))
 assert len(facts)>1000 and len(out['metro'])==3 and len(limits)>100
 (ROOT/'features.json').write_text(json.dumps(out,ensure_ascii=False,separators=(',',':'))+'\n')

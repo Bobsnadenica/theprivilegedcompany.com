@@ -2,7 +2,9 @@ import {clamp,walk,dist} from './world.js'
 
 // Metres, seconds and tonnes. Rounded vehicle footprints use overlapping discs
 // along the wheelbase so that a corner can glance off a post without snagging.
+const fixed=v=>v?.type==='tram'||v?.type==='bus'
 const bodies={
+ bus:{r:1.27,axles:[-4.8,-3.2,-1.6,0,1.6,3.2,4.8],mass:Infinity,inertia:Infinity},
  car:{r:.94,axles:[-1.18,0,1.18],mass:1.35,inertia:2.55},
  van:{r:1.02,axles:[-1.44,-.48,.48,1.44],mass:2.35,inertia:5.7},
  tram:{r:1.24,axles:[-4.9,-3.3,-1.65,0,1.65,3.3,4.9],mass:28,inertia:Infinity}
@@ -15,6 +17,7 @@ function velocity(v){
  return {x:v.speed*sin+side*cos,z:v.speed*cos-side*sin}
 }
 function apply(v,x,z,torque){
+ if(v.type==='bus')return
  const {mass,inertia}=bodies[v.type],sin=Math.sin(v.yaw),cos=Math.cos(v.yaw)
  v.speed+=(x*sin+z*cos)/mass
  if(v.type==='tram')return
@@ -31,10 +34,10 @@ function solve(game,v,contact,other){
  const arm=lever(v,x,z,nx,nz),armB=other?lever(other,x,z,nx,nz):0
  const closing=(bv.x-av.x)*nx+(bv.z-av.z)*nz+armB*(other?.spin||0)-arm*(v.spin||0)
  const ma=1/a.mass,mb=b?1/b.mass:0
- const split=v.type==='tram'?0:other?.type==='tram'?1:ma/(ma+mb)
+ const split=v.type==='tram'?0:fixed(other)?1:ma/(ma+mb)
  const push=(depth+.002)*split
  v.x+=nx*push;v.z+=nz*push
- if(other&&other.type!=='tram'){
+ if(other&&!fixed(other)){
   const share=(depth+.002)*(1-split)
   other.x-=nx*share;other.z-=nz*share
  }
@@ -48,7 +51,7 @@ function solve(game,v,contact,other){
  apply(v,fx,fz,arm*j)
  if(other){
   apply(other,-fx,-fz,-armB*j)
-  if(other.type!=='tram'&&closing>.4){
+  if(!fixed(other)&&closing>.4){
    game.loose.add(other)
    other.crashed=game.time
   }
@@ -68,7 +71,7 @@ function wall(game,v){
  if(contact)solve(game,v,contact,null)
 }
 function pair(game,v,o){
- if(o===v||dist(v,o)>(o.type==='tram'||v.type==='tram'?10:5.4))return
+ if(o===v||dist(v,o)>(fixed(o)||fixed(v)?12:5.4))return
  const a=bodies[v.type],b=bodies[o.type]
  let contact
  for(const u of a.axles){
@@ -85,6 +88,7 @@ function pair(game,v,o){
 export function vehicleContacts(game,v){
  for(const other of game.cars)pair(game,v,other)
  for(const other of game.traffic)pair(game,v,other)
+ for(const bus of game.city.buses||[])pair(game,v,bus)
  if(v!==game.tram)pair(game,v,game.tram)
 }
 export function moveCar(game,v,dt,steer=0){

@@ -28,7 +28,7 @@ export function navigator(game,mini){
  }
  path(ctx,city.data.track.flat());ctx.strokeStyle='#ff8055';ctx.lineWidth=6;ctx.stroke()
  let goal=null,route,last,points=[]
- function draw(canvas,large=false){
+ function draw(canvas,large=false,overlay={}){
   const c=canvas.getContext('2d'),p=game.player,t=game.target
   const w=canvas.width,h=canvas.height,scale=large?w/W:1.75
   if(t!==goal){
@@ -66,6 +66,38 @@ export function navigator(game,mini){
     const sz=z+(n==='7'?101:0)
     c.strokeText(title,clamp(sx,x0+245,x1-245),sz);c.fillText(title,clamp(sx,x0+245,x1-245),sz)
    }
+  }
+  const transit=overlay.route||p.route
+  if(transit&&!overlay.plans){
+   const index=overlay.index??Math.max(0,p.next-1)
+   c.save()
+   c.beginPath()
+   for(const [x,z] of transit.path)c.lineTo(x,z)
+   c.strokeStyle='#07172d';c.lineWidth=11*unit;c.stroke()
+   c.strokeStyle='#ffcb48';c.lineWidth=5*unit;c.stroke()
+   for(const [i,t] of transit.stops.entries())spot(t.pole,i===index?'#ffcd46':'#e0efe9',large?10:6)
+   c.restore()
+   if(overlay.route){
+    spot(transit.stops[index].pole,'#ffcb48',22,'А')
+    spot(transit.stops.at(-1).pole,'#7ff1d7',20,'Б')
+    c.restore()
+    return
+   }
+  }
+  if(overlay.plans||!large){
+   for(const q of city.plans||[]){
+    if(!large&&dist(p,q)>170)continue
+    c.save()
+    c.strokeStyle=q.parcel?'#ff5d63':'#ffb13b';c.lineWidth=2.2*unit
+    if(!q.uncertain){
+     path(c,q.ring.flat());c.closePath()
+     c.fillStyle=q.parcel?'#ff485455':'#ffc04c44';c.fill()
+     c.stroke()
+    }
+    if(large)spot(q,c.strokeStyle,10)
+    c.restore()
+   }
+   if(overlay.plans){c.restore();return}
   }
   const tram=p===game.tram
   if(t&&!tram){
@@ -107,6 +139,7 @@ export function navigator(game,mini){
    for(const [x,z] of city.data.entrances)if(dist(p,{x,z})<145)spot({x,z},'#a1d3ff',7)
   }
   for(const dog of game.dogs)if(!dog.met)spot(dog,'#ffaacc',large?12:9,large?'♥':'')
+  if(!large)for(const bus of city.buses||[])if(bus!==p&&dist(bus,p)<137)spot(bus,bus.route.mode==='ТБ'?'#65d6ff':'#ffb850',11,bus.route.number)
   if(!tram)spot(game.tram,'#ff815e',14,'8')
   if(game.player!==game.van)spot(game.van,'#fff9e9',13,'Б')
   if(!large&&!tram)for(const car of game.cars.slice(1))if(car!==p)spot(car,'#c6eeff',6)
@@ -145,5 +178,5 @@ export function navigator(game,mini){
   }
   return {point,site}
  }
- return {small:()=>draw(mini),large:c=>draw(c,true),pick}
+ return {small:()=>draw(mini),large:(c,overlay)=>draw(c,true,overlay),pick}
 }

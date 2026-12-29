@@ -1,5 +1,7 @@
 import * as T from '../wreckshift/vendor/three.module.min.js'
 
+import {fitBody,cityBus,passengerCar,variant} from './fleet.js'
+
 // Metres, ground pivot, nose towards local +Z. One shared atlas for the fleet.
 const paint = -1, ivory = 0xfff0cc, trim = 0x243344, tyre = 0x171f2a, chrome = 0xb9c6c7
 const orange = 0xee5824, white = 0xffffff, sides = [-1,1]
@@ -117,8 +119,14 @@ function atlas() {
    poly(coat,x-54,200,x-44,143,x-18,127,x+18,127,x+40,143,x+55,200)
    poly(skin,x-29,66,x+28,66,x+28,108,x+15,123,x-15,123,x-29,108)
    poly('#272736',x-34,87,x-35,65,x-20,49,x+19,50,x+34,66,x+31,91,x+18,73,x-22,72)
-   rect(x-30,85,60,8,'#152c40')
-   for(const dx of [-26,4])rect(x+dx,86,22,12,'#152c40')
+   if(id==='driver'){
+    rect(x-30,85,60,8,'#152c40')
+    for(const dx of [-26,4])rect(x+dx,86,22,12,'#152c40')
+   }else if(id==='riders'){
+    if(x===207)poly('#684433',x-31,110,x-32,59,x-14,43,x+16,43,x+41,94,x+29,131,x+7,93)
+    if(x===65)rect(x-34,57,59,25,'#989084')
+    for(const dx of [-16,9])rect(x+dx,88,7,5,'#433129')
+   }
    if(id==='side'){
     rect(x+10,80,22,25,'#272736')
     rect(x+2,83,14,16,skin)
@@ -145,8 +153,8 @@ function atlas() {
   rect(0,0,w,h,'#fff0cc')
   compass(180,160,1.09)
   for(let i=0;i<3;i++)rect(16+i*10,120+34*i,72,16,'#172e43')
-  label('LYULIN',712,168,'#172e43','italic 1000 184px Arial')
-  label('E X P R E S S',697,267,'#bb3e1a','italic 1000 86px Arial')
+  label('ЛЮЛИН',712,168,'#172e43','italic 1000 169px Arial')
+  label('Е К С П Р Е С',697,267,'#bb3e1a','italic 1000 80px Arial')
  })
  panel(art.compass,(w,h)=>{rect(0,0,w,h,'#fff0cc');compass(160,160,1)})
  for(const name of ['board','eight'])panel(art[name],(w,h)=>{
@@ -543,15 +551,44 @@ function tram(m,cheap){
   }
  }
 }
+const indicators=new Map()
+export function busDisplay(model,route){
+ if(!indicators.has(route.id)){
+  const board=document.createElement('canvas')
+  board.width=512;board.height=88
+  const p=board.getContext('2d')
+  p.fillStyle='#0d1518';p.fillRect(0,0,512,88)
+  p.fillStyle='#ffcb48';p.textAlign='center'
+  p.font='bold 73px monospace';p.fillText(route.number,69,69,119)
+  p.font='bold 49px Arial';p.fillText(route.terminal.toUpperCase().replace(' - УХО',''),320,60,361)
+  p.fillStyle='#04080f77'
+  for(let i=0;i<512;i+=5)p.fillRect(i,0,1.2,88)
+  for(let i=0;i<88;i+=5)p.fillRect(0,i,512,1.2)
+  const map=new T.CanvasTexture(board);map.colorSpace=T.SRGBColorSpace
+  indicators.set(route.id,new T.MeshBasicMaterial({map,toneMapped:false}))
+ }
+ for(const s of [-1,1]){
+  const label=new T.Mesh(new T.PlaneGeometry(2.07,.359),indicators.get(route.id))
+  label.position.set(0,2.707,s*(s===1?5.84:5.991))
+  label.rotation.y=s===1?0:Math.PI
+  if(s===1)label.rotation.x=-.31
+  model.add(label)
+ }
+}
 const templates=new Map(),finishes=new Map()
 let body,brake,parked
 function template(type,cheap){
  const key=type+cheap
  if(!templates.has(key)){
   const m=builder()
-  const [radius,width,axles]=type==='tram'?[.358,.654,[-4.37,-2.99,2.99,4.37]]:
+  const bus=type==='bus'||type==='trolley'
+  const [radius,width,axles]=bus?[.47,1.29,[-3.35,3.09]]:type==='tram'?[.358,.654,[-4.37,-2.99,2.99,4.37]]:
    type==='van'?[.365,.958,[-1.461,1.461]]:[.33,.896,[-1.31,1.31]]
-  ;({tram,van,car:compact})[type](m,cheap)
+  if(bus)cityBus(m,type==='trolley')
+  else if(type==='tram')tram(m,cheap)
+  else if(type==='van')van(m,cheap)
+  else if(type==='hatch')compact(m,cheap)
+  else passengerCar(m,type,cheap,wheelArch)
   let wheel
   if(cheap)for(const z of axles)wheels(m,width,radius,z,radius,true,type==='tram')
   else {
@@ -598,7 +635,10 @@ export function createVehicle(type,color,number=1,cheap=false){
   parked=body.clone();parked.emissiveIntensity=0
   brake=body.clone();brake.emissiveMap=brakeMap
  }
+ if(type==='car')type=variant(number)
+ if(type==='taxi')color=0xffc620
  const root=new T.Group(),base=template(type,cheap)
+ fitBody(root,type)
  function add(g){
   const mesh=new T.Mesh(g,body)
   mesh.castShadow=!cheap;mesh.receiveShadow=true

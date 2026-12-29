@@ -12,6 +12,9 @@ import {Game} from './game.js'
 import {graphics,loadSky} from './scene.js'
 import {navigator as mapUI} from './map.js'
 import {createSound} from './sound.js'
+import {connect,board} from './service.js'
+import {plans,approachPlan,planCard,nearbyPlan} from './planning.js'
+import {journeys} from './journeys.js'
 
 const $=id=>document.getElementById(id)
 const store={
@@ -22,6 +25,7 @@ const store={
 const bg=true
 const text=(id,value)=>{if($(id).textContent!==value)$(id).textContent=value}
 const labels={
+ plan:'Виж документа',works:'Виж източника',services:'Градски транспорт',request:'Слизам на следващата',requested:'Заявено слизане',
  dog:'Кучето се радва',
  foot:'Пеша',van:'Карай буса',car:'Карай колата',tram:'Карай трамвая',pet:'Погали кучето',leave:'Слез',board:'Качи се на трамвай 8',
  jump:'Скок',brake:'Спри, преди да слезеш',turn:'Крайна спирка · Обратен курс',
@@ -109,7 +113,7 @@ function openSite(site){
 }
 function navigationURL(){
  const url=new URL(location.href)
- for(const key of ['project','place','stats','layer','point','stop','explore'])url.searchParams.delete(key)
+ for(const key of ['project','place','stats','layer','point','stop','explore','permit','line'])url.searchParams.delete(key)
  return url
 }
 function markProject(item,query){
@@ -241,12 +245,25 @@ function visitPoint(p,query=''){
  const target=transit||(park?{point:park}:null)
  const arrived=target?arrive(game,target):game.teleport(mapping([p.lat,p.lon],city.data.origin),look)
  if(!arrived)return false
- active=null;destination={...game.person,bg:transit?.bg||p.name}
+ active=null;destination={...game.person,bg:transit?.bg||p.name,stop:transit&&p.ref?p:null}
  if(!query&&transit&&!p.station&&p.ref)query='stop='+p.ref
  markProject(null,query);align()
  if(transit)tilt=-.15
  resume();notify('here')
  return true
+}
+function travelLine(route,index){
+ if(!board(game,route,index))return
+ destination=active=null
+ markProject(null,new URLSearchParams({line:route.id,stop:route.stops[index].code}))
+ align();resume()
+}
+function visitPlan(plan){
+ if(!approachPlan(game,plan))return
+ destination={...game.person,bg:plan.name,plan}
+ active=null
+ markProject(null,new URLSearchParams({permit:plan.id}))
+ align();tilt=-.12;resume()
 }
 function panel(which,page={}){
  unmount?.();unmount=null
@@ -263,7 +280,13 @@ function panel(which,page={}){
  dialog.classList.toggle('map',which==='map')
  dialog.classList.toggle('directory',which==='shops')
  dialog.classList.toggle('budget',which==='spending')
- if(which==='spending'){
+ if(which==='journeys'){
+  text('heading','Градски транспорт')
+  journeys(html,game,map,travelLine,visitPoint,page.from)
+ }else if(which==='plan'){
+  text('heading',page.plan.parcel?'Разрешение за строеж':'Обект в строеж')
+  planCard(html,page.plan,visitPlan,()=>panel('map',{plans:true}))
+ }else if(which==='spending'){
   text('heading',page.item?'Досие':page.site?'На този адрес':'Публични финанси')
   html.replaceChildren()
   if(!page.site&&!page.list&&!financeError&&(!page.missing||ids[page.requested]?.month)){
@@ -296,10 +319,12 @@ function panel(which,page={}){
     <button data-map-mode="jump" aria-pressed="true">Телепорт</button>
     <button data-map-mode="route" aria-pressed="false">Маршрут</button>
     <button data-map-mode="inspect" aria-pressed="false">Досиета</button>
+    <button data-map-mode="plans" aria-pressed="false">Строежи</button>
    </div>
    <canvas id="atlasMap" width="1600" height="1280" aria-label="Карта на Люлин. Избери точка или потърси място по име."></canvas>
    <p id="mapHelp" role="status"></p>
-   <div class="actions">${cancel}${button('spending','Публични финанси')+button('layers','Тематични карти')+(game.nav?button('route','Изчисти целта'):'')}${shuttle}</div>`
+   <div id="constructionList" hidden></div>
+   <div class="actions">${cancel}${button('journeys','Градски транспорт')}${button('spending','Публични финанси')+button('layers','Тематични карти')+(game.nav?button('route','Изчисти целта'):'')}${shuttle}</div>`
   text('current',road.name||'Люлин · София')
   const plan=game.sites.find(s=>s.outline&&s.pin)
   if(plan){
@@ -316,6 +341,7 @@ function panel(which,page={}){
   const tips={
    jump:'Посочи място или избери резултат от търсенето. Ще се озовеш пеша на най-близкото свободно място.',
    route:'Избери цел за маршрут. Б е бусът, 8 е трамваят, сърцата са кучета, а зелените квадрати са магазини.',
+   plans:'Червено · разрешение по имот. Оранжево · строеж по карта. Избери точка за източниците. Етапът на терен не е потвърден.',
    inspect:'Избери цветна точка за документи и плащания. Жълто — има превод, оранжево — непотвърден, червено — за проверка.'
   }
   text('mapHelp',tips[action])
@@ -324,11 +350,33 @@ function panel(which,page={}){
    action=control.dataset.mapMode
    for(const b of $('mapModes').children)b.setAttribute('aria-pressed',String(b===control))
    results.hidden=true
-   input.disabled=action==='inspect'
+   input.disabled=['inspect','plans'].includes(action)
+   const list=$('constructionList')
+   list.hidden=action!=='plans'
+   map.large(chart,{plans:!list.hidden})
+   if(!list.hidden&&!list.childElementCount){
+    const select=document.createElement('select')
+    select.ariaLabel='Избери имот или контур'
+    select.append(new Option('Избери обект · '+game.city.plans.length,''))
+    for(const plan of game.city.plans)select.append(new Option(plan.parcel?plan.name+' · '+plan.parcel:
+     plan.name+' · '+(game.city.street(plan.x,plan.z,true).name||'Люлин')+' · '+Math.round(dist(plan,p))+' м',plan.id))
+    select.onchange=()=>{
+     const plan=game.city.plans.find(s=>s.id===select.value)
+     if(plan)panel('plan',{plan})
+    }
+    list.append(select)
+   }
    input.value=''
    text('mapHelp',tips[action])
   }
+  if(page.plans)html.querySelector('[data-map-mode="plans"]').click()
   function select(point,site,place){
+   if(action==='plans'){
+    const plan=game.city.plans.filter(q=>dist(q,point)<Math.max(61,52000/chart.clientWidth)).sort((a,b)=>dist(a,point)-dist(b,point))[0]
+    if(plan)panel('plan',{plan})
+    else text('mapHelp','Избери червена или оранжева точка или ползвай списъка.')
+    return
+   }
    if(action==='inspect'){
     if(site)openSite(site)
     else text('mapHelp','Тук няма светеща точка. Избери цветен маркер или отвори „Публични финанси“.')
@@ -447,7 +495,7 @@ $('sheet').onclick=e=>{
  if(!key)return
  if(key==='layers'){panel('spending',{view:'maps'});return}
  if(key==='resume'){resume();return}
- if(key==='help'||key==='map'||key==='shops'||key==='spending'){panel(key);return}
+ if(key==='help'||key==='journeys'||key==='map'||key==='shops'||key==='spending'){panel(key);return}
  resume()
  if(['home','restart','route'].includes(key)){
   destination=null;active=null
@@ -485,10 +533,23 @@ $('play').onclick=()=>{
  enterCity()
  explore()
 }
+function currentAction(){
+ if(!game.ride&&destination?.plan&&dist(destination,game.person)<16)return {key:destination.plan.parcel?'plan':'works',item:destination.plan}
+ const act=game.action
+ if(act)return act
+ const item=nearbyPlan(game.city,game.person)
+ if(item)return {key:item.parcel?'plan':'works',item}
+}
 function interact(){
+ const act=currentAction()
+ if(act?.key==='plan'||act?.key==='works'){panel('plan',{plan:act.item});return}
+ if(act?.key==='services'){panel('journeys',{from:act.item});return}
  const was=game.ride
  game.interact()
- if(was!==game.ride)align()
+ if(was!==game.ride){
+  if(was?.type==='bus')markProject(null)
+  align()
+ }
 }
 $('action').onclick=interact
 function press(code){
@@ -566,7 +627,8 @@ function input(){
 let lastMap=-1,previousAction='',prevType=''
 function hud(){
  const {player:p}=game,ride=game.ride,rail=p===game.tram
- const act=game.action?.key||''
+ const riding=p.type==='bus'
+ const act=currentAction()?.key||''
  if(act!==previousAction||dirty){
   previousAction=act
   $('action').hidden=!act
@@ -579,7 +641,7 @@ function hud(){
   $('camera').setAttribute('aria-pressed',String(highView))
   text('jump',ride?'Спри':say('jump'))
   text('honk',rail?'🔔':'Сигнал')
-  $('hint').innerHTML=rail?'W / S  Газ или назад　 Space  Спри　 H  Звънец':ride?'WASD  Карай　 Space  Спри　 H  Клаксон　 M  Карта':'WASD  Движение　 Shift  Бягай　 Space  Скок　 Плъзни за оглед'
+  $('hint').innerHTML=riding?'E　Слизане на спирка　　 M　Карта':rail?'W / S  Газ или назад　 Space  Спри　 H  Звънец':ride?'WASD  Карай　 Space  Спри　 H  Клаксон　 M  Карта':'WASD  Движение　 Shift  Бягай　 Space  Скок　 Плъзни за оглед'
  }
  const speed=Math.abs(p.speed)
  text('speed',ride?Math.round(speed*3.6)+' км/ч':'')
@@ -601,13 +663,22 @@ function hud(){
  let hint='Разгледай записите · '+visited.size+' / '+game.sites.length
  let name=nearest?nearest.place:'Регистър на разходите'
  const progress=visited.size/Math.max(1,game.sites.length)
- if(game.nav){
+ if(riding){
+  const next=p.route.stops[p.dwell?p.next-1:p.next]
+  name=p.route.label+' · '+next.pole.name
+  hint=p.dwell?'Спирка '+next.code+' · Можеш да слезеш':'Следваща спирка · '+next.code
+ }else if(game.nav){
   name=game.nav.place?game.nav.place.bg:'Избрана цел'
  }else if(rail){
   const stop=game.city.stops.reduce((a,b)=>Math.abs(a.s-p.s)<Math.abs(b.s-p.s)?a:b)
   name='Трамвай 8 · '+stop.name+(stop.source?.ref?' · '+stop.source.ref:'')
  }else if(destination&&dist(destination,p)<18){
   name=destination.bg
+  if(destination.stop&&!destination.stop.station){
+   name=destination.stop.ref+' · '+destination.stop.name
+   const lines=game.city.poles.find(p=>p.source===destination.stop)?.lines
+   hint=lines?.join('  ·  ')||destination.bg.split(' · ')[0]
+  }else if(destination.plan)hint=destination.plan.parcel?'Имот '+destination.plan.parcel+' · НАГ':'По карта · OpenStreetMap'
  }else if(nearest){
   name+=' · '+Math.round(dist(p,nearest.pin))+' м'
  }
@@ -657,9 +728,11 @@ function animate(now){
   const rotate=down('KeyQ')-down('KeyC')
   if(rotate){look+=dt*rotate*2.35;orbit=1.1}
   orbit-=dt
+  const passenger=game.ride?.type==='bus'
   const steps=Math.ceil(dt*60)
   for(let i=0;i<steps;i++)game.step(dt/steps,key,look)
   const p=game.player
+  if(passenger&&!game.ride){align();markProject(null)}
   if(game.ride&&!drag&&orbit<=0){
    look+=turn(look,p.yaw)*(1-Math.exp(-dt*5.7))
    tilt*=Math.exp(-dt*2.1)
@@ -673,6 +746,8 @@ function animate(now){
 async function boot(){
  const finance=loadFinance().catch(err=>{financeError=true;console.error('Spending register',err);return []})
  const mobilityData=extra('mobility').catch(()=>null)
+ const services=extra('services').catch(()=>null)
+ const permits=fetch('./permits.json').then(r=>r.ok?r.json():null).catch(()=>null)
  const [photo,district,features,relief,shops,detail]=await Promise.all([loadSky(),...['district','features','relief','shops','streetscape'].map(async name=>{
   const response=await fetch('./'+name+'.json')
   if(!response.ok)throw Error('Missing '+name)
@@ -682,6 +757,8 @@ async function boot(){
  const mobility=await mobilityData
  const city=world(transitData(raw,mobility))
  placeTransit(city)
+ connect(city,await services)
+ city.plans=plans(city,await permits)
  game=new Game(city,notify,event=>sound.play(event))
  map=mapUI(game,$('radar').firstElementChild)
  view=graphics(canvas,game,matchMedia('(pointer:coarse)').matches||innerWidth<750,photo)
@@ -701,10 +778,20 @@ async function boot(){
  const layer=stop?'stops':point?.split('-')[0]
  const target=layer&&mobility?.layers.find(l=>l.id===layer)?.points.find(p=>
   stop?p.ref===stop:point===layer+'-'+p.url.split('/').at(-1))
- if(requested||project||layer||params.has('explore')||params.has('stats')){
+ const permit=params.get('permit'),line=params.get('line')
+ if(permit||line||requested||project||layer||params.has('explore')||params.has('stats')){
   if(!navigator.userActivation?.isActive)muted=true
   enterCity()
-  if(requested)startWalk(requested)
+  if(permit){
+   const plan=city.plans.find(q=>q.id===permit)
+   if(plan)visitPlan(plan)
+   else panel('map',{plans:true})
+  }else if(line){
+   const route=city.lines.find(r=>r.id===line)
+   const index=route?.stops.findIndex(t=>t.code===stop)
+   if(route&&index>=0&&index<route.stops.length-1)travelLine(route,index)
+   else panel('journeys')
+  }else if(requested)startWalk(requested)
   else if(project){
    const item=lookup(game.sites.flatMap(s=>s.items),project)
    const site=item&&game.sites.find(s=>s.id===item.site)

@@ -64,7 +64,22 @@ const surface=`
      * (1.-smoothstep(.013,.043,diffuseColor.g-diffuseColor.r))
      * smoothstep(.026,.05,diffuseColor.g)*(1.-smoothstep(.2,.3,diffuseColor.g));
  float macro=texture2D(streetDetail,tiled*.197).r;
- float detail=mix(mix(grain.g,grain.b,paving),grain.r,green);
+ // Aged 40 cm square pavement panels with irregular replacements, deep joints,
+ // aggregate and occasional shallow corner spalls, all anchored in metres.
+ vec2 slab=pos*2.5;
+ vec2 id=floor(slab);
+ vec3 h=fract(id.xyx*vec3(.1031,.103,.0973));
+ h+=dot(h,h.yzx+33.33);
+ float seed=fract((h.x+h.y)*h.z);
+ vec2 edges=.5-abs(fract(slab)-.5);
+ float edge=min(edges.x,edges.y);
+ float tileLOD=(1.-smoothstep(.055,.4,fwidth(slab.x)+fwidth(slab.y)))*paving*(1.-green);
+ float joint=1.-smoothstep(.003,.051,edge+(grain.g-.51)*.066);
+ float broken=step(.867,seed)*(1.-smoothstep(.07,.24,edges.x+edges.y+(grain.r-.5)*.18));
+ float detail=mix(mix(grain.g,mix(grain.b,grain.g,.85*tileLOD),paving),grain.r,green);
+ diffuseColor.rgb*=1.+tileLOD*((seed-.48)*.365-.54*joint-.52*broken);
+ diffuseColor.rgb+=tileLOD*step(.91,seed)*vec3(.041,-.027,-.035);
+ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.124,.106,.064),green*smoothstep(.525,.693,macro)*.68);
  diffuseColor.rgb *= clamp(.99+(detail-.528)*1.15+(macro-.52)*.62,.42,1.46);
  diffuseColor.rgb += green*vec3(.16,.06,.02)*(macro-.52);
 
@@ -97,7 +112,8 @@ const surface=`
      vec3 relief=textureGrad(concreteNormal,uv,dx*.5,dy*.5).rgb*2.-1.;
      float rough=textureGrad(concreteRough,uv,dx*.5,dy*.5).g;
      diffuseColor.rgb*=mix(vec3(1.),clamp(stone/vec3(.19,.16,.11),.46,1.56),.44*paving*closeDetail);
-     grainN.xy=relief.xy*paving*1.35*closeDetail;
+     grainN.xy=relief.xy*paving*1.35*closeDetail+
+       tileLOD*.27*sign(fract(slab)-.5)*(1.-smoothstep(vec2(.0),vec2(.073),edges));
      groundRoughness=mix(.93,.51+.5*rough,paving*closeDetail);
    }
  }

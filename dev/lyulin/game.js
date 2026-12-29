@@ -1,6 +1,7 @@
 import {dist,walk,clamp,turn,rand,home,spawn,start} from './world.js'
 import {moveCar,settle,stop,vehicleContacts} from './physics.js'
-const palette=[0xff7048,0x296bad,0x8db7a4,0xecc568,0xf7eed4,0x258588,0x884331,0xc1cfce,0x41455a]
+import {servicesStep,connections,alight} from './service.js'
+const palette=[0xa92925,0x1d395a,0x9ca5a7,0x393e42,0xf5f2e7,0x49666c,0x71333a,0xc1c5c6,0x252731,0xb6aba1,0x556676]
 const approach=(v,t,step)=>v+clamp(t-v,-step,step)
 const fixed=(type,at,yaw=0)=>({...at,type,yaw,speed:0})
 export class Game{
@@ -70,6 +71,7 @@ export class Game{
   return true
  }
  get action(){
+  if(this.ride?.type==='bus')return {key:this.ride.dwell?'leave':this.ride.exit?'requested':'request',item:this.ride}
   if(this.ride)return {key:'leave',item:this.ride}
   let choice=null,score=Infinity
   const check=(item,key,max)=>{
@@ -88,6 +90,10 @@ export class Game{
   check(this.tram,'tram',7.4)
   for(const d of this.dogs)check(d,'pet',2.55)
   for(const stop of this.city.stops)check(stop,'board',6.3)
+  if(!choice||score>3.2){
+   const current=connections(this.city,this.person,8)
+   if(current)return {key:'services',item:current}
+  }
   return choice
  }
  enter(item){
@@ -147,6 +153,8 @@ export class Game{
  interact(){
   const a=this.action
   if(!a||this.petTime>0)return
+  if(this.ride?.type==='bus'){alight(this);return}
+  if(a.key==='services')return
   if(a.key==='leave'){this.leave();return}
   if(a.key==='pet'){
    const p=this.person,d=a.item
@@ -323,12 +331,12 @@ export class Game{
     const dx=q.x-t.x,dz=q.z-t.z
     if(Math.abs(dx)>12||Math.abs(dz)>12)return false
     const forward=dx*s+dz*c
-    return forward>0&&forward<5.4+t.speed*.38&&Math.abs(dx*c-dz*s)<1.86
+    return forward>0&&forward<(q.type==='bus'?10:5.4)+t.speed*.38&&Math.abs(dx*c-dz*s)<(q.type==='bus'?2.32:1.86)
    }
    // Include the pedestrian's immediate crossing path, even when approaching from the side.
    const cross=!this.ride && dist(t,this.player)<4.3+t.speed*.45
    const red=this.city.redAhead(t,this.trafficTime)
-   const brake=red||cross||blocked(this.player)||this.traffic.some(o=>o!==t&&blocked(o))||this.cars.some(blocked)||blocked(this.tram)
+   const brake=red||cross||blocked(this.player)||this.traffic.some(o=>o!==t&&blocked(o))||this.cars.some(blocked)||blocked(this.tram)||!!this.city.buses?.some(blocked)
    t.speed=approach(t.speed,brake?0:t.limit,dt*(brake?14:3))
    t.braking=brake
    t.idle=!red&&t.speed<.5?(t.idle||0)+dt:0
@@ -364,13 +372,14 @@ export class Game{
   const yaw=move>.01?look+Math.atan2(key.steer,key.go):p.yaw
   p.yaw+=turn(p.yaw,yaw)*Math.min(dt*15,1)
   const next=walk(p,yaw,p.speed*dt)
-  const obstacles=[...this.cars,this.tram,...this.traffic]
+  const obstacles=[...this.cars,this.tram,...this.traffic,...(this.city.buses||[])]
   const ok=(x,z)=>{
    if(!this.city.inside({x,z},1)||this.city.blocks(x,z,.34)||this.city.obstacle(x,z,.3,this.jumped>1.16))return false
    for(const v of obstacles){
     if(this.jumped>1.3&&v.type==='car')continue
     const dx=x-v.x,dz=z-v.z,c=Math.cos(v.yaw),s=Math.sin(v.yaw)
-    const width=v===this.tram?1.55:1.16,length=v===this.tram?6.3:2.33
+    const large=v===this.tram||v.type==='bus'
+    const width=large?1.55:1.16,length=large?6.3:2.33
     if(Math.abs(dx*c-dz*s)>=width||Math.abs(dx*s+dz*c)>=length)continue
     // Allow a way out if a car turned across the player or they landed on one.
     const u=p.x-v.x,w=p.z-v.z
@@ -439,8 +448,9 @@ export class Game{
  step(dt,key,look){
   this.time+=dt;this.toot-=dt;this.petTime-=dt
   if(this.ride===this.tram)this.rail(dt,key)
-  else if(this.ride)this.drive(dt,key)
-  else this.foot(dt,key,look)
+  else if(!this.ride)this.foot(dt,key,look)
+  else if(this.ride.type!=='bus')this.drive(dt,key)
+  servicesStep(this,dt)
   settle(this,dt)
   this.flow(dt)
   if(this.nav&&dist(this.player,this.nav)<10){this.nav=null;this.notify('here')}

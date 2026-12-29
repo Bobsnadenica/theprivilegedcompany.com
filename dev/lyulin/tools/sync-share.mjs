@@ -1,14 +1,15 @@
 import {readFile,mkdir,writeFile} from 'node:fs/promises'
 import assert from 'node:assert/strict'
 const game=new URL('../',import.meta.url),share=new URL('../../share/lyulin/',game)
+const poster="lyulin-budget-1.jpg"
 const check=process.argv.includes('--check')
 if(!check)await mkdir(share,{recursive:true})
-for(const name of ['index.html','cover.jpg']){
- const data=await readFile(new URL(name,game))
+for(const name of ['index.html','cover.jpg',poster]){
+ const data=await readFile(new URL(name===poster?"cover.jpg":name,game))
  if(name==='index.html'){
   const html=data.toString('utf8')
   assert.ok(html.includes('<base href="/dev/lyulin/">'))
-  for(const [key,value] of Object.entries({'og:url':'','og:image':'cover.jpg','og:image:secure_url':'cover.jpg','twitter:image':'cover.jpg'})){
+  for(const [key,value] of Object.entries({'og:url':'','og:image':poster,'og:image:secure_url':poster,'twitter:image':poster})){
    assert.ok(html.includes(`"${key}" content="https://www.theprivilegedcompany.com/share/lyulin/${value}"`))
   }
  }else{

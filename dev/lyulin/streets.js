@@ -2,6 +2,8 @@ import * as T from '../wreckshift/vendor/three.module.min.js'
 import {dist,walk,rand,start,signalAt} from './world.js'
 import {paving} from './paving.js'
 
+import {streetLife} from './street-life.js'
+
 const tau=Math.PI*2
 function texture(n,draw,repeat=false){
  const canvas=document.createElement('canvas')
@@ -103,7 +105,7 @@ function terrain(scene,city,low,points,reflection){
   }
   features.push({p,fill,stroke,width,dash,cap,l:l-padding,r:r+padding,t:t-padding,b:b+padding})
  }
- const palette=['','#6ba5af','#92a75e','#69844f','#be785a','#6a9c60','#d7a367','#818585','#b5b1a7','#a8aba0']
+ const palette=['','#6ba5af','#879452','#687943','#be785a','#6a9c60','#d7a367','#818585','#b5b1a7','#a8aba0']
  for(const k of [9,8,2,3,7,5,4,6,1])for(const [kind,...xy] of ground)if(k===kind)shape(xy,palette[k])
  // Paved aprons follow the actual orientation of the selected shop wall.
  for(const {door:[x,z],outside:[nx,nz],width,category} of city.data.fronts||city.data.shops||[]){
@@ -115,13 +117,40 @@ function terrain(scene,city,low,points,reflection){
  for(const i of city.data.canopies||[]){
   shape(blocks[i].slice(3),'#979b9d','#a8aba9',4)
  }
+ const kinds=new Map(roads.map((r,i)=>[r,city.data.surfaces?.[i]]))
  const paved=roads.filter(r=>r[0]>=4)
+ // Patchy footpaths between the panel blocks and their actual entrances.
+ for(const f of Object.values(city.data.facts||{}))for(const [x,z] of f.entrances||[]){
+  const r=city.street(x,z)
+  if(r.d>1.5&&r.d<24)shape([x,z,r.x,r.z],null,'#aca799',1.73)
+ }
  for(const [w,,, ...xy] of paved)shape(xy,null,'#63645c',w+(w>6?6.2:1.75))
- for(const [w,,, ...xy] of roads)if(w<4)shape(xy,null,'#c7bfaa',w)
- for(const [w,,, ...xy] of paved)shape(xy,null,'#beb8ae',w+(w>6?5.8:1.55))
- for(const [w,,, ...xy] of paved)shape(xy,null,'#dbd6ca',w+.48)
+ for(const [w,,, ...xy] of roads)if(w<4)shape(xy,null,w<1.6?'#af997a':'#aea99c',w)
+ for(const [w,,, ...xy] of paved)shape(xy,null,w>=8?'#b4ac9f':'#a9a598',w+(w>6?5.8:1.55))
+ for(const [w,,, ...xy] of paved)shape(xy,null,'#8e8d82',w+.48)
  for(const [w,,, ...xy] of paved)shape(xy,null,'#3f4347',w)
- for(const [w,,, ...xy] of paved)shape(xy,null,w<6?'#74787b':'#616468',w-.52)
+ const surfaceColors={gravel:'#9c8b73',unpaved:'#937b61',dirt:'#907250',ground:'#87755e',grass_paver:'#81906c',paving_stones:'#ae9c8a',sett:'#918779',concrete:'#989183'}
+ for(const row of paved){
+  const [w,,, ...xy]=row
+  shape(xy,null,surfaceColors[kinds.get(row)]||(w<6?'#727475':'#54575b'),w-.52)
+ }
+ // Saw-cut utility repairs in the tarmac. Draw under all lane paint.
+ const aged=rand(1108)
+ for(const road of paved){
+  if(surfaceColors[kinds.get(road)])continue
+  const [w,,, ...xy]=road
+  for(let i=2;i<xy.length;i+=2){
+   const x=xy[i-2],z=xy[i-1],du=xy[i]-x,dv=xy[i+1]-z,len=Math.hypot(du,dv)
+   const yaw=Math.atan2(du,dv)
+   for(let j=aged()*11+2;j<len-2;j+=6+aged()*16){
+    const c=walk({x,z},yaw,j,(aged()-.5)*(w-3))
+    const b=.39+aged()*.92,l=Math.min(1+aged()*3.88,j,len-j)
+    const ring=[[-b,-l],[b,-l],[b,l*.57],[b*.39,l*.57],[b*.39,l],[-b,l],[-b,-l]]
+    shape(ring.flatMap(([u,v])=>{const p=walk(c,yaw,v+.144*aged(),u);return [p.x,p.z]}),
+     ['#37394196','#30323b8b','#86888e66','#81808661'][Math.floor(aged()*4)],'#22222a83',.12)
+   }
+  }
+ }
  for(const [w,one,, ...xy] of paved)if(w>=6){
   const n=Math.max(2,Math.round(w/3.5))
   const offset=k=>{
@@ -141,7 +170,7 @@ function terrain(scene,city,low,points,reflection){
    const center=!one&&j===n/2
    shape(offset(w*(j/n-.5)),null,center?'#f4eed764':'#f6f2ea65',center?.19:.16,[3.2,4.6],'butt')
   }
-  if(w>7)for(const d of [-1,1])shape(offset(d*(w/2-.34)),null,'#e8e4d98a',.15)
+  if(w>9)for(const d of [-1,1])shape(offset(d*(w/2-.34)),null,'#dedace54',.15)
  }
  for(const p of points)if(p.cross){
   const {w,yaw}=p
@@ -185,7 +214,7 @@ function terrain(scene,city,low,points,reflection){
   tile.x=x;tile.z=z
   mesh.position.set(x+size/2,0,z+size/2)
   c.setTransform(n/size,0,0,n/size,-x*n/size,-z*n/size)
-  c.fillStyle='#8fa865';c.fillRect(x,z,size,size)
+  c.fillStyle='#828e58';c.fillRect(x,z,size,size)
   c.lineJoin='round'
   for(const f of features){
    if(x>f.r||x+size<f.l||z>f.b||z+size<f.t)continue
@@ -400,7 +429,7 @@ export function streets(scene,city,low,reflection,clearView){
   for(let i=0;i<750;i++)p.fillRect(n*rng(),n*rng(),rng()*4,rng()*1.7)
  })
  const lines=batch(new T.PlaneGeometry(1,1).rotateX(-Math.PI/2),650,false,new T.MeshLambertMaterial({map:worn,alphaTest:.5}))
- const shapes=batch(box,low?2550:4350),paint=batch(box,low?1300:2250,false)
+ const shapes=batch(box,low?3680:5160),paint=batch(box,low?2340:3380,false)
  const canopy=batch(leaf.g,low?300:545,true,leaf.mat)
  const grass=batch(tuft.g,low?240:530,false,tuft.mat)
  const trunk=batch(branches(),low?300:545,true,new T.MeshLambertMaterial({vertexColors:true}))
@@ -425,7 +454,7 @@ export function streets(scene,city,low,reflection,clearView){
  const shade=batch(new T.PlaneGeometry(1,1).rotateX(-Math.PI/2),low?480:920,false,new T.MeshBasicMaterial({map:shadeMap(),transparent:true,depthWrite:false}))
  const poles=batch(new T.CylinderGeometry(.41,.5,1,8),low?620:990)
  const sign=batch(new T.PlaneGeometry(),180,false,new T.MeshLambertMaterial({map:crossingSign()}))
- const lens=batch(new T.CircleGeometry(.5,10),200,false,new T.MeshBasicMaterial())
+ const lens=batch(new T.CircleGeometry(.5,14),470,false,new T.MeshBasicMaterial())
  const lamps=batch(new T.PlaneGeometry(1,1),low?174:300,false,sodium(reflection?.storm))
  function object(x,z,r=160){
   const part={x,z,r,instances:[]};parts.push(part)
@@ -512,6 +541,7 @@ export function streets(scene,city,low,reflection,clearView){
   add(poles,0x8e9da0,bin.x,.781,bin.z,.477,.094,.477)
   add(shade,0xcacaca,0,.035,0,1.67,.01,3.762,yaw)
  }
+ streetLife(city,object,{shapes,poles,shade,paint})
  const tramSignals=[]
  for(const p of points){
   const {w,yaw,signal}=p
@@ -538,7 +568,34 @@ export function streets(scene,city,low,reflection,clearView){
    if(signal){
     add(shapes,0x161b22,.114*dx,3.584,.114*dz,.454,1.298,.274,a)
     add(shapes,0xcdbca0,.084*dx,3.584,.084*dz,.495,1.355,.138,a)
+    // White contrast edge, black housing, a yellow push button, and a
+    // repeater across the outer lane on the wider boulevards.
     const phase=p.phase
+    const front=(type,color,u,y,v,width,h,depth)=>{
+     const q=walk({x:0,z:0},a,v,u)
+     add(type,color,q.x,y,q.z,width,h,depth,a)
+    }
+    front(shapes,0xe3e3d6,0,3.586,-.049,.541,1.416,.043)
+    if(marked){
+     front(shapes,0xe2a215,0,1.126,.087,.157,.267,.092)
+     front(shapes,0x243b4b,0,1.139,.143,.08,.096,.019)
+     for(const y of [.68,.93,1.38])front(poles,0xf5ebbd,0,y,0,.148,.118,.148)
+     front(paint,0xd3a648,0,.034,-.156,1.03,.024,2.38)
+     for(let k=-4;k<=4;k++)front(paint,0xaf8127,0,.051,k*.24-.156,.901,.019,.046)
+    }
+    if(w>=7.5){
+     const reach=Math.min(w*.44,4.81)
+     front(poles,0x616969,0,4.974,0,.174,1.93,.174)
+     front(shapes,0x515e61,reach*.5,5.94,0,reach+.18,.135,.108)
+     front(shapes,0xe1e0cf,reach,5.55,.09,.636,1.54,.168)
+     front(shapes,0x1e2224,reach,5.55,.203,.568,1.459,.161)
+     for(let i=0;i<3;i++){
+      const y=5.986-i*.433
+      front(shapes,0x15181b,reach,y+.189,.398,.401,.047,.318)
+      front(lens,0x161b1f,reach,y,.293,.334,.334,1)
+      parts.at(-1).instances.at(-1).push(phase,i)
+     }
+    }
     for(let i=0;i<3;i++){
      const y=3.967-i*.38
      add(shapes,0x172028,.349*dx,y+.153,.349*dz,.35,.052,.319,a)
@@ -588,7 +645,23 @@ export function streets(scene,city,low,reflection,clearView){
     const curb=walk(p,yaw,(j+.5)*step,side*(w/2+.083)),r=city.street(curb.x,curb.z)
     if(r.d<r.w/2||points.some(t=>t.cross&&dist(t,curb)<w/2+.88))continue
     const add=object(curb.x,curb.z,86)
-    add(paint,0xc8c3b9,0,.039,0,.232,.149,step-.035,yaw)
+    const edging=rand(78+i+Math.floor(curb.x*13+curb.z))
+    const slabs=Math.ceil(step/1.26),width=step/slabs
+    for(let k=0;k<slabs;k++){
+     const a=walk({x:0,z:0},yaw,(k+.5)*width-step/2,(edging()-.5)*.045)
+     add(paint,[0x96948b,0xb3aea1,0xaca99d,0x989a95][Math.floor(edging()*4)],a.x,.028+edging()*.021,a.z,.236,.149,width-.029,yaw)
+    }
+    if(edging()<.41){
+     const q=walk({x:0,z:0},yaw,0,.206*side)
+     add(grass,0xaa9e5e,q.x,.012,q.z,.58,.29,.88,yaw)
+    }
+    if(w>=7.5&&j%3===1&&edging()<.66){
+     const q=walk({x:0,z:0},yaw,0,.462*side)
+     add(poles,0x303f45,q.x,.396,q.z,.097,.796,.097)
+     add(poles,0xe5e5dd,q.x,.683,q.z,.103,.124,.103)
+     add(poles,0x962e21,q.x,.747,q.z,.115,.044,.115)
+     city.addBarrier(q.x+curb.x,q.z+curb.z,q.x+curb.x,q.z+curb.z,.056,'metal')
+    }
     const gutter=walk({x:0,z:0},yaw,0,-.196*side)
     add(paint,0x46494a,gutter.x,.009,gutter.z,.174,.017,step-.038,yaw)
     if(random()<.18){

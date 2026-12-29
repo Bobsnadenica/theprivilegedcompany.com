@@ -263,3 +263,20 @@ h2{font-size:clamp(24px,3vw,34px);line-height:1.18;letter-spacing:-.045em;margin
  #mapModes{margin-top:5px}
  #mapModes button{min-height:33px;padding:5px 1px}
 }
+
+/* Routed services and planning records on the district map */
+.line-select,.city-links{display:flex;flex-wrap:wrap;gap:7px;margin:12px 0}
+.line-select button{font-weight:800;flex:1;background:#244660;color:#e3f3ff;border-radius:10px;padding:10px 12px;min-height:41px}
+.line-select button[aria-pressed=true]{color:#10233a;background:var(--yellow)}
+#routePreview{display:block;width:100%;height:min(25vh,220px);object-fit:contain;background:#0c2437;border-radius:13px;margin:10px 0}
+#constructionList select,.direction select{display:block;min-width:0;width:100%;border:1px solid #80a3bb;border-radius:10px;font:inherit;font-size:16px;background:#0e263b;color:white;padding:10px 8px;margin:6px 0}
+.direction,.city-caption,#nextStop{display:block;color:#ffdc81;font-size:14px;font-weight:700;line-height:1.45}
+#panel .city-source,#nextStop{font-size:13px;line-height:1.55;color:#d0dfec}
+.city-source a,.city-links a{color:#ffd05c;text-decoration:underline;text-underline-offset:4px}
+.city-links a{padding:9px 5px}
+body[data-ride=bus] .touch,body[data-ride=bus] #stick,body[data-ride=bus] #hint{display:none}
+body[data-ride=bus] #action{bottom:calc(var(--bottom) + 6px)}
+@media(max-width:590px) and (orientation:portrait){
+ body[data-ride=bus] #action{bottom:calc(var(--bottom) + 94px)}
+}
+@media(max-width:520px){#mapModes button{font-size:11px;letter-spacing:-.02em}#mapModes{gap:1px}}

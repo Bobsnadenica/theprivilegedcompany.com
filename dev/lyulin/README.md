@@ -1,6 +1,6 @@
 # Lyulin Express
 
-[Explore public finances in Lyulin](https://www.theprivilegedcompany.com/share/lyulin/?lang=bg&explore=1) on foot, by car or on tram 8. The game covers a stylized 3.94 × 3.13 km section of Sofia in a WebGL 2 browser. It needs no sign-in, API key, location permission or installation. The game is in Bulgarian, including links opened with older language parameters. Camera, weather, lighting, graphics and sound settings are stored on this device when available. Viewed locations are tracked only during the current session.
+[Explore public finances in Lyulin](https://www.theprivilegedcompany.com/share/lyulin/?lang=bg&explore=1) on foot, by car, on tram 8 or as a bus and trolleybus passenger. The game covers a stylized 3.94 × 3.13 km section of Sofia in a WebGL 2 browser. It needs no sign-in, API key, location permission or installation. The game is in Bulgarian, including links opened with older language parameters. Camera, weather, lighting, graphics and sound settings are stored on this device when available. Viewed locations are tracked only during the current session.
 
 ## Follow the money
 
@@ -18,6 +18,8 @@ The [finance panel](https://www.theprivilegedcompany.com/share/lyulin/?stats=ove
 
 - Walk and drive with **WASD** or the arrow keys. Sprint with **Shift**, jump or brake with **Space**, drag to look around and sound the horn or tram bell with **H**.
 - Press **E** or use the on-screen action to drive a parked vehicle, take a stopped or slow car from traffic, greet a dog or board a tram. The driver needs a clear exit. Slow down before getting out.
+- At a served stop press **E** or open **M → Градски транспорт**. Choose the line, direction and boarding stop. A playable vehicle arrives on demand. **E** during travel requests the next stop. Use **E** at rest for an immediate exit. Try [trolleybus 7 at Община Люлин](https://www.theprivilegedcompany.com/share/lyulin/?line=TB779&stop=1716). The last playable stop can be short of the advertised destination.
+- **M → Строежи** opens a separate map layer. Pick a marker or a list entry to see the sources and visit it. Press **E** on arrival or near a visible outline. [Example permit](https://www.theprivilegedcompany.com/share/lyulin/?permit=68134.4354.636).
 - Press **M** or tap the minimap. **Телепорт** moves you on foot to the nearest available spot or a marked location. A vehicle stays behind. **Маршрут** sets a waypoint. **Досиета** opens financial records. You can also switch to tram 8. The tram reverses at the ends. Call the van with **R**. Pause with **Esc** to change the weather, return to the van or reset the city.
 - Touch controls use the left pad for walking or steering and the right buttons for acceleration, reversing, braking and jumping. Drag outside the controls to look around.
 
@@ -57,6 +59,18 @@ Original procedural scenery, characters, vehicles and synthesized sound effects.
 
 The play equipment at mapped playgrounds is illustrative. Regenerate its candidate locations with `python3 dev/lyulin/tools/parks.py /path/to/Sofia.osm.pbf`. The loader also checks clearance against game objects.
 
+### Streets and public transport
+
+The 26 December 2026 extract includes 1,425 surface tags matched to the road network and 783 street objects, including benches, recycling points, carpet beaters and bollards. Local asphalt wear, paving, shop details and repeated facade modifications are illustrative. The original, unbadged body meshes use the proportions of a [Golf IV](https://auto.ru/catalog/cars/volkswagen/golf/3492981/6329706/specifications/6329706__20399444/), [E46 sedan](https://treffseiten.de/bmw/info/daten_320i_325i_330i_limousine.pdf), [Logan](https://daciast.ams3.cdn.digitaloceanspaces.com/downloads/germany/de-pricelist-dacia-logan-sedan-2006-02.pdf), [Yutong ZK6126HGA](https://yutong.bg/avtobusi/gradski/zk6126hga/) and [Škoda 26Tr](https://admin.skodagroup.com/wp-content/uploads/2021/06/Leaflet_Trolleybus_SKODA-26T_Galati.pdf). Fleet assignments, paint, overhead wires and plates are illustrative. The physical collision shapes are simplified.
+
+The municipality view and game use [the same service file](../public-money/data/services.json). The [Sofia Urban Mobility Center](https://www.sofiatraffic.bg/bg/info-center/danni) [static GTFS export](https://gtfs.sofiatraffic.bg/api/v1/static) for 29 December 2026 matched 138 stop codes within 40 m. Codes 1048 and 6452 were too far apart to match. The independently controlled tram retains its playable alignment. The other playable lines include both directions of А42, А82, А108, А111, А309, А310, ТБ6 and ТБ7. Only contiguous sequences of matched stops inside the game are used. Points are fitted to lanes, so the pavement pole and the stopping vehicle occupy different positions. Service times, traffic, frequencies and stopping durations are simulated.
+
+### Construction records
+
+The layer covers 30 OpenStreetMap works inside the playable boundary and a reviewed selection of 10 building permits from 2026. Data checked 29 December 2026. [Акт 16 Тракер](https://akt16.org/data/) по данни на [НАГ — Столична община](https://nag.sofia.bg/RegisterBuildingPermitsPortal/Index). The public [BGPermit](https://bgpermit.info/) geometry snapshot is from 14 September 2026. Match by district, permit number, date, effective status and parcel ID. Exclude exact parcel or child building IDs in the completion export. Missing matches cannot establish construction status. OSM works and permit records can refer to the same place. Neither layer is evidence of public expenditure.
+
+Red outlines indicate the approximate area associated with a permit. Six overlap the game's road surface and appear only as point references on the map. Orange outlines mark mapped construction. The [KAIS viewer](https://kais.cadastre.bg/bg/Map) is a separate lookup by parcel ID. The outlines carry no cadastral or legal authority.
+
 ## Development
 
 Serve the repository root with `python3 -m http.server 5393 --bind 127.0.0.1` and open [the game](http://127.0.0.1:5393/dev/lyulin/).
@@ -69,9 +83,10 @@ node dev/lyulin/tools/sync-share.mjs --check
 python3 dev/public-money/tools/check.py
 python3 dev/public-money/tools/sync_share.py --check
 node dev/lyulin/tools/browser.cjs
+node dev/lyulin/tools/district.cjs
 ```
 
-When the title card changes, regenerate the social image against the server with `node dev/lyulin/tools/cover.cjs`. Run `node dev/lyulin/tools/sync-share.mjs` after HTML or cover changes and `python3 dev/public-money/tools/sync_share.py` after public register HTML changes.
+The current 1200×630 poster in `cover.jpg` is original illustrated artwork created for this project with ChatGPT ImageGen (source image ID `exec-66a02774-0bb9-499e-bcef-f796278601f4`). The chart on the illustrative paper is decorative. `OUT=/tmp/lyulin-scene.jpg node dev/lyulin/tools/cover.cjs` writes a separate gameplay preview. Update the versioned share filename together with the HTML and share checks when changing artwork. Run `node dev/lyulin/tools/sync-share.mjs` after HTML or cover changes and `python3 dev/public-money/tools/sync_share.py` after public register HTML changes.
 
 Set `SITE` to the site origin to run the same browser checks after deployment. Browser tests open the game through the Projects search in English and Bulgarian, then use keyboard and emulated touch inputs.
 
@@ -80,5 +95,7 @@ To regenerate only the district data, install Python osmium and run `python3 dev
 Regenerate street and building details with the same snapshot using `python3 dev/lyulin/tools/features.py /path/to/Sofia.osm.pbf`. The script checks the map timestamp and matches geometry before applying metadata. Then run `python3 dev/lyulin/tools/shops.py /path/to/Sofia.osm.pbf`. With Shapely 2 and osmium installed, finish with `python3 dev/lyulin/tools/streetscape.py /path/to/Sofia.osm.pbf`. The source timestamp must match. Review the branch list, mall tenants, facade hints, approach offsets and coverage checks whenever updating the source map. For the distant skyline run `python3 dev/lyulin/tools/relief.py /path/to/temporary-cache` with Pillow installed. This samples public zoom 10 Terrarium elevations during generation. No terrain or map service is accessed during play.
 
 The register and the game share `dev/public-money/data/mobility.json`. Regenerate it with `python3 dev/public-money/tools/mobility.py /path/to/Sofia.osm.pbf` and refresh playground geometry with `python3 dev/lyulin/tools/parks.py /path/to/Sofia.osm.pbf` from the same extract. Run `node --test dev/lyulin/transit.test.mjs dev/lyulin/crossing.test.mjs` and `node dev/public-money/tools/pulse.cjs` before releasing either view.
+
+Use `python3 dev/lyulin/tools/routes.py /path/to/gtfs.zip --check` with Shapely 2 and `python3 dev/lyulin/tools/permits.py /path/to/input-folder --check` to reproduce the dated files. The second input directory must contain `permits.geojson` from BGPermit plus `permits.csv` and `act16.csv` from Акт 16 Тракер. Keep raw exports outside the public directory. Omit `--check` to regenerate. Review the selection, geometry date, reference URLs, labels and tests before switching snapshots.
 
 Stops are keyed by OSM object. Opposite directions retain their separate codes (try `?stop=1717` and `?stop=1718`). The 3D scene places the player on nearby walkable ground, with signs moved slightly where needed to fit the playable track or curb. Stations lead to entrances. The tram simulates a single route. This is a dated map, without live service information.

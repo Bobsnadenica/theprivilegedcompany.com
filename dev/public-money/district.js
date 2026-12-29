@@ -5,7 +5,7 @@ import {normal,heatName} from './flows.js'
 export async function loadLayers(view){
  if(view==='people')return Promise.all([extra('residents'),extra('mobility')])
  if(!window.L)await import('./vendor/leaflet.js')
- return Promise.all([extra('mobility'),extra('heating')])
+ return Promise.all([extra('mobility'),extra('heating'),extra('services').catch(()=>null)])
 }
 const credit=m=>link('https://www.openstreetmap.org/copyright',m.license)+' · '+date(m.date)
 export function population([p,m]){
@@ -44,8 +44,14 @@ export function pointQuery(id,p){
  const key=id==='stops'&&p.ref?'stop':'point'
  return new URLSearchParams({[key]:key==='stop'?p.ref:id+'-'+p.url.split('/').at(-1)}).toString()
 }
-export function showLayers(host,[mobility,heat],s,travel,action){
- const layers=[fundsLayer(),neighborhoods(),heat,...mobility.layers]
+export function showLayers(host,[mobility,heat,services],s,travel,action){
+ const layers=[fundsLayer(),neighborhoods(),heat,...mobility.layers.map(layer=>{
+  if(layer.id!=='stops'||services?.map!==mobility.date)return layer
+  return {...layer,points:layer.points.map(p=>{
+   const codes=services.signs[p.ref]
+   return codes?{...p,info:p.info+' · '+codes.join('  '),service:true}:p
+  })}
+ })]
  const layer=layers.find(l=>l.id===s.layer)||layers[0],{id,points}=layer
  const funds=id==='funds'||id==='areas'
  const [[south,west],[north,east]]=mobility.bounds
@@ -83,6 +89,7 @@ export function showLayers(host,[mobility,heat],s,travel,action){
   if(move)map.setView(coords(p),Math.max(16,map.getZoom()),{animate:false})
   const query=pointQuery(id,p)
   selected.innerHTML=`<strong>${esc(p.name)}</strong><div>${esc(p.info)}</div><div class="p-links">
+   ${p.service?link(services.source,'ЦГМ · '+date(services.date)):''}
    ${funds?'<button data-rows>Виж преводите →</button>':link(p.url,'Източник')}
    ${query&&!travel?link('/share/lyulin/?'+query,'Виж в играта'):''}
    ${travel&&inside(p)?'<button data-go>Отиди тук →</button>':''}</div>`

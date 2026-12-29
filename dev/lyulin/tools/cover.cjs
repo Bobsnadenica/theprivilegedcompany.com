@@ -1,8 +1,8 @@
 // Render a 1200×630 sharing card directly from the game scene, with no external assets.
 const {chromium}=require('playwright')
-const {resolve}=require('node:path')
-const {mkdirSync,writeFileSync}=require('node:fs')
+const {writeFileSync}=require('node:fs')
 ;(async()=>{
+ if(!process.env.OUT)throw Error('Set OUT to a separate JPEG preview path. The published poster is original artwork.')
  const b=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader','--mute-audio']})
  try{
   const p=await b.newPage({viewport:{width:1200,height:630}})
@@ -37,11 +37,6 @@ const {mkdirSync,writeFileSync}=require('node:fs')
   })
   await p.waitForTimeout(600)
   const data=await p.screenshot({type:'jpeg',quality:94})
-  if(process.env.OUT)writeFileSync(process.env.OUT,data)
-  else{
-   const share=resolve(__dirname,'../../../share/lyulin')
-   mkdirSync(share,{recursive:true})
-   for(const name of [resolve(share,'cover.jpg'),resolve(__dirname,'../cover.jpg')])writeFileSync(name,data)
-  }
+  writeFileSync(process.env.OUT,data)
  }finally{await b.close()}
 })().catch(err=>{console.error(err);process.exit(1)})

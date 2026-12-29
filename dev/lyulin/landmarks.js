@@ -10,7 +10,8 @@ function latin(name){
  })
 }
 
-function labels(scene,low){
+function labels(scene,low,city){
+ const services=new Map(city.poles.map(p=>[p.source?.ref,p.lines]))
  const cols=8,size=low?256:384
  const entries=new Map(),vertices=[],uv=[],indices=[]
  function board(p,y,yaw,w,h,kind,name,en,ref=''){
@@ -81,7 +82,8 @@ function labels(scene,low){
     }
     write(name,234,44,33,295,'#142d44')
     const mode={tram:'Трамвай',platform:'Трамвай',bus:'Автобус',both:'Автобус и тролей',trolley:'Тролейбус'}[kind]
-    write(ref?mode+' · '+ref:mode,234,74,25,295,'#234765',650)
+    const transit=services.get(ref)?.join('  ')
+    write(ref?(transit||mode)+'  ·  '+ref:mode,234,74,25,295,'#234765',650)
    }
    p.restore()
   }
@@ -336,7 +338,7 @@ function shelter(city,p,box){
 }
 
 export function landmarks(scene,city,low){
- const {board,render}=labels(scene,low),sites=[],occupied=[]
+ const {board,render}=labels(scene,low,city),sites=[],occupied=[]
  const byStreet=new Map(),names=new Map()
  for(const [id,en] of Object.entries(city.data.names||{}))names.set(city.data.streets[id],en)
  function site(p,yaw){
