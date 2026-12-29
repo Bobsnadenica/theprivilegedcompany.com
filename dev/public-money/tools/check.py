@@ -13,12 +13,13 @@ capital,report,contracts,payments=[read(k) for k in ('capital','report','contrac
 places,iso,inboxes=[read(k) for k in ('places','iso-lyulin','inboxes')]
 eu,decisions,dossiers=[read(k) for k in ('eu','decisions','dossiers')]
 evidence=read('evidence')
+grants,matches,civic,metro,research=[read(k) for k in ('grants','matches','civic','metro','research')]
 allrows=[]
 sources={}
 def url(s):
     u=urlparse(s)
     assert u.scheme=='https' and u.hostname and not u.username,s
-for obj in (capital,report,contracts,payments,eu,decisions,dossiers,evidence,read('permits')):
+for obj in (capital,report,contracts,payments,eu,decisions,dossiers,evidence,read('permits'),grants,matches,civic,metro,research):
     for s in obj['sources']:
         assert s['id'] not in sources
         sources[s['id']]=s
@@ -35,7 +36,7 @@ for r in allrows:
     if r.get('micro'): assert 1<=int(r['micro'])<=10
     for key in ('url','orderUrl'):
         if r.get(key):url(r[key])
-    for key in ('plan','proposed','increase','decrease','received','agreed','reported','amended','paid','estimate','unitPrice','future','transfer','projectTotal'):
+    for key in ('plan','proposed','increase','decrease','received','agreed','reported','amended','paid','estimate','unitPrice','future','transfer','projectTotal','grantPaid','suggestion'):
         if key in r:assert D(r[key])>=0 and D(r[key])*100==int(D(r[key])*100),r['id']
 for item in read('directory'):
     assert all(item[k] for k in ('question','name','info','example','limit'))
@@ -71,7 +72,7 @@ pay=payments['rows']
 assert len({(r['source'],r['ref']) for r in pay})==len(pay)
 assert len({r['date'][:7] for r in pay})==21
 assert not re.search(r'BG\d{2}[A-Z]{4}\d{6}|CLIENT_RECEIVER|REASON[12]|(?:^|\D)\d{10}(?:\D|$)', ' '.join(r.get('company','')+' '+r['title'] for r in pay))
-for y,count,gross,sub,total in [(2025,1129,'28663810.14',186,'11089839.97'),(2026,676,'10627424.60',97,'2174936.55')]:
+for y,count,gross,sub,total in [(2025,1198,'32402555.69',186,'11089839.97'),(2026,677,'10670436.18',97,'2174936.55')]:
     pp=[r for r in pay if r['year']==y and r['scope']!='income']
     assert all(r['currency']==('BGN' if y==2025 else 'EUR') and r['date'].startswith(str(y)) for r in pp)
     assert (len(pp),amount(pp,'paid'))==(count,D(gross))
@@ -83,8 +84,60 @@ for y,count,gross,sub,total in [(2025,1129,'28663810.14',186,'11089839.97'),(202
     assert (len(other),amount(other,'paid'))=={2025:(18,D('978417.02')),2026:(8,D('432235.59'))}[y]
     print(y,Counter(r['scope'] for r in pp),total)
 by_id={r['id']:r for r in allrows}
-assert len(pay)==1831
-assert sum('Дата на фактура в основанието' in r.get('note','') for r in pay)==739
+assert len(pay)==1901
+assert sum('Дата на фактура в основанието' in r.get('note','') for r in pay)==750
+assert sum('invoiceDate' in r for r in pay)==750
+assert all('2020-01-01'<=r['invoiceDate']<=r['date'] for r in pay if r.get('invoiceDate'))
+assert by_id['p-262-102356']['invoice']=='0059' and by_id['p-262-102356']['invoiceDate']=='2026-06-04'
+assert sum('invoice' in r for r in pay)==643
+assert all('Дата на фактура в основанието' in r['note'] and r['company'] for r in pay if r.get('invoice'))
+land=[r for r in pay if r.get('metroParcel')]
+areas={r['metroParcel']:r['metroArea'] for r in land}
+assert all(r['scope']=='city' and r['metroArea']==areas[r['metroParcel']] for r in land)
+assert (len(land),len(areas),sum(areas.values()))==(70,41,21648)
+assert amount([r for r in land if r['year']==2025],'paid')==D('3738745.55')
+assert amount([r for r in land if r['year']==2026],'paid')==D('43011.58')
+internal=[r for r in land if r.get('metroInternal')]
+assert len(internal)==12 and all(r['currency']=='BGN' for r in internal)
+assert amount(internal,'paid')==D('388755.37')
+assert len(metro['rows'])==3 and all(r['vat']=='без ДДС' and r['currency']=='EUR' for r in metro['rows'])
+assert amount(metro['rows'],'agreed')==D('140895319.16') and by_id['metro-c273624']['agreed']==2085000
+assert all(r['exclude'] and 'paid' not in r for obj in [grants,civic,research,metro] for r in obj['rows'])
+for year,count,votes,value in [(2025,15,463,'593609.87'),(2026,8,456,'516404.81')]:
+    choices=[r for r in civic['rows']+civic['proposals'] if r['year']==year]
+    assert (len(choices),amount(choices,'votes'),amount(choices,'suggestion'))==(count,votes,D(value))
+    for r in choices:url(r['url'])
+assert {r['id'] for r in civic['rows']}=={'civic-266','civic-237','civic-238','civic-426'}
+stem=[r for r in grants['rows'] if r['id'].startswith('stem-')]
+assert len(stem)==len({r['schoolEik'] for r in stem})==len({r['projectId'] for r in stem})==12
+assert all(r['currency']=='EUR' for r in grants['rows'])
+assert amount(stem,'projectTotal')==D('2185283.09') and amount(stem,'grantPaid')==D('2169625.38')
+assert {r['id'] for r in stem if r['grantPaid']>r['projectTotal']}=={'stem-77','stem-96','stem-103'}
+assert len(grants['rows'])==14 and sum('grantPaid' in r for r in grants['rows'])==13
+assert {r['id'] for r in grants['context']}=={'eu-p-meal','eu-p-3001','eu-p-3032'}
+for r in grants['context']:
+    assert r['source'] in sources
+    if r['id']=='eu-p-meal':
+        assert r['projectTotal']==by_id[r['id']]['projectTotal'] and r['grantPaid']==D('217863.03')
+    else:assert r['projectTotal']==0 and r['projectId']!=by_id[r['id']]['projectId']
+linked=[];candidates=[]
+for item in matches['items']:
+    assert item['source'] in sources and by_id[item['id']]['scope']=='school'
+    if 'projectId' in item:assert item['projectId'] in {r['projectId'] for r in stem}
+    linked.extend(item['payments'])
+    candidates.extend(item['comparison'])
+assert len(matches['items'])==len(matches['sources'])==13
+assert len(linked)==len(set(linked))==17 and len(set(candidates))==7 and not set(linked)&set(candidates)
+assert all(by_id[k]['scope']=='school' and 'paid' in by_id[k] for k in linked+candidates)
+def eur(rows):
+    return sum(amount([r for r in rows if r['currency']==c],'paid')/factor for c,factor in [('BGN',D('1.95583')),('EUR',1)]).quantize(D('.01'),rounding=ROUND_HALF_UP)
+assert eur([by_id[k] for k in linked])==D('625500.06')
+assert eur([r for r in pay if r.get('projectId') in {s['projectId'] for s in stem}])==D('853423.66')
+more=[r for r in pay if r.get('stemSchool')]
+assert len(more)==34 and eur(more)==D('975927.29')
+assert all('projectId' not in r and r['authority'].split()[0]==str(r['stemSchool']) and r['scope']=='school' for r in more)
+assert by_id['p-261-96712']['paid']+by_id['p-262-102356']['paid']==by_id['eu-c240837']['agreed']*D('1.20')==D('112910.76')
+assert by_id['p-262-102357']['invoice']=='0060' and by_id['p-262-102357']['paid']==D('23870.72')
 fees=[r for r in pay if r['category']=='Такса за битови отпадъци']
 assert len(fees)==9 and amount(fees,'paid')==D('54128.28')
 assert all(r['scope']=='district' and r['currency']=='EUR' for r in fees)
@@ -130,7 +183,12 @@ for x in inboxes:
     assert x['name']
     if x['email'] is not None:assert re.fullmatch(r'[a-z0-9._+-]+@[a-z0-9.-]+\.[a-z]+',x['email'])
 
-assert len(decisions['rows'])==40 and len(decisions['sources'])==18
+assert len(decisions['rows'])==72 and len(decisions['sources'])==26
+plans=[r for r in decisions['rows'] if r['id'].startswith('d-475-') and 'plan' in r]
+assert len(plans)==19 and amount(plans,'plan')==10360312
+assert by_id['d-475-yard56']['estimate']+by_id['d-475-957']['estimate']==5000000
+for key,total in [('d-202-',1670790),('d-727-',934497)]:
+    assert amount([r for r in decisions['rows'] if r['id'].startswith(key) and 'plan' in r],'plan')==total
 assert all(not ('increase' in r and 'decrease' in r) for r in decisions['rows'])
 assert amount([r for r in decisions['rows'] if r['id'].startswith('d-828-')],'increase')==305641
 assert by_id['d-129-96']['year']==2025 and by_id['d-129-96']['increase']==22231

@@ -2,6 +2,7 @@ import {$,esc,link,jump,load,state,ids,rows,data,sources,page,date,group,num,mon
 import {register,showRegister,detail,download} from './register.js'
 import {audit,flags,issueBox,draft,mailURL,addressInfo,badge} from './audit.js'
 import {initProjects,paidStatus} from './projects.js'
+import {investigation} from './research.js'
 import {overview,stages,saveView} from './charts.js'
 
 const icons=['M2 7h20v13H2zM3 11h18m-6 5h4M5 7V4h12v3','M2 20h20M4 20V9l8-6 8 6v11m-10 0v-7h4v7','M5 3h14v18H5zM8 8h8M8 12h8M8 16h4','M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0M2 12h20M12 2q-9 10 0 20 9-10 0-20','M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0m-2 5 6 6M7 10l2 2 4-4','M2 5h20v14H2zM2 5l10 8L22 5']
@@ -51,7 +52,7 @@ function editorial(){
  <p>Провери получателя и допълни данните си в пощата. Сайтът не изпраща и не съхранява запитването.</p>
  <textarea id="request" aria-label="Текст на запитването" rows="10" autocomplete="off"></textarea>
  <div class="links"><a id="compose" class="mailButton">Отвори пощата ↗</a><button id="copyLetter" class="outline">Копирай текста</button><button id="save" class="text">Изтегли като текст</button></div></details>`
- prepareLetter(undefined,flags[0])
+ prepareLetter(ids[flags[0].recordIds[0]],flags[0])
  $('#save').onclick=()=>download('spravka.txt',$('#request').value)
  $('#copyLetter').onclick=async e=>{
   try{await navigator.clipboard.writeText($('#request').value);e.target.textContent='Копирано'}
@@ -62,17 +63,18 @@ function editorial(){
  $('#method').innerHTML=`<h2>Как събрахме данните?</h2>
  <p>${rows.filter(r=>r.type!=='shared').length} записа за района и ${rows.filter(r=>r.type==='shared').length} общи поръчки за сравнение · ${ledger.length} позиции в описа на източниците · версия от 29.12.2026 г. Датата на проверка не е дата на разхода. Извадката не покрива целия бюджет на района.</p>
  <details><summary>Каква е разликата между сумите?</summary><p>Планът показва предвиденото. Прогнозата е предварителна оценка. Получените трансфери показват постъпления, за които последващото разходване се проверява отделно. Договорът показва поет ангажимент. Анексът може да го промени. Плащането е превод към получател. Отчетеното изпълнение е запис в отчет, който може да обобщава няколко превода.</p>
- <p>Водещата сума в регистъра е първата налична по реда на полетата — увеличение или намаление на бюджета, получено, платено, договорено, отчетено, план, прогноза, предложен таван, след анекси, единична цена, обща стойност за проекта, бъдещи години, трансфер. Избери вид стойност за сравними филтри. Празните полета не са нули.</p>
+ <p>Водещата сума в регистъра е първата налична по реда на полетата — увеличение или намаление на бюджета, получено, платено, договорено, отчетено, план, прогноза, предложен таван, след анекси, единична цена, обща стойност за проекта, изплатено финансиране, гражданско предложение, бъдещи години, трансфер. Избери вид стойност за сравними филтри. Празните полета не са нули.</p>
  <p>Показваме само евро, включително в изтеглените справки. Събираме първо в оригиналната валута. Сумите в предишната валута делим на ${link(sources.ecb.url,'фиксирания курс 1,95583')}. Закръгляме сбора накрая. Сборът от вече закръглените редове може да се различава с няколко цента. При изгледа „От 100 €“ разпределяме оставащите центове по най-големите дробни остатъци.</p></details>
  <details><summary>Как избрахме обектите и проверихме отчетите?</summary>
  <p>В приложението към ${link(sources.decision.url,'Решение № 726')} разпознахме текста на сканираните таблици и сверихме визуално редовете за „Люлин“, колони 6 и 7. Изключихме общи стойности за няколко района. За ЦАИС ЕОП отвори досието и потърси номера F в обявленията или C при анексите. Възможни са пропуски при нечетлив текст или обекти без посочен район. Описанията са съкратени. Един обект може да има няколко разхода.</p>
  <p>Не включваме суми само по името на териториална служба. Например ${link('https://asp.government.bg/uploaded/files/8804-ustrojstvenpravilniknaagenciqtazasocialnopodpomagane.pdf#page=38','дирекция „Социално подпомагане“ – Люлин')} обслужва и Банкя. Системата ${link('https://data.egov.bg/data/view/57f1e2e7-b235-45e8-94c4-4d69f0b1a690','СЕБРА')} не дава пълна разбивка на всички плащания за всеки адрес.</p>
+ <p>За училищата сверяваме кода на проекта и ЕИК в OPData, вторичен източник по ИСУН. При договорите в тези справки използваме само номера и дати поради неясноти в означената валута. Цените по договори са от отделни документи. За връзките между договори и преводи виж <a href="#contracts?topic=schools">разбивката за училищата</a>. В ${rows.filter(r=>r.invoiceDate).length} превода открихме дата на фактура, а в ${rows.filter(r=>r.invoice).length} от тях и номер. Това са данни от преводите. Самите фактури се изискват отделно. Номера на фактури показваме само ако се четат изцяло в основанието на превода към юридическо лице.</p>
  <p>За училищните договори можеш да използваш както ЦАИС, така и СИГМА. Някои портали ограничават автоматизираните заявки или изискват JavaScript. Ако пряката връзка не се отвори, използвай втория източник и номера на поръчката.</p>
  <p>В изометричния изглед използваме същите координати и реалните очертания на сградите. Височините са приблизителни. Радиусът се изчислява по географски координати и изглежда като елипса при наклон.</p>
  <p>Картата е от ${link(data.places.source,'OpenStreetMap чрез BBBike')} към ${date(data.places.timestamp.slice(0,10))}. Адресите са по документи и районни справки. Търсенето по улица използва ориентир на един участък. При училища и градини точката е при институцията, не непременно на мястото на доставката.</p>
  ${[...data.report.notes,...data.contracts.notes,...data.payments.notes,...data.decisions.notes,...data.eu.notes].map(t=>'<p>'+esc(t.replace('г..','г.'))+'</p>').join('')}</details>
  <details><summary>Опис на документите и справките (${ledger.length})</summary>${ledger.map(s=>`<article><b>${link(s.url,s.title)}</b><div>${esc(s.org)}<br>Документ · ${date(s.date)} · Проверен на ${date(s.accessed)}<br>${esc(s.ref)} ${s.secondary?link(s.secondary,'Вторична справка'):''}</div></article>`).join('')}</details>
- <details><summary>Данни за изтегляне и история</summary><p>29.12.2026 г. · първа публикация за район „Люлин“ и разширение с решения, договори на училищата, европейски проекти, получени трансфери и проверка на подписаните договори. За отделна справка избери филтри в регистъра и „Изтегли CSV“.</p>
+ <details><summary>Данни за изтегляне и история</summary><p>29.12.2026 г. · първа публикация за район „Люлин“ и разширение с решения, договори на училищата, европейски проекти, получени трансфери и проверка на подписаните договори. Добавени са отчуждаването и договорите за метрото, гражданските предложения, промените в бюджета и финансирането на училищата. За отделна справка избери филтри в регистъра и „Изтегли CSV“.</p>
  <div class="links"><button id="json">Всички записи в евро ↓ JSON</button>${link('/dev/public-money/data/places.json','Геоданни · ODbL')} ${link('/dev/public-money/data/directory.json','Справки')}</div></details>`
  $('#json').onclick=()=>download('lyulin-eur.json',JSON.stringify(rows.map(euroRow),null,2),'application/json')
 }
@@ -94,7 +96,8 @@ function contracts(){
  const projects=rows.filter(r=>r.type==='project')
  const pair=ids['c-388081'],payments=pair.dossier.payments.map(id=>ids[id])
  $('#contracts').innerHTML=`<h2>Плащания по проекти</h2>
- <div id="projects"></div>
+ <div id="topicTabs" role="group" aria-label="Теми"></div>
+ <div id="investigation"></div><div id="projects"></div>
  <details id="archive"><summary>Преглед по документи и възложители</summary>
  <div class="case catalog">
  <div><a href="#records?type=schoolDeal">${schools.length} училищни договора →</a><small>${new Set(schools.map(r=>r.order)).size} поръчки на ${new Set(schools.map(r=>r.authority)).size} училища · 2025 и 2026 г.</small></div>
@@ -114,7 +117,7 @@ function contracts(){
  <div><small>${esc(r.dossier.local)} · ${date(r.date)}</small>${badge(r)}${jump(r.id,r.title)}
  <small>${esc(r.company)}${r.dossier.conflicts.length?' · Различен номер в СЕБРА':r.dossier.payments.length?' · 3 проверени превода':''}</small></div>
  <div><b>${r.agreed!=null?money(r.agreed,r.currency):'Виж условията'}</b><small>${r.agreed!=null?esc(r.vat):''} ${link(docs(r)[0],'ЦАИС')}</small>${paidStatus(r)}</div></div>`).join('')}</div>
- <h3>${projects.length} европейски проекта</h3><p>Бюджет за целия срок. За три от проектите използваме вторични справки от OPData по ИСУН.</p>
+ <h3>${projects.length} европейски проекта</h3><p>Бюджет за целия срок. Използваме и вторични справки от OPData по ИСУН.</p>
  <div class="dealList">${projects.map(r=>`<div><div>${jump(r.id,r.title)}<small>${esc(r.contract||r.projectId)} · ${esc(sources[r.source].org)}</small></div><div><small>За целия проект</small><b>${money(r.projectTotal,r.currency)}</b>${paidStatus(r)}</div></div>`).join('')}</div></details>`
 }
 function refresh(){
@@ -140,6 +143,7 @@ function route(hash=location.hash){
  for(const id of ['tablo','home','explore','contracts','checks','sources','method']){
   $('#'+id).hidden=!(id===tab||id==='home'&&tab==='tablo'||id==='explore'&&explore||id==='method'&&tab==='sources')
  }
+ if(tab==='contracts')investigation(query)
  if(explore)showRegister(tab,query)
  if(tab==='tablo')saveView()
  if(target==='letter')$('#letter').open=true

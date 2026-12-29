@@ -1,0 +1,243 @@
+{
+  "sources": [
+    {
+      "id": "civic-2024",
+      "title": "Граждански бюджет · гласуване през 2024 г.",
+      "org": "Столична община · „Решава София“",
+      "date": null,
+      "accessed": "2026-12-29",
+      "url": "https://reshava.sofia.bg/processes/grazhdanski-budget2024/f/1/budgets/20/projects?order=lowest_cost",
+      "ref": "15 предложения с обхват „Люлин“. Общоградският проект за виртуални графити е с обхват „София“ и не е включен."
+    },
+    {
+      "id": "civic-ranked",
+      "title": "Класирани проекти за 2025 г. в Люлин",
+      "org": "Район „Люлин“",
+      "date": "2026-09-20",
+      "accessed": "2026-12-29",
+      "url": "https://lyulin.sofia.bg/dokumenti/klasirani-proekti-po-grazhdanski-byudzhet-za-2025g-kam-so-rayon-lyulin/",
+      "ref": "Точки 1–3 с номерата на проектите от 2024 г. Датата е на публикацията на районния сайт."
+    },
+    {
+      "id": "civic-2025",
+      "title": "Граждански бюджет · гласуване през 2025 г.",
+      "org": "Столична община · „Решава София“",
+      "date": null,
+      "accessed": "2026-12-29",
+      "url": "https://reshava.sofia.bg/processes/grazhdanski-budget2025/f/37/budgets/37/projects?component_id=37&locale=bg&participatory_process_slug=grazhdanski-budget2025",
+      "ref": "8 предложения с обхват „Люлин“. Платформата отбелязва един избран проект за изпълнение от 2026 г."
+    }
+  ],
+  "rows": [
+    {
+      "id": "civic-266",
+      "scope": "civic",
+      "source": "civic-ranked",
+      "ref": "„Решава София“ · PROJ-2024-11-266 · гласове и бюджет на предложението",
+      "url": "https://reshava.sofia.bg/processes/grazhdanski-budget2024/f/1/budgets/20/projects/266",
+      "year": 2025,
+      "votes": 111,
+      "suggestion": 25564.59,
+      "currency": "EUR",
+      "title": "Обновяване на баскетболното игрище на 96 СУ „Лев Николаевич Толстой“",
+      "category": "Училища",
+      "authority": "Район „Люлин“",
+      "exclude": true,
+      "status": "Класиран · отбелязан като изпълнен в „Решава София“",
+      "note": "Предложението е за обновяване на игрището в двора на училището. За уточнения план и отчетените средства виж годишния отчет на общината, част 1, с. 79.",
+      "address": "96 СУ „Лев Николаевич Толстой“",
+      "micro": "4",
+      "orderUrl": "https://council.sofia.bg/documents/d/guest/r-726-pr-1-1#page=79"
+    },
+    {
+      "id": "civic-237",
+      "scope": "civic",
+      "source": "civic-ranked",
+      "ref": "„Решава София“ · PROJ-2024-11-237 · гласове и бюджет на предложението",
+      "url": "https://reshava.sofia.bg/processes/grazhdanski-budget2024/f/1/budgets/20/projects/237",
+      "year": 2025,
+      "votes": 83,
+      "suggestion": 30677.51,
+      "currency": "EUR",
+      "title": "Безопасно пресичане на пешеходни пътеки",
+      "category": "Сигурност",
+      "authority": "Район „Люлин“",
+      "exclude": true,
+      "status": "Класиран · отбелязан като изпълнен в „Решава София“",
+      "note": "Устройство разпознава приближаващ пешеходец и подава звуков и светлинен сигнал. Отчетената сума за 2025 г. е в годишния отчет на общината, част 3, с. 47.",
+      "orderUrl": "https://council.sofia.bg/documents/d/guest/r-726-pr-1-3#page=47"
+    },
+    {
+      "id": "civic-238",
+      "scope": "civic",
+      "source": "civic-ranked",
+      "ref": "„Решава София“ · PROJ-2024-11-238 · гласове и бюджет на предложението",
+      "url": "https://reshava.sofia.bg/processes/grazhdanski-budget2024/f/1/budgets/20/projects/238",
+      "year": 2025,
+      "votes": 64,
+      "suggestion": 102258.38,
+      "currency": "EUR",
+      "title": "Светлина в парка",
+      "category": "Улично осветление",
+      "authority": "Район „Люлин“",
+      "exclude": true,
+      "status": "Класиран · според „Решава София“ предстои възлагане",
+      "note": "Предлага се соларно осветление в междублоковите градинки. Решение № 475, приложение № 3.1, включва проекта без отделна сума. Бюджетът в предложението не потвърждава договор или плащане.",
+      "orderUrl": "https://council.sofia.bg/documents/d/guest/r-475_pr-003#page=20"
+    },
+    {
+      "id": "civic-426",
+      "scope": "civic",
+      "source": "civic-2025",
+      "ref": "„Решава София“ · PROJ-2025-11-426 · гласове и бюджет на предложението",
+      "url": "https://reshava.sofia.bg/processes/grazhdanski-budget2025/f/37/budgets/37/projects/426",
+      "year": 2026,
+      "votes": 158,
+      "suggestion": 102258.38,
+      "currency": "EUR",
+      "title": "Облагородяване на пространството между бл. 521, 542 и 544 в Люлин 5",
+      "category": "Благоустройство",
+      "authority": "Район „Люлин“",
+      "exclude": true,
+      "status": "Избран в гласуването през 2025 г.",
+      "note": "Предложени са ремонт на паркинга зад бл. 544, асфалтиране на алеи и места за отдих с пейки и тенис маси. Изборът на проекта не удостоверява разход или завършен обект.",
+      "address": "Люлин 5, между бл. 521, бл. 542 и бл. 544",
+      "micro": "5"
+    }
+  ],
+  "proposals": [
+    {
+      "year": 2025,
+      "votes": 47,
+      "suggestion": 35790.43,
+      "title": "Живите следи на българските класици",
+      "url": "https://reshava.sofia.bg/processes/grazhdanski-budget2024/f/1/budgets/20/projects/263"
+    },
+    {
+      "year": 2025,
+      "votes": 22,
+      "suggestion": 38858.18,
+      "title": "Споделено пространство в двора на 37 СУ „Райна Княгиня“",
+      "url": "https://reshava.sofia.bg/processes/grazhdanski-budget2024/f/1/budgets/20/projects/205"
+    },
+    {
+      "year": 2025,
+      "votes": 20,
+      "suggestion": 16361.34,
+      "title": "Кучешка площадка в Люлин 2 зад бл. 217",
+      "url": "https://reshava.sofia.bg/processes/grazhdanski-budget2024/f/1/budgets/20/projects/270"
+    },
+    {
+      "year": 2025,
+      "votes": 20,
+      "suggestion": 16361.34,
+      "title": "Кучешка площадка в Люлин 1 зад бл. 009",
+      "url": "https://reshava.sofia.bg/processes/grazhdanski-budget2024/f/1/budgets/20/projects/271"
+    },
+    {
+      "year": 2025,
+      "votes": 19,
+      "suggestion": 38346.89,
+      "title": "Информационни табла",
+      "url": "https://reshava.sofia.bg/processes/grazhdanski-budget2024/f/1/budgets/20/projects/234"
+    },
+    {
+      "year": 2025,
+      "votes": 18,
+      "suggestion": 102258.38,
+      "title": "Къщички за бездомни кучета и котки",
+      "url": "https://reshava.sofia.bg/processes/grazhdanski-budget2024/f/1/budgets/20/projects/265"
+    },
+    {
+      "year": 2025,
+      "votes": 14,
+      "suggestion": 16361.34,
+      "title": "Кучешка площадка в Люлин 7 зад бл. 714",
+      "url": "https://reshava.sofia.bg/processes/grazhdanski-budget2024/f/1/budgets/20/projects/272"
+    },
+    {
+      "year": 2025,
+      "votes": 14,
+      "suggestion": 16361.34,
+      "title": "Кучешка площадка в Люлин 6 зад бл. 623",
+      "url": "https://reshava.sofia.bg/processes/grazhdanski-budget2024/f/1/budgets/20/projects/269"
+    },
+    {
+      "year": 2025,
+      "votes": 14,
+      "suggestion": 16361.34,
+      "title": "Кучешка площадка в Люлин 10 пред бл. 107",
+      "url": "https://reshava.sofia.bg/processes/grazhdanski-budget2024/f/1/budgets/20/projects/267"
+    },
+    {
+      "year": 2025,
+      "votes": 10,
+      "suggestion": 16361.34,
+      "title": "Кучешка площадка в Люлин 10 срещу бл. 111",
+      "url": "https://reshava.sofia.bg/processes/grazhdanski-budget2024/f/1/budgets/20/projects/268"
+    },
+    {
+      "year": 2025,
+      "votes": 4,
+      "suggestion": 72603.45,
+      "title": "Ремонт и реорганизация около бл. 105 и бл. 102П в Люлин 10",
+      "url": "https://reshava.sofia.bg/processes/grazhdanski-budget2024/f/1/budgets/20/projects/262"
+    },
+    {
+      "year": 2025,
+      "votes": 3,
+      "suggestion": 49084.02,
+      "title": "Гради-ни с име",
+      "url": "https://reshava.sofia.bg/processes/grazhdanski-budget2024/f/1/budgets/20/projects/248"
+    },
+    {
+      "year": 2026,
+      "votes": 93,
+      "suggestion": 15338.76,
+      "title": "Безопасен пешеходен достъп от метростанция „Западен парк“ до парка",
+      "url": "https://reshava.sofia.bg/processes/grazhdanski-budget2025/f/37/budgets/37/projects?component_id=37&locale=bg&participatory_process_slug=grazhdanski-budget2025"
+    },
+    {
+      "year": 2026,
+      "votes": 72,
+      "suggestion": 5112.92,
+      "title": "По-добро прекарване навън на възрастни и деца",
+      "url": "https://reshava.sofia.bg/processes/grazhdanski-budget2025/f/37/budgets/37/projects?component_id=37&locale=bg&participatory_process_slug=grazhdanski-budget2025"
+    },
+    {
+      "year": 2026,
+      "votes": 44,
+      "suggestion": 76693.78,
+      "title": "Нови зелени пространства зад бл. 429 в Люлин 4",
+      "url": "https://reshava.sofia.bg/processes/grazhdanski-budget2025/f/37/budgets/37/projects?component_id=37&locale=bg&participatory_process_slug=grazhdanski-budget2025"
+    },
+    {
+      "year": 2026,
+      "votes": 42,
+      "suggestion": 25564.59,
+      "title": "Ремонт на паркинга и инфраструктурата при тенис корта и футболното игрище в Люлин 3",
+      "url": "https://reshava.sofia.bg/processes/grazhdanski-budget2025/f/37/budgets/37/projects/421"
+    },
+    {
+      "year": 2026,
+      "votes": 31,
+      "suggestion": 92032.54,
+      "title": "Зона за стрийт фитнес и детска площадка между 40 СУ и бл. 915",
+      "url": "https://reshava.sofia.bg/processes/grazhdanski-budget2025/f/37/budgets/37/projects?component_id=37&locale=bg&participatory_process_slug=grazhdanski-budget2025"
+    },
+    {
+      "year": 2026,
+      "votes": 15,
+      "suggestion": 97145.46,
+      "title": "Обновяване на обществени сгради и културно наследство във Филиповци",
+      "url": "https://reshava.sofia.bg/processes/grazhdanski-budget2025/f/37/budgets/37/projects?component_id=37&locale=bg&participatory_process_slug=grazhdanski-budget2025"
+    },
+    {
+      "year": 2026,
+      "votes": 1,
+      "suggestion": 102258.38,
+      "title": "Интерактивна LED денс сцена",
+      "url": "https://reshava.sofia.bg/processes/grazhdanski-budget2025/f/37/budgets/37/projects?component_id=37&locale=bg&participatory_process_slug=grazhdanski-budget2025"
+    }
+  ]
+}

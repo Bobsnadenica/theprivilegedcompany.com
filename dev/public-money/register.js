@@ -201,7 +201,7 @@ export function showRegister(view,query){
  $('#alternate').href=onMap?'#records':'#map'
  $('#alternate').textContent=onMap?'В списък →':'На карта →'
  $('#viewTitle').textContent=onMap?'Около моя блок':'Регистър на разходите'
- $('#intro').textContent=onMap?'Избери блок или улица и радиус. Числата върху картата отварят записи и документи.':'Търси по адрес, дейност, получател, ЕИК или номер. Избери ред, за да провериш сумите и документите.'
+ $('#intro').textContent=onMap?'Избери блок или улица и радиус. Числата върху картата отварят записи и документи.':'Търси по адрес, дейност, получател, ЕИК, договор или номер на фактура. Избери ред, за да провериш сумите и документите.'
  if(onMap&&map){map.invalidateSize();fitRadius();renderMap();showFocus()}
  syncFilters()
 }
@@ -264,12 +264,12 @@ export function download(name,content,type='text/plain'){
  el.download=name;el.click();setTimeout(()=>URL.revokeObjectURL(el.href),5000)
 }
 export function csv(){
- const cols={id:'Запис',year:'Година',title:'Дейност',projectId:'Проект',category:'Категория',authority:'Организация',address:'Адрес',micro:'Микрорайон',place:'Ориентир',company:'Получател или изпълнител',eik:'ЕИК',order:'Поръчка',contract:'Договор',date:'Дата',currency:'Валута',vat:'ДДС',...fields,quantity:'Количество',funding:'Финансиране',status:'Статус',start:'Начало',end:'Край',note:'Бележка',ref:'Препратка'}
- const lines=[[...Object.values(cols),'Източници','Вид','Ширина','Дължина','Линк','Номер в района','Досие','Бележка към досието','Съвпадащи преводи','Различен номер на превода','Несъответствия']]
+ const cols={id:'Запис',year:'Година',title:'Дейност',projectId:'Проект',category:'Категория',authority:'Организация',address:'Адрес',micro:'Микрорайон',place:'Ориентир',company:'Получател или изпълнител',eik:'ЕИК',order:'Поръчка',contract:'Договор',invoice:'Фактура №',invoiceDate:'Дата на фактурата',stemSchool:'Друг STEM превод · училище №',metroParcel:'Поземлен имот',metroArea:'Площ на целия имот в м²',metroInternal:'Вътрешен превод',votes:'Гласове',schoolEik:'ЕИК на училището',date:'Дата',currency:'Валута',vat:'ДДС',...fields,quantity:'Количество',funding:'Финансиране',status:'Статус',start:'Начало',end:'Край',note:'Бележка',ref:'Препратка'}
+ const lines=[[...Object.values(cols),'Източници','Вид','Ширина','Дължина','Линк','Номер в района','Досие','Бележка към досието','Свързани преводи','Само за сравнение','Различен номер на превода','Несъответствия']]
  for(const r of filtered){
   const values=Object.keys(cols).map(k=>k==='currency'?'EUR':Object.hasOwn(fields,k)&&r[k]!=null?fx(r[k],curFor(r,k)).toFixed(2):r[k])
-  const d=r.dossier
-  lines.push([...values,[...docs(r),...(r.permit?[sources[r.permit].url,sources[r.permit].secondary]:[])].join(' '),labels[r.type],r.point?.[0],r.point?.[1],location.origin+'/share/public-money/?id='+r.id,d?.local,d?.ref,d?.note,d?.payments.join(' '),d?.conflicts.join(' '),r.flags?.map(v=>v.title).join(' / ')])
+  const d=r.dossier||r.match
+  lines.push([...values,[...docs(r),...(r.permit?[sources[r.permit].url,sources[r.permit].secondary]:[])].join(' '),labels[r.type],r.point?.[0],r.point?.[1],location.origin+'/share/public-money/?id='+r.id,d?.local,d?.ref,d?.note,d?.payments.join(' '),d?.comparison?.join(' '),d?.conflicts?.join(' '),r.flags?.map(v=>v.title).join(' / ')])
  }
  const quote=v=>'"'+String(v??'').replace(/^\s*[=+@-]/,"'$&").replaceAll('"','""')+'"'
  download('lyulin.csv',lines.map(row=>row.map(quote).join(';')).join('\r\n'),'text/csv')
@@ -301,15 +301,16 @@ export function detail(id){
  ${r.type==='shared'?'<p class="note">Общ обхват на няколко района. Отделната сума за „Люлин“ е неизвестна.</p>':''}
  ${amounts.length?pairs(amounts.map(([k,label])=>[label,money(r[k],curFor(r,k))])):r.dossier?'':'<b>Няма отделна сума в документа.</b>'}
  <p class="note">${esc(r.note||'Сумите са по документа. Категорията е редакционно обобщение.')}</p>
+ ${r.grantContracts?.length?`<details><summary>Договори в OPData · ${r.grantContracts.length}</summary><small>Идентификатори и дати от вторичната справка. Тези записи не доказват плащане.</small>${pairs(r.grantContracts.map(c=>[c.code,date(c.date)]))}</details>`:''}
  ${ask(r)}
  ${bills(r)}
  ${evidence(r)}
  ${r.id==='c-478421'?`<p>${link(sources['d-src-49'].url+'#page=6','Предходен бюджет за укрепване на ДГ 64 · 2024 г., с. 6')}</p>`:''}
- ${pairs([['Организация',r.authority],['Изпълнител / получател',r.company],['ЕИК',r.eik],['ДДС',r.vat],[r.month?'Дата на превода':r.type==='decision'?'Дата на документа':'Дата на договора',r.date&&date(r.date)],['Поръчка',r.order],['Договор',r.contract],['Финансиране',r.funding],['Количество',r.quantity],['Начало',shownDate(r.start)],['Срок',shownDate(r.end)],['Анекс',r.amendedDate&&date(r.amendedDate)],['Гаранция',r.warranty],['Адрес',r.address],['Микрорайон',r.micro&&'Люлин '+r.micro],['Проект',r.projectId],['Оферти',r.offers]].filter(([k,v])=>v!=null||k==='Изпълнител / получател'&&!!r.paid))}
+ ${pairs([['Организация',r.authority],['Изпълнител / получател',r.company],['ЕИК',r.eik],['ЕИК на училището',r.schoolEik],['Гласове',r.votes],['Фактура №',r.invoice],['Дата на фактурата',r.invoiceDate&&date(r.invoiceDate)],['Поземлен имот',r.metroParcel],['Площ на имота',r.metroArea&&r.metroArea+' м²'],['ДДС',r.vat],[r.month?'Дата на превода':['decision','civic'].includes(r.type)?'Дата на документа':'Дата на договора',r.date&&date(r.date)],['Поръчка',r.order],['Договор',r.contract],['Финансиране',r.funding],['Количество',r.quantity],['Начало',shownDate(r.start)],['Срок',shownDate(r.end)],['Анекс',r.amendedDate&&date(r.amendedDate)],['Гаранция',r.warranty],['Адрес',r.address],['Микрорайон',r.micro&&'Люлин '+r.micro],['Проект',r.projectId],['Оферти',r.offers]].filter(([k,v])=>v!=null||k==='Изпълнител / получател'&&!!r.paid))}
  ${pt?`<p><a href="#map?focus=${r.id}" data-place>Виж на картата →</a><br>Ориентир · ${esc(r.place)} · ${pt[2].startsWith('parcel-')?link(permit.secondary,point(pt).join(', ')):link('https://www.openstreetmap.org/'+(pt[2][0]==='n'?'node':'way')+'/'+pt[2].slice(1),point(pt).join(', '))}</p>`:''}
  ${permit?`<div class="note"><b>${link(permit.url,permit.title)}</b><p>${esc(permit.ref)} ${link(permit.secondary,'BGPermit · вторичен източник')}</p>Свързано по обект. Разрешението не потвърждава изпълнение или плащане по договор.</div>`:''}
  <h3>Откъде знаем?</h3><p>${esc(src.org)} · ${esc(src.title)}<br><b>${esc(r.ref)}</b><br>Дата на документа · ${date(src.date)} · Проверен на ${date(src.accessed)}</p>
- <div class="links">${docs(r).map(url=>link(url,url.includes('mrrb.bg')?'МРРБ · XLSX':url.includes('app.eop')?'Досие в ЦАИС':url.includes('data.egov.bg')?'СЕБРА · изходен файл':url.includes('sigma.midt')?'СИГМА':url.includes('lyulin.sofia')?(r.type==='school'||r.type==='schoolDeal'?'Адрес на институцията':'Документ на района'):url.includes('opdata')?'OPData · вторичен източник':url.includes('dv.parliament')?'Държавен вестник':'Оригинален документ')).join('')}</div>
+ <div class="links">${docs(r).map(url=>link(url,url.includes('mrrb.bg')?'МРРБ · XLSX':url.includes('app.eop')?'Досие в ЦАИС':url.includes('data.egov.bg')?'СЕБРА · изходен файл':url.includes('sigma.midt')?'СИГМА':url.includes('reshava.sofia')?'Решава София':url.includes('lyulin.sofia')?(r.type==='school'||r.type==='schoolDeal'?'Адрес на институцията':'Документ на района'):url.includes('opdata')?'OPData · вторичен източник':url.includes('dv.parliament')?'Държавен вестник':'Оригинален документ')).join('')}</div>
  ${related.length?'<h3>Свързани записи по поръчка или решение</h3>'+related.map(t=>jump(t.id,t.year+' · '+t.title+(t.month?' · '+date(t.date):'')+(t.key?' · '+money(t[t.key],curFor(t,t.key)):''))).join('<br>'):''}
  <div class="links"><button id="copy">Копирай връзка</button></div>`
  if(!dlg.open)dlg.showModal()

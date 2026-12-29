@@ -183,11 +183,15 @@ def build(cache):
                 unp = r["unp"]
                 t = tenders[unp]
                 sid = f"eu-t{t}"
-                cid, lot = r["id"].split(":")[2:4]
+                cid = r["id"].split(":")[2]
                 if t not in orders:
                     api = f"https://service.eop.bg/api/v1/PublishedTenders/GetPublishedContractListItems?tenderId={t}&ianaTimeZone=Europe/Sofia"
                     raw = json.loads(cached(cache / f"{t}.c", api).read_text())
-                    cs = raw["ContractListItems"] + [c for l in raw["Lots"] for c in l["ContractListItems"]]
+                    # The final component of a SIGMA ID is not a reliable lot number.
+                    cs = raw["ContractListItems"] + [
+                        dict(c, LotNumber=group["LotNumber"])
+                        for group in raw["Lots"] for c in group["ContractListItems"]
+                    ]
                     orders[t] = {str(c["Id"]): c for c in cs}
                     units = {{3: "BGN", 1: "EUR"}[c["Currency"]] for c in cs}
                     assert len(units) == 1
@@ -200,7 +204,8 @@ def build(cache):
                 currency = {3: "BGN", 1: "EUR"}[c["Currency"]]
                 factor = Decimal("1.95583") if currency == "BGN" else Decimal(1)
                 assert abs(Decimal(str(c["CurrentContractValue"])) / factor - Decimal(r["value_eur"])) < Decimal(".01")
-                suffix = "" if lot == "_" else f" · позиция {lot}"
+                lot = c.get("LotNumber")
+                suffix = "" if lot is None else f" · позиция {lot}"
                 row = dict(id="eu-c" + cid, source=sid, ref=f"Договор № {cid}{suffix} · УНП {unp}",
                            title=school + " · " + summary(r["subject"]) + suffix, category="Училища",
                            year=int(date[:4]), date=date, authority=r["authority"], micro=micro,

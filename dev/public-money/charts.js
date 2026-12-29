@@ -1,5 +1,6 @@
 import {$,ids,esc,link,state,group,num,money,sum,data,rows,sources,page,jump,months} from './model.js'
 
+import {highlights} from './research.js'
 const colors=['#006851','#245182','#bc7225','#704b92','#308394','#9e521e','#6b5590','#805266','#52605a','#2e6241','#6b6931','#8c4840']
 const drill=(filters,html,attr='')=>`<button data-filter="${esc(JSON.stringify(filters))}" ${attr}>${html}</button>`
 const split=(a)=>a.reduce((n,r)=>n+r.value,0)
@@ -38,7 +39,7 @@ export const stages={
 }
 const payersList={district:'Районна администрация',school:'Училища, градини и ясли',city:'Столична община и звена',social:'Център „Свети Димитър“',other:'Комплекс по детско хранене'}
 const capital='Капиталови разходи на София в Люлин'
-const bases={paid:payersList,plan:{capital,program:'Инвестиционна програма'},agreed:{award:'Договори на района',schoolDeal:'Договори на училищата'},reported:{capital},received:{income:'Агенция за социално подпомагане'}}
+const bases={paid:payersList,plan:{capital,program:'Инвестиционна програма'},agreed:{award:'Договори на района',schoolDeal:'Договори на училищата',metroBuild:'Метро · строителство и надзор'},reported:{capital},received:{income:'Агенция за социално подпомагане'}}
 export function saveView(){
  if(state.year===2025&&state.stage==='paid'&&state.base==='district'&&!location.hash)return
  const params=new URLSearchParams({year:state.year,stage:state.stage})
@@ -158,9 +159,10 @@ export function overview(){
  $('#overview').innerHTML=`<section class="summaryChart">
  <div class="stages" role="group" aria-label="Вид на сумите">${Object.entries(stages).map(([k,[name]])=>`<button data-stage="${k}" aria-pressed="${key===k}">${name}</button>`).join('')}</div>
  ${list.length?chart(list,state.base,key,options):'<p class="note">За тази година нямаме капиталов отчет за Люлин. Липсата на данни не означава нулев разход. <button class="text" data-year="2025">Виж 2025 г. →</button></p>'}
+ ${state.base==='city'&&y===2025?`<p class="note">Включени са вътрешни преводи за ${money(sum(list.filter(r=>r.metroInternal),'paid'))}. <a href="#contracts?topic=metro">Виж имотите за метрото →</a></p>`:''}
  <div class="footLinks"><a href="#contracts">Разбивка по проекти →</a><a href="#records?year=${y}&amp;metric=estimate">Прогнози по поръчки →</a><a href="#method">Как четем сумите?</a></div>
  </section>
-
+ ${highlights()}
  <details><summary>${new Set(program.map(r=>r.projectId)).size} проекта по инвестиционната програма · ${new Set(awards.map(r=>r.company)).size} изпълнители по договори${cap.length?' · '+money(reported/data.capital.population)+' отчетени на жител':''}</summary>
  <p>Пълният одобрен бюджет само на районната администрация не е потвърден. ${link(sources[y===2025?'budget':'budget26'].url,'Бюджет на цяла София')}.</p>
  ${cap.length?`<p>За тези пера са усвоени ${num(100*reported/plan,1)}% от уточнения план. Делим отчетеното на ${num(data.capital.population,0)} жители към 31.12.2025 г. ${link(page('nsi',10),'НСИ, таблица 3')}</p>`:''}

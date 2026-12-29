@@ -55,6 +55,35 @@ CENTRES={
  'ЧИТАЛИЩЕ ПРОСВЕТА-1925':(None,'кв. „Филиповци“')
 }
 SHELTER_URL='https://www.sofia.bg/en/temporary-accommodation-centers/-/asset_publisher/rhFDhXvLbjlg/content/cent-r-za-vremenno-nastanavane-sveti-dimit-r-'
+# Sofia's notice lists cadastral identifiers and the area of each land plot.
+# Use the exact plot named for expropriation, not the larger original parcel.
+# Areas belong to plots, not individual transfers. Never sum them per transfer.
+METRO_URL='https://www.sofia.bg/bg/w/5950880'
+METRO_PLAN='https://council.sofia.bg/documents/d/guest/r-539#page=1'
+METRO_PLOTS={
+ '68134.4354.815':365, '68134.4354.817':290, '68134.4354.823':648, '68134.4354.825':131,
+ '68134.4356.140':220, '68134.4356.351':44,  '68134.4356.352':386, '68134.4356.355':286,
+ '68134.4356.359':1174,'68134.4356.461':261, '68134.4356.530':112, '68134.4356.599':1907,
+ '68134.4356.616':694, '68134.4356.678':1861,'68134.4356.679':174, '68134.4356.729':2114,
+ '68134.4356.730':1054,'68134.4356.733':723, '68134.4356.770':421, '68134.4356.848':511,
+ '68134.4356.927':302, '68134.4356.929':1817,'68134.4356.933':456, '68134.4356.935':876,
+ '68134.4356.937':264, '68134.4356.939':675, '68134.4356.941':202, '68134.4356.943':488,
+ '68134.4356.945':19,  '68134.4356.947':112, '68134.4356.949':257, '68134.4356.951':65,
+ '68134.4356.953':126, '68134.4356.955':153, '68134.4356.957':308, '68134.4356.959':94,
+ '68134.4356.961':32,  '68134.4356.968':918, '68134.4361.601':624,
+ '68134.4363.9005':132,'68134.4363.9007':352,
+}
+
+def metro_parcel(org,code,kind,reason):
+    # Exclude type 88 movements through Sofia's account 1724, even when
+    # their reference and value match a capital transfer from the main budget.
+    if org!='Столична община - ЦУ' or code!='4220000000' or kind!='50':
+        return
+    # Several records omit the separator between the plot and „1-ва“.
+    m=re.match(r'(?:ПИ|ОТЧ[.]?ИМ[.]?)?(68134[.]\d{4}[.]\d+?)(?:[.]?1-ВА|ЗАП)',reason)
+    if m and m[1] in METRO_PLOTS:
+        return m[1]
+
 # Exact public legal entities as written in the payment file. No fuzzy matches.
 PUBLIC_NAMES={
  'ДИРЕКЦИЯ ОБЩИНСКИ ПРИХОДИ ПОДЕЛЕНИЕ','МИНИСТЕРСТВО НА ФИНАНСИТЕ',
@@ -238,6 +267,7 @@ def payment(q,i,r):
     reason=''.join(full.upper().split())
     who=' '.join(r['CLIENT_RECEIVER_NAME'].split()).upper()
     service=next((v for (k,phrase),v in CITY.items() if k==org and phrase in reason),None)
+    parcel=metro_parcel(org,code,r['SEBRA_PAY_CODE'],reason)
     if primary in ('015','987'):
         if who!='СО РАЙОН ЛЮЛИН' or r['SEBRA_PAY_CODE']!='60':return
         if org=='АСП - ЦУ' and 'ЛИЧНАПОМОЩ' in reason:
@@ -245,6 +275,8 @@ def payment(q,i,r):
         elif org=='АСП - ЕСФ+ ПХОМП' and '1.001ДОГ.0188' in reason:
             authority,scope='Агенция за социално подпомагане · ЕСФ+','income'
         else:return
+    elif parcel:
+        authority,scope='Столична община','city'
     elif service:
         authority,scope=org,'city'
     elif code=='4221002120':
@@ -266,7 +298,8 @@ def payment(q,i,r):
     if r['CURRENCY'].strip()!=('BGN' if q.startswith('25') else 'EUR'):raise ValueError((q,i))
     category,title=describe(full,r['SEBRA_PAY_CODE'])
     if scope=='city':
-        if service:category,title=service
+        if parcel:category,title='Метро','Отчуждаване за метрото · ПИ '+parcel
+        elif service:category,title=service
         elif 'ДЯ41ЛЮЛИН' in reason:category,title='Консултации','Консултантска услуга за ДЯ 41 в Люлин'
         else:category,title='Почистване','Почистване на район „Люлин“'
     if scope=='social':
@@ -294,6 +327,21 @@ def payment(q,i,r):
        ref=f'CSV · запис {i} (заглавията са № 1) · {payer} · вид {r["SEBRA_PAY_CODE"]}',
        status='Платено')
     note=[]
+    if parcel:
+        result.update(metroParcel=parcel,metroArea=METRO_PLOTS[parcel],
+                      address='ПИ '+parcel+' · бул. „Царица Йоанна“',url=METRO_URL,orderUrl=METRO_PLAN)
+        note.append('Отклонение от метростанция „Люлин“ до Околовръстния път с две нови станции. '
+                    f'ПИ {parcel} фигурира в основанието и в общинското обявление за отчуждаване. '
+                    f'Площта от {METRO_PLOTS[parcel]} м² е за целия посочен имот. Преводът може да е само за дял от него.')
+        act=re.search(r'СОА25-?РД40-?(\d{1,2})(?:/|ОТ|(?=070325))',reason)
+        if act:note.append(f'В основанието е посочена заповед СОА25-РД40-{act[1]}.')
+        if who=='СТОЛИЧНА ОБЩИНА':
+            result['metroInternal']=True
+            note.append('Вътрешен превод. Получател е самата община. Липсва потвърждение за изплащане на крайния получател.')
+        if result['id']=='p-263-76353':
+            note.append('Основанието споменава и решение на АССГ. Този превод и преводът от 22.08.2025 г. са за един имот. Размерът на окончателното обезщетение се проверява отделно.')
+        if result['id']=='p-254-141688':
+            note.append('За същия имот има и отделен запис по сметка 1724, вид 88, ред 148897 от същия файл. Той е извън сбора.')
     if scope=='social':
         result.update(micro='4',address='Люлин 4, бл. 464, вх. А',url=SHELTER_URL)
         note.append('Адрес на общинския център по справката на Столична община. Преводите са на центъра и се показват отделно от плащанията на района.')
@@ -325,6 +373,9 @@ def payment(q,i,r):
         result.update(address=location,url=CENTRES_URL)
         note.append('Адрес на читалището по районния справочник. Възможно е дейността да е на друго място.')
     contract=re.search(r'РЛН\d{2}-ДГ55-\d{1,4}\b',reason)
+    if scope=='district' and not contract:
+        # Keep a word separator before the following Cyrillic description.
+        contract=re.search(r'РЛН\d{2}-ДГ55-\d{1,4}\b',full.upper())
     if scope=='district' and contract:
         result['contract']=contract[0]
         if category=='Други плащания':result['title']='Плащане по договор '+contract[0]
@@ -336,6 +387,10 @@ def payment(q,i,r):
     if scope=='school':
         grant=re.search(r'BG-RRP-1[.]015-\d{4}',reason)
         if grant:result.update(projectId=grant[0])
+        if result['id']=='p-262-102342':
+            assert org.startswith('40 Средно') and 'RRP-1.015-1620-C01' in reason
+            result.update(projectId='BG-RRP-1.015-1620',orderUrl='https://app.eop.bg/today/557413')
+            note.append('В основанието е изписано RRP-1.015-1620-C01. Същият проект е посочен в ЦАИС, договор C240835, PDF 53437583, с. 1.')
         if result['id'] in SCHOOL_SIGNED:
             local,caid,pdf,lot,room,price=SCHOOL_SIGNED[result['id']]
             if who!='КООПЕРАЦИЯ ПАНДА' or not org.startswith('90 Средно') or f'ДОГОВОР{local}/01.09.2025' not in reason:
@@ -348,15 +403,32 @@ def payment(q,i,r):
                 note.append('Преводът съвпада с цената с ДДС в чл. 2.1.')
             else:
                 note.append('Преводът е по-малък от цената с ДДС в чл. 2.1. Сам по себе си не доказва окончателно плащане или непогасен остатък.')
+        # These separately reviewed entries mention STEM or its programme
+        # but do not establish which grant financed the purchase.
+        if (match:=re.match(r'^(\d+) (?:Средно|Основно) училище\b',org)) and 'projectId' not in result:
+            if re.search(r'(?<!СИ)СТЕМ|STEM|RRP-1[.]015',reason):
+                result['stemSchool']=int(match[1])
+                note.append('В основанието се посочва STEM или програмата за училищна STEM среда. Връзката с конкретния проект за финансиране не е потвърдена.')
+        if org.startswith('40 Средно') and who=='БАРИОНИКС ЕООД':
+            if result['id'] in ('p-261-96712','p-262-102356','p-262-102357'):
+                assert 'ДОГ.349/' in reason
+                result['contract']='№ 349 от 10.03.2026 г.' if '349/10.03.2026' in reason else '№ 349'
+                result['title']={'p-261-96712':'Аванс от 50%','p-262-102356':'Превод с № 349','p-262-102357':'Ремонт на тоалетни'}[result['id']]+' · 40 СУ'
+            if result['id']=='p-261-96708':
+                assert 'ВЪЗСТАНОВЯВАНЕНАСТЕНИИТАВАН' in reason
+                result['title']='Възстановяване на стени и таван след течове · 40 СУ'
     # Include the invoice date when it follows a clear printed abbreviation.
-    invoice=re.search(r'(?<![А-Я])(?:Ф[.-]?РА|Ф[.]|ФАКТУРА|ФАКТ[.])\s*[№ ]?[\d -]+/\s*(\d{2})[ .](\d{2})[ .](\d{4}|\d{2})(?!\d)',full.upper())
+    invoice_number=None
+    invoice=re.search(r'(?<![А-Я])(?:Ф[.-]?РА|Ф[.]|ФАКТУРА|ФАКТ[.])\s*[№ ]?(?P<number>[\d -]+)/\s*(\d{2})[ .]\s*(\d{2})[ .]\s*(\d{4}|\d{2})(?!\d)',full.upper())
     if invoice and not re.search('ПРОФ|ПР[.]',full.upper()):
         try:
-            dd,mm,year=map(int,invoice.groups())
+            dd,mm,year=map(int,invoice.groups()[1:])
             docday=date(2000+year if year<100 else year,mm,dd)
         except ValueError:
             docday=None
         if docday and date(2020,1,1)<=docday<=day:
+            result['invoiceDate']=docday.isoformat()
+            invoice_number=invoice['number'].strip()
             note.append(f'Дата на фактура в основанието — {docday:%d.%m.%Y} г.')
     # Use the signed dossier only for the three checked payment references.
     if q=='253' and i in (80378,80381,80389):
@@ -370,7 +442,9 @@ def payment(q,i,r):
         result.update(title=f'Фактура за {month[1]}.{month[2]} г. · Решение № 49 от 28.03.2024 г.',
                       url='https://council.sofia.bg/documents/d/guest/r-49-2024')
         note.append('В основанието се цитира решението за бюджета на София за 2024 г. Без посочена точка не е установено за коя дейност или институция е преводът.')
-    if who=='СО ДИРЕКЦИЯ ПАМД-РАЙОН ЛЮЛИН':
+    if result.get('metroInternal'):
+        result['company']='Столична община'
+    elif who=='СО ДИРЕКЦИЯ ПАМД-РАЙОН ЛЮЛИН':
         result['company']=who
         if 'ДАНЪКНЕДВИЖИМИИМОТИЗАПЕРИОД2018-2025' in reason:
             category='Данъци'
@@ -391,6 +465,14 @@ def payment(q,i,r):
                 note.append('Номерът на институцията съвпада при наредителя и получателя. Възможен вътрешен превод.')
         result['company']=who
     else:note.append('Името на получателя е скрито или правната му форма не е установена.')
+    # Only printed invoice numbers immediately followed by a validated
+    # date, for named legal entities. Do not recover masked or split digits.
+    if ('company' in result and invoice_number
+        and re.fullmatch(r'\d{1,10}|\d{1,3}-\d{1,6}',invoice_number)
+        and not re.search(r'ЕГН|ЕИК|БУЛСТАТ|ФИЗИЧЕСКО|ТЕЛЕФОН|АДРЕС|ЛНЧ|BG\d{2}[A-Z]{4}',full.upper())
+        and not re.fullmatch(r'0[89]\d{8}',invoice_number)):
+        result['invoice']=invoice_number
+        note.append(f'Посочена фактура № {invoice_number}.')
     obj=re.search(r'(?<!\d)([1-9]\d{0,2})(?:-?(?:ТО|МО|ТА|О))?\s*(СУ|ОУ|ДГ|СОУ)\b',full.upper())
     if obj and scope=='district' and ('РЛН' not in reason or obj[0]=='56 СУ'):result['title']+=f' · {obj[1]} {obj[2]}'
     if category=='Други плащания' and not result.get('url'):note.append('Не е установена достатъчно конкретна дейност.')
@@ -445,9 +527,10 @@ def main():
     obj['rows'].sort(key=lambda r:(r['date'],r['id']))
     assert len({r['id'] for r in obj['rows']})==len(obj['rows'])
     obj['notes']=[
-      'Проверени са '+', '.join(s['title'].split(' · ')[-1] for s in obj['sources'])+'. Извън тях сумите са неизвестни.',
+      'Проверени са '+', '.join(s['title'].split(' · ')[-1] for s in obj['sources']).rstrip('.')+'. Извън тях сумите са неизвестни.',
       'Порталът за отворени данни посочва кодове 10–90 и праг 5 000 лв. Най-малката сума във файловете за 2026 г. е 2 556,46 евро. Липсват малките плащания и ведомостите за заплати. Използвана е датата на сетълмент.',
       'Код 4221002120 е районната администрация. Училищата, градините, яслите и комплексът за детско хранене са отделни наредители. При скрит код в група 422 се използват видът и номерът на институцията. За Столична община са включени само изрично обозначени преводи за Люлин. Изключени са общи преводи за няколко района без разбивка, например запис 100100 от второто тримесечие на 2026 г.',
+      'За отклонението на метрото са сверени идентификаторите на 41 имота с обявлението на Столична община и плана по Решение № 539 от 29.06.2023 г. Включени са преводи с вид 50 от централното управление. При 12 от тях получател е самата община. За да избегнем двойно броене, отделяме от сбора движенията по сметка 1724, вид 88, от 2025 г. (III тримесечие, редове 84019, 84020 и 84022, IV тримесечие, ред 148897).',
       'Наредител 4225003130 е общинският център за временно настаняване „Свети Димитър“ в Люлин 4. Отделните преводи са на центъра. Те не се събират с разчетите по решенията на СОС за социалното общежитие.',
       'Входящите трансфери са с код 60 от АСП до СО район Люлин. Отделяме ги от изходящите плащания. Не приписваме на района средства само по сходно име на фирма или обслужваща дирекция.',
       'Категориите са по наредител и ключови думи от основанието. Един превод може да покрива няколко обекта. Сумите са брутни преводи, включително между институции. Получателите са по изписване. Във файловете няма отделно поле за ЕИК.',
