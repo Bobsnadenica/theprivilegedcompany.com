@@ -4,6 +4,8 @@ Public browser games, practical tools, and independent demos by The Privileged C
 
 The hub is `index.html`; technical guides live in `Tech Tools/`. The recipe-book demo lives in `recipes/`. Each larger project documents its own setup.
 
+[`storyleaf/`](storyleaf/README.md) makes personalized illustrated books in English and Bulgarian. Both the portrait and the PDF are processed on the reader's device.
+
 [`moonhollow/`](moonhollow/README.md) is a bilingual 16-seat social deduction game.
 Quick play uses local bots. Friends can join a browser-hosted room by code.
 

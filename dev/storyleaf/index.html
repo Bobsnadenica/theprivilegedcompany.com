@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' blob:; connect-src 'self'; worker-src 'self'; base-uri 'none'; object-src 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#fcf8ee">
+  <title>Storyleaf — Personalized illustrated books</title>
+  <meta name="description" content="Put your face and name in a 12-page story. Choose a forest adventure or an office satire, then read and download your illustrated book in English or Bulgarian.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Storyleaf — A story starring you">
+  <meta property="og:description" content="One photo, two worlds. Make a personalized picture book for a child or a grown-up.">
+  <meta property="og:url" content="https://www.theprivilegedcompany.com/dev/storyleaf/">
+  <meta property="og:image" content="https://www.theprivilegedcompany.com/dev/storyleaf/art/share.jpg">
+  <meta property="og:image:alt" content="Illustrated covers of The Lost Howl and Escape from Planet Monday">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="canonical" href="https://www.theprivilegedcompany.com/dev/storyleaf/">
+  <link rel="icon" href="mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../../assets/fonts/site.css">
+  <link rel="stylesheet" href="style.css">
+  <link rel="preload" href="art/howl.webp" as="image">
+  <link rel="preload" href="art/monday.webp" as="image">
+  <script type="module" src="app.js"></script>
+</head>
+<body data-view="shelf">
+  <svg aria-hidden="true" class="icons" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="i-right" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
+    <symbol id="i-left" viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></symbol>
+    <symbol id="i-save" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5m-13 5v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></symbol>
+    <symbol id="i-photo" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="m5 19 4-4 2 2 6-7 4 5"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 1 1 8 0v3m-4 5v2"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M12 7Q8 4 2 5v13q6-1 10 2 4-3 10-2V5Q16 4 12 7v13"/></symbol>
+    <symbol id="i-world" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M2.5 12h19M12 2.5c-6 4-6 15 0 19 6-4 6-15 0-19Z"/></symbol>
+    <symbol id="i-star" viewBox="0 0 44 44"><path fill="currentColor" stroke="none" d="M15 4Q15 23 30 23Q15 23 15 42Q15 23 0 23Q15 23 15 4M34 0Q34 10 43 10Q34 10 34 20Q34 10 25 10Q34 10 34 0M35 28Q35 33 40 33Q35 33 35 38Q35 33 30 33Q35 33 35 28"/></symbol>
+  </svg>
+  <header>
+    <a class="brand" href="./" id="home"><img src="mark.svg" width="44" height="44" alt="">Storyleaf</a>
+    <nav>
+      <button id="library" hidden><svg><use href="#i-left"/></svg><span data-bg="Книги">Bookshelf</span></button>
+      <button id="how" data-bg="Как работи">How it works</button>
+      <button id="language" class="pill" lang="bg" aria-label="Български"><svg><use href="#i-world"/></svg><span>БГ</span></button>
+    </nav>
+  </header>
+  <main>
+    <noscript>Enable JavaScript to make a book. Включете JavaScript, за да създадете книга.</noscript>
+    <p id="warning" class="notice" role="alert" hidden></p>
+    <section id="shelf" aria-labelledby="headline">
+      <h1 tabindex="-1" id="headline"><svg><use href="#i-star"/></svg><span data-bg="История с ">A story starring </span><em data-bg="теб.">you.</em><svg><use href="#i-star"/></svg></h1>
+      <p class="intro" data-bg="Избери книга и добави снимка. Ти си в главната роля на всяка страница.">Choose a book and add a photo. Become the hero on every page.</p>
+      <div class="books">
+        <article class="edition" data-book="howl">
+          <button class="jacket" data-edit="howl" aria-label="The Lost Howl"><canvas width="1024" height="1536"></canvas></button>
+          <h2 class="sr" data-bg="Изгубеният вой">The Lost Howl</h2>
+          <p class="edition-info"><strong data-bg="За деца">For kids</strong><span data-bg="4–9 години">Ages 4–9</span></p>
+          <button class="primary" data-edit="howl"><span data-bg="Създай книга">Personalize</span><svg><use href="#i-right"/></svg></button>
+          <button class="sample" data-read="howl"><svg><use href="#i-book"/></svg><span data-bg="Разгледай">Preview book</span></button>
+        </article>
+        <article class="edition" data-book="monday">
+          <button class="jacket" data-edit="monday" aria-label="Escape from Planet Monday"><canvas width="1024" height="1536"></canvas></button>
+          <h2 class="sr" data-bg="Бягство от планета Понеделник">Escape from Planet Monday</h2>
+          <p class="edition-info"><strong data-bg="За възрастни">For adults</strong><span data-bg="Офис сатира">Office satire</span></p>
+          <button class="primary" data-edit="monday"><span data-bg="Създай книга">Personalize</span><svg><use href="#i-right"/></svg></button>
+          <button class="sample" data-read="monday"><svg><use href="#i-book"/></svg><span data-bg="Разгледай">Preview book</span></button>
+        </article>
+      </div>
+      <p class="trust"><svg><use href="#i-lock"/></svg><span data-bg="Снимката остава на устройството ти.">Your photo stays on your device.</span></p>
+    </section>
+    <section id="edit" hidden aria-labelledby="book-title">
+      <div class="model"><div class="jacket"><canvas width="1024" height="1536" id="cover"></canvas></div></div>
+      <div class="form">
+        <p class="eyebrow" id="genre"></p>
+        <h1 id="book-title" tabindex="-1"></h1>
+        <p class="blurb" id="summary"></p>
+        <label for="hero" data-bg="Име на героя">Hero’s first name</label>
+        <input type="text" id="hero" maxlength="24" autocomplete="off" dir="auto" spellcheck="false" aria-describedby="name-error">
+        <p id="name-error" class="error" role="alert" hidden data-bg="Използвай букви на кирилица или латиница, интервал, тире или апостроф.">Please use Latin or Cyrillic letters, spaces, apostrophes or hyphens.</p>
+        <div id="drop">
+          <input type="file" id="photo" accept="image/jpeg,image/png,image/webp" hidden>
+          <button id="select" type="button"><svg><use href="#i-photo"/></svg><span data-bg="Добави снимка">Add a photo</span></button>
+          <p id="tip" data-bg="Избери снимка с лице в анфас. JPG, PNG или WebP до 20 МБ.">Use a clear, front-facing photo. JPG, PNG or WebP up to 20 MB.</p>
+        </div>
+        <p id="status" role="status"></p>
+        <div id="tools" hidden>
+          <div class="tools-bar">
+            <button id="next-face" hidden></button>
+            <button id="replace" data-bg="Друга снимка">Change photo</button>
+            <button id="remove" data-bg="Премахни">Remove</button>
+          </div>
+          <div class="crop">
+            <canvas width="300" height="300" id="detail" tabindex="0" role="img" aria-describedby="drag"></canvas>
+            <div>
+              <p id="drag" data-bg="Намести лицето с плъзгане или със стрелките.">Drag the face or use the arrow keys to position it.</p>
+              <label for="zoom" data-bg="Мащаб">Zoom</label>
+              <input type="range" min="0.5" max="3.5" step="0.01" value="1" id="zoom">
+              <label for="turn" data-bg="Завъртане">Rotate</label>
+              <input type="range" min="-180" max="180" value="0" id="turn">
+              <button id="reset" data-bg="Върни в началото">Reset position</button>
+            </div>
+          </div>
+        </div>
+        <p class="trust"><svg><use href="#i-lock"/></svg><span data-bg="Снимката остава тук. Използвай своя или такава, за която имаш разрешение.">Photos stay on this device. Use your own or one you have permission to use.</span></p>
+        <div class="actions">
+          <button id="open" class="primary"><span data-bg="Отвори книгата">Read book</span><svg><use href="#i-right"/></svg></button>
+          <button class="save pill"><svg><use href="#i-save"/></svg><span data-bg="Изтегли PDF">Download PDF</span></button>
+        </div>
+      </div>
+    </section>
+    <section id="read" hidden aria-labelledby="reading">
+      <div class="reader-head">
+        <h1 id="reading" tabindex="-1"></h1>
+        <div class="actions">
+          <button class="pill" id="customize"><svg><use href="#i-photo"/></svg><span data-bg="Персонализирай">Personalize</span></button>
+          <button class="primary save"><svg><use href="#i-save"/></svg><span data-bg="Изтегли PDF">Download PDF</span></button>
+        </div>
+      </div>
+      <div id="spread">
+        <div class="illustration"><canvas id="scene" width="500" height="500" role="img"></canvas></div>
+        <div class="page" aria-live="polite" aria-atomic="true">
+          <div class="chapter"><p class="folio" id="folio"></p><h2 id="chapter"></h2><div id="prose"></div></div>
+        </div>
+      </div>
+      <div class="turns">
+        <button id="prev" class="pill"><svg><use href="#i-left"/></svg><span data-bg="Назад">Previous</span></button>
+        <label class="sr" for="pages" data-bg="Отиди на страница">Go to page</label>
+        <select id="pages"></select>
+        <button id="next" class="primary"><span data-bg="Напред">Next</span><svg><use href="#i-right"/></svg></button>
+      </div>
+    </section>
+  </main>
+  <footer>
+    <a href="../index.html" id="projects"><svg><use href="#i-left"/></svg><span data-bg="Всички проекти">All projects</span></a>
+    <button id="forget" hidden data-bg="Изчисти снимките и имената">Clear photos &amp; names</button>
+    <a href="/" lang="en">The Privileged Company</a>
+  </footer>
+  <dialog id="help" aria-labelledby="help-title">
+    <button id="dismiss" class="dismiss"><svg><use href="#i-close"/></svg><span class="sr" data-bg="Затвори">Close</span></button>
+    <h2 id="help-title" data-bg="Как работи">How it works</h2>
+    <ol>
+      <li><b data-bg="Избери си история.">Pick a story.</b> <span data-bg="Разлисти всичките 12 страници безплатно. И двете книги са на български и английски.">Preview all 12 pages for free. Both stories are available in English and Bulgarian.</span></li>
+      <li><b data-bg="Добави име и снимка.">Add a name and a photo.</b> <span data-bg="Изрязваме лицето автоматично и го вписваме в готовите илюстрации. Можеш да го наместиш и на ръка.">We automatically crop the face into the illustrations. You can adjust the fit by hand.</span></li>
+      <li><b data-bg="Запази книгата.">Keep your book.</b> <span data-bg="Разгледай я тук или я изтегли като PDF. На телефон плъзни, за да прелистиш. На компютър използвай стрелките.">Read here or save a PDF. Swipe to turn pages on a phone, or use the arrow keys.</span></li>
+    </ol>
+    <p data-bg="Снимките и имената остават в този раздел и се изчистват при презареждане. Запази PDF файла, преди да излезеш. Той съдържа избраното лице и име.">Photos and names stay in this tab and clear on reload. Save your PDF before leaving. The file includes the chosen face and name.</p>
+  </dialog>
+  <dialog id="download" aria-labelledby="pdf-title">
+    <button class="dismiss" id="close-save"><svg><use href="#i-close"/></svg><span class="sr" data-bg="Затвори">Close</span></button>
+    <svg class="star"><use href="#i-star"/></svg>
+    <h2 id="pdf-title" data-bg="Твоята книга">Your book</h2>
+    <p id="work" role="status"></p>
+    <progress max="12" value="0"></progress>
+    <a id="pdf" class="primary" hidden><svg><use href="#i-save"/></svg><span data-bg="Запази PDF">Save PDF</span></a>
+  </dialog>
+</body>
+</html>
