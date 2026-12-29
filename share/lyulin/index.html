@@ -31,6 +31,7 @@
 <link rel="stylesheet" href="./style.css">
 <link rel="stylesheet" href="./spending.css">
 <link rel="stylesheet" href="./finance-detail.css">
+<link rel="stylesheet" href="./walk.css">
 <link rel="stylesheet" href="/dev/public-money/vendor/leaflet.css">
 <link rel="stylesheet" href="/dev/public-money/pulse.css">
 </head>
@@ -47,7 +48,8 @@
   <p>Карай трамвай, погали някое куче, виж дали кмета краде като провериш публичните финанси на общината, отиди в мола. Добре дошъл в Люлин.</p>
   <div class="actions">
    <button id="play" class="primary" disabled>Зареждане…</button>
-   <button id="shops" class="pill" disabled>Магазини и блокове</button>
+   <button id="metroStart" class="pill" disabled>Метро</button>
+   <button id="shops" class="pill" disabled>Места</button>
    <button id="how" class="pill">Как се играе</button>
   </div>
   <div id="error" role="alert"></div>
@@ -60,6 +62,25 @@
   <span class="jobcopy"><span class="small" id="counter"></span><b id="task"></b><span id="advice"></span></span>
   <span id="meter"></span>
  </button>
+ <section id="receipt" class="glass" hidden aria-label="Разходи наблизо">
+  <button data-fold aria-label="Скрий сумите" aria-controls="figures" aria-expanded="true">⌃</button>
+  <div id="figures">
+   <button data-file aria-haspopup="dialog">
+    <span data-where></span>
+    <span class="record-line"><span data-kind></span><b data-flag></b></span>
+    <strong data-title></strong>
+    <span data-note></span>
+    <span class="amount-row"><span data-doc></span><b data-amount></b></span>
+    <span class="amount-row payments"><span data-scope></span><b data-paid></b></span>
+    <span class="file-link">Досие и източници  ↗</span>
+   </button>
+   <div class="record-controls">
+    <button data-all>Всички записи</button>
+    <button data-jump>Отиди там</button>
+    <button data-next aria-label="Следващ запис"><span data-position></span></button>
+   </div>
+  </div>
+ </section>
  <div class="right">
   <button id="mute" class="round" aria-label="Звук"></button>
   <button id="camera" class="round" aria-label="Висока камера (V)"><svg viewBox="0 0 24 24"><path d="M3 6h4l2-3h6l2 3h4q1 0 1 1v12q0 1-1 1H3q-1 0-1-1V7q0-1 1-1z"/><circle cx="12" cy="13" r="4"/></svg></button>
@@ -74,7 +95,17 @@
  <div id="message" role="status"></div>
  <div id="hint" class="glass"></div>
  <button id="action" class="primary" hidden></button>
+ <div id="underground" hidden>
+  <div class="station-title glass"><span>М</span><div><b id="stationName"></b><small id="stationInfo"></small></div></div>
+  <div class="station-buttons">
+   <button class="pill" id="exits">Изходи ↗</button>
+   <button class="primary" id="train">Качи се</button>
+  </div>
+  <div id="journey" role="status" hidden><div class="glass"><b id="arriving"></b><progress id="journeyTime" max="1"></progress></div></div>
+ </div>
  <div class="touch">
+  <button data-key="ArrowLeft" class="steer" id="left" aria-label="Завий наляво">←</button>
+  <button data-key="ArrowRight" class="steer" id="right" aria-label="Завий надясно">→</button>
   <div id="stick"><i></i></div>
   <button data-key="Space" id="jump"></button>
   <button id="honk" data-key="KeyH">♪</button>

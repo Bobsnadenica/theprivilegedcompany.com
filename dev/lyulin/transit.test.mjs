@@ -5,6 +5,7 @@ import {Scene} from '../wreckshift/vendor/three.module.min.js'
 import {mapping} from './coordinates.js'
 import {dist,world} from './world.js'
 import {Game} from './game.js'
+import {metroLine,nearEntrance,exitPoint,enterMetro,boardMetro,moveMetro,closestDoor,bay} from './metro.js'
 import {cityData} from './streetscape.js'
 import {transitData,placeTransit,arrive} from './transit.js'
 import {makeIndex} from './places.js'
@@ -67,5 +68,65 @@ test('The game renders play equipment inside all 76 mapped public playgrounds',(
   assert.ok(set.has(id),p.url)
   assert.ok(dist(project(p),set.get(id))<6,p.url)
   assert.equal(pointQuery('playgrounds',p),'point=playgrounds-'+id)
+ }
+})
+
+test('All mapped metro entrances keep a distinct address, approach and walkable exit',()=>{
+ const line=metroLine(city),game=new Game(city)
+ assert.deepEqual(line.map(s=>s.name),['Сливница','Люлин','Западен парк'])
+ const mapped=points('metro').filter(t=>t.mode==='entrance')
+ const doors=line.flatMap(s=>s.doors)
+ assert.equal(doors.length,24)
+ assert.deepEqual(new Set(doors.map(d=>d.source.url)),new Set(mapped.map(p=>p.url)))
+ for(const s of line){
+  assert.equal(new Set(s.doors.map(d=>d.label)).size,s.doors.length)
+  for(const d of s.doors){
+   assert.equal(d.source.station,s.name)
+   assert.equal(d.ref,d.source.ref)
+   assert.equal(nearEntrance(line,d),d)
+   const q=exitPoint(game,d)
+   assert.ok(q&&dist(q,d)<11,d.source.url)
+   assert.ok(!city.obstacle(q.x,q.z,.6)&&!city.blocks(q.x,q.z,.6))
+   const street=city.street(q.x,q.z)
+   assert.ok(street.d>=street.w/2+.6)
+   assert.equal(nearEntrance(line,q),d)
+  }
+ }
+ assert.equal(nearEntrance(line,{x:0,z:0}),undefined)
+})
+test('Walk through a hall, climb its stairs and take the metro in both directions',()=>{
+ const line=metroLine(city)
+ for(const s of line){
+  const first=s.doors[0],hall=enterMetro(first)
+  assert.equal(closestDoor(hall),first)
+  const move=(go,steer,time)=>{
+   for(let i=0;i<Math.round(time*60);i++)moveMetro(hall,{go,steer,run:false},1/60)
+  }
+  move(1,0,bay/2.6)
+  assert.equal(closestDoor(hall),s.doors[1])
+  move(0,1,3)
+  assert.ok(hall.x< -6)
+  move(1,0,2)
+  assert.equal(closestDoor(hall),s.doors[1])
+  move(0,-1,8)
+  assert.equal(hall.x,3.8)
+  move(1,0,40)
+  assert.equal(closestDoor(hall),s.doors.at(-1))
+  assert.equal(boardMetro(hall,s),false)
+  for(const dest of line.filter(d=>d!==s)){
+   assert.equal(boardMetro(hall,dest),true)
+   assert.equal(boardMetro(hall,s),false)
+   const before=hall.x
+   move(0,1,.4)
+   assert.equal(before,hall.x)
+   assert.equal(hall.station,s)
+   move(0,0,3.5)
+   assert.equal(hall.station,dest)
+   assert.equal(hall.ride,null)
+   assert.equal(closestDoor(hall).station,dest)
+   assert.ok(boardMetro(hall,s,true))
+   move(0,0,.4)
+   assert.equal(hall.station,s)
+  }
  }
 })

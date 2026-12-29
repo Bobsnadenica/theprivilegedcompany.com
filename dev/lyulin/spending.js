@@ -1,3 +1,4 @@
+import {headline,spendingLines} from './walk-money.js'
 import {dist} from './world.js'
 import {colors,levels} from './sites.js'
 import {renderFinance} from './finance.js'
@@ -155,30 +156,53 @@ export function spending({game,bg,open,go,route,visited,error}){
 
 // The Three.js markers also have keyboard and touch targets. Only place a
 // label when its rectangle fits the viewport without covering another one.
-export function siteLabels(container,open){
+export function siteLabels(container,open,receipt){
+ let edge=0,bottom=0
+ const measure=()=>{
+  const rect=receipt.getBoundingClientRect()
+  edge=rect.right;bottom=rect.height>5?rect.bottom:0
+ }
+ new ResizeObserver(measure).observe(receipt)
+ window.addEventListener('resize',measure)
  const pool=Array.from({length:5},()=>{
   const b=btn('site-tag','',()=>open(b.site))
   b.hidden=true
-  b.append(el('strong'),el('small'));container.append(b)
+  b.append(el('strong'),el('small'),el('small','tag-amount'));container.append(b)
   return b
  })
- return (sites,view,bg)=>{
+ return (sites,view,bg,focused)=>{
   const mobile=innerWidth<660,used=[],w=mobile?156:196
   for(const s of sites.filter(s=>s.shown).sort((a,b)=>a.meters-b.meters)){
    if(used.length>=(mobile?2:5))break
    const pt=view.project(s.pin,s.elevation)
    if(!pt.visible||pt.y>innerHeight*.8||pt.y<85||pt.x<24||pt.x>innerWidth-24)continue
-   const x=Math.round(Math.min(innerWidth-w/2-9,Math.max(w/2+9,pt.x)))
-   const y=Math.round(pt.y-Math.max(20,Math.min(innerHeight*.12,innerHeight*.98/Math.max(1,s.meters))))
+   let x=Math.round(Math.min(innerWidth-w/2-9,Math.max(w/2+9,pt.x)))
+   let y=Math.round(pt.y-Math.max(20,Math.min(innerHeight*.12,innerHeight*.98/Math.max(1,s.meters))))
+   // Keep the address accessible beside the coin, away from the avatar,
+   // when the open dossier would cover the full label.
+   const compact=bottom>0&&x-w/2<edge+6&&y-82<bottom+6
+   if(compact){
+    const shift=innerWidth<380?82:94
+    x=Math.round(pt.x+(pt.x+shift+53<innerWidth?shift:-shift))
+    y=Math.round(pt.y+20)
+    if(x<55||x+55>innerWidth||x-55<edge+5&&y-42<bottom+4)continue
+   }
    if(y<=(innerHeight<480?86:135)||used.some(r=>Math.abs(x-r.x)<w+12&&Math.abs(y-r.y)<98))continue
    const b=pool[used.length]
-   if(b.site!==s||b.bg!==bg){
+   const same=bottom>0&&focused===s
+   if(b.site!==s||b.bg!==bg||b.compact!==compact||b.same!==same){
+    b.compact=compact;b.same=same
+    b.classList.toggle('compact',compact)
     b.site=s;b.bg=bg;color(b,s.level);b.dataset.site=s.id
-    b.firstChild.textContent=s.place
-    b.title=s.place
+    b.firstChild.textContent=compact?(s.items.length===1?'Досие':s.items.length+' записа')+' ›':s.place
+    const record=headline(s)
+    const info=spendingLines(record)
+    b.ariaLabel=s.place+' · '+s.items.length+' записа'
+    b.lastChild.textContent=same?(s.items.length===1?'Виж досието ›':s.items.length+' записа ›'):info.marker
+    b.title=s.place+' · '+info.title+' · '+info.marker
    }
    const sub=(s.outline?'Контур по проект':s.level==='planned'?(bg?'Непотвърдено':'Unverified'):levels[s.level][bg?1:0])+' · '+Math.round(s.meters)+(bg?' м':' m')
-   if(b.lastChild.textContent!==sub)b.lastChild.textContent=sub
+   if(b.children[1].textContent!==sub)b.children[1].textContent=sub
    b.style.transform=`translate3d(${x}px,${y}px,0) translate(-50%,-100%)`
    b.hidden=false;used.push({x,y})
   }

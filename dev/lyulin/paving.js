@@ -58,7 +58,7 @@ const surface=`
  vec2 pos=mat2(.808,.589,.589,-.808)*groundXZ;
  vec2 tiled=pos*.105;
  vec3 grain=texture2D(streetDetail,tiled).rgb;
- float green=smoothstep(.02,.087,diffuseColor.g-diffuseColor.r);
+ float green=smoothstep(.009,.049,diffuseColor.g-diffuseColor.r);
  float paving=smoothstep(.0,.049,diffuseColor.r-diffuseColor.b);
  float road=smoothstep(.002,.016,diffuseColor.b-diffuseColor.r)
      * (1.-smoothstep(.013,.043,diffuseColor.g-diffuseColor.r))
@@ -66,7 +66,12 @@ const surface=`
  float macro=texture2D(streetDetail,tiled*.197).r;
  // Aged 40 cm square pavement panels with irregular replacements, deep joints,
  // aggregate and occasional shallow corner spalls, all anchored in metres.
- vec2 slab=pos*2.5;
+ float age=texture2D(wetAreas,pos/vec2(23.,31.)+.17).r;
+ float dirt=smoothstep(.35,.8,age+.54*(macro-.5)+.12*(grain.g-.5));
+ float chipped=1.-smoothstep(.19,.49,grain.b);
+ float rim=smoothstep(.52,.67,grain.b);
+ // Small realignment at the boundaries of groups of replacement slabs.
+ vec2 slab=pos*2.5+vec2(.21,-.08)*(age-.5);
  vec2 id=floor(slab);
  vec3 h=fract(id.xyx*vec3(.1031,.103,.0973));
  h+=dot(h,h.yzx+33.33);
@@ -75,9 +80,13 @@ const surface=`
  float edge=min(edges.x,edges.y);
  float tileLOD=(1.-smoothstep(.055,.4,fwidth(slab.x)+fwidth(slab.y)))*paving*(1.-green);
  float joint=1.-smoothstep(.003,.051,edge+(grain.g-.51)*.066);
- float broken=step(.867,seed)*(1.-smoothstep(.07,.24,edges.x+edges.y+(grain.r-.5)*.18));
- float detail=mix(mix(grain.g,mix(grain.b,grain.g,.85*tileLOD),paving),grain.r,green);
- diffuseColor.rgb*=1.+tileLOD*((seed-.48)*.365-.54*joint-.52*broken);
+ float broken=step(.735,seed)*(1.-smoothstep(.09,.34,edges.x+edges.y+(grain.r-.5)*.34));
+ float gap=smoothstep(.938,.995,seed)*smoothstep(.34,.75,dirt);
+ float fracture=abs(fract(slab.x)-fract(slab.y)-.35*(seed-.5)+.085*(grain.g-.5));
+ float split=step(.85,seed)*(1.-smoothstep(.009,.051,fracture));
+ float detail=mix(mix(grain.r,grain.g,paving),grain.r,green);
+ diffuseColor.rgb*=max(.19,1.+tileLOD*((seed-.48)*.49-.55*joint-.65*broken-.71*split));
+ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.103,.081,.052)*(.4+grain.r),tileLOD*gap);
  diffuseColor.rgb+=tileLOD*step(.91,seed)*vec3(.041,-.027,-.035);
  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.124,.106,.064),green*smoothstep(.525,.693,macro)*.68);
  diffuseColor.rgb *= clamp(.99+(detail-.528)*1.15+(macro-.52)*.62,.42,1.46);
@@ -117,6 +126,19 @@ const surface=`
      groundRoughness=mix(.93,.51+.5*rough,paving*closeDetail);
    }
  }
+ // Dust, soil in open joints and spalled asphalt. Do not weather lawns,
+ // tracks and painted crossings as if they were the road surface.
+ float nearWear=1.-smoothstep(20.,50.,length(vViewPosition));
+ float wear=nearWear*(.32+.68*dirt);
+ float scar=wear*(road+.51*stoneWet);
+ float soil=tileLOD*dirt*clamp(joint+broken+gap+split+.13,0.,1.);
+ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.086,.068,.035)*(.32+grain.r),.7*soil);
+ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.124,.092,.057),dirt*(.23*road+.24*stoneWet));
+ diffuseColor.rgb*=1.+scar*(.66*rim-.83*chipped);
+ grainN.xy+=vec2(.22,-.13)*scar*(rim-chipped);
+ // Shallow hollows catch rain. Crumbled panels no longer reflect like glass.
+ pool=max(pool,wet*chipped*road*wear*.78);
+ pool*=1.-.84*clamp(soil+tileLOD*(gap+split+broken),0.,1.);
  diffuseColor.rgb*=1.-(.24+.175*wet)*film-.13*pool;
  groundRoughness=mix(mix(groundRoughness,.38,film),.084,pool);
  grainN.xy*=1.-.947*pool;

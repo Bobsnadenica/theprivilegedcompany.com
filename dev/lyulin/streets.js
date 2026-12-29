@@ -16,8 +16,56 @@ function texture(n,draw,repeat=false){
  return tex
 }
 
-// Three independently weathered surfaces share one packed detail texture.
-// Keep it fixed in world coordinates as the coarse map tiles recycle.
+// Signed wear in the blue channel. A neutral grey is intact asphalt,
+// lighter pixels are a crumbling lip and the dark core is broken tarmac.
+// Wrap strokes so cracks cross the edge of the material seamlessly.
+function fractures(output,n){
+ const sheet=document.createElement('canvas'),margin=n/2
+ sheet.width=sheet.height=n*2
+ const c=sheet.getContext('2d')
+ c.translate(margin,margin);c.lineJoin=c.lineCap='round'
+ const rng=rand(192),stroke=(path,width,color)=>{
+  c.lineWidth=width;c.strokeStyle=color;c.stroke(path)
+ }
+ output.fillStyle='#808080';output.fillRect(0,0,n,n)
+ const crack=(x,y,a,count,width)=>{
+  const path=new Path2D()
+  path.moveTo(x,y)
+  for(let i=0;i<count;i++){
+   a+=(rng()-.5)*1.23
+   const d=2+7*rng()
+   x+=Math.cos(a)*d;y+=Math.sin(a)*d
+   path.lineTo(x,y)
+   if(rng()<.13&&width>1.3)crack(x,y,a+(rng()<.5?1:-1),6+rng()*7,width*.54)
+  }
+  stroke(path,width*3.4,'#4b4b4b77')
+  stroke(path,width,'#111111')
+ }
+ // Draw once, then wrap the outside margin onto the opposite edges.
+ for(let i=0;i<18;i++)crack(rng()*n,rng()*n,rng()*tau,9+rng()*25,.75+rng()*1.8)
+ for(let i=0;i<11;i++){
+  const x=rng()*n,y=rng()*n,r=6+rng()*17
+  const path=new Path2D()
+  for(let j=0;j<36;j++){
+   const a=j*tau/36,l=r*(.69+rng()*.52)
+   const u=x+l*1.36*Math.cos(a),v=y+l*.84*Math.sin(a)
+   if(j===0)path.moveTo(u,v)
+   else path.lineTo(u,v)
+  }
+  path.closePath()
+  stroke(path,9,'#56565689');stroke(path,4,'#ababab')
+  c.fillStyle='#404040';c.fill(path)
+  stroke(path,1.8,'#171717')
+  for(let k=0;k<80;k++){
+   c.fillStyle=rng()<.5?'#b9b9b9af':'#1f1f1fa3'
+   c.fillRect(x+(rng()-.5)*r*3.7,y+(rng()-.5)*r*2.7,.7+rng()*2,rng()*2+.5)
+  }
+ }
+ for(const i of [-1,0,1])for(const j of [-1,0,1])output.drawImage(sheet,i*n-margin,j*n-margin)
+}
+
+// Pigment, concrete grain and wear share one texture. Keep it fixed in
+// world coordinates as the coarse map tiles recycle.
 function surfaceTexture(){
  const rng=rand(1908)
  const textureMap=texture(512,(c,n)=>{
@@ -57,14 +105,7 @@ function surfaceTexture(){
      p.lineWidth=3;p.strokeStyle='#23232322';p.stroke()
      p.lineWidth=.85;p.strokeStyle='#16161694';p.stroke()
     }
-   }else{
-    for(let x=0;x<n;x+=32)for(let y=0;y<n;y+=32){
-     p.fillStyle=rng()<.5?'#20202013':'#ffffff14'
-     p.fillRect(x,y,32,32)
-     p.strokeStyle='#343434';p.lineWidth=1;p.strokeRect(x,y,32,32)
-     p.strokeStyle='#ffffff59';p.strokeRect(x+1.5,y+1.5,29,29)
-    }
-   }
+   }else fractures(p,n)
    surfaces.push(p.getImageData(0,0,n,n).data)
   }
   const combined=c.createImageData(n,n)
@@ -424,9 +465,10 @@ export function streets(scene,city,low,reflection,clearView){
  const leaf=leaves(false,low),tuft=leaves(true)
  const worn=texture(128,(p,n)=>{
   const rng=rand(134)
-  p.fillStyle='#eeeae4';p.fillRect(0,0,n,n)
+  p.fillStyle='#dfddcf';p.fillRect(0,0,n,n)
   p.globalCompositeOperation='destination-out'
-  for(let i=0;i<750;i++)p.fillRect(n*rng(),n*rng(),rng()*4,rng()*1.7)
+  for(let i=0;i<1200;i++)p.fillRect(n*rng(),n*rng(),rng()*5,rng()*1.8)
+  for(let i=0;i<16;i++)p.fillRect(n*rng(),n*rng(),rng()*32,1+rng()*5)
  })
  const lines=batch(new T.PlaneGeometry(1,1).rotateX(-Math.PI/2),650,false,new T.MeshLambertMaterial({map:worn,alphaTest:.5}))
  const shapes=batch(box,low?3680:5160),paint=batch(box,low?2340:3380,false)
@@ -647,9 +689,25 @@ export function streets(scene,city,low,reflection,clearView){
     const add=object(curb.x,curb.z,86)
     const edging=rand(78+i+Math.floor(curb.x*13+curb.z))
     const slabs=Math.ceil(step/1.26),width=step/slabs
+    // Keep distress independent of junction, tree and parked-car placement.
+    const wear=rand(Math.floor(curb.x*59+curb.z*213))
     for(let k=0;k<slabs;k++){
      const a=walk({x:0,z:0},yaw,(k+.5)*width-step/2,(edging()-.5)*.045)
-     add(paint,[0x96948b,0xb3aea1,0xaca99d,0x989a95][Math.floor(edging()*4)],a.x,.028+edging()*.021,a.z,.236,.149,width-.029,yaw)
+     const color=[0x96948b,0xb3aea1,0xaca99d,0x989a95][Math.floor(edging()*4)],h=.028+edging()*.021
+     if(wear()<.16){
+      const b=walk(a,yaw,-width*.175),c=walk(a,yaw,width*.33,(wear()-.5)*.11)
+      add(paint,color,b.x,h-.025,b.z,.236,.144,width*.63,yaw-.025)
+      add(paint,0x7f7a6a,c.x,h-.066,c.z,.197,.125,width*.29,yaw+.17)
+     }else add(paint,color,a.x,h,a.z,.236,.149,width-.029,yaw)
+    }
+    if(wear()<.65){
+     const debris=object(curb.x,curb.z,36)
+     const along=(wear()-.5)*step*.74
+     for(let k=0;k<7;k++){
+      const q=walk({x:0,z:0},yaw,along+wear()-.5,side*(wear()<.4?-.24-wear()*.3:.27+wear()*.4))
+      const size=.032+wear()*.077
+      debris(paint,[0x57524a,0x907c55,0xa99451,0x746950,0xb8ab94][Math.floor(wear()*5)],q.x,.018,q.z,size,.017+wear()*.02,size*.68,yaw+wear()*3,wear()*.25)
+     }
     }
     if(edging()<.41){
      const q=walk({x:0,z:0},yaw,0,.206*side)

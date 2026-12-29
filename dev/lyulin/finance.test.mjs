@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 import {loadFinance} from './finance.js'
+import {nearbySite,spendingLines,headline} from './walk-money.js'
 import {rows} from '../public-money/model.js'
 
 const district=JSON.parse(await readFile(new URL('./district.json',import.meta.url)))
@@ -99,4 +100,36 @@ test('The tender uses the surveyed slab, without creating a payment or a permit'
  const [a,b,c]=plan.outline
  assert.ok(Math.abs(Math.hypot(a.x-b.x,a.z-b.z)-16.61)<.12)
  assert.ok(Math.abs(Math.hypot(b.x-c.x,b.z-c.z)-102.18)<.35)
+})
+
+test('Walking view shows one source at a time, with actual scope, VAT, period and missing values',()=>{
+ const park=at('c-538268')
+ assert.equal(headline({items:entries.filter(r=>r.site===park.site)}),park)
+ const row=spendingLines(park)
+ assert.match(row.heading,/Обществена поръчка.*2025/)
+ assert.match(row.note,/СОФЕКОСТРОЙ/)
+ assert.match(row.label,/без ДДС/)
+ assert.match(row.transfer,/за обекта.*2025–2026/)
+ assert.equal(row.paid.replace(/\s/g,''),'279534,84€')
+ assert.equal(row.amount.replace(/\s/g,''),'1185611,38€')
+ assert.equal(spendingLines(at('b2')).amount.replace(/\s/g,''),'0,00€')
+ assert.equal(spendingLines(at('b2')).paid,'')
+ assert.match(spendingLines(at('c-619962')).transfer,/Без потвърден превод/)
+ assert.match(spendingLines(at('r-op25-3009')).label,/План/)
+ assert.match(spendingLines(at('metro-extension')).note,/вътрешни/)
+ assert.equal(spendingLines(at('eu-c240837')).check,true)
+ for(const p of entries){
+  const lines=spendingLines(p)
+  assert.equal(lines.paid.includes('€'),p.paid!=null)
+  assert.equal(lines.amount.includes('€'),p.amount!=null)
+  assert.doesNotMatch(Object.values(lines).join(' '),/undefined|NaN/)
+ }
+})
+
+test('Street dossier changes on approach without oscillating between neighbouring places',()=>{
+ const a={pin:{x:1,z:0}},b={pin:{x:30,z:0}},sites=[a,b,{}]
+ assert.equal(nearbySite(sites,{x:6,z:0}),a)
+ assert.equal(nearbySite(sites,{x:16,z:0},a),a)
+ assert.equal(nearbySite(sites,{x:25,z:0},a,a),b)
+ assert.equal(nearbySite([],{x:25,z:0}),undefined)
 })
