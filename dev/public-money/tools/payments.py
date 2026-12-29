@@ -45,7 +45,24 @@ PRESCHOOLS={
  139:(10,'Ген. А. Николов 12'),200:(10,'Д. Талев 2'),122:(None,'Полковник Никола Попов 5')
 }
 
+NURSERY_URL='https://www.sofia.bg/en/news/-/asset_publisher/1ZlMReQfODHE/content/nov-korpus-k-m-41-sda-v-lulin-se-otvori-mesta-za-ose-4-grupi-deca'
+FOOD_URL='https://lyulin.sofia.bg/dokumenti/programa-hrani-i-osnovno-materialno-podpomagane-2021-2027-g/'
+CENTRES_URL='https://lyulin.sofia.bg/dokumenti/chitalishta-i-biblioteki/'
+CENTRES={
+ 'ЧИТАЛИЩЕ КОНСТАНТИН ВЕЛИЧКОВ':('3','ул. „Матей Преображенски“ № 11'),
+ 'ЧИТАЛИЩЕ ПЛАМЪК 1984':('7','бл. 712, вх. В'),
+ 'ЧИТАЛИЩЕ РОМА-1956':(None,'кв. „Филиповци“'),
+ 'ЧИТАЛИЩЕ ПРОСВЕТА-1925':(None,'кв. „Филиповци“')
+}
+CITY={
+ ('Дирекция Култура','АРТЛАБОР.ЛЮЛИН'):('Култура','Арт лаборатория „Люлин“ · първи транш'),
+ ('Столичен инспекторат','ВИД.НАБ.РИЛЮЛИН'):('Сигурност','Видеонаблюдение · районен инспекторат „Люлин“'),
+ ('Направление Архитектура и градоустройство','ХИДР.ИЗСЛ.ПУП-ЛЮЛИН'):('Устройство на територията','Изследване за подробен устройствен план в „Люлин“')
+}
+
 def institution(org):
+    if org.startswith('Самостоятелна детска ясла № 41 '):
+        return 'Детски ясли',1,'',NURSERY_URL
     kinder=re.match(r'^Детска градина (?:№ )?(\d+)\b',org,re.I)
     school=re.match(r'^(\d+) (?:Средно|Основно) училище\b',org,re.I)
     nursery=org.startswith('Самостоятелна детска ясла № 128 ')
@@ -73,6 +90,13 @@ def acquire(work,q):
 # Classify public purposes conservatively. Never emit raw bank fields, free-text
 # reason fields, personal IDs, hashes or beneficiary data for natural persons.
 PURPOSES=[
+ ('УКРАСА','Култура','Украса'),
+ ('МОБ.ТАКСА','Съобщения','Мобилна такса'),
+ ('СМР-РЕМ.ТРАФОПОСТ','Строителство','Ремонт на трафопост'),
+ ('СМРПЕШЕХОДЕНМОСТ','Строителство','Ремонт на пешеходен мост'),
+ ('СМРНАОБЩИНСКОЖИЛИЩЕ','Строителство','Строителни работи в общинско жилище'),
+ ('ОБЛАГОРОДЯВАНЕ','Благоустройство','Благоустрояване'),
+ ('ЕН.ЕФЕКТИВ','Проектиране','Проект за енергийна ефективност'),
  ('ТРАНСПОРТНАЧЛЕНОВЕТЕНАСИК','Транспорт','Транспорт на членовете на изборни комисии'),
  ('ТРАНСПОРТНАУ-ГА','Транспорт','Транспортна услуга'),
  ('УЕБПЛАТФОРМА','Информационни технологии','Уеб платформа'),
@@ -95,8 +119,8 @@ PURPOSES=[
  ('АБОН.ПОДДРЪЖКА|АБОН.ОБСЛ.|МЕС.АБОНАМ|АБОНАМЕНТНИУ-ГИ','Поддръжка','Абонаментно обслужване'),
  ('ОБСЛУЖВАНЕСТМ','Здраве','Обслужване от служба по трудова медицина'),
  ('КОМУНИК.*КОНСУЛТАЦИИ','Консултации','Комуникационни консултации'),
- ('ЗАСТРАХОВАТЕЛНАПОЛИЦА','Застраховане','Застрахователна полица'),
- ('КАНЦЕЛАРСКИМ-?ЛИ','Материали','Канцеларски материали'),
+ ('ЗАСТРАХОВАТЕЛНА.*ПОЛИЦА','Застраховане','Застрахователна полица'),
+ ('КАНЦЕЛАРСКИМ(-?ЛИ|АТЕРИАЛИ)','Материали','Канцеларски материали'),
  ('РАНИЦИИБУТИЛКИ','Материали','Раници и бутилки за вода'),
  ('УЧЕБНО-ТРЕНИРОВЪЧЕНЛАГЕР','Спорт','Учебно-тренировъчен лагер'),
  ('ЗАТУРНИР','Спорт','Материали за турнир'),
@@ -149,11 +173,23 @@ def describe(text,code):
 
 def payment(q,i,r):
     code=r['FIN_CODE'].strip()
-    if r['PRIMARY_ORG_CODE'].strip()!='422':return
+    primary=r['PRIMARY_ORG_CODE'].strip()
+    if primary not in ('422','015','987'):return
     org=' '.join(r['ORGANIZATION'].split())
     full=r['REASON1']+' '+r['REASON2']
     reason=''.join(full.upper().split())
-    if code=='4221002120':
+    who=' '.join(r['CLIENT_RECEIVER_NAME'].split()).upper()
+    service=next((v for (k,phrase),v in CITY.items() if k==org and phrase in reason),None)
+    if primary in ('015','987'):
+        if who!='СО РАЙОН ЛЮЛИН' or r['SEBRA_PAY_CODE']!='60':return
+        if org=='АСП - ЦУ' and 'ЛИЧНАПОМОЩ' in reason:
+            authority,scope='Агенция за социално подпомагане','income'
+        elif org=='АСП - ЕСФ+ ПХОМП' and '1.001ДОГ.0188' in reason:
+            authority,scope='Агенция за социално подпомагане · ЕСФ+','income'
+        else:return
+    elif service:
+        authority,scope=org,'city'
+    elif code=='4221002120':
         authority,scope='Район „Люлин“','district'
     elif institution(org):
         authority,scope=org,'school'
@@ -170,19 +206,37 @@ def payment(q,i,r):
     if r['CURRENCY'].strip()!=('BGN' if q.startswith('25') else 'EUR'):raise ValueError((q,i))
     category,title=describe(full,r['SEBRA_PAY_CODE'])
     if scope=='city':
-        if 'ДЯ41ЛЮЛИН' in reason:category,title='Консултации','Консултантска услуга за ДЯ 41 в Люлин'
+        if service:category,title=service
+        elif 'ДЯ41ЛЮЛИН' in reason:category,title='Консултации','Консултантска услуга за ДЯ 41 в Люлин'
         else:category,title='Почистване','Почистване на район „Люлин“'
     if scope=='school':
         category,micro,street,url=institution(org)
         title=title+' · '+org
     if scope=='other':title=title+' · '+org
-    who=' '.join(r['CLIENT_RECEIVER_NAME'].split()).upper()
+    if scope=='income':
+        category='Лична помощ' if primary=='015' else 'Топъл обяд'
+        title='Получен трансфер · '+category
     payer='наредител '+code if code.isdigit() else 'код на наредител, скрит в източника'
     result=dict(id=f'p-{q}-{i}',source=f'p-{q}',scope=scope,year=day.year,date=day.isoformat(),
        title=title,category=category,authority=authority,currency=r['CURRENCY'].strip(),paid=float(amount),
        ref=f'CSV · запис {i} (заглавията са № 1) · {payer} · вид {r["SEBRA_PAY_CODE"]}',
        status='Платено')
     note=[]
+    if scope=='income':
+        result['received']=result.pop('paid')
+        result.update(company='СО район „Люлин“',status='Получено от района')
+        note.append('Входящ трансфер към района. Не показва колко е похарчено или каква сума е достигнала до отделен човек.')
+        if primary=='987':
+            result.update(projectId='BG05SFPR003-1.001-0188',url=FOOD_URL,funding='ЕСФ+ · Храни и основно материално подпомагане')
+            note.append('В основанието са посочени операция 1.001 и договор 0188. Районът публикува пълния номер на договора за „Топъл обяд“.')
+        result['note']=' '.join(note)
+        return result
+    if scope=='city' and service and 'СОА25-ДГ56-772' in reason:result['contract']='СОА25-ДГ56-772'
+    if scope=='district' and who in CENTRES:
+        zone,location=CENTRES[who]
+        if zone:result['micro']=zone
+        result.update(address=location,url=CENTRES_URL)
+        note.append('Адрес на читалището по районния справочник. Възможно е дейността да е на друго място.')
     contract=re.search(r'РЛН\d{2}-ДГ55-\d{1,4}\b',reason)
     if scope=='district' and contract:
         result['contract']=contract[0]
@@ -192,7 +246,28 @@ def payment(q,i,r):
         result.update(address=', '.join(filter(None,[prefix,'ул. '+street if street else ''])),url=url)
         if micro:result['micro']=str(micro)
         note.append('Адресът е на институцията. Мястото на изпълнение може да е друго.')
-    if (re.search(r'\b(Е?ООД|Е?АД|ДЗЗД|СД|КООПЕРАЦИЯ|ЧИТАЛИЩЕ|КУЛТУРЕН ЦЕНТЪР|ФОНДАЦИЯ|ДГ|СУ|УЧИЛИЩЕ)\b',who)
+    # Use the signed dossier only for the three checked payment references.
+    if q=='253' and i in (80378,80381,80389):
+        assert contract and contract[0]=='РЛН25-ДГ55-10' and '04.03.2025' in reason and who=='ДДД-1 ООД'
+        category='Озеленяване'
+        result.update(category=category,title='Зелени площи и междублокови пространства · РЛН25-ДГ55-10',
+                      url='https://app.eop.bg/today/388081')
+        note.append('Дейността е по предмета на договор C186275 в ЦАИС. Конкретна площ не е посочена.')
+    if scope=='district' and 'СОС49ОТ28.03.2024' in reason:
+        month=re.search(r'М\.(\d{2})\.(\d{4})',reason)
+        result.update(title=f'Фактура за {month[1]}.{month[2]} г. · Решение № 49 от 28.03.2024 г.',
+                      url='https://council.sofia.bg/documents/d/guest/r-49-2024')
+        note.append('В основанието се цитира решението за бюджета на София за 2024 г. Без посочена точка не е установено за коя дейност или институция е преводът.')
+    if who=='СО ДИРЕКЦИЯ ПАМД-РАЙОН ЛЮЛИН':
+        result['company']=who
+        if 'ДАНЪКНЕДВИЖИМИИМОТИЗАПЕРИОД2018-2025' in reason:
+            category='Данъци'
+            result.update(category=category,title='Данък върху недвижими имоти за 2018–2025 г.')
+            note.append('Превод към общинска структура. В СЕБРА няма разбивка по години или имоти. Възможен вътрешен превод.')
+    elif who=='КДХ РАЙОН ЛЮЛИН':
+        result['company']=who
+        note.append('Получателят е посочен като КДХ район Люлин. Възможен вътрешен превод.')
+    elif (re.search(r'\b(Е?ООД|Е?АД|ДЗЗД|СД|КООПЕРАЦИЯ|ЧИТАЛИЩЕ|КУЛТУРЕН ЦЕНТЪР|ФОНДАЦИЯ|ДГ|СУ|УЧИЛИЩЕ)\b',who)
         and not re.search(r'ЕТ |ФИЗИЧЕСКО|\d{8}',who)):
         if scope=='school' and re.search(r'\b(ДГ|СУ|ОУ|УЧИЛИЩЕ)\b',who):
             number=re.search(r'\d+',authority)
@@ -201,8 +276,8 @@ def payment(q,i,r):
         result['company']=who
     else:note.append('Името на получателя е скрито или правната му форма не е установена.')
     obj=re.search(r'(?<!\d)([1-9]\d{0,2})(?:-?(?:ТО|МО|ТА|О))?\s*(СУ|ОУ|ДГ|СОУ)\b',full.upper())
-    if obj and scope=='district' and 'РЛН' not in reason:result['title']+=f' · {obj[1]} {obj[2]}'
-    if category=='Други плащания':note.append('Не е установена достатъчно конкретна дейност.')
+    if obj and scope=='district' and ('РЛН' not in reason or obj[0]=='56 СУ'):result['title']+=f' · {obj[1]} {obj[2]}'
+    if category=='Други плащания' and not result.get('url'):note.append('Не е установена достатъчно конкретна дейност.')
     if note:result['note']=' '.join(note)
     return result
 
@@ -225,7 +300,7 @@ def extract(work,q):
         item=payment(q,i,r)
         if item:
             floor=Decimal('5000') if q.startswith('25') else Decimal('2556.46')
-            if Decimal(str(item['paid']))<floor:raise ValueError((q,i,'Unexpected publication threshold'))
+            if Decimal(str(item.get('paid',item.get('received'))))<floor:raise ValueError((q,i,'Unexpected publication threshold'))
             record=tuple(r.values())
             if record in seen: raise ValueError(f'Проверете еднаквите записи в {q}, ред {i}')
             seen.add(record)
@@ -254,9 +329,10 @@ def main():
     obj['rows'].sort(key=lambda r:(r['date'],r['id']))
     assert len({r['id'] for r in obj['rows']})==len(obj['rows'])
     obj['notes']=[
-      'Периоди с проверени индивидуални плащания: '+', '.join(s['title'].split(' · ')[-1] for s in obj['sources'])+'. Извън тях сумите са неизвестни.',
+      'Проверени са '+', '.join(s['title'].split(' · ')[-1] for s in obj['sources'])+'. Извън тях сумите са неизвестни.',
       'Порталът за отворени данни посочва кодове 10–90 и праг 5 000 лв. Най-малката сума във файловете за 2026 г. е 2 556,46 евро. Липсват малките плащания и ведомостите за заплати. Използвана е датата на сетълмент.',
-      'Код 4221002120 е районната администрация. Училищата, градините, яслата и комплексът за детско хранене са отделни наредители. При скрит код в група 422 се използват видът и номерът на институцията. За Столична община са включени само изрично обозначени преводи за Люлин. Изключени са общи преводи за няколко района без разбивка, например запис 100100 от второто тримесечие на 2026 г.',
+      'Код 4221002120 е районната администрация. Училищата, градините, яслите и комплексът за детско хранене са отделни наредители. При скрит код в група 422 се използват видът и номерът на институцията. За Столична община са включени само изрично обозначени преводи за Люлин. Изключени са общи преводи за няколко района без разбивка, например запис 100100 от второто тримесечие на 2026 г.',
+      'Входящите трансфери са с код 60 от АСП до СО район Люлин. Отделяме ги от изходящите плащания. Не приписваме на района средства само по сходно име на фирма или обслужваща дирекция.',
       'Категориите са по наредител и ключови думи от основанието. Един превод може да покрива няколко обекта. Сумите са брутни преводи, включително между институции. Получателите са по изписване. Във файловете няма отделно поле за ЕИК.',
       'Всеки запис се намира по поредния номер в CSV с включен заглавен ред. Сметки, свободен текст и лични данни не се препубликуват. Платените суми не се събират със стойности от договори и отчети.'
     ]

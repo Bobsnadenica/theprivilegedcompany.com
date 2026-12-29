@@ -1,4 +1,4 @@
-import {$,curFor,esc,state,rows,labels,months,fields,unknown,unit,fx,money,sum,native,date,sources,ids,data,link,group,subtotal,docs,jump} from './model.js'
+import {$,curFor,esc,state,rows,labels,months,fields,unknown,unit,fx,money,sum,shareURL,date,sources,ids,data,link,group,subtotal,docs,jump} from './model.js'
 
 const f=$('#filters').elements
 const near=$('#near').elements
@@ -8,13 +8,14 @@ const opts=(entries,first='Всички')=>`<option value="">${first}</option>`+
 const selectedKey=r=>f.metric.value||r.key
 const val=r=>r[selectedKey(r)]==null?null:Math.round(fx(r[selectedKey(r)],curFor(r,selectedKey(r)))*100)/100
 const show=r=>val(r)==null?unknown:money(val(r))
-const clean=s=>s.toLowerCase().replace(/[\s.„“",–-]/g,'')
+const clean=s=>s.toLowerCase().replace(/блок(?=\s*\d)/g,'бл').replace(/[\s.„“",№–-]/g,'')
+const shownDate=x=>/^\d{4}-\d\d-\d\d$/.test(x)?date(x):x
 const point=p=>p.slice(0,2)
 const positions=new Map()
 function renderMap(){
  const visible=filtered.filter(r=>r.point)
  $('#mapinfo').textContent=`На картата · ${visible.length} от ${filtered.length} записа. ${center?'Разстояние по права линия от избрания ориентир.':'Останалите нямат еднозначен ориентир.'}`
- if(!map)return
+ if(!map||$('#map').hidden)return
  pins.clearLayers()
  if(center){
   L.circle(center,{radius:+near.radius.value,color:'#1962ad',weight:2,fillOpacity:.08}).addTo(pins)
@@ -29,7 +30,7 @@ function renderMap(){
  }
  for(const {records:rr} of clusters){
   const r=rr[0],places=new Set(rr.map(x=>x.point[2]))
-  const txt=places.size>1?places.size+' места · приближи':r.place+' · '+rr.length+' записа'
+  const txt=places.size>1?rr.length+' записа · '+places.size+' места · приближи':r.place+' · '+rr.length+' записа'
   const pin=L.marker(point(r.point),{title:txt,icon:L.divIcon({className:'pin',iconSize:[32,32],html:String(rr.length)})}).addTo(pins)
   pin.getElement().setAttribute('aria-label',txt)
   if(places.size>1&&map.getZoom()<map.getMaxZoom()){
@@ -37,14 +38,14 @@ function renderMap(){
    pin.on('click',()=>map.setView(point(r.point),map.getZoom()+1))
    continue
   }
-  pin.bindPopup(()=>`<b>${places.size===1?esc(r.place):'Близки места'}</b><div class="scroll">${rr.map(x=>`<div>${jump(x.id,x.title)}<br>${x.key?fields[x.key]+' · '+money(x[x.key],x.currency):unknown}<br>${esc(x.company||'Няма данни за фирма')} · ${esc(x.status)}<br>${link(docs(x)[0],'Документ')}</div>`).join('')}</div>`,{maxWidth:276})
+  pin.bindPopup(()=>`<b>${places.size===1?esc(r.place):'Близки места'}</b><div class="scroll">${rr.map(x=>`<div>${jump(x.id,x.title)}<br>${x.key?fields[x.key]+' · '+money(x[x.key],curFor(x,x.key)):unknown}<br>${esc(x.company||'Няма данни за фирма')} · ${esc(x.status)}<br>${link(docs(x)[0],'Документ')}</div>`).join('')}</div>`,{maxWidth:276})
  }
 }
 function initMap(){
  const p=data.places
  map=L.map('canvas',{maxBounds:p.bounds,minZoom:13,maxZoom:18,zoomControl:false,scrollWheelZoom:false,attributionControl:false}).setView([42.718,23.254],14)
  L.control.zoom({zoomInTitle:'Приближи',zoomOutTitle:'Отдалечи'}).addTo(map)
- L.imageOverlay('data/lyulin.webp',p.bounds,{alt:'Карта на „Люлин“'}).addTo(map)
+ L.imageOverlay('/dev/public-money/data/lyulin.webp',p.bounds,{alt:'Карта на „Люлин“'}).addTo(map)
  caption=L.layerGroup().addTo(map)
  function names(){
   caption.clearLayers()
@@ -58,23 +59,73 @@ function initMap(){
  map.on('moveend',names);names()
  pins=L.layerGroup().addTo(map)
  map.on('zoomend',renderMap)
+ if(center)map.fitBounds(L.latLng(center).toBounds(+near.radius.value*2))
  renderMap()
 }
 function resetPlace(){
  center=null;$('#near').reset();near.address.setCustomValidity('');$('#all').hidden=true
  map?.setView([42.718,23.254],14)
 }
+function advanced(open){
+ $('#extra').hidden=!open
+ $('#more').setAttribute('aria-expanded',open)
+ $('#more').textContent=open?'− По-малко филтри':'+ Още филтри'
+}
 export function filter(values={}){
  $('#filters').reset()
  f.year.value=state.year
- for(const [key,val] of Object.entries(values))f[key].value=val
- resetPlace();update()
+ for(const el of $('#filters').querySelectorAll('[name]'))if(Object.hasOwn(values,el.name))el.value=values[el.name]
+ advanced([...$('#extra').querySelectorAll('[name]')].some(el=>el.value))
+ resetPlace()
+ if(values.around&&positions.has(values.around)){
+  near.address.value=values.around;center=point(positions.get(values.around))
+  if(['250','500','1000'].includes(values.radius))near.radius.value=values.radius
+  $('#all').hidden=false
+ }
+ update()
+}
+function syncFilters(){
+ const route=location.hash.slice(1).split('?')[0]
+ if(!['map','records'].includes(route))return
+ const params=new URLSearchParams()
+ for(const [k,v] of new FormData($('#filters')))if(v)params.set(k,v)
+ if(center){params.set('around',near.address.value);params.set('radius',near.radius.value)}
+ const url=new URL(location.href)
+ if(params.size||url.hash.includes('?')){
+  url.hash=route+(params.size?'?'+params:'')
+  if(url.href!==location.href)history.replaceState(null,'',url)
+ }
+}
+export function showRegister(view,query){
+ if(query)filter({year:'',...Object.fromEntries(new URLSearchParams(query))})
+ const onMap=view==='map'
+ $('#map').hidden=!onMap;$('#records').hidden=onMap
+ $('#mapOptions').hidden=!onMap;$('#intro').hidden=onMap
+ $('#filters').hidden=onMap&&$('#mapFilters').getAttribute('aria-expanded')!=='true'
+ updateFilterLabel()
+ $('#alternate').href=onMap?'#records':'#map'
+ $('#alternate').textContent=onMap?'В списък →':'На карта →'
+ $('#viewTitle').textContent=onMap?'Около моя блок':'Регистър на разходите'
+ $('#intro').textContent=onMap?'Избери блок или улица и радиус. Числата върху картата отварят записи и документи.':'Търси по адрес, дейност, получател, ЕИК или номер. Избери ред, за да провериш сумите и документите.'
+ if(onMap&&map){map.invalidateSize();if(center)map.fitBounds(L.latLng(center).toBounds(+near.radius.value*2));renderMap()}
+ syncFilters()
+}
+function updateFilterLabel(){
+ const count=[...new FormData($('#filters')).values()].filter(Boolean).length
+ const more=$('#mapFilters').getAttribute('aria-expanded')==='true'
+ $('#mapFilters').textContent=(more?'− Скрий филтрите':'+ Филтри')+(count?' ('+count+')':'')
+ $('#clearMap').hidden=!count&&!center
 }
 function update(){
- const q=clean(f.q.value),m=f.metric.value
+ updateFilterLabel()
+ const code=clean(f.q.value)
+ const contract=/^рлн\d{2}дг55\d+$/.test(code)
+ const terms=f.q.value.trim().replace(/блок\s*(?=\d)/gi,'бл.').split(/\s+/).map(clean).filter(Boolean),q=terms.length,m=f.metric.value
  filtered=rows.filter(r=>{
+  if(r.type==='shared'&&f.type.value!=='shared')return false
   if(f.year.value&&r.year!=f.year.value)return false
-  if(q&&!clean(r.search).includes(q))return false
+  if(contract&&clean(r.dossier?.local||r.contract||'')!==code)return false
+  if(q&&!terms.every(t=>r.normalized.includes(t)))return false
   if(f.micro.value&&f.micro.value!==(r.micro||'unknown'))return false
   for(const k of ['category','company','type','month'])if(k==='company'&&f.company.value==='hidden'?!!r.company:f[k].value&&f[k].value!==r[k])return false
   if(m&&r[m]==null)return false
@@ -95,10 +146,11 @@ function update(){
  const s=subtotal(filtered)
  $('#sums').innerHTML=s
  const active=[...$('#filters').querySelectorAll('select,input')].filter(el=>el.value).map(el=>el.selectedOptions?.[0]?.textContent||el.value)
- $('#summary').textContent=filtered.length+' записа · '+active.join(' · ')+(center?' · '+near.address.value+' до '+near.radius.value+' м':'')
- $('#sumBox').open=filtered.length>0&&!!(f.type.value||q||f.category.value||f.company.value||f.micro.value||f.min.value||f.max.value||f.month.value||f.metric.value||center)
+ $('#summary').textContent=filtered.length+(filtered.length===1?' запис':' записа')+(active.length?' · '+active.join(' · '):'')+(center?' · '+near.address.value+' до '+near.radius.value+' м':'')
+ $('#sumBox').hidden=!s.includes('class="pair"')
+ $('#sumBox').open=!$('#sumBox').hidden&&!!(f.type.value||q||f.category.value||f.company.value||f.micro.value||f.min.value||f.max.value||f.month.value||f.metric.value||center)
  $('#export').disabled=!filtered.length
- renderMap();table()
+ renderMap();table();syncFilters()
 }
 function table(){
  $('#table').innerHTML=filtered.length?`<table><thead><tr><th>Обект или дейност</th><th>Изпълнител / получател</th><th>Дата / година</th><th>Стойност, ${unit()}</th><th>Източник</th></tr></thead><tbody>
@@ -108,45 +160,65 @@ function table(){
 }
 export function download(name,content,type='text/plain'){
  const el=document.createElement('a')
- el.href=URL.createObjectURL(new Blob(['\ufeff',content],{type:type+';charset=utf-8'}))
+ el.href=URL.createObjectURL(new Blob([type==='application/json'?'':'\ufeff',content],{type:type+';charset=utf-8'}))
  el.download=name;el.click();setTimeout(()=>URL.revokeObjectURL(el.href),5000)
 }
-function csv(){
- const cols={id:'Запис',year:'Година',title:'Дейност',category:'Категория',authority:'Организация',address:'Адрес',micro:'Микрорайон',place:'Ориентир',company:'Получател или изпълнител',eik:'ЕИК',order:'Поръчка',contract:'Договор',date:'Дата',currency:'Оригинална валута',vat:'ДДС',amendedCurrency:'Валута след анекс',...fields,quantity:'Количество',funding:'Финансиране',status:'Статус',start:'Начало',end:'Край',note:'Бележка',ref:'Препратка'}
- const lines=[[...Object.values(cols),'Източници','Вид','Ширина','Дължина','Линк']]
- for(const r of filtered)lines.push([...Object.keys(cols).map(k=>r[k]),docs(r).join(' '),labels[r.type],r.point?.[0],r.point?.[1],location.origin+location.pathname+'?id='+r.id])
+export function csv(){
+ const cols={id:'Запис',year:'Година',title:'Дейност',projectId:'Проект',category:'Категория',authority:'Организация',address:'Адрес',micro:'Микрорайон',place:'Ориентир',company:'Получател или изпълнител',eik:'ЕИК',order:'Поръчка',contract:'Договор',date:'Дата',currency:'Валута',vat:'ДДС',...fields,quantity:'Количество',funding:'Финансиране',status:'Статус',start:'Начало',end:'Край',note:'Бележка',ref:'Препратка'}
+ const lines=[[...Object.values(cols),'Източници','Вид','Ширина','Дължина','Линк','Номер в района','Досие','Бележка към досието','Съвпадащи преводи','Различен номер на превода']]
+ for(const r of filtered){
+  const values=Object.keys(cols).map(k=>k==='currency'?'EUR':Object.hasOwn(fields,k)&&r[k]!=null?fx(r[k],curFor(r,k)).toFixed(2):r[k])
+  const d=r.dossier
+  lines.push([...values,docs(r).join(' '),labels[r.type],r.point?.[0],r.point?.[1],location.origin+'/share/public-money/?id='+r.id,d?.local,d?.ref,d?.note,d?.payments.join(' '),d?.conflicts.join(' ')])
+ }
  const quote=v=>'"'+String(v??'').replace(/^\s*[=+@-]/,"'$&").replaceAll('"','""')+'"'
  download('lyulin.csv',lines.map(row=>row.map(quote).join(';')).join('\r\n'),'text/csv')
+}
+export function evidence(r){
+ const item=r.dossier||r.signed||r.differentNumber
+ if(!item)return ''
+ const contract=ids[item.id],pp=item.payments.map(id=>ids[id])
+ return `<div class="evidence"><h3>${r.differentNumber?'Различни номера':r.signed?'Съвпадащ договор':'Подписан договор'} · ${esc(item.local)}</h3>
+ ${r!==contract?jump(contract.id,contract.title):''}
+ <p>${esc(item.note)}</p>
+ ${pp.length?`<b>${pp.length} проверени превода · ${money(sum(pp,'paid'))}</b>${pp.map(x=>`<div>${jump(x.id,date(x.date)+' · '+money(x.paid,x.currency))}</div>`).join('')}`:''}
+ ${item.conflicts.map(id=>`<div>${jump(id,'Сравни с превод № '+ids[id].contract+' · '+money(ids[id].paid,ids[id].currency))}</div>`).join('')}
+ <small>${link(sources[item.source].url,'ЦАИС ЕОП')} · ${esc(item.ref)}</small></div>`
 }
 const dlg=$('#detail')
 export function detail(id){
  const r=ids[id]
  if(!r?.id)return
  const src=sources[r.source],pt=r.point
- const samePlace=[['b17','r-garden','c-538268','p-254-142739'],['b181','c-436483'],['p-254-142744','p-254-142796','p-263-77397','c-478421'],['b19','b21'],['b169','r-op25-1287','r-op26-1287']].find(a=>a.includes(r.id))?.filter(k=>k!==r.id).map(k=>ids[k])||[]
+ const samePlace=[['d-477','d-477-estimate'],['d-1111','d-483'],['eu-p-3001','c-466555-1'],['eu-p-3032','c-466555-2'],['b17','r-garden','c-538268','p-254-142739'],['b181','c-436483'],['p-254-142744','p-254-142796','p-263-77397','c-478421'],['b19','b21'],['b169','r-op25-1287','r-op26-1287']].find(a=>a.includes(r.id))?.filter(k=>k!==r.id).map(k=>ids[k])||[]
  const related=rows.filter(t=>r!==t&&(r.projectId&&t.projectId===r.projectId||r.order&&t.order===r.order))
+ if(/^d-306(?:-|$)/.test(id))related.push(...data.decisions.rows.filter(t=>/^d-306(?:-|$)/.test(t.id)&&r!==t))
  const pairs=entries=>entries.map(([k,v])=>`<div class="pair"><span>${esc(k)}</span><b>${esc(v??unknown)}</b></div>`).join('')
- const amounts=Object.entries(fields).filter(([k])=>r[k]!=null||['paid','agreed','plan','reported','estimate','amended'].includes(k))
+ const amounts=Object.entries(fields).filter(([k])=>r[k]!=null)
  $('#sheet').innerHTML=`<div class="kicker">${r.year} · ${labels[r.type]}</div><h2 id="name">${esc(r.title)}</h2>
  <p>${esc(r.status)} · ${esc(r.category)}</p>
- ${pairs(amounts.map(([k,label])=>[label,r[k]==null?unknown:native(r[k],curFor(r,k))+(state.cur!==curFor(r,k)?' ≈ '+money(r[k],curFor(r,k)):'')]))}
+ ${r.type==='shared'?'<p class="note">Общ обхват на няколко района. Отделната сума за „Люлин“ е неизвестна.</p>':''}
+ ${amounts.length?pairs(amounts.map(([k,label])=>[label,money(r[k],curFor(r,k))])):r.dossier?'':'<b>Няма отделна сума в документа.</b>'}
  <p class="note">${esc(r.note||'Сумите са по документа. Категорията е редакционно обобщение.')}</p>
- ${pairs([['Организация',r.authority],['Изпълнител / получател',r.company],['ЕИК',r.eik],['ДДС',r.vat],[r.scope?'Дата на превода':'Дата на договора',r.date&&date(r.date)],['Поръчка',r.order],['Договор',r.contract],['Финансиране',r.funding],['Количество',r.quantity],['Начало',r.start],['Срок',r.end],['Анекс',r.amendedDate&&date(r.amendedDate)],['Гаранция',r.warranty],['Адрес',r.address],['Микрорайон',r.micro&&'Люлин '+r.micro],['Проект',r.projectId],['Оферти',r.offers]].filter(([k,v])=>v!=null||(!r.scope&&!['Проект','Оферти','Анекс'].includes(k))||['Изпълнител / получател','ЕИК','ДДС'].includes(k)))}
+ ${evidence(r)}
+ ${r.id==='c-478421'?`<p>${link(sources['d-src-49'].url+'#page=6','Предходен бюджет за укрепване на ДГ 64 · 2024 г., с. 6')}</p>`:''}
+ ${pairs([['Организация',r.authority],['Изпълнител / получател',r.company],['ЕИК',r.eik],['ДДС',r.vat],[r.month?'Дата на превода':r.type==='decision'?'Дата на документа':'Дата на договора',r.date&&date(r.date)],['Поръчка',r.order],['Договор',r.contract],['Финансиране',r.funding],['Количество',r.quantity],['Начало',shownDate(r.start)],['Срок',shownDate(r.end)],['Анекс',r.amendedDate&&date(r.amendedDate)],['Гаранция',r.warranty],['Адрес',r.address],['Микрорайон',r.micro&&'Люлин '+r.micro],['Проект',r.projectId],['Оферти',r.offers]].filter(([k,v])=>v!=null||k==='Изпълнител / получател'&&!!r.paid))}
  ${pt?`<p>Ориентир · ${esc(r.place)} · ${link('https://www.openstreetmap.org/'+(pt[2][0]==='n'?'node':'way')+'/'+pt[2].slice(1),point(pt).join(', '))}</p>`:''}
  <h3>Откъде знаем?</h3><p>${esc(src.org)} · ${esc(src.title)}<br><b>${esc(r.ref)}</b><br>Дата на документа · ${date(src.date)} · Проверен на ${date(src.accessed)}</p>
- <div class="links">${docs(r).map(url=>link(url,url.includes('mrrb.bg')?'МРРБ · XLSX':url.includes('app.eop')?'Досие в ЦАИС':url.includes('lyulin.sofia')?(r.scope?'Адрес на институцията':'Отчет на района'):url.includes('dv.parliament')?'Държавен вестник':'Оригинален документ')).join('')}</div>
+ <div class="links">${docs(r).map(url=>link(url,url.includes('mrrb.bg')?'МРРБ · XLSX':url.includes('app.eop')?'Досие в ЦАИС':url.includes('data.egov.bg')?'СЕБРА · изходен файл':url.includes('sigma.midt')?'СИГМА':url.includes('lyulin.sofia')?(r.type==='school'||r.type==='schoolDeal'?'Адрес на институцията':'Документ на района'):url.includes('opdata')?'OPData · вторичен източник':url.includes('dv.parliament')?'Държавен вестник':'Оригинален документ')).join('')}</div>
  ${samePlace.length?'<h3>Сходно място в други документи</h3><p>Общият ориентир не потвърждава общ договор или плащане по него.</p>'+samePlace.map(t=>jump(t.id,t.year+' · '+t.title+' · '+labels[t.type])).join('<br>'):''}
- ${related.length?'<h3>Същият номер на проект или поръчка</h3>'+related.map(t=>jump(t.id,t.year+' · '+t.title)).join('<br>'):''}
+ ${related.length?'<h3>Свързани записи по проект, поръчка или решение</h3>'+related.map(t=>jump(t.id,t.year+' · '+t.title+(t.month?' · '+date(t.date):'')+(t.key?' · '+money(t[t.key],curFor(t,t.key)):''))).join('<br>'):''}
  <div class="links"><button id="copy">Копирай връзка</button><button class="outline" id="ask">Поискай информация</button></div>`
  if(!dlg.open)dlg.showModal()
  dlg.scrollTop=0
  $('#copy').onclick=async e=>{
-  try{await navigator.clipboard.writeText(location.href);e.target.textContent='Копирано'}catch{window.prompt('Копирай връзката',location.href)}
+  try{await navigator.clipboard.writeText(shareURL());e.target.textContent='Копирано'}catch{window.prompt('Копирай връзката',shareURL())}
  }
  $('#ask').onclick=()=>{
   dlg.close()
   $('#letter').open=true;$('#request').value=letter(r)
-  $('#letter').scrollIntoView()
+  if(location.hash==='#letter')$('#letter').scrollIntoView()
+  else location.hash='letter'
  }
 }
 export function letter(r){
@@ -162,16 +234,13 @@ export function letter(r){
 
 Име на заявителя и адрес за кореспонденция [попълнете преди изпращане]`
 }
-export function currency(old){
- for(const el of [f.min,f.max])if(el.value)el.value=fx(+el.value,old).toFixed(2)
- document.querySelectorAll('.unit').forEach(el=>el.textContent=unit())
- update()
-}
 export function register(){
+ for(const r of rows)r.normalized=clean(r.search)
+ $('#more').onclick=()=>advanced($('#extra').hidden)
  f.type.innerHTML=opts(Object.entries(labels))
  f.metric.innerHTML=opts(Object.entries(fields),'Водеща сума')
  f.month.innerHTML=opts(months.map((m,i)=>[String(i+1).padStart(2,'0'),m]))
- f.micro.innerHTML=opts(Array.from({length:10},(_,i)=>[i+1,'Люлин '+(i+1)]).concat([['unknown','Без район']]))
+ f.micro.innerHTML=opts(Array.from({length:10},(_,i)=>[i+1,'Люлин '+(i+1)]).concat([['unknown','Неуточнен микрорайон']]))
  for(const k of ['company','category'])f[k].innerHTML=opts([...new Set(rows.map(r=>r[k]).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'bg')).map(n=>[n,n]))
  const p=data.places
  for(const [k,v] of Object.entries(p.blocks))v.forEach((b,i)=>positions.set('бл. '+k+(v.length>1?' · '+(i+1):''),b))
@@ -183,13 +252,19 @@ export function register(){
   const name=near.address.value.trim(), matches=[...positions].filter(([k])=>clean(k).includes(clean(name)))
   const pt=positions.get(name)||positions.get('бл. '+name)||matches.find(([k])=>clean(k)===clean(name))?.[1]||(matches.length===1&&matches[0][1])
   if(!pt){near.address.setCustomValidity('Избери точен блок или улица от списъка.');near.address.reportValidity();return}
+  near.address.value=[...positions].find(([,v])=>v===pt)[0]
   center=point(pt);$('#all').hidden=false;update()
   map?.fitBounds(L.latLng(center).toBounds(+near.radius.value*2))
  }
- near.address.oninput=()=>{near.address.setCustomValidity('');if(center){center=null;update()}}
+ near.address.oninput=()=>{near.address.setCustomValidity('');if(center){center=null;$('#all').hidden=true;update()}}
  near.radius.onchange=()=>{if(center)$('#near').requestSubmit()}
  $('#all').onclick=()=>{resetPlace();update()}
- $('#clear').onclick=()=>filter({year:''})
+ $('#clearMap').onclick=$('#clear').onclick=()=>filter({year:''})
+ $('#mapFilters').onclick=()=>{
+  $('#filters').hidden=!$('#filters').hidden
+  $('#mapFilters').setAttribute('aria-expanded',!$('#filters').hidden)
+  updateFilterLabel()
+ }
  $('#filters').onsubmit=e=>e.preventDefault()
  $('#filters').oninput=update;$('#sort').onchange=update
  $('#export').onclick=csv
@@ -201,7 +276,7 @@ export function register(){
  }
  dlg.onclose=()=>{const u=new URL(location.href);u.searchParams.delete('id');history.replaceState(null,'',u)}
  dlg.onclick=e=>{if(e.target===dlg&&e.clientX)dlg.close()}
- currency(state.cur)
+ filter({year:''})
  const observer=new IntersectionObserver(items=>{
   if(items.some(i=>i.isIntersecting)){observer.disconnect();initMap()}
  },{rootMargin:'500px'})

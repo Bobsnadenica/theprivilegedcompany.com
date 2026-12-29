@@ -4,11 +4,13 @@ User-agent: meta-externalfetcher
 Allow: /dev/moonhollow/
 Allow: /dev/wreckshift/
 Allow: /dev/bg/
+Allow: /dev/public-money/
 Disallow: /dev/
 
 User-agent: *
 Allow: /
 Allow: /dev/wreckshift/
 Allow: /dev/bg/
+Allow: /dev/public-money/
 Disallow: /dev/
 Sitemap: https://www.theprivilegedcompany.com/sitemap.xml

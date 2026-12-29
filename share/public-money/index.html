@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="bg">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Къде отиват парите ни? · Район „Люлин“, София</title>
+<meta name="description" content="Провери разходите около твоя блок в Люлин. Карта, плащания, обществени поръчки и решения за 2025 и 2026 г. с връзки към документите.">
+<meta name="theme-color" content="#006852">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<link rel="canonical" href="https://www.theprivilegedcompany.com/share/public-money/">
+<meta property="og:url" content="https://www.theprivilegedcompany.com/share/public-money/">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="bg_BG">
+<meta property="og:site_name" content="The Privileged Company">
+<meta property="og:title" content="Къде отиват парите ни? · Район „Люлин“">
+<meta property="og:description" content="От твоя блок до документа. Провери кой плаща, за какво и колко в район „Люлин“, София.">
+<meta property="og:image" content="https://www.theprivilegedcompany.com/share/public-money/cover.jpg">
+<meta property="og:image:secure_url" content="https://www.theprivilegedcompany.com/share/public-money/cover.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Къде отиват парите ни? София, район „Люлин“. Илюстрация на квартала и метрото.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Къде отиват парите ни? · Район „Люлин“">
+<meta name="twitter:description" content="Провери разходите около твоя блок, договорите и плащанията в Люлин.">
+<meta name="twitter:image" content="https://www.theprivilegedcompany.com/share/public-money/cover.jpg">
+<meta name="twitter:image:alt" content="Къде отиват парите ни? София, район „Люлин“. Илюстрация на квартала и метрото.">
+<link rel="icon" href="/dev/public-money/mark.svg">
+<link rel="stylesheet" href="/assets/fonts/site.css">
+<link rel="stylesheet" href="/dev/public-money/vendor/leaflet.css">
+<link rel="stylesheet" href="/dev/public-money/style.css">
+<script defer src="/dev/public-money/vendor/leaflet.js"></script>
+<script type="module" src="/dev/public-money/app.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Към съдържанието</a>
+<header><div class="wrap top">
+<a class="brand" href="#tablo"><img src="/dev/public-money/mark.svg" width="30" height="30" alt="">Люлин <span>в числа</span></a>
+<nav aria-label="Раздели"><a href="#tablo">Табло</a><a href="#map">Карта</a><a href="#records">Регистър</a><a href="#contracts">Договори</a><a href="#checks">Проверки</a><a href="#sources">Източници</a></nav>
+<button id="share" class="outline"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 15V2m-5 5 5-5 5 5M5 11H3v10h18V11h-2"/></svg><span role="status">Сподели</span></button>
+</div></header>
+<main class="wrap" id="main" tabindex="-1">
+<div class="hero" id="tablo"><div>
+<div class="kicker"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>София &nbsp;/&nbsp; Район „Люлин“</div>
+<h1>Къде отиват парите ни<span>?</span></h1>
+<p>Виж кой плаща, на кого и за какво в „Люлин“.</p>
+<div class="quick"><a href="#map"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true" stroke="currentColor" stroke-width="2"><path d="M2 5l7-3 6 3 7-3v17l-7 3-6-3-7 3ZM9 2v17m6-14v17"/></svg>Около моя блок</a><a href="#records">Търси разход →</a></div>
+</div><img src="/dev/public-money/skyline.svg" width="560" height="200" alt=""></div>
+<div id="loading" role="status">Зареждаме документите…</div>
+<noscript>Включи JavaScript за графиките. <a href="https://lyulin.sofia.bg/">Сайт на район „Люлин“</a></noscript>
+<div id="content" hidden>
+<div id="home"><div class="line"><div class="switch" role="group" aria-label="Година"><button data-year="2025" aria-pressed="true">2025</button><button data-year="2026" aria-pressed="false">2026</button></div><span id="period"></span><a href="#method">Как четем сумите?</a></div>
+<div id="overview"></div></div>
+<section id="explore" hidden>
+<div class="heading"><h2 id="viewTitle">Регистър</h2><a id="alternate" href="#map">Към картата →</a></div>
+<p id="intro"></p>
+<div id="mapOptions" class="heading" hidden>
+<button id="mapFilters" type="button" class="text" aria-controls="filters" aria-expanded="false">+ Филтри</button><button id="clearMap" type="button" class="text">Изчисти</button>
+</div>
+<form id="filters">
+<label class="wide">Търсене<input type="search" name="q" placeholder="Блок, училище, фирма или договор"></label>
+<label>Година<select name="year"><option value="">Всички</option><option selected>2025</option><option>2026</option></select></label>
+<label>Микрорайон<select name="micro"></select></label>
+<label class="type">Вид на записа<select name="type"></select></label>
+<label>Категория<select name="category"></select></label>
+<div id="extra" hidden>
+<label class="wide">Фирма или получател<select name="company"></select></label>
+<label>Стойност<select name="metric"></select></label>
+<label>От €<input type="number" step="0.01" min="0" name="min" placeholder="Минимум"></label>
+<label>До €<input type="number" step="0.01" min="0" name="max" placeholder="Максимум"></label>
+<label>Месец на превода<select name="month"></select></label>
+</div>
+<div class="heading filterbuttons"><button type="button" class="text" id="more" aria-controls="extra" aria-expanded="false">+ Още филтри</button><button type="button" class="text" id="clear">Изчисти филтрите</button></div>
+</form>
+<div id="map">
+<form id="near"><label>Блок или улица<input type="search" name="address" placeholder="Например 549" list="addresses" autocomplete="off" required></label><datalist id="addresses"></datalist>
+<label>Радиус<select name="radius"><option value="500">500 м</option><option value="250">250 м</option><option value="1000">1 км</option></select></label>
+<button>Покажи</button><button type="button" class="outline" id="all" hidden>Целият район</button></form>
+<p id="mapinfo" role="status"></p><div id="canvas" role="region" aria-label="Интерактивна карта на район Люлин"></div>
+<small>Числото показва броя записи. Сините кръгове обединяват близки места. Натисни ги за приближение. Точките са ориентири при посочената сграда или улица. Те не очертават ремонтите. При няколко адреса се показва един ориентир. <a href="/dev/public-money/data/places.json">Геоданни</a> © <a href="https://www.openstreetmap.org/copyright">Сътрудници на OpenStreetMap</a> · <a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL 1.0</a></small>
+</div>
+<div id="records">
+
+<div id="summary" aria-live="polite"></div><details id="sumBox"><summary>Суми по източник и вид</summary><div id="sums"></div></details>
+<div class="heading"><button id="export" class="outline">Изтегли CSV ↓</button><label>Подреди по <select id="sort"><option value="desc">Най-голяма сума</option><option value="asc">Най-малка сума</option><option value="date">Най-нови</option><option value="title">Име</option><option value="company">Изпълнител</option></select></label></div>
+<div id="table"></div><div class="heading" id="pages"></div>
+</div></section>
+<section id="contracts" hidden></section>
+<section id="checks" hidden></section>
+<section id="sources" hidden></section>
+<section id="method" hidden></section>
+</div>
+</main>
+<footer><div class="wrap heading"><a href="/dev/index.html">← Всички проекти</a><span>Независим проект · The Privileged Company</span><a href="#tablo">Към началото ↑</a></div></footer>
+<dialog id="detail" aria-labelledby="name"><form method="dialog"><button aria-label="Затвори">×</button></form><div id="sheet"></div></dialog>
+</body></html>
