@@ -79,6 +79,7 @@ section#numbers{max-width:930px;margin:auto;padding-top:24px}
 .p-dot{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:3px}
 .p-city{height:clamp(235px,46dvh,410px);border-radius:13px;border:1px solid var(--hair);margin-top:12px;background:#e6eadf;color-scheme:light;isolation:isolate}
 .p-city .leaflet-control-zoom a,#panel .p-city .leaflet-control-zoom a{color:#172834;width:36px;height:36px;line-height:36px}
+.p-city .p-number{font:850 13px/24px Manrope,sans-serif;color:white;text-align:center;pointer-events:none}
 .p-city .p-zone{font:800 11px/20px Manrope,sans-serif;text-shadow:0 0 2px white,0 0 3px white;text-align:center;color:#233e51;pointer-events:none}
 .p-attribution{font-size:12px;text-align:right;margin:4px 0 10px}
 .p-results{display:grid;grid-template-columns:1fr 1fr;gap:7px}

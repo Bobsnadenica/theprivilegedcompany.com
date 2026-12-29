@@ -63,6 +63,13 @@ async function check(browser,game){
   await click('[data-layer-id="'+id+'"]')
   await p.waitForSelector('[data-layer-id="'+id+'"][aria-pressed=true]')
   await p.waitForSelector('.p-city canvas')
+  if(id==='areas'){
+   const numbers=await p.locator('.p-number').allTextContents()
+   assert.deepEqual(numbers.map(Number).sort((a,b)=>a-b),[1,2,3,4,5,6,7,8,9,10])
+   await p.fill('[data-locate]','Люлин 1')
+   assert.deepEqual(await p.locator('.p-number').allTextContents(),['1'])
+   await p.fill('[data-locate]','')
+  }
   assert.ok(await p.locator('.p-results button').count()>0)
   assert.ok(await p.evaluate(()=>document.querySelector('.p-inner').scrollWidth<=document.querySelector('.p-inner').clientWidth+1))
  }

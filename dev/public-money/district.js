@@ -66,10 +66,10 @@ export function showLayers(host,[mobility,heat],s,travel,action){
  const pins=L.layerGroup().addTo(map),selected=find('.p-chosen'),results=find('.p-results')
  const current=L.circleMarker([0,0],{color:'#101e2b',weight:3,fill:false,interactive:false})
  const coords=p=>[p.lat,p.lon]
- const radius=p=>funds?5+12*Math.sqrt(p.amount/points[0].amount):id==='heat'?10:points.length>80?5:7
+ const radius=p=>id==='areas'?10+8*Math.sqrt(p.amount/points[0].amount):funds?5+12*Math.sqrt(p.amount/points[0].amount):id==='heat'?10:points.length>80?5:7
  const labels=map.createPane('labels')
- labels.style.zIndex=390;labels.style.pointerEvents='none'
- for(const [lat,lon,,zone] of data.places.zones){
+ labels.style.zIndex=id==='areas'?450:390;labels.style.pointerEvents='none'
+ if(id!=='areas')for(const [lat,lon,,zone] of data.places.zones){
   L.marker([lat,lon],{icon:L.divIcon({className:'p-zone',html:'Люлин '+esc(zone),iconSize:[62,20]}),
    interactive:false,keyboard:false,pane:'labels'}).addTo(map)
  }
@@ -86,10 +86,18 @@ export function showLayers(host,[mobility,heat],s,travel,action){
  }
  function render(){
   current.remove();pins.clearLayers()
-  const tokens=find('[data-locate]').value.trim().split(/\s+/).map(normal)
-  const visible=points.filter(p=>tokens.every(t=>normal(p.name+' '+p.info).includes(t)))
+  const input=find('[data-locate]').value
+  const tokens=input.trim().split(/\s+/).map(normal)
+  // A numbered district query must not match digits in transaction amounts.
+  const zone=id==='areas'&&normal(input).match(/^(?:люлин)?(\d{1,2})$/)
+  const visible=points.filter(p=>zone?p.name==='Люлин '+Number(zone[1]):tokens.every(t=>normal(p.name+' '+p.info).includes(t)))
   selected.textContent=visible.length?'Избери точка на картата или от списъка.':'Няма съвпадения в този слой.'
   for(const p of visible){
+   if(id==='areas'){
+    const number=esc(p.name.slice('Люлин '.length))
+    L.marker(coords(p),{icon:L.divIcon({className:'p-number',html:number,iconSize:[24,24]}),
+     interactive:false,keyboard:false,pane:'labels'}).addTo(pins)
+   }
    L.circleMarker(coords(p),{radius:radius(p),color:'#fff',weight:1.6,fillColor:colors[id],fillOpacity:.9})
     .on('click',()=>pick(p,false)).addTo(pins)
   }
