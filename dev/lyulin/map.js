@@ -101,7 +101,11 @@ export function navigator(game,mini){
    }
   }
   for(const [x,z] of city.data.metro)spot({x,z},'#a1d3ff',large?13:10,'М')
-  for(const s of city.stops)spot(s,'#86b2cd',large?10:8)
+  for(const s of city.stops)spot(s.platform,'#ffb850',large?6:8,large?'':'8')
+  if(!large){
+   for(const q of city.poles)if(dist(p,q)<145)spot(q,'#a8defa',8)
+   for(const [x,z] of city.data.entrances)if(dist(p,{x,z})<145)spot({x,z},'#a1d3ff',7)
+  }
   for(const dog of game.dogs)if(!dog.met)spot(dog,'#ffaacc',large?12:9,large?'♥':'')
   if(!tram)spot(game.tram,'#ff815e',14,'8')
   if(game.player!==game.van)spot(game.van,'#fff9e9',13,'Б')

@@ -23,8 +23,9 @@ export class Game{
   this.nav=null;this.lastImpact=-10;this.toot=0
   const dog=(p,yaw)=>this.dogs.push({...city.clear(p,1),yaw,index:this.dogs.length,met:false})
   dog(walk(start,start.yaw,5,5.65),start.yaw+Math.PI)
+  const shelters=city.stops.filter(t=>!t.opposite)
   for(const [i,side] of [[1,-9],[4,-11.6],[5,-5.7],[7,5]]){
-   const t=city.stops[i]
+   const t=shelters[i]
    dog(walk(t,t.yaw,4,side),t.yaw-.85)
   }
   for(const e of [city.street(start.x,start.z),...city.edges.filter(e=>e.len>=18&&rng()<.043)]){
@@ -72,7 +73,7 @@ export class Game{
   if(this.ride)return {key:'leave',item:this.ride}
   let choice=null,score=Infinity
   const check=(item,key,max)=>{
-   const d=dist(this.person,item)
+   const d=dist(this.person,item.platform||item)
    if(d>=max||d>=score)return
    if(key==='steal'){
     // A red light or yielding driver creates a short opportunity. Don't
@@ -155,7 +156,7 @@ export class Game{
    this.sound('pet');this.notify('dog',this.dogs.filter(d=>d.met).length)
    return
   }
-  if(a.key==='board'){this.placeTram(a.item.s,a.item.s>this.city.track.length*.75?-1:1);this.enter(this.tram)}
+  if(a.key==='board'){this.placeTram(a.item.s,a.item.opposite?-1:1);this.enter(this.tram)}
   else this.enter(a.item)
  }
  jump(){
@@ -428,9 +429,10 @@ export class Game{
   }
   this.placeTram(s,t.dir)
   if(Math.abs(t.speed)>.2)vehicleContacts(this,t)
-  if(this.station&&Math.abs(t.s-this.station.s)>13)this.station=null
+  const candidate=this.city.stops.reduce((a,b)=>Math.abs(t.s-a.s)<Math.abs(t.s-b.s)?a:b)
+  if(this.station&&(candidate!==this.station||Math.abs(t.s-this.station.s)>13))this.station=null
   if(!this.station&&Math.abs(t.speed)<.65){
-   this.station=this.city.stops.find(p=>Math.abs(t.s-p.s)<10)
+   this.station=Math.abs(t.s-candidate.s)<10?candidate:null
    if(this.station){this.sound('stop');this.notify('station')}
   }
  }

@@ -73,6 +73,21 @@ async function check(browser,game){
   assert.ok(await p.locator('.p-results button').count()>0)
   assert.ok(await p.evaluate(()=>document.querySelector('.p-inner').scrollWidth<=document.querySelector('.p-inner').clientWidth+1))
  }
+ await click('[data-layer-id=stops]')
+ await p.fill('[data-locate]','1718')
+ if(!game)assert.equal(await p.locator('.p-chosen a[href*="stop=1718"]').count(),1)
+ else{
+  await click('[data-go]')
+  await p.waitForFunction(()=>document.querySelector('#task').textContent.includes('1718'))
+  assert.match(p.url(),/stop=1718/)
+  await click('#atlas')
+  await p.fill('#findPlace','1717')
+  await click('#matches button')
+  await p.waitForFunction(()=>document.querySelector('#task').textContent.includes('1717'))
+  await click('#job')
+  await tab('maps')
+ }
+ await click('[data-layer-id=heat]')
  await click('[data-heating]')
  await total('1096043,90€185бр.')
  if(!game){

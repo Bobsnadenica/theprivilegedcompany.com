@@ -66,7 +66,7 @@ function labels(scene,low){
    }else{
     rect('#fcfcf6',0,0,400,100)
     rect('#164977',0,89,400,11)
-    if(kind==='tram'){
+    if(kind==='tram'||kind==='platform'){
      rect('#ef9c14',0,0,76,100)
      write('8',40,78,76,55,'#1b2435')
     }else{
@@ -80,7 +80,8 @@ function labels(scene,low){
      }
     }
     write(name,234,44,33,295,'#142d44')
-    write(english,234,74,24,295,'#234765',500)
+    const mode={tram:'Трамвай',platform:'Трамвай',bus:'Автобус',both:'Автобус и тролей',trolley:'Тролейбус'}[kind]
+    write(ref?mode+' · '+ref:mode,234,74,25,295,'#234765',650)
    }
    p.restore()
   }
@@ -302,6 +303,38 @@ function metro(city,sign,low){
  }
 }
 
+// The stop node is fixed. Fit the illustrative waiting shelter on the
+// pavement behind its sign, never across a junction, doorway or rail.
+function shelter(city,p,box){
+ if(!p.source?.covered)return
+ for(const d of [3.3,-3.3]){
+  const side=p.side
+  const at=(s,t)=>walk(p,p.yaw,d+t,side*s)
+  let fits=true
+  for(const s of [.45,1.22,2])for(const t of [-2,-1,0,1,2]){
+   const q=at(s,t),road=city.street(q.x,q.z)
+   if(!city.inside(q,1)||road.d<road.w/2+.24||city.blocks(q.x,q.z,.34)||
+     city.obstacle(q.x,q.z,.32)||city.nearShop(q.x,q.z,3)||city.track.closest(q.x,q.z).d<2.3)fits=false
+  }
+  if(!fits)continue
+  p.shelter=at(1.25,0)
+  const frame=0x304656
+  box(frame,side*1.24,2.54,d,1.9,.13,4.45)
+  box(0x4398bb,side*1.24,2.62,d,1.96,.07,4.51)
+  box(0xbcd4dc,side*1.91,1.35,d,.055,2.18,4,2)
+  box(0xa47744,side*1.54,.5,d,.47,.12,2.58)
+  for(const end of [-1,1]){
+   box(frame,side*1.91,1.25,d+end*2,.115,2.5,.115)
+   box(frame,side*1.52,.23,d+end,.15,.46,.14)
+   box(0xd8f7ff,side*.8,2.457,d+end*.96,.06,.025,1.55,3)
+  }
+  const a=at(1.91,-2),b=at(1.91,2),c=at(1.55,-1.23),e=at(1.55,1.23)
+  city.addBarrier(a.x,a.z,b.x,b.z,.09,'metal')
+  city.addBarrier(c.x,c.z,e.x,e.z,.25,'metal')
+  break
+ }
+}
+
 export function landmarks(scene,city,low){
  const {board,render}=labels(scene,low),sites=[],occupied=[]
  const byStreet=new Map(),names=new Map()
@@ -337,18 +370,11 @@ export function landmarks(scene,city,low){
   return box
  }
  for(const t of city.stops){
-  // The shelter provides this pole.
-  const p=walk(t,t.yaw,5,-3.3)
-  sign(p,t.yaw,2.51,.71,2.87,'tram',t.name,names.get(t.name))
+  sign(t.sign,t.yaw,2.51,.71,2.87,t.opposite?'platform':'tram',t.name,null,t.source?.ref)
  }
- for(const [x,z,name] of city.data.bus||[]){
-  const p={x,z},r=city.street(x,z)
-  if(!name||!Number.isFinite(r.d))continue
-  // Sometimes the mapped boarding point falls inside our simplified road.
-  // Place its pole on the corresponding curb, keeping the stop on that side.
-  const side=Math.sign((z-r.z)*Math.sin(r.yaw)-(x-r.x)*Math.cos(r.yaw))||1
-  const pos=r.d<r.w/2+.51?walk(r,r.yaw,0,side*(r.w/2+.51)):p
-  sign(pos,r.yaw,2.22,.65,2.76,'bus',name,names.get(name))
+ for(const p of city.poles){
+  const box=sign(p,p.yaw,2.22,.65,2.76,p.source?.mode||'bus',p.name,null,p.source?.ref)
+  shelter(city,p,box)
  }
  metro(city,sign,low)
  // Space nameplates along real named carriageways. Exclude junctions,

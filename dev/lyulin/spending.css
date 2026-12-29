@@ -54,7 +54,7 @@
 @media(max-width:660px){
  #job{max-width:calc(100% - 174px);padding:8px 10px}
  #counter{font-size:clamp(9px,2.4vw,11px);letter-spacing:0}
- #task{font-size:13px}
+ #task{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;white-space:normal;font-size:13px;line-height:1.15;text-wrap:balance}
  #advice{font-size:10px}
  .site-tag{max-width:156px;padding:7px 11px;font-size:13px}
  .site-tag small{font-size:10px}

@@ -1,3 +1,4 @@
+import {mapping} from './coordinates.js'
 // Read the same records, currency rules, audited discrepancies and reviewed
 // project-to-transfer relationships as /share/public-money/. No GeoIP or API.
 import {load,rows,group,curFor,fields,fx,sum} from '../public-money/model.js'
@@ -81,11 +82,6 @@ function subject(r){
 }
 const round=n=>n==null?null:Number(n.toFixed(2))
 export const euros=(r,k)=>r[k]==null?null:round(fx(r[k],curFor(r,k)))
-export const mapping=(point,origin)=>{
- const [lat,lon]=point,rad=Math.PI/180,scale=6378137*Math.cos(origin[0]*rad)
- const merc=a=>Math.asinh(Math.tan(a*rad))
- return {x:(lon-origin[1])*rad*scale,z:(merc(origin[0])-merc(lat))*scale}
-}
 
 function entry(row,origin,ledger){
  const {group:g,direct}=ledger?{}:projectEvidence(row)

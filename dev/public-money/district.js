@@ -39,6 +39,11 @@ export function neighborhoods(){
  return {id:'areas',name:'Микрорайони',points,hint:`${num(assigned.length,0)} превода с известен микрорайон · 01.2025 – 09.2026 г. Част от сумите са по адрес на институция. Кръговете са в центровете на микрорайоните.`}
 }
 const colors={areas:'#006452',funds:'#ae480a',heat:'#ca3131',metro:'#3159ba',crossings:'#9b5b00',playgrounds:'#227753',intersections:'#682b8f',stops:'#055a85'}
+export function pointQuery(id,p){
+ if(!p.url||!['metro','playgrounds','stops','crossings','intersections'].includes(id))return ''
+ const key=id==='stops'&&p.ref?'stop':'point'
+ return new URLSearchParams({[key]:key==='stop'?p.ref:id+'-'+p.url.split('/').at(-1)}).toString()
+}
 export function showLayers(host,[mobility,heat],s,travel,action){
  const layers=[fundsLayer(),neighborhoods(),heat,...mobility.layers]
  const layer=layers.find(l=>l.id===s.layer)||layers[0],{id,points}=layer
@@ -76,12 +81,14 @@ export function showLayers(host,[mobility,heat],s,travel,action){
  function pick(p,move){
   current.setLatLng(coords(p)).setRadius(radius(p)+4).addTo(map).bringToFront()
   if(move)map.setView(coords(p),Math.max(16,map.getZoom()),{animate:false})
+  const query=pointQuery(id,p)
   selected.innerHTML=`<strong>${esc(p.name)}</strong><div>${esc(p.info)}</div><div class="p-links">
    ${funds?'<button data-rows>Виж преводите →</button>':link(p.url,'Източник')}
+   ${query&&!travel?link('/share/lyulin/?'+query,'Виж в играта'):''}
    ${travel&&inside(p)?'<button data-go>Отиди тук →</button>':''}</div>`
   if(funds)find('[data-rows]').onclick=()=>action({key:id==='areas'?'micro':'place',name:p.name})
   if(find('[data-go]'))find('[data-go]').onclick=()=>{
-   if(!travel(p))selected.append(' Не открих свободно място наблизо.')
+   if(!travel(p,query))selected.append(' Не открих свободно място наблизо.')
   }
  }
  function render(){

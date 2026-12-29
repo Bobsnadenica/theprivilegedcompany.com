@@ -50,19 +50,24 @@ function grid(size){
   at:(x,z)=>cells.get(cell(x)*10000+cell(z))||empty
  }
 }
-// Project only mapped zebra crossings and signal nodes onto the carriageway.
-// Two separately mapped carriageways keep their own crossing width.
+// Keep each crossing on its own carriageway. A separate light can share
+// hardware with a signalized crossing, but never changes the crossing tag.
 function intersections(street,data){
  const points=[]
- const add=(x,z,signal,cross)=>{
+ const phase=r=>Math.abs(Math.sin(r.yaw))>.7?1:0
+ for(const [x,z,signal,markings,onRoad] of data.crossings||[]){
+  if(onRoad===false)continue
   const r=street(x,z)
-  if(!Number.isFinite(r.d)||r.d>r.w/2+1.5)return
-  const p=points.find(p=>dist(p,r)<4.4)
-  if(p){p.signal||=signal;return}
-  points.push({...r,signal,cross,phase:Math.abs(Math.sin(r.yaw))>.7?1:0})
+  if(r.d!==0||!(r.k===0||r.k===1))continue
+  points.push({...r,signal:!!signal,cross:true,markings,phase:phase(r)})
  }
- for(const [x,z,signal] of data.crossings||[])add(x,z,!!signal,true)
- for(const [x,z] of data.signals||[])add(x,z,true,false)
+ for(const [x,z] of data.signals||[]){
+  const r=street(x,z)
+  if(!Number.isFinite(r.d)||r.d>r.w/2+1.5)continue
+  const shared=points.some(p=>p.signal&&dist(p,r)<4.4&&Math.abs(Math.cos(r.yaw-p.yaw))>.8&&
+   Math.abs((p.x-r.x)*Math.cos(r.yaw)-(p.z-r.z)*Math.sin(r.yaw))<1)
+  if(!shared)points.push({...r,signal:true,cross:false,phase:phase(r)})
+ }
  return points
 }
 // 0 red, 1 amber, 2 green. Both the renderer and traffic use game time.
@@ -202,11 +207,16 @@ export function world(data){
    return path
   }
  }
- const stops=[...data.stops.reduce((m,[name,x,z])=>{
+ // The two directions can be over 100 m apart even with identical names.
+ // Keep the rail position for the moving tram and a separate waiting point.
+ const stops=data.stops.map(([name,x,z,source])=>{
   const p=track.closest(x,z)
-  if(!m.has(name)||p.d<m.get(name).d)m.set(name,{...p,name})
-  return m
- },new Map()).values()].sort((a,b)=>a.s-b.s)
+  const opposite=p.d>1.5
+  const side=opposite?p.d+2.55:-3.3
+  const platform=walk(p,p.yaw,0,side)
+  const sign=walk(platform,p.yaw,opposite?0:5)
+  return {...p,name,source,platform,sign,opposite}
+ }).sort((a,b)=>a.s-b.s)
  function clear(p,min=1){
   if(!blocks(p.x,p.z,min)&&!obstacle(p.x,p.z,min)&&inside(p,8))return p
   for(let r=1;r<70;r+=1.2)for(let y=0;y<6.28;y+=.4){

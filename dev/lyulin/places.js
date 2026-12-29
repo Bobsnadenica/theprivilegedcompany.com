@@ -155,13 +155,20 @@ export function makeIndex(city){
   add(entrances[0],(name==='Люлин'?'Lyulin':name==='Сливница'?'Slivnitsa':'Zapaden Park')+' metro','Метростанция „'+name+'“')
  }
  for(const [x,z,name,type] of data.places)add({x,z},type==='townhall'?'Lyulin district hall':'Lyulin library',name,type==='townhall'?'община':'библиотека')
- for(const t of city.stops)add(walk(t,t.yaw,0,-3.3),'Tram 8 · '+t.name,'Трамвай 8 · '+t.name)
+ if(city.transit?.size){
+  for(const place of city.transit.values()){
+   const p=place.source
+   if(p.mode==='metro')continue
+   const terms=normalize([place.bg,p.info,p.mode==='entrance'?'метро вход':'спирка код',p.ref].join(' '))
+   entries.push({...place,en:place.bg,terms})
+  }
+ }else for(const t of city.stops)add(t.platform,'Tram 8 · '+t.name,'Трамвай 8 · '+t.name)
  for(const s of [...(data.shops||[]),...(data.businesses||[])])entries.push({point:{x:s.x,z:s.z},en:s.en,bg:s.bg,terms:shopTerms(s),shop:s})
  return query=>{
   const words=normalize(query).split(' ').filter(Boolean)
   if(!words.length)return []
   const matches=shopMatcher(query)
-  const score=e=>words.reduce((sum,w)=>sum+Number(e.terms.split(' ').includes(w)),0)
+  const score=e=>Number(!!e.source?.ref&&words.includes(e.source.ref))*10+words.reduce((sum,w)=>sum+Number(e.terms.split(' ').includes(w)),0)
   return entries.filter(e=>matches(e.shop||{},e.terms)||!e.shop&&['metro','метро'].includes(normalize(query))&&e.en.endsWith(' metro')).sort((a,b)=>score(b)-score(a))
  }
 }

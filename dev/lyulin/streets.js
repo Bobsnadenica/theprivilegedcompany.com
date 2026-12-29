@@ -76,6 +76,20 @@ function surfaceTexture(){
  return textureMap
 }
 
+// One pattern for the ground map and the near-camera paint mesh. Values
+// are lateral offset, longitudinal offset, width and length, in metres.
+export function crossingPaint({markings,w},paint){
+ if(markings==='zebra'){
+  for(let k=-w/2+.63;k<w/2-.3;k+=.92)paint(k,0,.53,3.4)
+ }else if(markings==='dashes'){
+  const count=Math.max(2,Math.round((w-.6)/1.2)),step=(w-.6)/count
+  for(let i=0;i<count;i++){
+   const k=(i+.5-count/2)*step
+   for(const edge of [-1.57,1.57])paint(k,edge,step*.57,.26)
+  }
+ }
+}
+
 function terrain(scene,city,low,points,reflection){
  const {roads,rails,ground,blocks}=city.data
  const features=[],fine=surfaceTexture(),rng=rand(93)
@@ -131,10 +145,10 @@ function terrain(scene,city,low,points,reflection){
  }
  for(const p of points)if(p.cross){
   const {w,yaw}=p
-  for(let k=-w/2+.63;k<w/2-.3;k+=.92){
-   const a=walk(p,yaw,-1.7,k),b=walk(p,yaw,1.7,k)
-   shape([a.x,a.z,b.x,b.z],null,rng()<.4?'#e7e5d9':'#f6f2e6',.53,[],'butt')
-  }
+  crossingPaint(p,(k,offset,width,length)=>{
+   const a=walk(p,yaw,offset-length/2,k),b=walk(p,yaw,offset+length/2,k)
+   shape([a.x,a.z,b.x,b.z],null,rng()<.4?'#e7e5d9':'#f6f2e6',width,[],'butt')
+  })
   if(p.signal)for(const s of p.one?[1]:[-1,1]){
    const a=walk(p,yaw,-s*3.2,p.one?-w/2+.3:0),b=walk(p,yaw,-s*3.2,s*(w/2-.3))
    shape([a.x,a.z,b.x,b.z],null,'#eee9df',.37,[],'butt')
@@ -502,12 +516,14 @@ export function streets(scene,city,low,reflection,clearView){
  for(const p of points){
   const {w,yaw,signal}=p
   if(w<4.2)continue
-  if(p.cross){
+  const marked=p.markings==='zebra'||p.markings==='dashes'
+  if(!marked&&!signal)continue
+  if(marked){
    const add=object(p.x,p.z,108)
-   for(let k=-w/2+.63;k<w/2-.3;k+=.92){
-    const u=walk({x:0,z:0},yaw,0,k)
-    add(lines,0xf4f2ef,u.x,.021,u.z,.53,1,3.4,yaw)
-   }
+   crossingPaint(p,(k,offset,width,length)=>{
+    const u=walk({x:0,z:0},yaw,offset,k)
+    add(lines,0xf4f2ef,u.x,.021,u.z,width,1,length,yaw)
+   })
   }
   for(const d of p.one?[1]:[-1,1]){
    const a=yaw+(d===1?Math.PI:0)
@@ -518,7 +534,7 @@ export function streets(scene,city,low,reflection,clearView){
    const h=signal?4.13:3.18
    add(poles,0x505c62,0,h/2,0,.129,h,.129)
    add(poles,0x2d3e48,0,.266,0,.24,.53,.24)
-   if(p.cross)add(sign,0xffffff,.136*dx,signal?2.47:2.79,.136*dz,.751,.751,1,a)
+   if(marked)add(sign,0xffffff,.136*dx,signal?2.47:2.79,.136*dz,.751,.751,1,a)
    if(signal){
     add(shapes,0x161b22,.114*dx,3.584,.114*dz,.454,1.298,.274,a)
     add(shapes,0xcdbca0,.084*dx,3.584,.084*dz,.495,1.355,.138,a)
@@ -610,7 +626,8 @@ export function streets(scene,city,low,reflection,clearView){
    add(shapes,0x343b45,0,5.342,0,.034,.034,step+.1,yaw)
    add(shapes,0x52545a,0,5.811,0,.025,.025,step+.1,yaw)
    add(poles,0x49484a,0,5.576,0,.022,.47,.022)
-   if(seg.at+j>=nextPole){
+   // Keep the decorative overhead line masts clear of the shelter and stop sign.
+   if(seg.at+j>=nextPole&&!city.stops.some(t=>!t.opposite&&seg.at+j>=t.s-4&&seg.at+j<=t.s+8)){
     nextPole=seg.at+j+17
     const q=walk({x:0,z:0},yaw,-step/2,-2.14),dx=-Math.cos(yaw),dz=Math.sin(yaw)
     city.addBarrier(p.x+q.x,p.z+q.z,p.x+q.x,p.z+q.z,.15,'metal')
@@ -628,7 +645,9 @@ export function streets(scene,city,low,reflection,clearView){
   }
  }
  for(const t of city.stops){
-  const p=walk(t,t.yaw,0,-3.3),add=object(p.x,p.z,186)
+  // The return direction has a separate stop post at its own position.
+  if(t.opposite)continue
+  const p=t.platform,add=object(p.x,p.z,186)
   const rear=walk(p,t.yaw,-3,-.95),end=walk(p,t.yaw,3,-.95)
   city.addBarrier(rear.x,rear.z,end.x,end.z,.1,'metal')
   const left=walk(p,t.yaw,-2.2),right=walk(p,t.yaw,2.2)

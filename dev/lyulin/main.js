@@ -1,6 +1,8 @@
-import {mountPulse} from '../public-money/pulse.js'
+import {mapping} from './coordinates.js'
+import {transitData,placeTransit,arrive} from './transit.js'
+import {extra,mountPulse} from '../public-money/pulse.js'
 import {ids} from '../public-money/model.js'
-import {loadFinance,mapping} from './finance.js'
+import {loadFinance} from './finance.js'
 import {locateSites,lookup,colors} from './sites.js'
 import {spending,siteLabels,atlasURL} from './spending.js'
 import {world,dist,turn,clamp} from './world.js'
@@ -105,12 +107,15 @@ function openSite(site){
  const item=site.items.length===1?site.items[0]:null
  panel('spending',{site,item})
 }
-function markProject(item){
+function navigationURL(){
  const url=new URL(location.href)
- url.searchParams.delete('stats');url.searchParams.delete('layer')
- url.searchParams.delete('place')
+ for(const key of ['project','place','stats','layer','point','stop','explore'])url.searchParams.delete(key)
+ return url
+}
+function markProject(item,query){
+ const url=navigationURL()
  if(item)url.searchParams.set('project',item.id)
- else url.searchParams.delete('project')
+ if(query)for(const [k,v] of new URLSearchParams(query))url.searchParams.set(k,v)
  history.replaceState(null,'',url)
 }
 function atSite(site,item){
@@ -132,8 +137,8 @@ function routeSite(site,item){
 function startWalk(shop){
  active=null
  if(mode==='menu')enterCity()
- const url=new URL(location.href)
- url.searchParams.delete('project');url.searchParams.set('place',shop.id)
+ const url=navigationURL()
+ url.searchParams.set('place',shop.id)
  history.replaceState(null,'',url)
  destination=approach(shop,game.city.data.shops)
  game.visit(destination)
@@ -227,10 +232,20 @@ function directory(html,gameOn){
  }
  show()
 }
-function visitPoint(p){
- if(!game.teleport(mapping([p.lat,p.lon],game.city.data.origin),look))return false
- active=null;destination={...game.person,bg:p.name}
- markProject(null);align();resume();notify('here')
+function visitPoint(p,query=''){
+ const city=game.city
+ const site=p.amount&&game.sites.find(s=>s.id===p.id&&s.visit)
+ if(site){atSite(site);return true}
+ const transit=city.transit.get(p.url)
+ const park=p.url?.includes('/way/')&&city.playgroundViews?.find(q=>q.id===Number(p.url.split('/').at(-1)))
+ const target=transit||(park?{point:park}:null)
+ const arrived=target?arrive(game,target):game.teleport(mapping([p.lat,p.lon],city.data.origin),look)
+ if(!arrived)return false
+ active=null;destination={...game.person,bg:transit?.bg||p.name}
+ if(!query&&transit&&!p.station&&p.ref)query='stop='+p.ref
+ markProject(null,query);align()
+ if(transit)tilt=-.15
+ resume();notify('here')
  return true
 }
 function panel(which,page={}){
@@ -272,7 +287,7 @@ function panel(which,page={}){
   text('heading','Люлин')
   const p=game.player
   const road=game.city.street(p.x,p.z,true)
-  const prompt='Място, блок или улица'
+  const prompt='Блок, улица, спирка или код'
   html.innerHTML=`<div class="location"><span id="current"></span>
     <a id="satellite" href="${satellite(game.city.data.origin,p)}" target="_blank" rel="noopener noreferrer">Сателит ↗</a>
     <a id="pano" href="${streetView(game.city.data.origin,p,look)}" target="_blank" rel="noopener noreferrer">Панорама ↗</a></div>
@@ -327,6 +342,10 @@ function panel(which,page={}){
    }
    if(site?.visit)return atSite(site)
    if(place?.shop)return startWalk(place.shop)
+   if(place?.source){
+    if(!visitPoint(place.source))text('mapHelp','Няма свободно място до спирката.')
+    return
+   }
    if(!game.teleport(point,look)){
     text('mapHelp','Не открих свободно място наблизо. Избери друга точка.')
     return
@@ -432,9 +451,7 @@ $('sheet').onclick=e=>{
  resume()
  if(['home','restart','route'].includes(key)){
   destination=null;active=null
-  const url=new URL(location.href)
-  url.searchParams.delete('place');url.searchParams.delete('project')
-  history.replaceState(null,'',url)
+  markProject(null)
  }
  if(key==='route'){
   game.nav=null
@@ -588,7 +605,7 @@ function hud(){
   name=game.nav.place?game.nav.place.bg:'Избрана цел'
  }else if(rail){
   const stop=game.city.stops.reduce((a,b)=>Math.abs(a.s-p.s)<Math.abs(b.s-p.s)?a:b)
-  name='Трамвай 8 · '+stop.name
+  name='Трамвай 8 · '+stop.name+(stop.source?.ref?' · '+stop.source.ref:'')
  }else if(destination&&dist(destination,p)<18){
   name=destination.bg
  }else if(nearest){
@@ -655,12 +672,17 @@ function animate(now){
 }
 async function boot(){
  const finance=loadFinance().catch(err=>{financeError=true;console.error('Spending register',err);return []})
+ const mobilityData=extra('mobility').catch(()=>null)
  const [photo,district,features,relief,shops,detail]=await Promise.all([loadSky(),...['district','features','relief','shops','streetscape'].map(async name=>{
   const response=await fetch('./'+name+'.json')
   if(!response.ok)throw Error('Missing '+name)
   return response.json()
  })])
- game=new Game(world(cityData(district,features,relief,shops,detail)),notify,event=>sound.play(event))
+ const raw=cityData(district,features,relief,shops,detail)
+ const mobility=await mobilityData
+ const city=world(transitData(raw,mobility))
+ placeTransit(city)
+ game=new Game(city,notify,event=>sound.play(event))
  map=mapUI(game,$('radar').firstElementChild)
  view=graphics(canvas,game,matchMedia('(pointer:coarse)').matches||innerWidth<750,photo)
  walks=[...game.city.data.shops,...game.city.data.businesses,...game.city.data.blockViews,...metroViews(game.city)]
@@ -675,7 +697,11 @@ async function boot(){
  const params=new URLSearchParams(location.search)
  const requested=walks.find(s=>s.id===params.get('place'))
  const project=params.get('project')
- if(requested||project||params.has('explore')||params.has('stats')){
+ const stop=params.get('stop'),point=params.get('point')
+ const layer=stop?'stops':point?.split('-')[0]
+ const target=layer&&mobility?.layers.find(l=>l.id===layer)?.points.find(p=>
+  stop?p.ref===stop:point===layer+'-'+p.url.split('/').at(-1))
+ if(requested||project||layer||params.has('explore')||params.has('stats')){
   if(!navigator.userActivation?.isActive)muted=true
   enterCity()
   if(requested)startWalk(requested)
@@ -686,6 +712,8 @@ async function boot(){
    if(item&&project!==item.id)markProject({id:project})
    view.frame(tick,0,look,tilt,mode,false,true,highView);hud()
    panel('spending',{site,item,requested:project,missing:!item})
+  }else if(layer){
+   if(!target||!visitPoint(target,new URLSearchParams(stop?{stop}:{point})))panel('spending',{view:'maps',layer})
   }else if(params.has('stats'))panel('spending',{view:params.get('stats'),layer:params.get('layer')})
   else explore()
  }
