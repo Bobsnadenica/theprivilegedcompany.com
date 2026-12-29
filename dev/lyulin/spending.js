@@ -95,8 +95,7 @@ export function spending({game,bg,open,go,route,visited,error}){
   input.setAttribute('aria-label',input.placeholder)
   const filter=el('div','budget-tabs'),amount=el('span','budget-count')
   amount.setAttribute('role','status')
-  const intro=overview?'Това са стойности по документи. Не ги прибавяй към преводите.':
-   tr('Markers are approximate. Red indicates conflicting figures to check, not proof of wrongdoing.','Маркерите са ориентировъчни. Червеното показва разминаване в данните, което само по себе си не доказва нарушение.')
+  const intro=tr('Markers are approximate. Red indicates conflicting figures to check, not proof of wrongdoing.','Маркерите са ориентировъчни. Червеното показва разминаване в данните, което само по себе си не доказва нарушение.')
   const list=el('div','budget-list')
   const choices=(site?[site]:[...game.sites]).sort((a,b)=>dist(a,game.player)-dist(b,game.player))
   let level=page.level||''
@@ -154,7 +153,7 @@ export function spending({game,bg,open,go,route,visited,error}){
    const docs=site.items.filter(p=>p.kind!=='ledger')
    if(docs.length){
     const records=el('section','address-docs')
-    records.append(el('h3','','Документи и бюджет · '+docs.length),el('p','budget-note',intro))
+    records.append(el('h3','','Документи и бюджет · '+docs.length))
     if(docs.length>6)records.append(input,filter,amount)
     records.append(list)
     sheet.append(records)

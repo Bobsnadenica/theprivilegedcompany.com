@@ -158,7 +158,7 @@ function transferBlock(g,r){
  const note=receipt?'Входящо финансиране. Разходите на района се проверяват отделно.'
   :r?.match?'Основанието за връзката е описано по-горе. Номерът на договора може да липсва в превода.'
   :g.metro?'Включително вътрешни преводи за '+money(sum(list.filter(t=>t.metroInternal),'paid'))+'. Не е установено окончателното им изплащане на собственици.'
-  :g.site?'Обектът е посочен в основанието. Не е доказано, че тези преводи са по конкретния договор.'
+  :g.site?'Връзка по име на обекта в основанието.'
   :!direct&&g.grant?'Код '+g.key+' е в основанието на превода или в свързания договор. Възможно е и друго финансиране.'
   :'Съвпадат номерът и датата на договора и получателят.'
  const items=receipt?g.received:list
@@ -178,18 +178,17 @@ export function breakdown(r){
   return `<div class="pj-proof">${evidence}${match?'<b>Свързан договор</b>'+recordLinks([match]):''}
    ${g.grant?`<details><summary>Преводи по проекта · ${g.paid.length}</summary>${transferBlock(g)}</details>`:''}
    ${match&&g.grant?recordLinks([g.grant]):''}
-   ${!match&&g.records.length?'<b>Документи за същия '+(g.site?'обект':'проект')+'</b>'+recordLinks(g.records):''}
-   ${g.site?'<small>Връзката е по обект. Договорът по този превод не е потвърден.</small>':''}</div>`
+   ${!match&&g.records.length?'<b>Документи за същия '+(g.site?'обект':'проект')+'</b>'+recordLinks(g.records):''}</div>`
  }
  const other=g.records.filter(t=>t!==r)
  const compare=r.match?listOf(r.match.comparison):g.compare
  const note=r.grantPaid!=null?'Изплатеното е натрупано за целия проект според OPData. Липсва потвърдена разбивка по преводи към изпълнители.'
-  :r.type==='program'&&g.records.some(t=>t.transfer===0)?'Нулевият трансфер се отнася само за средствата от МРРБ. Плащанията към изпълнители са отделен въпрос.'
-  :'Не открихме потвърден превод в проверените записи. Възможно е да има други плащания.'
+  :r.type==='program'&&g.records.some(t=>t.transfer===0)?'Нулевият трансфер се отнася само за средствата от МРРБ.'
+  :'Без потвърден превод'
  return `<div class="pj-proof">${evidence}${transferBlock(g,r)||'<p class="pj-unknown">'+note+'</p>'}
   ${r===g.grant&&g.unassigned?.length?`<details class="other-stem"><summary>Други STEM преводи · ${g.unassigned.length} за ${money(sum(g.unassigned,'paid'))}</summary><small>За същото училище. Основанието споменава STEM, но липсва потвърдена връзка с конкретния проект. Изключени от сбора по проекта.</small>${paymentLinks(g.unassigned,g)}</details>`:''}
   ${compare.length?`<details><summary>За сравнение · ${compare.length}</summary><small>Връзката с този обект или договор не е потвърдена. Тези преводи са изключени от сбора.</small>${paymentLinks(compare,g)}</details>`:''}
-  ${other.length?`<details><summary>Други документи за обекта · ${other.length}</summary><small>Сумите може да се припокриват. Не ги събирай.</small>${recordLinks(other)}</details>`:''}
+  ${other.length?`<details><summary>Други документи за обекта · ${other.length}</summary>${recordLinks(other)}</details>`:''}
   ${g.grant&&exact.has(r)?`<details><summary>Преводи по проектен код или договор</summary>${transferBlock(g)}</details>`:''}
  </div>`
 }
@@ -197,7 +196,6 @@ export function bills(r){
  if(!r.bills?.length)return ''
  return `<div class="pj-bills">
   <h3>Как е образувана цената?</h3>
-  <small>Цените са по документи. Изпълнените работи и плащанията се проверяват отделно.</small>
   <label>Търси в разбивката<input type="search" class="pj-find" placeholder="Дейност, материал или цена"></label>
   <small role="status"></small>
   ${r.bills.map(b=>`<details><summary><span>${esc(b.title)}${b.total!=null?'<small>'+money(b.total)+'</small>':''}</span></summary>

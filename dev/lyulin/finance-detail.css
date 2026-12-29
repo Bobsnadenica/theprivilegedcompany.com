@@ -157,9 +157,8 @@
 .statement-dates,.finance-period {font-size:14px;font-weight:750;line-height:1.45}
 .statement-payer {margin-top:4px;color:#d4ede9;font-size:13px}
 .statement-total.unknown {background:#332e2b;color:#ffe1a0;border-color:#ffc14780}
-.statement-total.unknown div,.statement-empty {font-size:14px;margin-top:6px;color:#fffbef}
+.statement-empty {font-size:14px;margin-top:6px;color:#fffbef}
 .statement-note {color:#c1d5e7;font-size:13px;line-height:1.45;margin:10px 0 12px}
-.statement-note>div+div {margin-top:5px}
 .statement-filters {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}
 .statement-filters:empty {display:none}
 .statement-filters .finance-search,.statement-payee {
@@ -187,8 +186,7 @@
 .finance-payment[open] summary::after {color:#ffd375}
 .statement-more {margin:10px auto}
 .address-docs {margin:16px 0 8px;padding:14px 14px 0;border-radius:15px;background:#0c1c2f;border:1px solid #95acca40}
-.address-docs h3 {color:#ffe0a2}
-#panel .address-docs .budget-note {margin:6px 0 12px;font-size:13px;line-height:1.43}
+.address-docs h3 {color:#ffe0a2;margin-bottom:12px}
 #panel .address-docs .budget-row {padding:13px 0;min-height:0}
 .address-docs .budget-price b {color:#ffe1a6}
 .address-docs .budget-copy small:last-child {margin:5px 0 0}

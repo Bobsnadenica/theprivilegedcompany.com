@@ -39,7 +39,6 @@ export function showStatement(sheet,site,open){
  if(!rows.length){
   const box=add(wrap,'div','statement-total unknown')
   add(box,'b','','Без потвърден превод')
-  add(box,'div','','В наличните данни няма свързан превод. Това не означава, че разходът е нула.')
   return
  }
  const box=add(wrap,'div','statement-total')
@@ -75,12 +74,9 @@ export function showStatement(sheet,site,open){
  if(ledger)add(heading,'button','','По месеци ›').onclick=()=>open({site,item:ledger})
  const list=add(wrap,'div','statement-list')
  const more=add(wrap,'button','pill statement-more')
- const note=add(wrap,'div','statement-note')
  const institutional=rows.some(t=>t.type==='school'||t.type==='social')
- const bySite=site.items.some(p=>p.scope==='site')
  const metro=site.items.some(p=>p.scope==='metro')
- if(bySite)add(note,'div','','Преводите са за този обект. Връзката им с конкретен договор не е потвърдена.')
- add(note,'div','','Извадки от СЕБРА за януари 2025 – септември 2026 г. Всеки намерен превод е включен само веднъж.')
+ add(wrap,'div','statement-note','Източник · СЕБРА, януари 2025 – септември 2026 г.')
  function draw(){
   for(const b of controls.querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.year===year))
   const selected=rows.filter(t=>(!year||t.date.startsWith(year))&&

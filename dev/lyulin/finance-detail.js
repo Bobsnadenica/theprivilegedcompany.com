@@ -12,12 +12,8 @@ const labelsBG={
  metro:'Преводи за имоти',project:'Преводи за проекта'
 }
 const statement={
- ledger:['Separate records at this location. An institution’s address may differ from the work site. Some transfers also appear in project files. Count each payment once.',
-  'Отделни преводи на това място. Адресът на институцията може да се различава от обекта. Част от сумите присъстват и в проектите. Всеки превод се брои веднъж.'],
- site:['The payment names the site. Its link to a particular contract is unconfirmed.',
-  'Обектът е посочен в основанието. Връзката с конкретен договор не е потвърдена.'],
- contract:['Transfers linked to the contract in the register. See the evidence below.',
-  'Преводи, свързани с договора в регистъра. Виж основанието по-долу.'],
+ ledger:['The payer’s address may differ from the work site.','Адресът може да е на платеца.'],
+ site:['Matched by site name in the payment record.','Връзка по име на обекта в основанието.'],
  metro:['Includes internal transfers. Final payments to owners are unconfirmed. Construction contracts have separate records.',
   'Включени са вътрешни преводи. Окончателното плащане на собствениците не е потвърдено. Строителните договори са отделни.'],
  project:['Linked by project code or a verified contract. The grant disbursed covers the whole project and can overlap these transfers.',
@@ -151,11 +147,9 @@ export function showDetail(host,p,bg,requestedId,{amountNames,kindNames,euros}){
   add(total,'span',(bg?labelsBG:labelsEN)[p.scope]+' · '+p.payments.length)
   add(total,'strong',fmt(p.paid))
   add(total,'div',period(p.payments),'period')
-  note(total,tr(...statement[p.scope]))
+  if(statement[p.scope])note(total,tr(...statement[p.scope]))
  }else{
   add(total,'strong',tr('No verified transfer','Без потвърден превод'),'unknown')
-  note(total,tr('The payment extracts are incomplete. A missing match does not mean zero expenditure.',
-    'Извадките от СЕБРА са частични. Липсата на потвърден превод не означава нулев разход.'))
  }
  if(r){
   const values=add(root,'div',null,'metrics')
@@ -266,11 +260,7 @@ export function showDetail(host,p,bg,requestedId,{amountNames,kindNames,euros}){
    total.after(transfers)
   }
  }
- if(!r){
-  note(root,tr('The point is a geographic reference. Open each transfer to see its source and payer.',
-   'Точката е географски ориентир. Отвори всеки превод, за да видиш източника и наредителя.'))
-  return
- }
+ if(!r)return
  const purchase=r.dossier||r.match
  if(purchase){
   const block=fold(root,tr('How the payment was checked','Проверка по документи'))
@@ -286,8 +276,6 @@ export function showDetail(host,p,bg,requestedId,{amountNames,kindNames,euros}){
  }
  if(r.bills?.length){
   const bills=fold(root,tr('Itemised costs','Разбивка на цената')+' · '+r.bills.reduce((n,b)=>n+b.lines.length,0))
-  note(bills,tr('Quoted prices. Completed work and payments need separate evidence.',
-    'Цени по документи. Изпълнените работи и плащанията се проверяват отделно.'))
   for(const b of r.bills){
    const bill=fold(bills,b.title+(b.total!=null?' · '+fmt(b.total):''))
    note(bill,b.note)
@@ -315,7 +303,6 @@ export function showDetail(host,p,bg,requestedId,{amountNames,kindNames,euros}){
  const others=g?.records.filter(x=>x!==r)||[]
  if(others.length){
   const records=fold(root,tr('Related records','Свързани записи')+' · '+others.length)
-  note(records,tr('Amounts can overlap. Do not add them together.','Сумите може да се припокриват. Не ги събирай.'))
   for(const other of others)link(records,auditURL(other.id),other.year+' · '+other.title)
  }
  const src=sources[r.source],permit=sources[r.permit]

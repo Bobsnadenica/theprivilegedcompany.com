@@ -272,7 +272,7 @@ def dv_rows(files,pages):
                     funding='Инвестиционна програма за общински проекти',exclude=True,authority=CITY)
         n=('Отговорната институция е Столична община. Обща прогнозна стойност '+f'{total:,}'.replace(',',' ')+
            ' лв. с ДДС според с. 30 от районния отчет. Годишната прогноза е отделна. '+
-           f'В отчета на МРРБ, лист „Отчет“, ред {i}, колони U и V са посочени нулеви трансфери по програмата. Това не доказва липса на общински плащания.')
+           f'В отчета на МРРБ, лист „Отчет“, ред {i}, колони U и V са посочени нулеви трансфери по програмата.')
         results.append(dict(id='r-op25-'+short,source='r-dv25',ref='Приложение 3 · '+code+' · хил. лв. × 1 000',year=2025,
             plan=annual,projectTotal=total,transfer=0,currency='BGN',vat='с ДДС' if annual else None,
             status=stage, note=n, url=DOCUMENTS[0][6]+'#page=30', mrrbRow=i,
