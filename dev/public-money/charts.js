@@ -1,6 +1,6 @@
 import {$,ids,esc,link,state,group,num,money,sum,data,rows,sources,page,jump,months} from './model.js'
 
-const colors=['#006851','#107863','#214964','#376499','#477e8c','#9e521e','#6b5590','#805266','#52605a','#2e6241','#6b6931','#8c4840']
+const colors=['#006851','#245182','#bc7225','#704b92','#308394','#9e521e','#6b5590','#805266','#52605a','#2e6241','#6b6931','#8c4840']
 const drill=(filters,html,attr='')=>`<button data-filter="${esc(JSON.stringify(filters))}" ${attr}>${html}</button>`
 const split=(a)=>a.reduce((n,r)=>n+r.value,0)
 // Partition along the long axis. Nothing is rounded until the label is drawn.
@@ -29,30 +29,70 @@ const resize=new ResizeObserver(([entry])=>{
   }
  }
 })
-function chart(list,type,key){
+export const stages={
+ paid:['Платено','Преводи към получатели от избрания наредител в СЕБРА. Включени са само публикуваните записи.'],
+ plan:['Планирано','Предвидени средства. Парите може още да не са изразходвани.'],
+ agreed:['Договорено','Първоначални цени за целия срок без ДДС. Включени са договорите с обща цена, без анексите.'],
+ reported:['Отчетено','Изпълнение според капиталовия отчет на София. Един ред може да обобщава няколко плащания.'],
+ received:['Получено','Входящи преводи към района от Агенцията за социално подпомагане. Разходването им се проверява отделно.']
+}
+const payersList={district:'Районна администрация',school:'Училища, градини и ясли',city:'Столична община и звена',social:'Център „Свети Димитър“',other:'Комплекс по детско хранене'}
+const capital='Капиталови разходи на София в Люлин'
+const bases={paid:payersList,plan:{capital,program:'Инвестиционна програма'},agreed:{award:'Договори на района',schoolDeal:'Договори на училищата'},reported:{capital},received:{income:'Агенция за социално подпомагане'}}
+export function saveView(){
+ if(state.year===2025&&state.stage==='paid'&&state.base==='district'&&!location.hash)return
+ const params=new URLSearchParams({year:state.year,stage:state.stage})
+ if(state.base)params.set('base',state.base)
+ history.replaceState(null,'','#tablo?'+params)
+}
+function ring(parts,total,center){
+ let angle=0
+ const segments=parts.slice(0,5).map(r=>[r.value,r.color])
+ if(parts.length>5)segments.push([split(parts.slice(5)),'#bdcfce'])
+ const stops=segments.filter(([n])=>n>0).map(([v,color])=>{
+  const start=angle
+  angle+=360*v/total
+  const gap=segments.length>1?Math.min(.9,(angle-start)*.08):0
+  return `${color} ${start}deg ${angle-gap}deg, var(--bg) ${angle-gap}deg ${angle}deg`
+ })
+ return `<div class="donut" style="background:conic-gradient(${stops.join(',')})"><div>${center}</div></div>`
+}
+function chart(list,type,key,options){
  const total=sum(list,key),percent=state.mode==='hundred'
- const parts=[...group(list,r=>r.category)].map(([name,rr])=>({name,value:sum(rr,key),filter:{type,category:name}})).sort((a,b)=>b.value-a.value)
+ const field=type==='schoolDeal'?'company':'category'
+ const parts=[...group(list,r=>r[field])].map(([name,rr])=>({name:name||'Без показано име',value:sum(rr,key),filter:{type,metric:key,[field]:name||'hidden'}})).sort((a,b)=>b.value-a.value)
  // Largest remainders preserve exactly 100.00 in the proportional display.
  const hundred=parts.map(r=>r.value/total*10000),shares=hundred.map(Math.floor)
  const order=hundred.map((s,i)=>[i,s-shares[i]]).sort((a,b)=>b[1]-a[1])
  const remainder=10000-shares.reduce((a,b)=>a+b,0)
  for(let i=0;i<remainder;i++)shares[order[i][0]]++
  parts.forEach((r,i)=>{
-  r.color=colors[i%colors.length]
-  r.text=percent?num(shares[i]/100)+' €':money(r.value,undefined,2)
+  r.color=state.mode==='tree'&&i%colors.length===2?'#9b5518':colors[i%colors.length]
+  r.text=percent?num(shares[i]/100)+' €':money(r.value)
  })
- const legend=parts.map(r=>drill(r.filter,`<i style="background:${r.color}"></i><span>${esc(r.name)}</span><b>${r.text}</b>`)).join('')
- return `<div class="heading"><h2>${type==='income'?'За какво са получените средства?':'За какво отиват парите?'}</h2>
- <div class="switch"><button data-mode="tree" aria-pressed="${!percent}">По суми</button><button data-mode="hundred" aria-pressed="${percent}">От 100 €</button></div></div>
- <div class="basis"><label>Основа <select id="base">${[['capital','Капиталови разходи в Люлин'],['district','Район · плащания по СЕБРА'],['school','Училища, градини и ясли · плащания'],['city','Столична община · плащания в Люлин'],['other','Детско хранене · плащания'],['income','Получено от АСП'],['award','Район · договори без ДДС']].filter(([k])=>rows.some(r=>r.type===k&&r.year===state.year)).map(([k,t])=>`<option value="${k}" ${type===k?'selected':''}>${t}</option>`).join('')}</select></label>
- <b>${money(total)}</b></div>
- ${percent?'<p>Ако разполагахме със 100 €, как щяха да бъдат разпределени? Използваме дяловете в избраната сума, закръглени до стотинка.</p>':''}
- <div class="chart"><div class="tree">${tree(parts.filter(r=>r.value>0))}</div><div class="legend">${legend}</div></div>
- <small>Площта показва дела в избраната сума. Избери категория за конкретните записи. ${type==='capital'?link(page('b-1',73),'Приложение 5, колона 7'):type==='award'?'Само договори с обща цена.':type==='income'?'Това са входящи средства.':'Само наличните тримесечия.'}</small>`
+ const isTree=state.mode==='tree'
+ const legend=parts.map((r,i)=>drill(r.filter,`<i style="background:${!isTree&&i>=5?'#bdcfce':r.color}"></i><span>${esc(r.name)}</span><b>${r.text}</b><small>${num(shares[i]/100)}%</small>`))
+ const title=type==='program'&&state.year===2026?'Прогнозен план':stages[key][0]
+ const count=key==='paid'||key==='received'?'превода':key==='agreed'?'договора':'записа'
+ const center=`<span>${title}</span><strong>${money(total)}</strong>${drill({type,metric:key},list.length+' '+count+' →','class="text" id="seeAll"')}`
+ const more=parts.length>5?`<details><summary>Още ${parts.length-5} · ${percent?money(shares.slice(5).reduce((a,b)=>a+b,0)/100):money(split(parts.slice(5)))}</summary>${legend.slice(5).join('')}</details>`:''
+ const scope=type==='program'?`${state.year===2026?'Прогнозен план за 5 от 9 проекта.':'Програмата включва 9 проекта.'} Сроковете и трансферите са по обекти.`:stages[key][1]
+ return `<div class="basis">
+  <label>${key==='paid'?'Кой плаща':'Източник'} <select id="base">${options.map(([k,t])=>`<option value="${k}" ${type===k?'selected':''}>${t}</option>`).join('')}</select></label>
+  <div class="switch" role="group" aria-label="Графика">${[['ring','Дялове'],['tree','Площи'],['hundred','От 100 €']].map(([k,t])=>`<button data-mode="${k}" aria-pressed="${state.mode===k}">${t}</button>`).join('')}</div>
+ </div>
+ <p class="scope">${scope} ${type==='capital'?link(page('b-1',73),'Приложение 5 · колона '+(key==='plan'?6:7)):''}</p>
+ ${percent?'<p class="note">Разпределение на всеки 100 € от общата сума. Отвори категория за действителните стойности.</p>':''}
+ ${isTree?'<div class="treeSum">'+center+'</div>':''}
+ <div class="chart ${isTree?'':'radial'}">${isTree?'<div class="tree">'+tree(parts.filter(r=>r.value>0))+'</div>':ring(parts,total,center)}
+  <div class="legend"><div class="legendTitle">${field==='company'?'Изпълнител':'Направление'} <span>${percent?'От 100 €':title}</span><span>Дял</span></div>${legend.slice(0,5).join('')}${more}</div>
+ </div>`
 }
+
 const period=y=>data.payments.sources.filter(s=>s.id.startsWith('p-'+String(y).slice(-2))).map(s=>+s.id.at(-1))
 const coverage=y=>{
  const a=period(y)
+ if(a.join()==='1,2,3')return 'януари – септември'
  return a.length===4?'януари – декември':a.length?a.map(q=>['яну – мар','апр – юни','юли – сеп','окт – дек'][q-1]).join(', '):'без проверени тримесечия'
 }
 function monthly(list){
@@ -99,7 +139,7 @@ function zones(selected){
  return `<h3>Записи по микрорайони</h3><div class="zones">${places.map(m=>drill({micro:m},`<span>${m==='unknown'?'Неуточнено':'Люлин '+m}</span><b>${counts.get(m)?.length||0}</b>`)).join('')}</div><small>Брой записи, включително различни документи за един обект. Микрорайонът е по документа или по адреса на посочения ориентир.</small>`
 }
 function payers(of){
- const groups=[['district','Районна администрация'],['school','Училища, детски градини и ясли'],['city','Столична община и нейни звена'],['other','Комплекс по детско хранене']]
+ const groups=Object.entries(payersList)
  const max=Math.max(...groups.map(([k])=>sum(of(k),'paid')))
  return groups.map(([type,name])=>{
   const rr=of(type),total=sum(rr,'paid')
@@ -107,19 +147,20 @@ function payers(of){
  }).join('')
 }
 export function overview(){
- const y=state.year
+ const y=state.year,key=state.stage
  const all=rows.filter(r=>r.year===y&&r.type!=='shared'),of=t=>all.filter(r=>r.type===t)
  const cap=of('capital'),paid=of('district'),awards=of('award'),program=of('program')
- if(!of(state.base).length)state.base=paid.length?'district':'award'
- const kpi=(title,val,sub,type)=>drill({type},`<span>${title} ↗</span><strong>${val}</strong><small>${sub}</small>`)
- const reported=sum(cap,'reported'),plan=sum(cap,'plan'),agreed=sum(awards,'agreed'),spent=sum(paid,'paid')
- $('#period').textContent=`СЕБРА · ${coverage(y)} ${y} г.`
- $('#overview').innerHTML=`<div class="kpis">
- ${cap.length?kpi('Уточнен план',money(plan),''+cap.length+' капиталови пера','capital')+kpi('Отчетено',money(reported),'За същите '+cap.length+' пера','capital'):kpi('Прогнозен план',money(sum(program,'plan')),'Само '+program.filter(r=>r.plan!=null).length+' от '+program.length+' проекта по програмата','program')}
- ${kpi('Договорено',money(agreed),'Район · '+awards.length+' договора без ДДС','award')}
- ${kpi('Платено от района',money(spent),''+(paid.length?paid.length+' превода в СЕБРА':'няма данни в извадката'),'district')}</div>
- <div class="note"><b>Сумите не се събират.</b> ${cap.length?'Планът и отчетът са за избрани обекти в „Люлин“.':'Първата сума е прогнозна.'} Договорите и преводите на района може да са за различни обекти и периоди.</div>
- <section>${chart(of(state.base),state.base,{capital:'reported',award:'agreed',income:'received'}[state.base]||'paid')}</section>
+ const options=Object.entries(bases[key]).filter(([k])=>of(k).some(r=>r[key]!=null))
+ if(!options.some(([k])=>k===state.base))state.base=options[0]?.[0]||''
+ const list=of(state.base).filter(r=>r[key]!=null)
+ const reported=sum(cap,'reported'),plan=sum(cap,'plan'),agreed=sum(awards,'agreed')
+ $('#period').textContent=['paid','received'].includes(key)?'СЕБРА · '+coverage(y)+' '+y+' г.':y+' г. · '+stages[key][0]
+ $('#overview').innerHTML=`<section class="summaryChart">
+ <div class="stages" role="group" aria-label="Вид на сумите">${Object.entries(stages).map(([k,[name]])=>`<button data-stage="${k}" aria-pressed="${key===k}">${name}</button>`).join('')}</div>
+ ${list.length?chart(list,state.base,key,options):'<p class="note">За тази година нямаме капиталов отчет за Люлин. Липсата на данни не означава нулев разход. <button class="text" data-year="2025">Виж 2025 г. →</button></p>'}
+ <div class="footLinks"><a href="#contracts">Разбивка по проекти →</a><a href="#records?year=${y}&amp;metric=estimate">Прогнози по поръчки →</a><a href="#method">Как четем сумите?</a></div>
+ </section>
+
  <details><summary>${new Set(program.map(r=>r.projectId)).size} проекта по инвестиционната програма · ${new Set(awards.map(r=>r.company)).size} изпълнители по договори${cap.length?' · '+money(reported/data.capital.population)+' отчетени на жител':''}</summary>
  <p>Пълният одобрен бюджет само на районната администрация не е потвърден. ${link(sources[y===2025?'budget':'budget26'].url,'Бюджет на цяла София')}.</p>
  ${cap.length?`<p>За тези пера са усвоени ${num(100*reported/plan,1)}% от уточнения план. Делим отчетеното на ${num(data.capital.population,0)} жители към 31.12.2025 г. ${link(page('nsi',10),'НСИ, таблица 3')}</p>`:''}
@@ -131,17 +172,17 @@ export function overview(){
  <div>Договор от 03.11.2025 г.<br>${jump('c-538268',money(ids['c-538268'].agreed,'BGN'))}<small>„Софекострой“ ЕАД · пълна първоначална цена без ДДС.</small></div>
  <div>Превод на 01.12.2025 г.<br>${jump('p-254-142739',money(ids['p-254-142739'].paid,'BGN'))}<small>Получател „Софекострой“ ЕАД · отделно плащане по СЕБРА.</small></div></div>
  <p>Преводът съвпада с отчетеното след закръгляне до цяло число в оригинала. Името на обекта е общо. Без номер на договора в платежния запис не можем да докажем, че това е вноска по него, или да изчислим остатъка.</p></details>`:''}
- <section class="payers"><h2>Кой нарежда преводите?</h2>
+ <details class="payers"><summary>Кой нарежда преводите? · Виж всички институции и микрорайони</summary>
  <p>Плащания за „Люлин“ през ${coverage(y)} ${y} г. Избери наредител, за да видиш получателите и сумите по дати.</p>
  ${payers(of)}
  <div class="received"><div><b>Получени средства от Агенцията за социално подпомагане</b><small>Входящи преводи към района за лична помощ и „Топъл обяд“. Показваме ги отделно от разходите.</small></div>
  ${drill({type:'income'},money(sum(of('income'),'received'))+' →','class="text"')}</div>
- ${zones(all)}</section>
- <section><div class="heading"><h2>Кой получава парите?</h2>${drill({type:'district'},'Всички преводи →','class="outline"')}</div>
+ ${zones(all)}</details>
+ <details id="districtCharts"><summary>Плащания на районната администрация · по месеци и получатели</summary><div class="heading"><h2>Кой получава парите?</h2>${drill({type:'district'},'Всички преводи →','class="outline"')}</div>
  <p>Район „Люлин“ · ${coverage(y)} ${y} г. · само преводите в публикувания набор. Училищата, детските градини и централната община са отделно в регистъра.</p>
  ${paid.length?`<div class="two">${monthly(paid)}${ranking(paid)}</div>${sankey(paid)}`:''}
- </section>`
- resize.disconnect();resize.observe($('.tree'))
- $('#base').onchange=e=>{state.base=e.target.value;overview();$('#base').focus({preventScroll:true})}
+ </details>`
+ resize.disconnect();if($('.tree'))resize.observe($('.tree'))
+ if($('#base'))$('#base').onchange=e=>{state.base=e.target.value;overview();saveView();$('#base').focus({preventScroll:true})}
  for(const el of document.querySelectorAll('[data-hint]'))el.onfocus=el.onmouseenter=()=>$('#hint').textContent=el.dataset.hint
 }

@@ -29,7 +29,7 @@ RECORD_COUNTS={'251':100022,'252':127228,'253':100243,'254':170417,
 # Confirmed against district directories, including when FIN_CODE is masked.
 SCHOOL_URL='https://lyulin.sofia.bg/dokumenti/uchilishta-na-teritoriata-na-rayon-lyulin/'
 PRESCHOOL_URL='https://lyulin.sofia.bg/dokumenti/detski-gradini-i-yasli/'
-REGISTRY='https://ruo.mon.bg/sofia-grad/registri/obrazovatelni-instituczii/registar-na-detskite-gradini/'
+DG122_URL='https://www.sofia.bg/documents/d/guest/2024-02-12-dg-122-aerobika-i-gimnastika#page=1'
 SCHOOLS={
  27:(6,'Полк. Никола Попов 4'),33:(3,'309 № 8'),37:(9,'Шабан 1'),40:(9,'Кореняк 17'),
  56:(8,'В. Търново 37'),77:(None,'Трети март 45'),79:(7,'Полк. Стоян Топузов 6'),
@@ -42,7 +42,7 @@ PRESCHOOLS={
  64:(7,'Полк. Стоян Топузов 7'),86:(10,'Тома Давидов 44'),150:(3,'309 № 4'),
  197:(None,'Поручик'),32:(3,'Петър Бонев 3'),55:(4,'Хр. Караминков 8'),
  68:(7,'Иван и Стилияна Параскевови 5'),95:(10,'Тома Давидов 3'),
- 139:(10,'Ген. А. Николов 12'),200:(10,'Д. Талев 2'),122:(None,'Полковник Никола Попов 5')
+ 139:(10,'Ген. А. Николов 12'),200:(10,'Д. Талев 2'),122:(6,'Полковник Никола Попов 5')
 }
 
 NURSERY_URL='https://www.sofia.bg/en/news/-/asset_publisher/1ZlMReQfODHE/content/nov-korpus-k-m-41-sda-v-lulin-se-otvori-mesta-za-ose-4-grupi-deca'
@@ -53,6 +53,28 @@ CENTRES={
  'ЧИТАЛИЩЕ ПЛАМЪК 1984':('7','бл. 712, вх. В'),
  'ЧИТАЛИЩЕ РОМА-1956':(None,'кв. „Филиповци“'),
  'ЧИТАЛИЩЕ ПРОСВЕТА-1925':(None,'кв. „Филиповци“')
+}
+SHELTER_URL='https://www.sofia.bg/en/temporary-accommodation-centers/-/asset_publisher/rhFDhXvLbjlg/content/cent-r-za-vremenno-nastanavane-sveti-dimit-r-'
+# Exact public legal entities as written in the payment file. No fuzzy matches.
+PUBLIC_NAMES={
+ 'ДИРЕКЦИЯ ОБЩИНСКИ ПРИХОДИ ПОДЕЛЕНИЕ','МИНИСТЕРСТВО НА ФИНАНСИТЕ',
+ 'ДЕТСКА ГРАДИНА 31 ЛЮЛИН','ТОПЛОФИКАЦИЯ СОФИЯ','ПАНДА ИПЕООД','ДОРОТЕЯ ТУРС 1ЕООД',
+ 'СДРУЖЕНИЕ БЪЛГАРСКИ О-ЛЕН ЦЕНТЪР 22','ФОЛКЛОРЕН АНСАМБЪЛ ЛЮЛИН СДРУЖЕНИЕ',
+}
+# The time a municipal fee covers can differ from the date of the transfer.
+FEES={
+ 'p-261-95750':'01.06.–31.08.2024 г.', 'p-262-101008':'април 2026 г.',
+ 'p-262-101009':'01.09.–31.10.2024 г.', 'p-262-101017':'ноември 2024 г.',
+ 'p-262-101020':'май 2026 г.', 'p-262-101022':'декември 2024 г.',
+ 'p-263-77387':'юли 2026 г.', 'p-263-77388':'юни 2026 г.', 'p-263-77389':'01.06.–31.07.2025 г.',
+}
+# 90 СУ, 04060-2025-0004. Three signed contracts on the same day.
+# Payment references use local numbers. The PDF, p. 1 gives that number,
+# date and grant, p. 2 gives the contractual ceiling including VAT.
+SCHOOL_SIGNED={
+ 'p-254-145118':(45,214956,48305088,3,'Математика и информатика и ВОСКС','52618.34'),
+ 'p-254-145119':(44,214953,48304836,2,'Зелени технологии и устойчиво развитие','24276.00'),
+ 'p-254-145120':(43,214949,48304512,1,'Природни науки','56255.09'),
 }
 CITY={
  ('Дирекция Култура','АРТЛАБОР.ЛЮЛИН'):('Култура','Арт лаборатория „Люлин“ · първи транш'),
@@ -72,7 +94,7 @@ def institution(org):
         return 'Училища',*SCHOOLS[int(school[1])],SCHOOL_URL
     if kinder and int(kinder[1]) in PRESCHOOLS:
         num=int(kinder[1])
-        return 'Детски градини',*PRESCHOOLS[num],REGISTRY if num==122 else PRESCHOOL_URL
+        return 'Детски градини',*PRESCHOOLS[num],DG122_URL if num==122 else PRESCHOOL_URL
 
 BASE='https://data.egov.bg/'
 def acquire(work,q):
@@ -90,6 +112,42 @@ def acquire(work,q):
 # Classify public purposes conservatively. Never emit raw bank fields, free-text
 # reason fields, personal IDs, hashes or beneficiary data for natural persons.
 PURPOSES=[
+ ('ТРАНСФЕРИЗАЦБ','Трансфери','Трансфер за централния бюджет'),
+ ('ВЪЗТАНОВЕНАСУМАЗАЗАК[.]НАЖИЛИЩЕ','Жилища','Възстановена сума за закупуване на жилище'),
+ ('БИЛЕТАЗАУЧЕНИЦИ','Култура','Билети за ученици за концерт в НДК'),
+ ('ЛЯТНОКИНО','Култура','Лятно кино в район „Люлин“'),
+ ('АБОН[.]АБСЛ[.]АКСТЪР','Поддръжка','Абонаментно обслужване на „Акстър“'),
+ ('ВЪЗН[.]БДСКПОДОГОВОР','Банкови услуги','Възнаграждение на банка по договор'),
+ ('СМЯНАЕЛ[.]?ИНСТАЛ|РЕМ[.]?ЕЛ[.]?ИНСТАЛ','Ремонти','Работи по електроинсталацията'),
+ ('АВ[.]?РЕМОНТВИ?К','ВиК','Авариен ремонт на ВиК'),
+ ('ЕЛ[.]?ПРЕКЪСВАЧ','Ремонти','Авариен ремонт на електрически прекъсвач'),
+ ('ДОСТАВКАСТЪКЛА','Материали','Доставка на стъкла'),
+ ('ВОДОМЕРИ','ВиК','Водомери'),
+ ('УЧЕБНИЦИ.*ПОМАГАЛА','Образование','Учебници и учебни помагала'),
+ ('УЧЕБНИЦИ','Образование','Учебници'),
+ ('ПОМАГАЛА','Образование','Учебни помагала'),
+ ('КЕТЪРИНГ','Хранене','Кетъринг'),
+ ('ХРАНИТ[.]?ПРОДУКТИ','Хранене','Хранителни продукти'),
+ ('ХРАН[.]?ПР[.]?ИРЕЖИЙНИ','Хранене','Хранителни продукти и режийни разходи'),
+ ('ПАРНОЗА|ЗАОТОПЛЕНИЕ','Енергия','Отопление'),
+ ('ТОК(?:ЗА|М[.]?|$)','Енергия','Електроенергия'),
+ ('ЗАНИМАНИЯПОИНТЕРЕСИ','Образование','Занимания по интереси'),
+ ('ОБРАЗОВ(?:АТЕЛНИ|[.])МАРШРУТИ','Образование','Образователни маршрути'),
+ ('ЕРАЗЪМ','Образование','Програма „Еразъм“'),
+ ('СТЕМ|STEM','Образование','Училищен STEM център'),
+ ('БЕЗОПАСНИУСЛОВИЯНАТРУД|ЗЗБУТ','Здраве','Здравословни и безопасни условия на труд'),
+ ('ОБЗАВЕЖДАНЕ|МЕБЕЛИ','Оборудване','Мебели и обзавеждане'),
+ ('ЩОРИ','Оборудване','Щори'),
+ ('ДОГРАМА','Ремонти','Дограма'),
+ ('ПРЕГРАДНАСТЕНА','Ремонти','Преградна стена'),
+ ('РАДИАТОРИ','Оборудване','Радиатори'),
+ ('ДЕТСКИКЪТ','Площадки','Детски кът'),
+ ('ЛАГЕРПО','Образование','Лагер'),
+ ('ЗАЩИТАНАЛИЧНИДАННИ','Услуги','Защита на лични данни'),
+ ('ПРАНЕ.*ГЛАДЕНЕ','Услуги','Пране и гладене'),
+ ('ПРОГРАМАЗАКВАЛИФИКАЦИЯ','Обучение','Програма за квалификация'),
+ ('ВИРТУАЛНАРАЗХОДКА','Информационни технологии','Виртуална разходка'),
+ ('ТЕГЛЕНЕКАСА','Касови операции','Теглене за касата'),
  ('УКРАСА','Култура','Украса'),
  ('МОБ.ТАКСА','Съобщения','Мобилна такса'),
  ('СМР-РЕМ.ТРАФОПОСТ','Строителство','Ремонт на трафопост'),
@@ -191,6 +249,8 @@ def payment(q,i,r):
         authority,scope=org,'city'
     elif code=='4221002120':
         authority,scope='Район „Люлин“','district'
+    elif org=='Център за временно настаняване Свети Димитър' and code=='4225003130':
+        authority,scope=org,'social'
     elif institution(org):
         authority,scope=org,'school'
     elif code=='4224003012' and 'ЛЮЛИН' in org.upper():
@@ -209,7 +269,19 @@ def payment(q,i,r):
         if service:category,title=service
         elif 'ДЯ41ЛЮЛИН' in reason:category,title='Консултации','Консултантска услуга за ДЯ 41 в Люлин'
         else:category,title='Почистване','Почистване на район „Люлин“'
+    if scope=='social':
+        if category=='Други плащания':title='Издръжка на център „Свети Димитър“'
     if scope=='school':
+        if re.search('СТЕМ|STEM',reason):
+            for pat,specific in [
+                ('СМР|СТРОИТЕЛНОМОНТАЖНИ','Строителни работи'),
+                ('МЕБЕЛИ|ОБЗАВЕЖДАНЕ','Обзавеждане'),
+                ('ОБОРУДВАНЕ','Оборудване'),
+                ('СОФТУЕР','Софтуер'),('ПРОЕКТИРАНЕ','Проектиране'),
+                ('ЗАВЕСИ','Завеси'),('ГАРАНЦИЯ','Гаранция')]:
+                if re.search(pat,reason):
+                    title=specific+' за STEM център'
+                    break
         category,micro,street,url=institution(org)
         title=title+' · '+org
     if scope=='other':title=title+' · '+org
@@ -222,6 +294,19 @@ def payment(q,i,r):
        ref=f'CSV · запис {i} (заглавията са № 1) · {payer} · вид {r["SEBRA_PAY_CODE"]}',
        status='Платено')
     note=[]
+    if scope=='social':
+        result.update(micro='4',address='Люлин 4, бл. 464, вх. А',url=SHELTER_URL)
+        note.append('Адрес на общинския център по справката на Столична община. Преводите са на центъра и се показват отделно от плащанията на района.')
+    if result['id'] in FEES:
+        assert 'ПЛАТЕНОТБООТЛИ' in reason and who=='ДИРЕКЦИЯ ОБЩИНСКИ ПРИХОДИ ПОДЕЛЕНИЕ'
+        category='Такса за битови отпадъци'
+        result.update(category=category,title='Такса за битови отпадъци · '+FEES[result['id']])
+        note.append('В основанието е посочено „ТБО“. Периодът е на таксата. Плащането е към общинска дирекция, без разбивка по имоти.')
+    if scope=='district' and '150БИЛЕТАЗАУЧЕНИЦИ' in reason:
+        result.update(quantity='150 билета',unitPrice=float(amount/150))
+        note.append('Единичната цена е средна за билет. Делим превода на броя билети в основанието.')
+    if scope=='district' and 'РЛН24-РД61-21' in reason:
+        note.append('В платежния запис е посочен акт РЛН24-РД61-21 от 10.10.2024 г.')
     if scope=='income':
         result['received']=result.pop('paid')
         result.update(company='СО район „Люлин“',status='Получено от района')
@@ -231,6 +316,8 @@ def payment(q,i,r):
             note.append('В основанието са посочени операция 1.001 и договор 0188. Районът публикува пълния номер на договора за „Топъл обяд“.')
         result['note']=' '.join(note)
         return result
+    if scope=='district' and result['id']=='p-254-142764' and 'ХОРИЗОНТАЛЕНСТЕНОИС96-ТОСОУ' in reason:
+        result.update(category='Култура',title='Аванс за хоризонтален стенопис',micro='4')
     if scope=='city' and service and 'СОА25-ДГ56-772' in reason:result['contract']='СОА25-ДГ56-772'
     if scope=='district' and who in CENTRES:
         zone,location=CENTRES[who]
@@ -242,10 +329,35 @@ def payment(q,i,r):
         result['contract']=contract[0]
         if category=='Други плащания':result['title']='Плащане по договор '+contract[0]
     if scope=='school':
-        prefix=f'Люлин {micro}' if micro else ('' if url==REGISTRY else 'кв. Филиповци')
+        prefix=f'Люлин {micro}' if micro else 'кв. Филиповци'
         result.update(address=', '.join(filter(None,[prefix,'ул. '+street if street else ''])),url=url)
         if micro:result['micro']=str(micro)
         note.append('Адресът е на институцията. Мястото на изпълнение може да е друго.')
+    if scope=='school':
+        grant=re.search(r'BG-RRP-1[.]015-\d{4}',reason)
+        if grant:result.update(projectId=grant[0])
+        if result['id'] in SCHOOL_SIGNED:
+            local,caid,pdf,lot,room,price=SCHOOL_SIGNED[result['id']]
+            if who!='КООПЕРАЦИЯ ПАНДА' or not org.startswith('90 Средно') or f'ДОГОВОР{local}/01.09.2025' not in reason:
+                raise ValueError(f'Check contract C{caid} again')
+            result.update(title=f'STEM · {room} · 90 СУ',
+                          projectId='BG-RRP-1.015-2037',contract=f'№ {local} от 01.09.2025 г.',
+                          order='04060-2025-0004',eik='000885099',orderUrl='https://app.eop.bg/today/505669')
+            note.append(f'ЦАИС C{caid}, позиция {lot}. Договори → Публикувани документи → PDF {pdf}, с. 1–2. Номерът, датата и изпълнителят съвпадат с превода. Проектът е BG-RRP-1.015-2037-C01.')
+            if amount==Decimal(price):
+                note.append('Преводът съвпада с цената с ДДС в чл. 2.1.')
+            else:
+                note.append('Преводът е по-малък от цената с ДДС в чл. 2.1. Сам по себе си не доказва окончателно плащане или непогасен остатък.')
+    # Include the invoice date when it follows a clear printed abbreviation.
+    invoice=re.search(r'(?<![А-Я])(?:Ф[.-]?РА|Ф[.]|ФАКТУРА|ФАКТ[.])\s*[№ ]?[\d -]+/\s*(\d{2})[ .](\d{2})[ .](\d{4}|\d{2})(?!\d)',full.upper())
+    if invoice and not re.search('ПРОФ|ПР[.]',full.upper()):
+        try:
+            dd,mm,year=map(int,invoice.groups())
+            docday=date(2000+year if year<100 else year,mm,dd)
+        except ValueError:
+            docday=None
+        if docday and date(2020,1,1)<=docday<=day:
+            note.append(f'Дата на фактура в основанието — {docday:%d.%m.%Y} г.')
     # Use the signed dossier only for the three checked payment references.
     if q=='253' and i in (80378,80381,80389):
         assert contract and contract[0]=='РЛН25-ДГ55-10' and '04.03.2025' in reason and who=='ДДД-1 ООД'
@@ -264,6 +376,10 @@ def payment(q,i,r):
             category='Данъци'
             result.update(category=category,title='Данък върху недвижими имоти за 2018–2025 г.')
             note.append('Превод към общинска структура. В СЕБРА няма разбивка по години или имоти. Възможен вътрешен превод.')
+    elif who in PUBLIC_NAMES:
+        result['company']=who
+        if who=='ДЕТСКА ГРАДИНА 31 ЛЮЛИН' and '31' in authority:
+            note.append('Възможен вътрешен превод в детска градина № 31.')
     elif who=='КДХ РАЙОН ЛЮЛИН':
         result['company']=who
         note.append('Получателят е посочен като КДХ район Люлин. Възможен вътрешен превод.')
@@ -332,6 +448,7 @@ def main():
       'Проверени са '+', '.join(s['title'].split(' · ')[-1] for s in obj['sources'])+'. Извън тях сумите са неизвестни.',
       'Порталът за отворени данни посочва кодове 10–90 и праг 5 000 лв. Най-малката сума във файловете за 2026 г. е 2 556,46 евро. Липсват малките плащания и ведомостите за заплати. Използвана е датата на сетълмент.',
       'Код 4221002120 е районната администрация. Училищата, градините, яслите и комплексът за детско хранене са отделни наредители. При скрит код в група 422 се използват видът и номерът на институцията. За Столична община са включени само изрично обозначени преводи за Люлин. Изключени са общи преводи за няколко района без разбивка, например запис 100100 от второто тримесечие на 2026 г.',
+      'Наредител 4225003130 е общинският център за временно настаняване „Свети Димитър“ в Люлин 4. Отделните преводи са на центъра. Те не се събират с разчетите по решенията на СОС за социалното общежитие.',
       'Входящите трансфери са с код 60 от АСП до СО район Люлин. Отделяме ги от изходящите плащания. Не приписваме на района средства само по сходно име на фирма или обслужваща дирекция.',
       'Категориите са по наредител и ключови думи от основанието. Един превод може да покрива няколко обекта. Сумите са брутни преводи, включително между институции. Получателите са по изписване. Във файловете няма отделно поле за ЕИК.',
       'Всеки запис се намира по поредния номер в CSV с включен заглавен ред. Сметки, свободен текст и лични данни не се препубликуват. Платените суми не се събират със стойности от договори и отчети.'

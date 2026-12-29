@@ -1,9 +1,9 @@
 export const $=s=>document.querySelector(s)
 export const esc=x=>String(x??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 export const link=(url,title)=>`<a target="_blank" rel="noopener noreferrer" href="${esc(url)}">${esc(title)} ↗</a>`
-export const state={year:2025,base:'capital',mode:'tree'}
-export const labels={income:'Получено от АСП',decision:'Решения и доклади на СОС',schoolDeal:'Договори на училищата',project:'Европейски проекти',capital:'София · капиталови разходи',district:'СЕБРА · районна администрация',school:'СЕБРА · училища, градини и ясли',city:'СЕБРА · Столична община',other:'СЕБРА · детско хранене',award:'Район · договори с обща цена',notice:'Други поръчки и изменения',shared:'Общи договори за няколко района',report:'Район · годишен отчет',program:'Инвестиционна програма'}
-export const fields={received:'Получено от района',paid:'Платено',agreed:'Договорено',reported:'Отчетено',plan:'План',estimate:'Прогнозна стойност',proposed:'Предложен таван',amended:'След анекси',unitPrice:'Единична цена',projectTotal:'Общо за проекта',future:'Бъдещи години',transfer:'Трансфер от МРРБ'}
+export const state={year:2025,base:'district',mode:'ring',stage:'paid'}
+export const labels={social:'СЕБРА · център „Свети Димитър“',income:'Получено от АСП',decision:'Решения и доклади на СОС',schoolDeal:'Договори на училищата',project:'Европейски проекти',capital:'София · капиталови разходи',district:'СЕБРА · районна администрация',school:'СЕБРА · училища, градини и ясли',city:'СЕБРА · Столична община',other:'СЕБРА · детско хранене',award:'Район · договори с обща цена',notice:'Други поръчки и изменения',shared:'Общи договори за няколко района',report:'Район · годишен отчет',program:'Инвестиционна програма'}
+export const fields={increase:'Увеличение на бюджета',decrease:'Намаление на бюджета',received:'Получено от района',paid:'Платено',agreed:'Договорено',reported:'Отчетено',plan:'План',estimate:'Прогнозна стойност',proposed:'Предложен таван',amended:'След анекси',unitPrice:'Единична цена',projectTotal:'Общо за проекта',future:'Бъдещи години',transfer:'Трансфер от МРРБ'}
 export const months='яну фев мар апр май юни юли авг сеп окт ное дек'.split(' ')
 export const unknown='Не е потвърдено'
 export const group=(list,key)=>list.reduce((map,r)=>{
@@ -44,7 +44,7 @@ function euroText(key,text){
   .replace(/(\d{1,3}(?:[ \u00a0]\d{3})+|\d+)(?:[.,](\d+))?\s*(?:лв\.|BGN)/g,
    (_,whole,fraction)=>money(Number(whole.replace(/\s/g,'')+'.'+(fraction||0)),'BGN'))
 }
-const landmarks={b179:'ДКЦ',b180:'ДКЦ','r-road-7':'Култура','r-road-8':'Матей','r-green-front':'Район','r-green-back':'Район','r-green-metro':'Метро',b13:'Метро',b10:'Стефана',b12:'310-та',b19:'Ганди',b21:'Ганди',b23:'Дражев',b24:'Дражев','r-90':'90С','r-79':'79С','r-56':'56С'}
+const landmarks={'c-317967-context':'56С','c-611058':'Район',b179:'ДКЦ',b180:'ДКЦ','r-road-7':'Култура','r-road-8':'Матей','r-green-front':'Район','r-green-back':'Район','r-green-metro':'Метро',b13:'Метро',b10:'Стефана',b12:'310-та',b19:'Ганди',b21:'Ганди',b23:'Дражев',b24:'Дражев','r-90':'90С','r-79':'79С','r-56':'56С'}
 const institutions=new Map()
 function locate(r){
  const {blocks,sites}=data.places
@@ -73,7 +73,7 @@ function locate(r){
  r.micro??=({'90С':'2','79С':'7','56С':'8'})[site]
 }
 export async function load(){
- await Promise.all(['capital','contracts','report','payments','places','directory','eu','decisions','dossiers'].map(async name=>{
+ await Promise.all(['capital','contracts','report','payments','places','directory','inboxes','eu','decisions','dossiers','evidence','permits'].map(async name=>{
   const res=await fetch(new URL('data/'+name+'.json',import.meta.url))
   if(!res.ok)throw Error(name)
   data[name]=JSON.parse(await res.text(),euroText)
@@ -82,7 +82,7 @@ export async function load(){
   const n=r.authority.match(/\d+/)?.[0]
   if(n&&!r.authority.includes('ясла'))institutions.set(n+(r.authority.startsWith('Детска')?'Д':r.authority.split(' ')[1][0]),r.micro)
  }
- for(const name of ['capital','report','contracts','payments','eu','decisions','dossiers']){
+ for(const name of ['capital','report','contracts','payments','eu','decisions','dossiers','evidence','permits']){
   for(const s of data[name].sources)sources[s.id]=s
   for(const r of data[name].rows||[]){
    r.type=name==='eu'?(r.scope==='school'?'schoolDeal':'project'):name==='decisions'?'decision':r.scope||(name==='contracts'?(r.authority==='Столична община'?'shared':!r.exclude&&r.agreed!=null?'award':'notice'):r.projectId?'program':name)
@@ -93,6 +93,18 @@ export async function load(){
    ids[r.id]=r;rows.push(r)
   }
  }
+ for(const permit of data.permits.sources){
+  for(const id of permit.ids){
+   const r=ids[id]
+   r.permit=permit.id
+   if(permit.landmark){
+    r.point=permit.landmark.slice(0,4)
+    r.place=permit.landmark[3]
+    r.micro=permit.landmark[4]
+   }
+   r.search+=' '+permit.ref.toLowerCase()+' '+permit.title.toLowerCase()
+  }
+ }
  for(const item of data.dossiers.links){
   const r=ids[item.id]
   r.dossier=item
@@ -100,12 +112,18 @@ export async function load(){
   for(const id of item.payments)ids[id].signed=item
   for(const id of item.conflicts)ids[id].differentNumber=item
  }
+ for(const item of data.evidence.items)for(const id of item.ids){
+  const r=ids[id]
+  ;(r.bills??=[]).push(item)
+  r.search+=' '+item.title.toLowerCase()
+ }
 }
-export function subtotal(list){
+export function subtotal(list,metric){
  const totals=[]
  for(const [,rr] of group(list,r=>[r.year,r.type,r.vat].join('|'))){
   const r=rr[0],keys={capital:['plan','reported'],award:['agreed'],program:['plan'],income:['received'],schoolDeal:['agreed']}[r.type]||(r.paid!=null?['paid']:[])
   for(const k of keys){
+   if(metric&&metric!==k||r.type==='shared')continue
    const sumRows=rr.filter(x=>x[k]!=null)
    if(!sumRows.length)continue
    const x=sum(sumRows,k)
@@ -118,5 +136,5 @@ export function subtotal(list){
 export function euroRow(r){
  const {search,normalized,key,month,amendedCurrency,currency,...copy}=r
  for(const field of Object.keys(fields))if(r[field]!=null)copy[field]=Number(fx(r[field],curFor(r,field)).toFixed(2))
- return {...copy,currency:'EUR',source:sources[r.source].title,urls:docs(r)}
+ return {...copy,currency:'EUR',source:sources[r.source].title,urls:r.permit?[...docs(r),sources[r.permit].url,sources[r.permit].secondary]:docs(r)}
 }
