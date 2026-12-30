@@ -1,6 +1,7 @@
 import {stairAxes} from './passage.js'
 import * as T from '../wreckshift/vendor/three.module.min.js'
 import {dist,walk,start} from './world.js'
+import {stairApron} from './sidewalks.js'
 
 // Keep the mapped Cyrillic name. Use mapped Latin names where available.
 const letters={а:'a',б:'b',в:'v',г:'g',д:'d',е:'e',ж:'zh',з:'z',и:'i',й:'y',к:'k',л:'l',м:'m',н:'n',о:'o',п:'p',р:'r',с:'s',т:'t',у:'u',ф:'f',х:'h',ц:'ts',ч:'ch',ш:'sh',щ:'sht',ъ:'a',ь:'y',ю:'yu',я:'ya'}
@@ -220,8 +221,21 @@ function metro(city,sign,low){
   for(const side of [-.87,0,.87])box(steel,side,.91,depth,.066,.44,.066)
   box(0x7fa8b9,0,2.008,depth,3.16,2.33,.047,2)
   box(0xacaeaa,0,.032,.087,3.77,.062,1.16)
-  // Extend the threshold into a short paved landing where the verge permits.
-  for(let i=0;i<4;i++){
+  // Keep the textured station apron exposed. Where the entrance runs
+  // parallel to the street, branch from its guiding strip to the stair lip.
+  const road=city.street(x,z),apron=stairApron(road)
+  if(apron&&apron.gap>2.1&&Math.abs(Math.sin(yaw-road.yaw))<.17){
+   const dir=Math.sign((x-road.x)*Math.cos(yaw)+(road.z-z)*Math.sin(yaw))
+   const reach=apron.gap-1.10
+   const tile=0xd9b260,rib=0xe6c37c
+   box(tile,dir*reach*.5,.014,-1.84,reach+.30,.019,.30)
+   box(tile,0,.014,-1.16,.30,.019,1.08)
+   for(let j=-2;j<=2;j++){
+    box(rib,dir*reach*.5,.027,-1.84+.057*j,reach-.26,.01,.024)
+    box(rib,.057*j,.027,-1.16,.024,.01,1.07)
+   }
+  }
+  for(let i=0;i<(apron?0:4);i++){
    const d=-.833-i*.68
    if([-1.85,0,1.85].some(side=>{
     const q=walk(p,yaw,d-.34,side),road=city.street(q.x,q.z)

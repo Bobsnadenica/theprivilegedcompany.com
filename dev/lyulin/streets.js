@@ -1,6 +1,8 @@
 import * as T from '../wreckshift/vendor/three.module.min.js'
 import {dist,walk,rand,start,signalAt} from './world.js'
 import {paving} from './paving.js'
+import {sidewalkPlan,stampWalks,crossingEdges} from './sidewalks.js'
+import {pavementDetails} from './pavement-details.js'
 
 import {streetLife} from './street-life.js'
 
@@ -165,15 +167,20 @@ function terrain(scene,city,low,points,reflection){
  for(const i of city.data.canopies||[]){
   shape(blocks[i].slice(3),'#979b9d','#a8aba9',4)
  }
- const kinds=new Map(roads.map((r,i)=>[r,city.data.surfaces?.[i]]))
+ const indices=new Map(roads.map((r,i)=>[r,i]))
+ const coating=row=>city.data.surfaces?.[indices.get(row)]
  const paved=roads.filter(r=>r[0]>=4)
  // Patchy footpaths between the panel blocks and their actual entrances.
  for(const f of Object.values(city.data.facts||{}))for(const [x,z] of f.entrances||[]){
   const r=city.street(x,z)
   if(r.d>1.5&&r.d<24)shape([x,z,r.x,r.z],null,'#aca799',1.73)
  }
- for(const [w,,, ...xy] of paved)shape(xy,null,'#63645c',w+(w>6?6.2:1.75))
- for(const [w,,, ...xy] of roads)if(w<4)shape(xy,null,w<1.6?'#af997a':'#aea99c',w)
+ for(const row of paved){
+  const sides=city.data.kerbs?.[indices.get(row)]
+  const verge=(sides?.left==='no'||sides?.right==='no') ? .62 : row[0]>6?6.17:2.31
+  shape(row.slice(3),null,'#746547',row[0]+verge)
+ }
+ const walks=sidewalkPlan(city,shape)
  if(park){
   for(const [,k,w,...xy] of park.trails)shape(xy,null,k?'#7b816d':'#82704c',w+.34)
   for(const [,k,w,...xy] of park.trails){
@@ -182,18 +189,17 @@ function terrain(scene,city,low,points,reflection){
    if(!k)shape(xy,null,'#a79162',w*.55,[1.75,3.8])
   }
  }
- for(const [w,,, ...xy] of paved)shape(xy,null,w>=8?'#b4ac9f':'#a9a598',w+(w>6?5.8:1.55))
  for(const [w,,, ...xy] of paved)shape(xy,null,'#8e8d82',w+.48)
  for(const [w,,, ...xy] of paved)shape(xy,null,'#3f4347',w)
  const surfaceColors={gravel:'#9c8b73',unpaved:'#937b61',dirt:'#907250',ground:'#87755e',grass_paver:'#81906c',paving_stones:'#ae9c8a',sett:'#918779',concrete:'#989183'}
  for(const row of paved){
   const [w,,, ...xy]=row
-  shape(xy,null,surfaceColors[kinds.get(row)]||(w<6?'#727475':'#54575b'),w-.52)
+  shape(xy,null,surfaceColors[coating(row)]||(w<6?'#727475':'#54575b'),w-.52)
  }
  // Saw-cut utility repairs in the tarmac. Draw under all lane paint.
  const aged=rand(1108)
  for(const road of paved){
-  if(surfaceColors[kinds.get(road)])continue
+  if(surfaceColors[coating(road)])continue
   const [w,,, ...xy]=road
   for(let i=2;i<xy.length;i+=2){
    const x=xy[i-2],z=xy[i-1],du=xy[i]-x,dv=xy[i+1]-z,len=Math.hypot(du,dv)
@@ -250,24 +256,25 @@ function terrain(scene,city,low,points,reflection){
  }
  for(const [id,b] of blocks.entries())if(!city.data.canopies?.has(id))shape(b.slice(3),'#222630','#33362035',2.5)
  city.apertures={value:[new T.Vector4(1e6,1e6,0,1),new T.Vector4(1e6,1e6,0,1)]}
- const groundMaterial=paving(fine,low,reflection,city.apertures)
- const size=178,n=low?768:1024,tiles=[]
+ const groundMaterial=paving(fine,low,reflection,city.apertures,walks.frames)
+ const size=178,n=low?768:1024,m=low?384:512,tiles=[]
  for(let i=0;i<9;i++){
   const canvas=document.createElement('canvas')
   canvas.width=canvas.height=n
   const map=new T.CanvasTexture(canvas)
   map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
-  const mesh=new T.Mesh(new T.PlaneGeometry(size,size),groundMaterial(map))
+  const index=new T.DataTexture(new Uint8Array(m*m*4),m,m)
+  const mesh=new T.Mesh(new T.PlaneGeometry(size,size),groundMaterial(map,index))
   reflection?.ground?.push(mesh)
   mesh.rotation.x=-Math.PI/2;mesh.receiveShadow=true;scene.add(mesh)
-  tiles.push({mesh,map,c:canvas.getContext('2d',{alpha:false})})
+  tiles.push({mesh,map,index,c:canvas.getContext('2d',{alpha:false})})
  }
 
  const far=new T.Mesh(new T.PlaneGeometry(6950,6500),new T.MeshLambertMaterial({color:0x9aaa79}))
  reflection?.ground?.push(far)
  far.position.y=-7;far.rotation.x=-Math.PI/2;far.receiveShadow=true;scene.add(far)
  function paint(tile,x,z){
-  const {mesh,map,c}=tile
+  const {mesh,map,index,c}=tile
   tile.x=x;tile.z=z
   mesh.position.set(x+size/2,0,z+size/2)
   c.setTransform(n/size,0,0,n/size,-x*n/size,-z*n/size)
@@ -278,7 +285,8 @@ function terrain(scene,city,low,points,reflection){
    if(f.fill){c.fillStyle=f.fill;c.fill(f.p)}
    if(f.stroke){c.lineCap=f.cap;c.strokeStyle=f.stroke;c.setLineDash(f.dash);c.lineWidth=f.width;c.stroke(f.p)}
   }
-  map.needsUpdate=true
+  stampWalks(walks.bands,index.image.data,m,size,x,z)
+  index.needsUpdate=map.needsUpdate=true
  }
  let a,b
  return (x,z)=>{
@@ -544,9 +552,20 @@ export function streets(scene,city,low,reflection,clearView){
   add(canopy,c,0,0,0,wide,height,wide,yaw)
   add(shade,0xcccccc,0,.027,0,wide*.85,.01,wide*.84)
   const close=object(x,z,low?40:65)
+  // Where paving reaches an existing tree, expose the root bed. Never
+  // add a new obstacle or move the surveyed tree to fit the surround.
+  const gap=p.d-p.w/2
+  const pit=gap>1.18&&(gap<2.6&&p.w>6||gap<4.7&&city.data.entrances?.some(([u,v])=>Math.hypot(u-x,v-z)<10))
+  if(pit){
+   close(paint,0x554634,0,.005,0,1.31,.016,1.31,p.yaw)
+   for(let j=0;j<4;j++){
+    const angle=p.yaw+j*Math.PI/2,at=walk({x:0,z:0},angle,.61)
+    close(details.curb,j%2?0xa8a598:0x989589,at.x,.018,at.z,1.28,.074,.115,angle)
+   }
+  }
   for(let i=0;i<4;i++){
-   const a=random()*tau,d=.4+random()*.57
-   close(grass,0x8caa4a,d*Math.cos(a),0,d*Math.sin(a),1.2,.23+random()*.32,1.25,random()*tau)
+   const a=random()*tau,d=(.4+random()*.57)*(pit?.52:1)
+   close(grass,pit?0x87904a:0x8caa4a,d*Math.cos(a),0,d*Math.sin(a),pit?.52:1.2,(.23+random()*.32)*(pit?.52:1),pit?.55:1.25,random()*tau)
   }
   if(p.d>p.w/2+3.1&&random()<.58){
    const size=.68+random()*1.23
@@ -605,6 +624,8 @@ export function streets(scene,city,low,reflection,clearView){
   add(shade,0xcacaca,0,.035,0,1.67,.01,3.762,yaw)
  }
  streetLife(city,object,{shapes,poles,shade,paint})
+ const details=pavementDetails(city,batch,texture,object)
+ const crossings=crossingEdges(city)
  const tramSignals=[]
  for(const p of points){
   const {w,yaw,signal}=p
@@ -617,6 +638,11 @@ export function streets(scene,city,low,reflection,clearView){
     const u=walk({x:0,z:0},yaw,offset,k)
     add(lines,0xf4f2ef,u.x,.021,u.z,width,1,length,yaw)
    })
+   if(p.cross&&w>=6)for(const side of [-1,1]){
+    const end=walk(p,yaw,0,side*(w/2+.63)),r=city.street(end.x,end.z)
+    if(r.d<r.w/2+.29||city.blocks(end.x,end.z,.7)||city.track.closest(end.x,end.z).d<2||!crossings.tactile(end))continue
+    add(details.dots,0xf8ebd3,end.x-p.x,.016,end.z-p.z,1.98,1,.66,yaw+Math.PI/2)
+   }
   }
   for(const d of p.one?[1]:[-1,1]){
    const a=yaw+(d===1?Math.PI:0)
@@ -643,8 +669,6 @@ export function streets(scene,city,low,reflection,clearView){
      front(shapes,0xe2a215,0,1.126,.087,.157,.267,.092)
      front(shapes,0x243b4b,0,1.139,.143,.08,.096,.019)
      for(const y of [.68,.93,1.38])front(poles,0xf5ebbd,0,y,0,.148,.118,.148)
-     front(paint,0xd3a648,0,.034,-.156,1.03,.024,2.38)
-     for(let k=-4;k<=4;k++)front(paint,0xaf8127,0,.051,k*.24-.156,.901,.019,.046)
     }
     if(w>=7.5){
      const reach=Math.min(w*.44,4.81)
@@ -706,7 +730,7 @@ export function streets(scene,city,low,reflection,clearView){
    const count=Math.ceil(len/5.5),step=len/count
    for(const side of [-1,1])for(let j=0;j<count;j++){
     const curb=walk(p,yaw,(j+.5)*step,side*(w/2+.083)),r=city.street(curb.x,curb.z)
-    if(r.d<r.w/2||points.some(t=>t.cross&&dist(t,curb)<w/2+.88))continue
+    if(r.d<r.w/2||crossings.near(curb).some(t=>dist(t,curb)<w/2+.88))continue
     const add=object(curb.x,curb.z,86)
     const edging=rand(78+i+Math.floor(curb.x*13+curb.z))
     const slabs=Math.ceil(step/1.26),width=step/slabs
@@ -714,12 +738,14 @@ export function streets(scene,city,low,reflection,clearView){
     const wear=rand(Math.floor(curb.x*59+curb.z*213))
     for(let k=0;k<slabs;k++){
      const a=walk({x:0,z:0},yaw,(k+.5)*width-step/2,(edging()-.5)*.045)
-     const color=[0x96948b,0xb3aea1,0xaca99d,0x989a95][Math.floor(edging()*4)],h=.028+edging()*.021
-     if(wear()<.16){
+     const color=[0x96948b,0xb3aea1,0xaca99d,0x989a95][Math.floor(edging()*4)]
+     const level=crossings.height({x:curb.x+a.x,z:curb.z+a.z})
+     const h=-.058+(.086+edging()*.021)*level
+     if(wear()<.16&&level===1){
       const b=walk(a,yaw,-width*.175),c=walk(a,yaw,width*.33,(wear()-.5)*.11)
-      add(paint,color,b.x,h-.025,b.z,.236,.144,width*.63,yaw-.025)
-      add(paint,0x7f7a6a,c.x,h-.066,c.z,.197,.125,width*.29,yaw+.17)
-     }else add(paint,color,a.x,h,a.z,.236,.149,width-.029,yaw)
+      add(details.curb,color,b.x,h-.025,b.z,.236,.144,width*.63,yaw-.025)
+      add(details.curb,0x7f7a6a,c.x,h-.041,c.z,.197,.125,width*.29,yaw+.17)
+     }else add(details.curb,color,a.x,h,a.z,.236,.149,width-.024,yaw)
     }
     if(wear()<.65){
      const debris=object(curb.x,curb.z,36)
@@ -731,14 +757,32 @@ export function streets(scene,city,low,reflection,clearView){
      }
     }
     if(edging()<.41){
-     const q=walk({x:0,z:0},yaw,0,.206*side)
-     add(grass,0xaa9e5e,q.x,.012,q.z,.58,.29,.88,yaw)
+     const q=walk({x:0,z:0},yaw,0,.187*side)
+     add(grass,0x90904e,q.x,.012,q.z,.35,.175,.58,yaw)
+    }
+    if(w>6&&wear()<.26){
+     const at=walk(curb,yaw,step*.29,side*(1.9+wear()*.32))
+     if(city.street(at.x,at.z).d<w/2+2.55)details.lid(at,yaw,wear()<.47)
+    }
+    if(w>6&&wear()<.53){
+     const bank=walk(curb,yaw,0,side*2.88)
+     if(city.street(bank.x,bank.z).d>w/2+2.53&&!city.nearShop(bank.x,bank.z,4)&&
+       !city.data.entrances?.some(([u,v])=>Math.hypot(u-bank.x,v-bank.z)<13)){
+      const tuft=object(bank.x,bank.z,32)
+      for(let k=0;k<3;k++){
+       const o=walk({x:0,z:0},yaw,(wear()-.5)*step*.86,side*wear()*.25)
+       tuft(grass,k?0x888949:0x687632,o.x,0,o.z,.55+wear()*.64,.12+wear()*.2,.75,yaw+wear())
+      }
+     }
     }
     if(w>=7.5&&j%3===1&&edging()<.66){
      const q=walk({x:0,z:0},yaw,0,.462*side)
-     add(poles,0x303f45,q.x,.396,q.z,.097,.796,.097)
-     add(poles,0xe5e5dd,q.x,.683,q.z,.103,.124,.103)
-     add(poles,0x962e21,q.x,.747,q.z,.115,.044,.115)
+     const lean=wear()<.24?(wear()-.5)*.49:0
+     for(const [color,y,h,d] of [[0x8c9391,.41,.82,.078],[0x454947,.048,.095,.134],
+      [0xf8f6df,.47,.079,.084],[0xf5f0d7,.639,.077,.081],[0x4c5653,.799,.053,.08]]){
+      const offset=walk(q,yaw,0,Math.sin(lean)*y)
+      add(poles,color,offset.x,y*Math.cos(lean),offset.z,d,h,d,yaw,lean)
+     }
      city.addBarrier(q.x+curb.x,q.z+curb.z,q.x+curb.x,q.z+curb.z,.056,'metal')
     }
     const gutter=walk({x:0,z:0},yaw,0,-.196*side)

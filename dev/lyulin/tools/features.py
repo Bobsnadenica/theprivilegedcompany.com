@@ -15,6 +15,10 @@ data = json.loads((ROOT/'district.json').read_text())
 x0,z0,x1,z1 = data['bounds']
 footprints = {tuple(b[2:]):i for i,b in enumerate(data['blocks'])}
 segments = {tuple(b[3:]):i for i,b in enumerate(data['roads']) if b[0]>=4}
+# Pedestrian lines use the simplified geometry from district.py. Keep them
+# separate so a crossing path cannot qualify itself as a vehicle lane.
+paths = {tuple(b[3:]):i for i,b in enumerate(data['roads']) if b[0]<4}
+walkways, kerbs = {}, {}
 out = {k:[] for k in ('signals','crossings','lamps','metro','entrances','bus','quarters','places','fences','fixtures')}
 facts, limits, names, surfaces = {}, {}, {}, {}
 crossings = {}
@@ -95,6 +99,16 @@ for obj in osmium.FileProcessor(sys.argv[1]).with_locations().with_filter(
         if f!={'kind':'yes'}:
             facts[idx] = f
     elif t.get('highway'):
+        if t['highway'] in ('footway','path','pedestrian','cycleway'):
+            idx = paths.get(tuple(i/2 for pair in compact(points) for i in pair))
+            if idx is not None:
+                details = {key:t[key] for key in ('surface','footway','smoothness','tactile_paving') if t.get(key)}
+                width = number(t.get('width'))
+                if 0 < width <= 6:
+                    details['width'] = width
+                if details:
+                    walkways[idx] = details
+            continue
         geometry = tuple(i/2 for pair in points for i in local(*pair))
         idx = segments.get(geometry)
         if idx is None:
@@ -107,6 +121,15 @@ for obj in osmium.FileProcessor(sys.argv[1]).with_locations().with_filter(
                     crossings[n.ref][4] = True
         if t.get('surface'):
             surfaces[idx]=t['surface']
+        sides = {}
+        for side,opposite in [('left','right'),('right','left')]:
+            surface = t.get('sidewalk:'+side+':surface') or t.get('sidewalk:both:surface')
+            if surface:
+                sides[side] = surface
+            elif t.get('sidewalk') in ('no',opposite):
+                sides[side] = 'no'
+        if sides:
+            kerbs[idx] = sides
         speed = t.get('maxspeed','')
         if speed.isdigit() and 5<=int(speed)<=100:
             limits[idx] = int(speed)
@@ -114,7 +137,8 @@ for obj in osmium.FileProcessor(sys.argv[1]).with_locations().with_filter(
         if name in data['streets'] and name and t.get('name:en'):
             names[data['streets'].index(name)] = t['name:en']
 
-out.update(crossings=list(crossings.values()), facts=facts, surfaces=surfaces, limits=limits, names=names, timestamp=data['timestamp'])
+out.update(crossings=list(crossings.values()), facts=facts, surfaces=surfaces, limits=limits, names=names,
+           timestamp=data['timestamp'], walkways=walkways, kerbs=kerbs)
 print({k:len(v) for k,v in out.items()},Counter(k for item in facts.values() for k in item))
 assert len(facts)>1000 and len(out['metro'])==3 and len(limits)>100
 (ROOT/'features.json').write_text(json.dumps(out,ensure_ascii=False,separators=(',',':'))+'\n')

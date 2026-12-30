@@ -31,11 +31,20 @@ const varyings=`
 `
 
 const uniforms=`
- uniform sampler2D streetDetail,wetAreas;
+ uniform sampler2D streetDetail,wetAreas,walkIndex,walkFrames;
  uniform sampler2D asphaltColor,asphaltNormal,asphaltRough;
  uniform sampler2D concreteColor,concreteNormal,concreteRough;
  uniform sampler2D rainReflection;
  uniform float hasReflection,hasPaving,rainTime,wet,falling;
+ float stripDistance(ivec2 key,out vec4 frame,out vec2 q){
+   frame=texelFetch(walkFrames,key,0);
+   ivec2 offset=ivec2(0,textureSize(walkFrames,0).y/2);
+   vec2 ends=texelFetch(walkFrames,key+offset,0).xy;
+   float halfWidth=mod(frame.w,8.)*.5;
+   vec2 n=frame.xy;
+   q=vec2(dot(groundXZ,n)-frame.z+halfWidth,dot(groundXZ,vec2(n.y,-n.x)));
+   return min(min(q.x,2.*halfWidth-q.x),min(q.y-ends.x,ends.y-q.y)+.07);
+ }
  // Water normals for short-lived rings in shallow asphalt depressions.
  // Cell centres are jittered, and each impulse dies inside its own cell.
  vec2 ripple(vec2 p,float tick){
@@ -68,30 +77,11 @@ const surface=`
      * (1.-smoothstep(.013,.043,diffuseColor.g-diffuseColor.r))
      * smoothstep(.026,.05,diffuseColor.g)*(1.-smoothstep(.2,.3,diffuseColor.g));
  float macro=texture2D(streetDetail,tiled*.197).r;
- // Aged 40 cm square pavement panels with irregular replacements, deep joints,
- // aggregate and occasional shallow corner spalls, all anchored in metres.
  float age=texture2D(wetAreas,pos/vec2(23.,31.)+.17).r;
  float dirt=smoothstep(.35,.8,age+.54*(macro-.5)+.12*(grain.g-.5));
  float chipped=1.-smoothstep(.19,.49,grain.b);
  float rim=smoothstep(.52,.67,grain.b);
- // Small realignment at the boundaries of groups of replacement slabs.
- vec2 slab=pos*2.5+vec2(.21,-.08)*(age-.5);
- vec2 id=floor(slab);
- vec3 h=fract(id.xyx*vec3(.1031,.103,.0973));
- h+=dot(h,h.yzx+33.33);
- float seed=fract((h.x+h.y)*h.z);
- vec2 edges=.5-abs(fract(slab)-.5);
- float edge=min(edges.x,edges.y);
- float tileLOD=(1.-smoothstep(.055,.4,fwidth(slab.x)+fwidth(slab.y)))*paving*(1.-green);
- float joint=1.-smoothstep(.003,.051,edge+(grain.g-.51)*.066);
- float broken=step(.735,seed)*(1.-smoothstep(.09,.34,edges.x+edges.y+(grain.r-.5)*.34));
- float gap=smoothstep(.938,.995,seed)*smoothstep(.34,.75,dirt);
- float fracture=abs(fract(slab.x)-fract(slab.y)-.35*(seed-.5)+.085*(grain.g-.5));
- float split=step(.85,seed)*(1.-smoothstep(.009,.051,fracture));
  float detail=mix(mix(grain.r,grain.g,paving),grain.r,green);
- diffuseColor.rgb*=max(.19,1.+tileLOD*((seed-.48)*.49-.55*joint-.65*broken-.71*split));
- diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.103,.081,.052)*(.4+grain.r),tileLOD*gap);
- diffuseColor.rgb+=tileLOD*step(.91,seed)*vec3(.041,-.027,-.035);
  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.124,.106,.064),green*smoothstep(.525,.693,macro)*.68);
  diffuseColor.rgb *= clamp(.99+(detail-.528)*1.15+(macro-.52)*.62,.42,1.46);
  diffuseColor.rgb += green*vec3(.16,.06,.02)*(macro-.52);
@@ -109,24 +99,119 @@ const surface=`
  vec3 grainN=vec3(0.,0.,1.);
  float groundRoughness=.91;
  vec2 dx=dFdx(pos),dy=dFdy(pos);
+ // A narrow block, a dry trench repair, or a full strip of poured asphalt
+ // must not share the diagonal joints of the old square panels.
+ vec2 footSlope=vec2(0.);
+ float soil=0.,tar=0.;
+ float pixel=max(.001,max(length(dx),length(dy)));
+ float footFade=paving*(1.-green)*(1.-smoothstep(.60,.78,diffuseColor.g))
+     *(1.-smoothstep(24.,51.,length(vViewPosition)));
+ if(footFade>.001){
+   ivec4 key=ivec4(textureLod(walkIndex,vec2(vMapUv.x,1.-vMapUv.y),0.)*255.+.5);
+   vec4 data;
+   vec2 q;
+   float margin=stripDistance(key.xy,data,q);
+   if(margin<0.)margin=stripDistance(key.zw,data,q);
+   footFade*=smoothstep(-.012,.013,margin);
+   float kind=floor(data.w/8.);
+   float width=data.w-kind*8.;
+   bool street=kind>=8.;
+   if(street)kind-=8.;
+   vec2 axis=data.xy,tangent=vec2(axis.y,-axis.x);
+   float outer=width-q.x;
+   float edge=min(q.x,outer);
+   float grit=grain.g-.51;
+   float ageNoise=(age-.5)*.24+grit*.17+(macro-.5)*.23;
+   if(kind>.5&&kind<5.5){
+     vec3 stone=diffuseColor.rgb*vec3(.85,.89,.965);
+     vec2 bump=vec2(0.);
+     float damage=0.;
+     bool block=kind==3.||kind==4.;
+     // Grooved guiding blocks between contrasting runs of grey unipavers.
+     float stripe=kind==4.?1.-smoothstep(.144,.152+pixel,abs(q.x-1.10)):0.;
+     float sharp=1.-smoothstep(.014,.073,pixel);
+     float cutBand=(q.y+data.z*.63)/12.1;
+     float cutWidth=.026+.028*fract(floor(cutBand)*.618+data.z*.6);
+     float trench=1.-smoothstep(cutWidth,cutWidth+.003+pixel*.06,abs(fract(cutBand)-.5)+.012*grit);
+     tar=kind==2.?1.:block?0.:trench;
+     if(kind!=2.){
+       // A block interlocks with the two beside it at the narrow waist.
+       // Wider expansion gaps survive the fade of individual bevels.
+       vec2 size=block?vec2(.165,.20):kind==5.?vec2(1.48,1.56):vec2(.4);
+       vec2 cell=(q-vec2(street?.19:0.,0.))/size;
+       float tap=abs(fract(cell.y)-.5);
+       if(block)cell.x+=.107*smoothstep(.04,.18,tap)-.0535;
+       else cell+=vec2(.19,-.12)*ageNoise;
+       vec2 id=floor(cell);
+       vec3 h=fract(id.xyx*vec3(.1031,.103,.0973));
+       h+=dot(h,h.yzx+33.33);
+       vec2 seed=fract((h.xx+h.yz)*h.zy);
+       vec2 uv=fract(cell)-.5;
+       vec2 e=(.5-abs(uv))*size;
+       float seam=min(e.x,e.y)+grit*(block?.006:.021);
+       float lod=block?1.-smoothstep(.014,.064,pixel):1.-smoothstep(.042,.153,pixel);
+       float joint=1.-smoothstep(.001,(block?.006:.012)+.67*pixel,seam);
+       float lip=1.-smoothstep(.002,(block?.012:.022)+.51*pixel,seam);
+       float worn=block?.04:1.;
+       // A shifted corner and a jagged split which can run either way.
+       float breakage=step(.73,seed.x)*(1.-smoothstep(.016,.09,e.x+e.y+.084*grit));
+       float crack=abs(uv.y+sign(seed.x-.5)*uv.x*(.52+seed.x)-.24*(seed.x-.5)+.13*grit);
+       float split=step(.88,seed.y)*(1.-smoothstep(.004,.021+pixel*1.6,crack));
+       float gap=step(.959,seed.x)*smoothstep(.31,.67,dirt);
+       damage=clamp(breakage+gap+split*.88,0.,1.)*lod*worn;
+       float mask=lod*(1.-tar)*(1.-stripe);
+       float pigment=(seed.y-.5)*(block?.19:.39);
+       stone*=1.+mask*(pigment+.15*lip-(block?.57:.8)*joint);
+       stone=mix(stone,vec3(.094,.069,.042)*(.5+grain.r),damage);
+       soil=mask*joint*dirt+damage;
+       bump=mask*(.34*step(e,vec2(seam+.01))*sign(uv)*lip+(seed-.5)*worn*.14);
+     }
+     if(tar>.001){
+       vec3 tarmac=mix(vec3(.132,.126,.118),vec3(.082,.083,.086),trench);
+       stone=mix(stone,tarmac*(.87+.34*grain.r+.32*ageNoise),tar);
+       bump*=1.-tar;
+     }
+     if(stripe>.001){
+       float bars=fract((q.x-1.1)*16.66667)-.5;
+       float ridge=sharp*(1.-smoothstep(.14,.265,abs(bars)));
+       float join=1.-smoothstep(.001,.012+pixel,abs(fract(q.y/.3)-.5)*.3);
+       vec3 tactile=vec3(.61,.418,.177)*(.88+.28*ridge-.38*join+grit*.41);
+       stone=mix(stone,tactile,stripe);
+       bump.x+=stripe*sharp*.34*sign(bars)*ridge;
+     }
+     // Silt in the gutter, a chipped outer edging and earth growing back
+     // across the verge. The pedestrian route stays level for collisions.
+     float rimDistance=abs(outer-.06);
+     float border=(1.-smoothstep(.034,.061+pixel,rimDistance))*float(street);
+     float mud=1.-smoothstep(.02,.24,edge+ageNoise);
+     float grout=1.-smoothstep(.001,.019+pixel,abs(fract(q.y)-.5));
+     stone=mix(stone,vec3(.328,.316,.274)*(.94+grit*.73-.66*grout),border);
+     stone=mix(stone,vec3(.101,.072,.036)*(.51+grain.r),mud*(.58+.33*dirt)*(1.-border));
+     stone*=1.-.44*(1.-smoothstep(.14,.34,q.x))*float(street);
+     soil+=mud*.48;
+     diffuseColor.rgb=mix(diffuseColor.rgb,stone,footFade);
+     tar*=footFade;
+     footSlope=(axis*bump.x+tangent*bump.y)*footFade;
+   }
+ }
  float closeDetail=hasPaving*(1.-smoothstep(42.,72.,length(vViewPosition)));
  if(closeDetail>.001){
-   if(road>.025){
+   if(road>.025||tar>.5){
+     float asphalt=max(road,tar*footFade);
      vec2 uv=pos/3.;
      vec3 stone=textureGrad(asphaltColor,uv,dx/3.,dy/3.).rgb;
      vec3 relief=textureGrad(asphaltNormal,uv,dx/3.,dy/3.).rgb*2.-1.;
      float rough=textureGrad(asphaltRough,uv,dx/3.,dy/3.).g;
-     diffuseColor.rgb*=mix(vec3(1.),clamp(stone/vec3(.112,.107,.095),.29,1.96),.78*road*closeDetail);
-     grainN.xy=relief.xy*road*.84*closeDetail;
-     groundRoughness=mix(.88,clamp(rough,.53,.98),road*closeDetail);
+     diffuseColor.rgb*=mix(vec3(1.),clamp(stone/vec3(.112,.107,.095),.29,1.96),.78*asphalt*closeDetail);
+     grainN.xy=relief.xy*asphalt*.84*closeDetail;
+     groundRoughness=mix(.88,clamp(rough,.53,.98),asphalt*closeDetail);
    }else if(paving>.035){
      vec2 uv=pos*.5;
      vec3 stone=textureGrad(concreteColor,uv,dx*.5,dy*.5).rgb;
      vec3 relief=textureGrad(concreteNormal,uv,dx*.5,dy*.5).rgb*2.-1.;
      float rough=textureGrad(concreteRough,uv,dx*.5,dy*.5).g;
      diffuseColor.rgb*=mix(vec3(1.),clamp(stone/vec3(.19,.16,.11),.46,1.56),.44*paving*closeDetail);
-     grainN.xy=relief.xy*paving*1.35*closeDetail+
-       tileLOD*.27*sign(fract(slab)-.5)*(1.-smoothstep(vec2(.0),vec2(.073),edges));
+     grainN.xy=relief.xy*paving*1.35*closeDetail;
      groundRoughness=mix(.93,.51+.5*rough,paving*closeDetail);
    }
  }
@@ -135,14 +220,14 @@ const surface=`
  float nearWear=1.-smoothstep(20.,50.,length(vViewPosition));
  float wear=nearWear*(.32+.68*dirt);
  float scar=wear*(road+.51*stoneWet);
- float soil=tileLOD*dirt*clamp(joint+broken+gap+split+.13,0.,1.);
+ soil=clamp(soil*footFade,0.,1.);
  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.086,.068,.035)*(.32+grain.r),.7*soil);
  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.124,.092,.057),dirt*(.23*road+.24*stoneWet));
  diffuseColor.rgb*=1.+scar*(.66*rim-.83*chipped);
  grainN.xy+=vec2(.22,-.13)*scar*(rim-chipped);
  // Shallow hollows catch rain. Crumbled panels no longer reflect like glass.
  pool=max(pool,wet*chipped*road*wear*.78);
- pool*=1.-.84*clamp(soil+tileLOD*(gap+split+broken),0.,1.);
+ pool*=1.-.84*soil;
  diffuseColor.rgb*=1.-(.24+.175*wet)*film-.13*pool;
  groundRoughness=mix(mix(groundRoughness,.38,film),.084,pool);
  grainN.xy*=1.-.947*pool;
@@ -168,6 +253,7 @@ const normals=`
  #include <normal_fragment_maps>
  // Tangents of the world-space texture, with +Y as the surface normal.
  vec3 slope=vec3(.808*grainN.x+.589*grainN.y,0.,.589*grainN.x-.808*grainN.y);
+ slope.xz+=footSlope;
  normal=normalize(normal+mat3(viewMatrix)*slope);
 `
 
@@ -190,7 +276,9 @@ const puddles=`
 
 // Load each local map once for all nine recycling terrain tiles. If texture
 // downloads fail, keep the generated road and pavement detail usable.
-export function paving(fine,low,reflection,apertures){
+export function paving(fine,low,reflection,apertures,frames){
+ const lookup=new T.DataTexture(frames,256,frames.length/1024,T.RGBAFormat,T.FloatType)
+ lookup.needsUpdate=true
  const loader=new T.TextureLoader(),ready={value:0}
  let loaded=0
  function source(name,color=false){
@@ -202,17 +290,17 @@ export function paving(fine,low,reflection,apertures){
   return {value:tex}
  }
  const shared={
-  apertures,streetDetail:{value:fine},wetAreas:{value:rainMap()},hasPaving:ready,
+  apertures,walkFrames:{value:lookup},streetDetail:{value:fine},wetAreas:{value:rainMap()},hasPaving:ready,
   asphaltColor:source('asphalt_02_diff',true),asphaltNormal:source('asphalt_02_nor_gl'),asphaltRough:source('asphalt_02_rough'),
   concreteColor:source('concrete_floor_02_diff',true),concreteNormal:source('concrete_floor_02_nor_gl'),concreteRough:source('concrete_floor_02_rough'),
   rainTime:reflection?.storm?.clock||{value:0},wet:reflection?.storm?.wet||{value:0},falling:reflection?.storm?.motion||{value:0},
   rainReflection:{value:reflection?.map||null},rainProjection:{value:reflection?.matrix||new T.Matrix4()},hasReflection:reflection?.enabled||{value:0}
  }
- return map=>{
+ return (map,index)=>{
   const material=new T.MeshStandardMaterial({map,metalness:0,roughness:.92})
   if(low)material.defines.LOW_RAIN=1
   material.onBeforeCompile=shader=>{
-   Object.assign(shader.uniforms,shared)
+   Object.assign(shader.uniforms,shared,{walkIndex:{value:index}})
    shader.vertexShader=varyings+'uniform mat4 rainProjection;\n'+shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
     vec4 groundPos=modelMatrix*vec4(transformed,1.);
     groundXZ=groundPos.xz;
