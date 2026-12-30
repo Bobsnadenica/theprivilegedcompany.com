@@ -23,6 +23,7 @@ const normalize=s=>s.toLocaleLowerCase().replace(/[\s.„“'"-]+/g,' ').trim()
 export function metroViews(city){
  const views=new Map()
  for(const entry of city.metroViews||[]){
+  if(entry.model)continue
   for(const d of [8,7,9,6,5,4])for(const offset of [0,2,-2,4,-4]){
    const p=walk(entry,entry.yaw,-d,offset)
    const road=city.street(p.x,p.z)

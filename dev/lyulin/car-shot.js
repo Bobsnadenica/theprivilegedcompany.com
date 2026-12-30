@@ -9,7 +9,7 @@ export function carShot(g){
   const action=g.carAction
   if(action){
    last=action
-   until=g.time+(action.kind==='steal'?.64:.43)
+   until=g.time+(action.kind==='wipers'?.43:.64)
   }
   if(!last||g.time>=until)return
   const {car,side,kind,age,t,slide}=last
@@ -19,14 +19,15 @@ export function carShot(g){
   if(!blend)return
   const yaw=Math.atan2(target.x-pos.x,target.z-pos.z)
   const length=dist(target,pos)
-  const angle=car.yaw-side*(lift?2.67:.77+.45*ease((t-.53)/.69)-.28*slide)
-  const focus=walk(car,car.yaw,lift?1.06:.08,-side*(lift?.48:1.04-.62*slide))
+  const drag=last.tug||0
+  const angle=car.yaw-side*(lift?2.67:.77+.45*ease((t-.53)/.69)-.28*slide+.31*drag)
+  const focus=walk(car,car.yaw,lift?1.06:.08-.63*drag,-side*(lift?.48:1.04-.62*slide))
   target.x+=(focus.x-target.x)*blend
   target.z+=(focus.z-target.z)*blend
   target.y+=((lift?1.12:1.08-.15*slide)-target.y)*blend
   // Follow the shorter arc around the car.
   const heading=yaw+turn(yaw,angle)*blend
-  const radius=length+((portrait?2.92:2.26)+(lift?.24:.94*slide)-length)*blend
+  const radius=length+((portrait?2.92:2.26)+(lift?.24:.94*slide)+.89*drag-length)*blend
   const height=pos.y+((lift?1.95:1.76+.35*slide)-pos.y)*blend
   let d=radius
   for(let n=.46;n<radius;n+=.25){

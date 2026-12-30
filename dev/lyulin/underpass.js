@@ -1,5 +1,7 @@
 import * as T from '../wreckshift/vendor/three.module.min.js'
 import {dist,clamp,walk,rand} from './world.js'
+import {interiorKit} from './indoor-kit.js'
+import {kiosk,commuters} from './arcade.js'
 import {depth,lip,steps,tread,riser,flight} from './passage.js'
 
 // One greyscale tile for the stone and paving. Flecks, saw marks and
@@ -104,7 +106,7 @@ function build(path){
  }
  // Keep the first metre of ceiling high enough for the ascending flight.
  const roof=s=>Math.min(-.106,ground+3.45+Math.max(0,9.3-Math.min(s,L-s))*.315)
- const n=Math.ceil((L-12)/.51)
+ const {panels:n,stalls}=path
  for(let i=0;i<n;i++){
   const a=6+(L-12)*i/n,b=6+(L-12)*(i+1)/n,mid=(a+b)*.5
   const lit=.8+.23*Math.cos((mid-gate)*1.46)
@@ -112,7 +114,8 @@ function build(path){
   const opening=Math.abs(mid-gate)<1.53
   for(const k of [-1,1]){
    const x=k*1.465
-   const low=opening&&k>0?ground+2.53:ground
+   const shop=stalls.some(w=>w.side===k&&i>=w.start&&i<w.start+7)
+   const low=shop?ground+2.59:opening?ground+2.53:ground
    quad(0xbfc4bd,point(a,x,low),point(b,x,low),point(b,x,g+.055),point(a,x,h+.055),.36*lit,lit)
    if(low===ground){
     for(let j=0;j<7;j++){
@@ -130,12 +133,13 @@ function build(path){
      side(a,b,k*1.45,ground+1.81,ground+1.855,0xeeb641,lit)
      side(a,b,k*1.45,ground+.12,ground+.15,0xedc074,lit)
     }
-   }else{
-    // Recessed platform access. A turn into this opening takes the same
-    // walker to the associated bay of the concourse.
-    side(a,b,2.1,ground,ground+2.65,0x143245)
-    for(const s of [a,b])quad(0x1e5478,point(s,1.4,ground),point(s,2.15,ground),point(s,2.15,ground+2.56),point(s,1.4,ground+2.56))
-    flat(a,b,ground,1.39,2.13,0x244662)
+   }else if(!shop){
+    // Recessed links to the platform and the exit hall on opposite walls.
+    side(a,b,k*2.1,ground,ground+2.65,k>0?0x143245:0x493729)
+    if(Math.abs(mid-gate)>1)for(const edge of [a,b]){
+     quad(k>0?0x1e5478:0xda922c,point(edge,k*1.4,ground),point(edge,k*2.15,ground),point(edge,k*2.15,ground+2.56),point(edge,k*1.4,ground+2.56))
+    }
+    flat(a,b,ground,k*1.39,k*2.13,0x244662)
    }
   }
   quad(0x5d686e,point(a,-1.47,h),point(a,1.47,h),point(b,1.47,g),point(b,-1.47,g),lit*.7)
@@ -153,11 +157,12 @@ function build(path){
    flat(s,t,ground+.009,k*1.26,k*1.28,0xffdb79,lit)
    if(i%8<3)flat(s,t,ground+3.396,k*.96,k*1.09,0xfff9df,1.72)
   }
-  if(Math.abs(mid-gate)<.51)flat(s,t,ground+.013,.08,1.43,0xfac450)
+  if(Math.abs(mid-gate)<.51)flat(s,t,ground+.013,-1.43,1.43,0xfac450)
  }
  sign(gate,1.355,ground+2.725,Math.PI*.5,'М    Перон','↓')
- sign(gate-2.85,0,ground+2.83,Math.PI,'↑   Изход','M  →')
- sign(gate+2.85,0,ground+2.83,0,'↑   Изход','←  M')
+ sign(gate,-1.355,ground+2.725,-Math.PI*.5,'Изходи','↓')
+ sign(gate-2.85,0,ground+2.83,Math.PI,'← Изходи    ↑ Улица','M  →')
+ sign(gate+2.85,0,ground+2.83,0,'← M    ↑ Улица','Изходи →')
  const geo=new T.BufferGeometry()
  geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
  geo.setAttribute('color',new T.Float32BufferAttribute(colors,3))
@@ -168,10 +173,26 @@ function build(path){
  return group
 }
 
-export function underpass(scene,city){
+// No counters, stock or signs are built for adjacent crossings until the
+// walker actually descends there. The same geometry returns on a backtrack.
+function furnish(group,path){
+ const shops=interiorKit(group)
+ const first=group.children.length
+ for(const {side,center,index,width} of path.stalls){
+  const p=path.sample(center,side*1.41)
+  kiosk(shops,p.x,-depth,p.z,p.yaw+side*Math.PI/2,index,width)
+ }
+ shops.end()
+ group.userData.shops=group.children.slice(first)
+ for(const child of group.userData.shops)child.layers.set(1)
+}
+
+export function underpass(scene,city,low,reduced){
+ const update=commuters(scene,low,reduced)
  const active=new Map(),cuts=city.apertures.value
  let lastX=Infinity,lastZ=Infinity,lastPath
- return (p,trip,eye)=>{
+ return (p,trip,eye,time)=>{
+  update(trip,time,eye)
   // Keep the entire junction open. Hysteresis prevents rebuilding the
   // granite and flipping the ground mask as two entrances trade places.
   if(trip?.path!==lastPath||Math.abs(lastX-p.x)>2||Math.abs(lastZ-p.z)>2){
@@ -185,7 +206,7 @@ export function underpass(scene,city){
    for(const [route,mesh] of active)if(!keep.has(route)){
     scene.remove(mesh);active.delete(route)
     for(const child of mesh.children){
-     child.geometry.dispose();child.material.map?.dispose();child.material.dispose()
+     child.dispose?.();child.geometry.dispose();child.material.map?.dispose();child.material.dispose()
     }
    }
    let n=0
@@ -199,7 +220,10 @@ export function underpass(scene,city){
    while(n<cuts.length)cuts[n++].set(1e6,1e6,0,1)
   }
   for(const [route,mesh] of active){
-   mesh.visible=!trip||trip.path===route||eye.y>-.6
+   const inside=trip?.path===route
+   mesh.visible=!trip||inside||eye.y>-.6
+   if(inside&&!mesh.userData.shops)furnish(mesh,route)
+   if(mesh.userData.shops)for(const child of mesh.userData.shops)child.visible=inside
    for(const child of mesh.children)if(child.userData.sign)child.visible=child.position.distanceToSquared(eye)>1.95
   }
  }

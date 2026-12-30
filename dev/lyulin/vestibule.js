@@ -1,3 +1,4 @@
+import {kiosk} from './arcade.js'
 import {interior,tileFloor,follow} from './indoor-kit.js'
 import {wing,half,arm,arrow,aisle,ramp,inBranch} from './concourse.js'
 import {clamp} from './world.js'
@@ -33,7 +34,8 @@ export function vestibule(end){
  const rail=arm-half
  for(const s of [-1,1]){
   wall(s*half,-(arm+half)/2,rail,false)
-  wall(s*wing*.5,-half,wing-2*half)
+  kiosk(kit,s*wing*.5,0,-half,0,(end.i*2+(s>0?1:0)),wing-2*half)
+  box(stone,s*wing*.5,3.47,-half,wing-2*half,1.42,.16)
  }
  // Tactile guide lanes, set flush with each other at the junctions.
  function guide(x,z,len,across){
@@ -81,7 +83,7 @@ export function vestibule(end){
    }
    part(0xffedd2,arm-.13,0,1.67,3.86,2.79,.038,lit)
    sign(d.label,a.x-.17*dx,3.33,a.z-.17*dz,3.89,.63,angle,'#ffcb48','#132539')
-   sign(d.street,a.x-.18*dx,2.66,a.z-.18*dz,3.86,.52,angle)
+   sign(d.source?.model?'Игрови изход':!d.route.branch?'Допълнителен изход':d.street,a.x-.18*dx,2.66,a.z-.18*dz,3.86,.52,angle)
   }
  }
  sign('ИЗХОДИ',0,3.45,half-.14,4.08,.65,pi)
@@ -90,10 +92,37 @@ export function vestibule(end){
  return scene
 }
 
-export function drawLobby(renderer,camera,hero,scene,p,t){
+export function drawLobby(renderer,camera,hero,scene,p,t,riders,reduced){
  const d=inBranch(p),y=d?clamp((ramp(d.route,p)-3.08)*.444,0,1.14):0
  hero(scene,p.x,y,p.z,p.yaw,t,p.speed)
  follow(camera,p,(x,z)=>!aisle(p.end,x,z,.17),y)
+ // Borrow the station cast while the platform is out of sight. Two cross
+ // each way, two pause at the counters and one heads for the train.
+ for(const [i,draw] of riders.entries()){
+  const dir=i%2?1:-1
+  const speed=reduced||i===4||i===5?0:1.28
+  const at=t*speed
+  let x,z,yaw,rise=0
+  if(i<4){
+   // Round both corners instead of jumping between perpendicular lanes.
+   const length=2*(wing+arm-.25)
+   const u=(at+i*length/4)%length-arm+.8,v=u-2*wing
+   const corner=q=>q<-.9?0:q>.9?q:(q+.9)**2/3.6
+   const offset=corner(u)-corner(v)
+   const dx=clamp((u+.9)/1.8,0,1)-clamp((v+.9)/1.8,0,1)
+   x=dir*(offset-wing+.43)
+   z=dir*(u-offset-.55)
+   yaw=Math.atan2(dir*dx,dir*(1-dx))
+   rise=clamp((Math.abs(z)-3.08)*.444,0,1.14)
+  }else if(i<6){
+   x=dir*4.44;z=-1.52;yaw=Math.PI
+  }else{
+   const step=at%13.2
+   x=step<6.6?.7:-.7;z=1-Math.min(step,13.2-step);yaw=step<6.6?Math.PI:0
+  }
+  const visible=Math.hypot(x-p.x,z-p.z)>.72&&Math.hypot(x-camera.position.x,z-camera.position.z)>1.11
+  draw(scene,x,rise,z,yaw,reduced?0:t,speed,visible)
+ }
  camera.updateProjectionMatrix()
  renderer.setRenderTarget(null)
  renderer.render(scene,camera)

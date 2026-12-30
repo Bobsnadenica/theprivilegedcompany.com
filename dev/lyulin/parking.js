@@ -45,7 +45,7 @@ function inside(x,z,polygon){
 // Parking areas are mapped polygons. Individual spaces are simulated.
 export function parked(city,existing=[],limit=160){
  const random=rand(7081),poses=[],lots=[],data=city.data
- const clear=[...city.stops,spawn,...(data.entrances||[]).map(([x,z])=>({x,z})),...(data.metro||[]).map(([x,z])=>({x,z}))]
+ const clear=[...city.stops,spawn,...(data.stairways||data.entrances||[]).map(([x,z])=>({x,z})),...(data.metro||[]).map(([x,z])=>({x,z}))]
  const shops=data.shops||[],exclusions=[],candidates=[]
  // Also protect mapped trunks that may be culled or omitted at low detail.
  for(const [x,z] of data.trees||[]){
@@ -155,7 +155,7 @@ export function curbRows(city,existing){
  const {data}=city
  for(const q of existing)reserve(q,5.63)
  for(const q of [spawn,...city.stops,...city.junctions,...(city.poles||[])])reserve(q,13)
- for(const group of [data.entrances,data.bus,data.metro])for(const [x,z] of group||[])reserve({x,z},12)
+ for(const group of [data.stairways||data.entrances,data.bus,data.metro])for(const [x,z] of group||[])reserve({x,z},12)
  for(const q of [...(data.blockViews||[]),...(data.park?.visits||[])])reserve(q,6)
  for(const [x,z] of data.trees)reserve({x,z},2.94)
  for(const f of Object.values(data.facts||{}))for(const [x,z] of f.entrances||[])reserve({x,z},4.75)

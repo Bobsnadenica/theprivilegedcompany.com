@@ -252,8 +252,9 @@ function openStair(p,yaw,depth,box,board,name,en,ref){
 function metro(city,sign,low,site,board){
  city.metroViews=[]
  const navy=0x113851,blue=0x11608a,steel=0xa9bbc0,slate=0x546771
- const axis=stairAxes(city.data.entrances||[])
- for(const [x,z,ref,source] of city.data.entrances||[]){
+ const stairs=city.data.stairways||city.data.entrances||[]
+ const axis=stairAxes(stairs)
+ for(const [x,z,ref,source] of stairs){
   const p={x,z}
   let station
   for(const [mx,mz,name] of city.data.metro||[]){
@@ -277,7 +278,7 @@ function metro(city,sign,low,site,board){
    rail(s,0,s,0,.126)
   }
   if(length<3.2)continue
-  city.metroViews.push({x,z,ref,name:station.name,en,yaw,length})
+  city.metroViews.push({x,z,ref,model:source?.model,name:station.name,en,yaw,length})
   const depth=length-.19
   const half=depth*.5
   const h=3.24

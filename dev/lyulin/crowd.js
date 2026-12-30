@@ -421,7 +421,10 @@ export function createCrowd(scene,city,low,encounter){
       parties.push(g);drivers.push(g)
     }
     if(!g)g=drivers.find(d=>!d.members[0].hit&&!d.members[0].dead&&Math.hypot(d.members[0].x-p.x,d.members[0].z-p.z)>34)
+    if(!g)g=drivers.filter(d=>!d.members[0].hit&&!d.members[0].dead)
+      .sort((a,b)=>a.started-b.started)[0]
     if(!g)return
+    g.started=encounter?.game.time||0
     const a=g.members[0]
     let best=24
     const seen=new Set()
@@ -446,6 +449,7 @@ export function createCrowd(scene,city,low,encounter){
     Object.assign(a,{x:p.x,z:p.z,hit:null,health:100,fight:null,cooldown:0,alert:0,nextPose:0,rejoining:true})
     a.model.rotation.y=p.yaw
     a.model.visible=true
+    if(p.action&&encounter)encounter.displaced(a,p.action)
   }
   // Give each part a single reusable pedestrian. After a scene, residents
   // walk back out along their approach and rejoin the regular simulation.
@@ -511,7 +515,7 @@ export function createCrowd(scene,city,low,encounter){
         if(!place(g,player,traffic)){g.retry=time+.52+random();continue}
       }
       for(const a of g.members){
-        if(a.dead||a.hit||a.fight?.down)continue
+        if(a.dead||a.hit||a.fight?.down||a.fight?.extraction)continue
         a.cooldown=Math.max(0,(a.cooldown||0)-dt)
         a.hit=strike(a,vehicle)
         if(a.hit){
@@ -565,7 +569,7 @@ export function createCrowd(scene,city,low,encounter){
           const {model,fight}=a
           model.position.set(a.x,0,a.z)
           model.rotation.y=a.yaw
-          model.userData.tick(time,encounter?.arrest?0:fight.speed,false,false,0,fight.down,fight)
+          model.userData.tick(time,encounter?.arrest?0:fight.speed,false,false,0,fight.down,fight,fight.extraction)
           matrix.makeRotationY(a.yaw).setPosition(a.x,.025,a.z)
           if(fight.down)matrix.scale(prone)
           shade.setMatrixAt(shade.count++,matrix)

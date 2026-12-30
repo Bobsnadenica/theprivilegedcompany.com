@@ -503,7 +503,7 @@ test('steal a waiting traffic car, drive, exit and re-enter the same physical ve
  assert.equal(g.target,shops[1])
  assert.equal(car.speed,0)
  assert.ok(car.taken&&g.cars.includes(car)&&!g.traffic.includes(car))
- assert.ok(events.includes('keys')&&!sounds.includes('horn'))
+ assert.ok(events.includes('driverChase')&&!sounds.includes('horn'))
  assert.ok(dist(car,g.driverExit)>1.4&&!city.obstacle(g.driverExit.x,g.driverExit.z,.36))
  g.drive(1/60,{go:-1,steer:0})
  for(let i=0;i<65;i++)g.step(1/60,{go:-1,steer:0},car.yaw)
@@ -513,6 +513,8 @@ test('steal a waiting traffic car, drive, exit and re-enter the same physical ve
  assert.equal(events.at(-1),'brake')
  for(let i=0;i<45;i++)g.step(1/60,{...idle,brake:true},car.yaw)
  g.interact()
+ assert.equal(g.carAction.kind,'exit')
+ for(let i=0;i<90&&g.ride;i++)g.step(1/60,idle,car.yaw)
  assert.equal(g.ride,null)
  assert.equal(g.action.key,'car')
  assert.equal(g.action.item,car)
@@ -520,8 +522,10 @@ test('steal a waiting traffic car, drive, exit and re-enter the same physical ve
  for(let i=0;i<360;i++)g.step(1/60,idle,g.player.yaw)
  assert.ok(dist(car,parked)<.01)
  g.interact()
+ assert.equal(g.carAction.kind,'enter')
+ for(let i=0;i<180&&!g.ride;i++)g.step(1/60,idle,car.yaw)
  assert.equal(g.player,car)
- assert.equal(events.filter(k=>k==='keys').length,1)
+ assert.equal(events.filter(k=>k==='driverChase').length,1)
  g.restart()
  assert.equal(g.taken.size,0)
  assert.equal(g.driverExit,null)
@@ -546,7 +550,7 @@ test('fast and obstructed cars are out of reach, a stolen car rejoins traffic of
  g.city=city
  assert.equal(g.action.key,'steal')
  g.interact()
- for(let i=0;i<220&&!g.ride;i++)g.step(1/60,idle,car.yaw)
+ for(let i=0;i<300&&!g.ride;i++)g.step(1/60,idle,car.yaw)
  assert.equal(g.ride,car)
  g.visit(shops.find(s=>dist(s,car)>400))
  g.step(1/60,idle,0)
@@ -561,7 +565,7 @@ test('the previous driver appears at the door, reacts, then walks to the pavemen
  const car=g.traffic[0]
  Object.assign(g.person,walk(car,car.yaw,0,1.9))
  g.interact()
- for(let i=0;i<220&&!g.ride;i++)g.step(1/60,idle,car.yaw)
+ for(let i=0;i<300&&!g.ride;i++)g.step(1/60,idle,car.yaw)
  const frame=t=>crowd(1/30,t,g.player,g.traffic,g.driverExit)
  const n=scene.children.length
  frame(0)
@@ -742,4 +746,79 @@ test('a fallen resident stays prone near the player and the rig is reusable in a
  frame(7)
  assert.ok(!a.dead&&a.health===100)
  if(a.model.visible)assert.ok(pelvis.position.y>.65)
+})
+
+test('the motorist comes out of the seat, pursues, can recover a stopped car and trades blows on foot',()=>{
+ for(const escape of [true,false]){
+  const g=new Game(city),scene=new Scene(),f=g.encounter
+  const crowd=createCrowd(scene,city,true,f)
+  const v=g.traffic[0],events=[]
+  g.notify=s=>events.push(s)
+  Object.assign(g.person,walk(v,v.yaw,0,1.9))
+  const step=(seconds,key=idle)=>{
+   for(let i=0;i<Math.round(seconds*60);i++){
+    g.step(1/60,key,v.yaw)
+    crowd(1/60,g.time,g.player,g.traffic,g.driverExit)
+    // Keep the experiment about this civilian independent of police patrols.
+    for(const a of f.actors)if(a.officer)a.model.visible=false
+   }
+  }
+  g.takeCar()
+  const b=g.carAction
+  step(1.36)
+  const driver=f.actors.find(a=>a.fight?.driver===v)
+  assert.ok(driver&&driver.fight.extraction===b&&dist(driver,v)<.7)
+  step(.61)
+  assert.ok(b.drag>.18&&b.drag<.91&&b.tug>.6&&b.door===1&&b.slide===0)
+  step(.67)
+  assert.ok(!driver.fight.extraction&&dist(driver,b.exit)<.05)
+  step(1.32)
+  assert.ok(g.ride===v&&driver.fight&&f.health===100)
+  if(escape){
+   const before={x:driver.x,z:driver.z}
+   step(1.05,{go:-1,steer:0})
+   assert.ok(dist(before,driver)>.25&&g.ride===v)
+   // Leaving the neighbourhood ends the chase.
+   v.x+=35
+   step(.05)
+   assert.ok(!driver.fight&&g.ride===v&&f.health===100)
+  }else{
+   step(3.1)
+   assert.ok(g.ride===v&&g.carAction?.kind==='exit'&&events.includes('driverPull'))
+   assert.equal(f.health,100)
+   for(let i=0;i<165&&f.health===100;i++)step(1/60)
+   assert.ok(!g.ride&&f.health===88&&driver.fight)
+   g.person.yaw=Math.atan2(driver.x-g.person.x,driver.z-g.person.z)
+   for(let i=0;i<45&&f.locked;i++)step(1/60)
+   assert.ok(f.punch())
+   step(.23)
+   assert.ok(driver.health<100)
+  }
+  g.restart()
+  assert.ok(!driver.fight&&!g.carAction&&!g.driverExit)
+ }
+})
+
+test('the installed school fences on both campuses can be crossed from either side with a safe landing',()=>{
+ const g=new Game(city)
+ for(const fence of [city.data.school,city.data.pasteur]){
+  for(const dir of [-1,1]){
+   let jumped=0
+   for(const [a,b,c,d] of fence.segments){
+    const yaw=Math.atan2(c-a,d-b)+dir*Math.PI/2
+    const at={x:(a+c)/2,z:(b+d)/2}
+    g.resetWalk()
+    Object.assign(g.person,walk(at,yaw,-.9),{yaw})
+    g.jumped=g.vy=0
+    g.jump()
+    if(!g.vault)continue
+    for(let i=0;i<80;i++)g.step(1/60,idle,yaw)
+    const p=g.person
+    assert.ok(dist(p,walk(at,yaw,.94))<.08&&!g.jumped&&!g.vault)
+    assert.ok(!city.obstacle(p.x,p.z,.32))
+    jumped++
+   }
+   assert.ok(jumped>=10)
+  }
+ }
 })

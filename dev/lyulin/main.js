@@ -1,5 +1,5 @@
 import {linkFunding} from './funding.js'
-import {linkPassages,beginPassage} from './passage.js'
+import {linkPassages,beginPassage,nearStall} from './passage.js'
 import {mapping} from './coordinates.js'
 import {transitData,placeTransit,arrive} from './transit.js'
 import {extra,mountPulse} from '../public-money/pulse.js'
@@ -50,6 +50,9 @@ const labels={
  residentLost:'Загина минувач',officerLost:'Загина полицай',
  backup:'Полицаят повика подкрепление',moreBackup:'Идва още един патрул',
  escaped:'Избяга от полицията',released:'Отново си на свобода · Метро Люлин',noTravel:'Не можеш да се телепортираш по време на преследване',
+ bakery:'Вземи баница',flowers:'Вземи цветя за мама',books:'Прочети за метрото',coffee:'Вземи кафе',
+ snack:'Топла баница. Айрянът свърши.',espresso:'Късо кафе. Дълъг подлез.',
+ bouquet:'„За мен ли са, или пак си загазил?“ — Мама',
  metro:'Към перона',blockedDoor:'Изходът е зает. Избери друг вход.',
  plan:'Виж документа',works:'Виж източника',services:'Градски транспорт',request:'Слизам на следващата',requested:'Заявено слизане',
  dog:'Кучето се радва',
@@ -61,6 +64,7 @@ const labels={
  keys:'Чужда кола. Твоя грижа.',steal:'Открадни колата',spotted:'Патрулът видя кражбата',
  wipers:'Вдигни чистачките',noPicture:'Снимката не се запази. Пробвай отново.',
  blockedCar:'Няма място тук. Опитай от другата страна.',
+ driverChase:'Шофьорът те гони!',driverPull:'Шофьорът дърпа вратата! Потегли!',
  blockedExit:'Няма място за слизане',
  station:'Спирка',ready:'Готово'
 }
@@ -203,7 +207,7 @@ function leaveStation(door){
  game.nav=nav
  destination={...p,bg:door.station.name+' · '+door.label}
  active=hall=null
- const node=door.source?.url.split('/').at(-1)
+ const node=door.source?.url?.split('/').at(-1)
  markProject(null,node?'point=metro-'+node:'')
  clear();align();resume()
  $('underground').hidden=true
@@ -297,7 +301,7 @@ const card=streetCard($('receipt'),openSite,atSite)
 let preferredRecord
 const keys=new Set(),stick={x:0,y:0,id:null}
 function notify(key,value){
- const suffix=key==='arrived'?' · '+value:key==='dog'&&value?' · '+value+'/'+game.dogs.length:''
+ const suffix=(key==='snack'||key==='espresso')&&value?'  +'+value+' здраве':key==='arrived'?' · '+value:key==='dog'&&value?' · '+value+'/'+game.dogs.length:''
  if(key==='finish'){
   const best=Number(store.get('parkSprint'))
   if(!best||value<best)store.set('parkSprint',String(value))
@@ -617,7 +621,7 @@ function panel(which,page={}){
   renderFinance(html,metroDossier,true)
  }else if(which==='pause'&&hall){
   text('heading','Метро · '+hall.station.name)
-  html.innerHTML='<p>Върви до единия край на перона. Следвай жълтата линия, избери тротоар и завий към своя изход. „Изходи“ те отвежда направо на улицата. За пътуване натисни „Качи се“. Входовете са по карта, подземните пространства са игрова възстановка.</p><div class="actions">'+cancel+
+  html.innerHTML='<p>Върви до единия край на перона. Следвай жълтата линия, избери тротоар и завий към своя изход. „Изходи“ те отвежда направо на улицата. За пътуване натисни „Качи се“. Във всеки край има по четири основни изхода. Два изхода на „Сливница“ и подземните пространства са игрова възстановка.</p><div class="actions">'+cancel+
    (hall.ride?'':button('exits','Изходи')+button('train','Пътувай')+(metroDossier?button('metroMoney','€ Досие за метрото'):''))+'</div>'
  }else if(which==='journeys'){
   text('heading','Градски транспорт')
@@ -824,7 +828,7 @@ function panel(which,page={}){
   text('heading',help)
   const controls=touch.matches?
    [row('Ходене и бягане','Ляв стик'),row('Завой с кола','← / →'),row('Огледай се','Плъзни по екрана'),row('Газ и заден ход','▲ / ▼')]:
-   [row('Движение и шофиране','W A S D · ↑ ← ↓ →'),row('Огледай се','Плъзни или Q / C'),row('Поглед назад при шофиране','Задръж X или огледалото'),row('Такси · започни или откажи курс','T в лека кола'),row('Качи се, слез или погали','E'),row('Бягай · Скок или спирачка','Shift · Space'),row('Карта · Клаксон · Повикай буса','M · H · R'),row('Финанси · Близък обект','I · F'),row('Магазини и блокове','B'),row('Пауза','Esc')]
+   [row('Движение и шофиране','W A S D · ↑ ← ↓ →'),row('Огледай се','Плъзни или Q / C'),row('Поглед назад при шофиране','Задръж X или огледалото'),row('Такси · започни или откажи курс','T в лека кола'),row('Качи се, слез или погали','E'),row('Бягай · Скочи или прескочи ограда','Shift · Space'),row('Ръчна спирачка в кола','Space'),row('Карта · Клаксон · Повикай буса','M · H · R'),row('Финанси · Близък обект','I · F'),row('Магазини и блокове','B'),row('Пауза','Esc')]
   html.innerHTML=`<p>Докато вървиш, виждаш най-близкия обект и сумите по документи. Избери знак € за всички записи. Докосни светеща фасада за договора или финансирането на обекта. При училища и градини контурът обозначава сградите в двора. Жълто означава плащане, оранжево — договор или план, червено — данни за проверка. Можеш да караш всяка лека кола. Приближи се до паркиран автомобил или спри до изчакващ шофьор. Избери „Открадни колата“ (E или L). Ако патрул види кражбата, тръгва след теб. От картата можеш и да повикаш буса.</p>
    ${controls.join('')}${row('Висок или близък изглед от трето лице',touch.matches?'Камера':'V')}<p>Кликни върху картата за телепорт или избери „Маршрут“. Качи се на трамвай 8, погали куче или разгледай магазините и блоковете. Отвори запис за сумите, участниците и източниците.</p>
    ${row('Мисии „На терен“',touch.matches?'Карта → Мисии':'N')}
@@ -1011,7 +1015,12 @@ $('atHome').onclick=()=>beginLife(true)
 function currentAction(shop=streetEntrance()){
  if(game.encounter.locked)return
  if(game.passage){
-  const {path,s}=game.passage
+  const {path,s,visited}=game.passage
+  const stall=nearStall(game.passage)
+  if(stall&&!visited?.has(stall)){
+   const key=['bakery','flowers','books','coffee'][stall.index]
+   if(key!=='books'||metroDossier)return {key,stall}
+  }
   return Math.abs(s-path.length/2)<4?{key:'metro',item:s<path.length/2?path.a:path.b}:null
  }
  if(!game.ride&&destination?.plan&&dist(destination,game.person)<16)return {key:destination.plan.parcel?'plan':'works',item:destination.plan}
@@ -1045,6 +1054,16 @@ function interact(carOnly=false){
   return
  }
  const act=carOnly?null:currentAction()
+ if(act?.stall){
+  if(act.key==='books'){panel('metroMoney');return}
+  const visited=game.passage.visited??=new Set()
+  visited.add(act.stall)
+  if(act.key==='flowers'){notify('bouquet');return}
+  const f=game.encounter,before=Math.ceil(f.health)
+  f.health=Math.min(100,f.health+(act.key==='bakery'?15:5))
+  notify(act.key==='bakery'?'snack':'espresso',Math.ceil(f.health)-before)
+  return
+ }
  if(act?.key==='wipers'){game.liftWipers();return}
  if(act?.key==='sprint'){startSprint(game);return}
  if(act?.key==='shop'){enterShop(act.item);return}
@@ -1212,7 +1231,7 @@ function fightHUD(){
   const mayHit=target&&!f.locked
   const incoming=other.fight?.swing&&!other.fight.swing.done
   const title=other.dead?'Загинал':other.fight?.down?'Повален':incoming?'Отстъпи':mayHit?
-   (touch.matches?'':'G · ')+(other.officer?'Удар по полицай':'Удар'):other.officer?'Полицай':'Минувач'
+   (touch.matches?'':'G · ')+(other.officer?'Удар по полицай':'Удар'):other.officer?'Полицай':other.fight?.driver?'Шофьор':'Минувач'
   text('strikeLabel',title+(remaining?' · '+remaining:''))
   cue.style.setProperty('--life',remaining+'%')
   cue.classList.toggle('danger',!!incoming||!!other.dead)
@@ -1334,7 +1353,7 @@ function hud(shop){
   $('camera').setAttribute('aria-pressed',String(highView))
   text('jump',ride?'Спри':say('jump'))
   text('honk',rail?'🔔':'Сигнал')
-  $('hint').textContent=riding?'E　Слизане на спирка　　 M　Карта':rail?'W / S  Газ или назад　 Space  Спри　 H  Звънец':ride?'← →  Завой　↑ ↓  Газ / назад　Space  Ръчна　X  Назад　H  Сигнал　M  Карта':'WASD  Движение　 Shift  Бягай　 Плъзни за оглед　 N  Проверки'
+  $('hint').textContent=riding?'E　Слизане на спирка　　 M　Карта':rail?'W / S  Газ или назад　 Space  Спри　 H  Звънец':ride?'← →  Завой　↑ ↓  Газ / назад　Space  Ръчна　X  Назад　H  Сигнал　M  Карта':'WASD  Движение　 Shift  Бягай　 Space  Скок / ограда　 N  Проверки'
  }
  const speed=Math.abs(p.speed)
  text('speed',ride?Math.round(speed*3.6)+' км/ч':'')
@@ -1369,7 +1388,7 @@ function hud(shop){
   const remaining=forward?path.length-s:s
   text('counter','Метро · '+to.station.name+'  ›')
   text('task',to.label+' · '+Math.ceil(remaining)+' м')
-  text('advice',act?(forward?'Надясно':'Наляво')+' към перона · Напред за изход':'Следвай жълтата линия')
+  text('advice',act==='metro'?(forward?'← Изходи и магазини   ·   Перон →':'← Перон   ·   Изходи и магазини →'):'Напред до отсрещния тротоар')
   text('street',to.street)
   text('hint','W / S  Напред и назад　 A / D  Встрани　 Shift  Бягай')
   $('meter').style.width=((1-remaining/path.length)*100)+'%'
@@ -1495,7 +1514,7 @@ function animate(now){
  const rotate=down('KeyQ')-down('KeyC')
  if(rotate){look+=dt*rotate*2.35;orbit=1.1}
  orbit-=dt
- const passenger=game.ride?.type==='bus',gettingIn=game.carAction?.kind==='steal'
+ const passenger=game.ride?.type==='bus',priorRide=game.ride
  const steps=Math.ceil(dt*60)
  for(let i=0;i<steps;i++){
   game.step(dt/steps,key,look)
@@ -1508,8 +1527,13 @@ function animate(now){
   }
   look+=game.cameraTurn||0
   game.cameraTurn=0
-  if(game.passage?.platform){
-   enterStation(game.passage.origin,key)
+  if(game.passage?.platform||game.passage?.lobby){
+   const {origin,lobby}=game.passage
+   enterStation(origin,key)
+   if(lobby){
+    startLobby(hall,origin)
+    clear()
+   }
    return
   }
  }
@@ -1517,13 +1541,13 @@ function animate(now){
   const door=game.crossed
   game.crossed=active=null
   destination={x:door.x,z:door.z,bg:door.station.name+' · '+door.label}
-  if(!game.nav)markProject(null,'point=metro-'+door.source.url.split('/').at(-1))
+  if(!game.nav)markProject(null,door.source?.url?'point=metro-'+door.source.url.split('/').at(-1):'')
   dirty=true
  }
  const shop=streetEntrance()
  if(walkingIn(shop,key,look)){enterShop(shop.door);return}
  const p=game.player
- if(gettingIn&&game.ride){clear();align()}
+ if(priorRide!==game.ride&&(priorRide?.type==='car'||game.ride?.type==='car')){clear();align()}
  if(passenger&&!game.ride){align();markProject(null)}
  if(game.ride&&!drag&&orbit<=0){
   look+=turn(look,p.yaw)*(1-Math.exp(-dt*5.7))

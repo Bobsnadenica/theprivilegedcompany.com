@@ -162,7 +162,7 @@ export function graphics(canvas,game,low,photo=null){
  const clearView={value:0}
  const ground=streets(scene,city,low,fx.reflect,clearView)
  const signs=landmarks(scene,city,low)
- const tunnels=underpass(scene,city)
+ const tunnels=underpass(scene,city,low,reduced)
  const fences=barriers(scene,city,low)
  const parks=playparks(scene,city,low),west=parkScene(scene,city,low)
  const drawPlans=blueprint(scene,city)
@@ -244,7 +244,7 @@ export function graphics(canvas,game,low,photo=null){
   }
  })
  function individual(v,i){
-  let model,position,current,broken=0,raised=false
+  let model,position,current,broken=0,raised=false,swing=0
   const traffic=game.traffic.includes(v),bus=v.type==='bus',long=bus||v===game.tram
   let cheap=low&&traffic||v.type==='car'&&!traffic&&i>8
   function draw(dt,p,brake){
@@ -254,13 +254,14 @@ export function graphics(canvas,game,low,photo=null){
    const occupied=bus||traffic&&!v.taken||game.ride===v
    // Only the car being used needs a movable door, blades and wheel hubs.
    const action=game.carAction?.car===v?game.carAction:null
-   if(cheap&&(v===game.ride||action||v.wipers||v.brokenWindow)||
+   const hinge=action&&(action.kind==='enter'||action.kind==='exit')?action.side:v.brokenWindow||0
+   if(hinge!==swing||cheap&&(v===game.ride||action||v.wipers||v.brokenWindow)||
       broken!==(v.brokenWindow||0)||raised!==!!v.wipers){
     draw.remove();model=current=null;cheap=false
-    broken=v.brokenWindow||0;raised=!!v.wipers
+    broken=v.brokenWindow||0;raised=!!v.wipers;swing=hinge
    }
    if(!model){
-    model=createVehicle(bus&&v.route.mode==='ТБ'?'trolley':v.type,v.color,i+1,cheap,broken,raised)
+    model=createVehicle(bus&&v.route.mode==='ТБ'?'trolley':v.type,v.color,i+1,cheap,broken,raised,swing)
     if(bus)busDisplay(model,v.route)
     position=add(v,model,long?4.3:3.45,long?16:6.7)
    }
@@ -271,7 +272,7 @@ export function graphics(canvas,game,low,photo=null){
    model.rotation.x=(v.pitch||0)+(v.rattle||0)*.027*Math.sin(game.time*57)
    if(v.curb)curbPose(v,model)
    if(action||game.ride===v)cabin=model
-   if(broken)model.userData.door(action?action.door*action.angle:0)
+   if(swing)model.userData.door(action?action.door*action.angle:0)
    if(raised){
     const t=action?.kind==='wipers'?action.t:1
     const first=ease((t-.32)/.28),second=ease((t-.51)/.28)
@@ -328,25 +329,31 @@ export function graphics(canvas,game,low,photo=null){
   showRider(!!pickup)
   for(const dog of dogs)dog(time,p)
   const action=game.carAction,driving=!!game.ride?.brokenWindow
-  showHero(onFoot||driving,floor+game.jumped,floor,onFoot)
+  showHero(onFoot||driving||!!action,floor+game.jumped,floor,onFoot)
   hero.userData.dress(game.life)
   const reach=clamp((elapsed-.56)/.86,0,1)
   const story=intro?{kind:'message',hold:reduced?1:reach*reach*(3-2*reach)}:
-   driving?seated:action|| (onFoot&&!trip?game.stories.active:null)
+   action||game.vault||(driving?seated:onFoot&&!trip?game.stories.active:null)
   if(intro)hero.rotation.y=p.yaw+1.21
   hero.rotation.x=hero.rotation.z=0
   hero.scale.setScalar(1)
-  if(story?.kind==='steal'){
+  if(story===seated||action&&action.kind!=='wipers'){
    const {side,door=0,seat,slide}=story
    // Step back with the moving door, lead with one knee and rotate the
    // pelvis into the cabin. Continue drawing this skeleton at the wheel.
    const seatX=side>0?.42:-.42+.84*ease((seat-.58)/.42)
    const at=cabin.localToWorld(temp.set(seatX,0,-.055))
-   if(driving){
+   if(story===seated){
     hero.position.copy(at)
     hero.rotation.copy(cabin.rotation)
    }else{
-    const outside=walk(p,cabin.rotation.y,-.55*door,-side*.08*door)
+    const {tug=0,drag=0,end}=story
+    const outside=walk(end||p,cabin.rotation.y,-.55*door-.44*tug*drag,-side*(.08*door+.46*tug*drag))
+    if(end){
+     const face=cabin.rotation.y-side*Math.PI*.5
+     hero.rotation.y=face+turn(face,story.heading)*ease((story.t-1.11)/.27)
+    }
+    else hero.rotation.y+=side*tug*(.44-.97*drag)
     hero.position.set(outside.x,floor,outside.z).lerp(at,slide)
     hero.rotation.y+=turn(hero.rotation.y,cabin.rotation.y)*seat
     hero.rotation.x=cabin.rotation.x*seat;hero.rotation.z=cabin.rotation.z*seat
@@ -387,7 +394,7 @@ export function graphics(canvas,game,low,photo=null){
    orbit>.001?walk(p,story?.yaw??look,.65*orbit):
    frame||duel>.001?walk(p,p.yaw,.58*frame+.42*duel):p
   const passenger=p.type==='bus'
-  const heading=look+duel*.94+(passenger?-.204:0)+frame*turn(look,p.yaw+(turn(p.yaw,look)>0?1.15:-1.15))+orbit*1.03
+  const heading=look+duel*.94*(fight.flank||1)+(passenger?-.204:0)+frame*turn(look,p.yaw+(turn(p.yaw,look)>0?1.15:-1.15))+orbit*1.03
   const fallen=fight.down?clamp(fight.down.age/1.5,0,1):0
   const height=passenger?1.63:tram?2.55:onFoot?.92+step+game.jumped*.5-.31*frame-.57*fallen:1.34
   const nearStairs=highView&&onFoot&&city.metroViews.some(d=>dist(p,d)<5)
@@ -444,7 +451,7 @@ export function graphics(canvas,game,low,photo=null){
   }
   // The look heading is already damped. Follow the subject at full speed.
   camera.position.copy(pos);camera.lookAt(target)
-  tunnels(p,trip,camera.position)
+  tunnels(p,trip,camera.position,game.time)
   clearView.value=pos.distanceTo(target)+.75
   if(jolt)camera.rotateZ(.023*jolt)
   camera.fov+=(fov-camera.fov)*(snap?1:1-Math.exp(-dt*5))

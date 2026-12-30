@@ -79,6 +79,8 @@ test('every parked body has an accessible door, including batched cars, and can 
   assert.equal(g.ride,v)
   assert.ok(v.claimed&&v.brokenWindow)
   g.leave()
+  assert.equal(g.carAction.kind,'exit')
+  advanceCarAction(g,2)
   assert.equal(g.ride,null)
   count++
  }
@@ -103,9 +105,10 @@ test('every driver can step out once the car stops, with no second alarm on re-e
   assert.equal(g.ride,car)
   assert.ok(g.driverExit)
   assert.ok(g.taken.has(car)&&!g.traffic.includes(car))
-  g.leave();g.takeCar()
+  g.leave();advanceCarAction(g,2)
+  g.takeCar();advanceCarAction(g,6)
   assert.equal(g.ride,car)
-  g.leave()
+  g.leave();advanceCarAction(g,2)
   g.returnTraffic(car)
   g.relocate(car)
  }

@@ -10,12 +10,26 @@ export const pairs=[
  [290873252,290876112,-1],[772644480,355537080,-1],[3170811256,290873251,1],
  [2083597719,2083589135,-1],[10064113084,1069090673,-1],[1069090685,1069090666,1]
 ]
-const node=p=>Number(p?.url?.split('/').pop())
+// Keep fictional game links outside the public mobility layer and OSM IDs.
+const modelPair=['slivnitsa-1','slivnitsa-2',1]
+const connections=[...pairs,modelPair]
+const node=p=>p?.model||Number(p?.url?.split('/').pop())
+export function gameStairs(entries){
+ const [a,b]=[2083597719,2083589135].map(id=>entries.find(e=>node(e[3])===id))
+ if(!a||!b||entries.filter(e=>e[3]?.station==='Сливница').length!==6)return entries
+ const yaw=Math.atan2(b[0]-a[0],b[1]-a[1])-Math.PI/2
+ // Reverse the facing pair, 27 m along each pavement. Reserve both sites
+ // from parking without reporting them as surveyed transit entrances.
+ return entries.concat([a,b].map(([x,z,ref,s],i)=>{
+  const p=walk({x,z},yaw,-27)
+  return [p.x,p.z,ref,{model:modelPair[i],station:s.station,info:s.info,ref}]
+ }))
+}
 const bearing=(a,b)=>Math.atan2(b.x-a.x,b.z-a.z)
 export function stairAxes(entries){
  const map=new Map(entries.map(([x,z,,source])=>[node(source),{x,z}]))
  const directions=new Map()
- for(const [a,b,side] of pairs){
+ for(const [a,b,side] of connections){
   if(!map.has(a)||!map.has(b))continue
   const yaw=bearing(map.get(a),map.get(b))+side*Math.PI/2
   directions.set(a,yaw);directions.set(b,yaw)
@@ -57,14 +71,21 @@ export function crossing(a,b){
   }
   return {...walk(p,yaw,0,side),yaw,y:floorY(Math.min(s,length-s))}
  }
- return {a,b,length,sample}
+ // Both the counters and the interaction zones follow the tile grid.
+ const panels=Math.ceil((length-12)/.51),width=(length-12)/panels
+ const seed=Number(a.ref||0)+(a.station?.name.length||0)
+ const stalls=[[-1,-12],[1,-6],[-1,6],[1,12]].map(([side,offset],i)=>{
+  const start=Math.round(panels/2+offset/width-3.5)
+  return {start,side,center:6+(start+3.5)*width,width:7*width,index:(seed+i)%4}
+ })
+ return {a,b,length,sample,stalls,panels}
 }
 
 export function linkPassages(line){
  const routes=[]
  for(const station of line){
   const byId=new Map(station.doors.map(d=>[node(d.source),d]))
-  for(const [from,to] of pairs){
+  for(const [from,to] of connections){
    const a=byId.get(from),b=byId.get(to)
    if(!Number.isFinite(a?.yaw)||!Number.isFinite(b?.yaw))continue
    const route=crossing(a,b)
@@ -73,6 +94,10 @@ export function linkPassages(line){
   }
  }
  return routes
+}
+
+export function nearStall(trip){
+ return trip.path.stalls.find(w=>w.side*trip.side>=-.14&&Math.abs(trip.s-w.center)<w.width*.43)
 }
 
 export function stairEntry(routes,p,next){
@@ -98,9 +123,11 @@ export function advancePassage(trip,person,angle,distance){
  const along=Math.cos(angle-prev.yaw)*distance,side=-Math.sin(angle-prev.yaw)*distance
  trip.side=clamp(trip.side+side,-1.035,1.035)
  trip.s+=along
- // The open concourse is on the right when walking from A. Enter only
- // with a deliberate turn so a slightly off-centre stick stays on course.
- trip.platform=Math.abs(trip.s-path.length/2)<1.17&&trip.side>=1.03&&side>Math.abs(along)*.8
+ // Facing from A, the train is on the right and the arcade on the left.
+ // Stay on the through path until the player deliberately turns off it.
+ const gate=Math.abs(trip.s-path.length/2)<1.3&&Math.abs(side)>Math.abs(along)*.8
+ trip.platform=gate&&trip.side>=1.03&&side>0
+ trip.lobby=gate&&trip.side<=-1.03&&side<0
  if(Math.abs(along)>.0005)trip.forward=along>0
  const point=path.sample(trip.s,trip.side)
  const delta=turn(prev.yaw,point.yaw)

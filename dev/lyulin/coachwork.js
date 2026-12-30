@@ -4,7 +4,7 @@ const ink=0x141d25,cloth=0x324053,steel=0x98aab6,paint=-1
 
 // Split just one side of the actual shell at its door seams. The opening
 // narrows with the windscreen. The other windows stay in the damage atlas.
-export function doorway(body,door,s){
+export function doorway(body,door,s,broken=s){
  const hinge=[s*.902,0,.864],back=-.365
  const pane=[]
  const split=(a,b,c,d,top=false,texture)=>{
@@ -37,7 +37,8 @@ export function doorway(body,door,s){
    const a=point(back,0),q=point(back,1),r=point(f+df,1),v=point(f,0)
    door.beam(a,v,.052,ink);door.beam(a,q,.044,ink)
    door.beam(q,r,.038,ink);door.beam(r,v,.037,ink)
-   for(let i=0;i<24;i++){
+   if(s!==broken)door.side(s,x,y,b,f,h,color,'glass',dx,db,df)
+   else for(let i=0;i<24;i++){
     const u=i/24,z=back+(f-back)*u
     const l=point(z,.05),k=point(z+.042,.05)
     const tip=point(z+.019,.058+.092*(i*17%11)/11+(i===0||i===23?.14:0))

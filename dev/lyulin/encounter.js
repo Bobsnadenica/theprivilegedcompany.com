@@ -1,3 +1,4 @@
+import {ease} from './street-stories.js'
 import {dist,walk,clamp,turn} from './world.js'
 
 // Times are simulation seconds. A swing has a wind-up, one contact frame
@@ -61,9 +62,9 @@ export class Encounter{
  get over(){return !!(this.arrest||this.death)}
  get free(){
   const g=this.game
-  return !g.ride&&!g.carAction&&!g.passage&&!g.jumped&&!g.vy&&g.petTime<=0&&!this.over
+  return !g.ride&&!g.vault&&!g.carAction&&!g.passage&&!g.jumped&&!g.vy&&g.petTime<=0&&!this.over
  }
- get locked(){return !!(this.over||this.game.carAction||this.hero.swing||this.hero.recoil>.19)}
+ get locked(){return !!(this.over||this.game.vault||this.game.carAction||this.hero.swing||this.hero.recoil>.19)}
  get response(){return responses[this.level]}
  get stars(){return this.wanted&&!this.death?this.level+1:0}
  get progress(){return this.pin/arrestTime}
@@ -91,7 +92,14 @@ export class Encounter{
   const h=this.hero
   h.hand=this.guardTime>0?-h.hand:1
   const target=this.target()
-  h.swing={age:0,target,contact,breakHold:target?.fight?.grip>0}
+  // Pick a shoulder once per exchange, away from the car roof. Keep
+  // the same camera side during a counter and a held combination.
+  if(!h.engaged||!this.guardTime){
+   const car=target?.fight?.driver,p=this.game.person
+   const lateral=car&&dist(p,car)<5?(car.x-p.x)*Math.cos(p.yaw)-(car.z-p.z)*Math.sin(p.yaw):0
+   h.flank=lateral<0?-1:1
+  }
+  h.swing={age:0,target,contact,breakHold:target?.officer&&target.fight?.grip>0}
   h.engaged=!!target
   h.dodge=0
   this.guardTime=1.75
@@ -254,7 +262,7 @@ export class Encounter{
   const g=this.game,p=g.person,f=a.fight
   if(!f.swing||f.swing.done||f.swing.age<f.swing.contact)return
   f.swing.done=true
-  if(this.over||g.ride||g.passage||g.jumped>.32||this.impact>.18||dist(p,a)>reach||
+  if(this.over||g.ride||g.vault||g.passage||g.jumped>.32||this.impact>.18||dist(p,a)>reach||
      Math.abs(turn(a.yaw,bearing(a,p)))>.86||!g.clearPath(p,a))return
   this.health=Math.max(0,this.health-(a.officer?20:12))
   this.recover=10;this.impact=.5
@@ -269,6 +277,56 @@ export class Encounter{
   g.person.speed=g.person.pace=g.person.bank=g.jumped=g.vy=g.petTime=0
   for(const b of this.actors)if(b.fight){
    b.fight.swing=null;b.fight.grip=b.fight.hold=b.fight.speed=0
+  }
+ }
+ // The motorist is a regular, hittable resident once the extraction ends.
+ // Reuse the same actor for the seat, the stumble and the pursuit.
+ displaced(a,action){
+  const f=this.involve(a)
+  f.driver=action.car;f.extraction=action;f.patience=16
+  f.timer=.86
+  this.recoverCar(a,0)
+ }
+ recoverCar(a,dt){
+  const g=this.game,f=a.fight,v=f.driver
+  if(f.extraction){
+   const b=f.extraction,u=g.carAction===b?b.drag:1
+   const pull=ease(u/.66),stumble=ease((u-.38)/.62)
+   const hip=walk(v,v.yaw,-.08-.23*pull,-(.42+(b.side*1.32-.42)*pull))
+   a.x=hip.x+(b.exit.x-hip.x)*stumble
+   a.z=hip.z+(b.exit.z-hip.z)*stumble
+   a.yaw=v.yaw+b.side*(1.31*pull-1.6*stumble)
+   if(u<1)return
+   f.extraction=null
+  }
+  const car=g.ride
+  if(g.passage||car&&car!==v||dist(g.player,a)>27||(f.patience-=dt)<=0){release(a);return}
+  const out=g.carAction?.kind==='exit'?g.carAction.end:null
+  const goal=out?walk(out,v.yaw,-1.23):car?walk(v,v.yaw,-.19,-(v.brokenWindow||1)*1.48):g.person
+  const d=dist(a,goal)
+  tickPose(f,dt,!car||d<1.6)
+  f.timer=Math.max(0,f.timer-dt)
+  face(a,out&&d<.23?out:goal,dt)
+  if(f.recoil>.19){this.move(a,bearing(goal,a),1.33,dt);return}
+  if(g.carAction?.car===v&&g.carAction.exit)return
+  const reach=out ? .18 : car ? .54 : 1
+  if(d>reach&&!f.swing)this.move(a,bearing(a,goal),Math.min(4.86,(d-reach)/dt),dt)
+  if(car){
+   f.swing=null
+   // A stationary driver gets a warning and time to pull away. Contact is
+   // with the door, never a punch through the bodywork.
+   if(!out&&d<.87&&Math.abs(v.speed)<.35&&g.clearPath(a,goal)){
+    if(!f.grip)g.notify('driverPull')
+    f.grip+=dt
+    if(f.grip>=2.6){g.leave();f.grip=0}
+   }else f.grip=0
+   f.timer=.32
+  }else{
+   if(!f.timer&&!f.swing&&d<1.28&&g.clearPath(a,goal)){
+    f.swing={age:0,contact:.28};f.timer=1.38
+    f.hand=-f.hand;g.sound('swing')
+   }
+   this.receive(a)
   }
  }
  respond(a,dt){
@@ -427,6 +485,7 @@ export class Encounter{
    if(!visible(a)){release(a);continue}
    a.fight.speed=0
    if(a.officer)this.pursue(a,dt,still)
+   else if(a.fight.driver)this.recoverCar(a,dt)
    else if(intervene&&!a.fight.recoil)release(a)
    else this.respond(a,dt)
    if(this.over)return

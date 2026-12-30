@@ -1,9 +1,10 @@
 import {Encounter} from './encounter.js'
 import {crumple} from './bodywork.js'
 import {StreetStories} from './street-stories.js'
-import {approachCar,advanceCarAction} from './car-actions.js'
+import {approachCar,advanceCarAction,leaveCar} from './car-actions.js'
 import {taxiStep} from './rides.js'
 import {raceStep} from './west-park.js'
+import {vaultAhead,advanceVault} from './vault.js'
 import {stride} from './gait.js'
 import {advancePassage,stairEntry} from './passage.js'
 import {dist,walk,clamp,turn,rand,home,spawn,start} from './world.js'
@@ -47,7 +48,7 @@ export class Game{
   this.traffic=[];this.ride=null
   this.distanceWalked=0;this.time=0;this.trafficTime=0;this.jumped=0;this.vy=0;this.petTime=0;this.hits=0
   this.driverExit=null;this.station=null;this.taken=new Set()
-  this.carAction=null;this.glass=null
+  this.vault=null;this.carAction=null;this.glass=null
   this.loose=new Set();this.shock=null
   this.nav=null;this.lastImpact=-10;this.toot=0
   const dog=(p,yaw)=>this.dogs.push({...city.clear(p,1),yaw,index:this.dogs.length,met:false})
@@ -120,7 +121,7 @@ export class Game{
   return best
  }
  get action(){
-  if(this.passage||this.encounter.over||this.carAction)return
+  if(this.passage||this.encounter.over||this.carAction||this.vault)return
   if(this.ride?.type==='bus')return {key:this.ride.dwell?'leave':this.ride.exit?'requested':'request',item:this.ride}
   if(this.ride)return {key:'leave',item:this.ride}
   let choice=null,score=Infinity
@@ -148,15 +149,13 @@ export class Game{
   item.taken=true;item.braking=false
   this.cars.push(item);this.taken.add(item)
   this.carIndex?.update(item)
-  this.driverExit={...exit,yaw:Math.atan2(item.x-exit.x,item.z-exit.z)}
+  this.driverExit={...exit,action:this.carAction,yaw:Math.atan2(item.x-exit.x,item.z-exit.z)}
   item.crashed=null
  }
  enter(item){
   if(this.traffic.includes(item)){
-   if(this.nearbyCar!==item)return
-   const exit=this.exitPoint(item,true)
-   if(!exit){this.notify('blockedExit');return}
-   this.releaseDriver(item,exit)
+   if(this.nearbyCar===item)this.takeCar()
+   return
   }
   this.resetWalk()
   this.ride=item;stop(item);this.loose.delete(item);this.petTime=0;this.jumped=this.vy=0
@@ -166,7 +165,6 @@ export class Game{
  takeCar(){
   const car=this.nearbyCar
   if(!car)return
-  if(car.claimed){this.enter(car);return}
   if(!approachCar(this,car))this.notify('blockedCar')
  }
  liftWipers(){
@@ -181,12 +179,12 @@ export class Game{
   }
   return true
  }
- exitPoint(v,driver=false,entrySide=-1){
+ exitPoint(v){
   const tram=v===this.tram
   // Step out by this door. In a tight lot a 2 m dismount can put you
   // closer to the next driver's door and silently target the wrong car.
-  const sides=tram?[-2.45,2.45]:driver?[1.85,-1.85,1.36,-1.36].map(n=>n*entrySide):
-   v.type==='car'?[1.36,-1.36,2.1,-2.1]:[2.1,-2.1]
+  const sides=tram?[-2.45,2.45]:
+   v.type==='car'?[-1.36,1.36,-2.1,2.1].map(n=>n*(v.brokenWindow||-1)):[2.1,-2.1]
   const clear=(q,c)=>{
    if(c===v)return true
    const x=q.x-c.x,z=q.z-c.z,cos=Math.cos(c.yaw),sin=Math.sin(c.yaw)
@@ -204,12 +202,13 @@ export class Game{
   return null
  }
  leave(){
-  if(!this.ride)return
+  if(!this.ride||this.carAction)return
   const v=this.ride
   if(Math.abs(v.speed)>3){this.notify('brake');return}
   const p=this.exitPoint(v)
   if(!p){this.notify('blockedExit');return}
   stop(v)
+  if(v.type==='car')return leaveCar(this,v,p)
   this.ride=null
   Object.assign(this.person,fixed('foot',p,v.yaw))
   this.resetWalk()
@@ -236,17 +235,15 @@ export class Game{
  }
  jump(){
   if(this.encounter.locked||this.passage||this.ride||this.jumped>0||this.petTime>0)return
-  this.vy=7.6;this.sound('jump')
+  this.vault=vaultAhead(this,this.person.yaw)
+  this.vy=this.vault?0:7.6;this.sound('jump')
  }
  horn(){
   if(this.ride&&this.toot<=0){this.sound(this.ride===this.tram?'bell':'horn');this.toot=.4}
  }
- // Find a walkable arrival before leaving a moving vehicle. Never return
- // a blocked point as a fallback, even inside a large building footprint.
- landing(point){
-  const city=this.city
-  if(!city.inside(point))return null
-  const wet=({x,z})=>city.data.park?.contains(x,z)?city.data.park.wet(x,z):this.water.some(ring=>{
+ wet({x,z}){
+  const park=this.city.data.park
+  return park?.contains(x,z)?park.wet(x,z):this.water.some(ring=>{
    let inside=false
    for(let i=1,j=ring.length-2;i<ring.length;j=i,i+=2){
     const a=ring[i],b=ring[i+1],c=ring[j],d=ring[j+1]
@@ -254,13 +251,19 @@ export class Game{
    }
    return inside
   })
+ }
+ // Find a walkable arrival before leaving a moving vehicle. Never return
+ // a blocked point as a fallback, even inside a large building footprint.
+ landing(point){
+  const city=this.city
+  if(!city.inside(point))return null
   for(let r=0;r<=120;r+=1.5){
    const count=Math.max(1,Math.ceil(r*3))
    for(let i=0;i<count;i++){
     const q=walk(point,i*Math.PI*2/count,r)
     if(!city.inside(q,2)||city.blocks(q.x,q.z,.65)||city.obstacle(q.x,q.z,.6))continue
     const rd=city.street(q.x,q.z)
-    if(rd.d<rd.w/2+.6||city.track.closest(q.x,q.z).d<2||wet(q))continue
+    if(rd.d<rd.w/2+.6||city.track.closest(q.x,q.z).d<2||this.wet(q))continue
     if(dist(q,this.tram)<7||this.nearCars(q).some(v=>dist(v,q)<3)||this.traffic.some(v=>dist(v,q)<4))continue
     return q
    }
@@ -441,6 +444,7 @@ export class Game{
   }
  }
  resetWalk(){
+  if(this.vault){this.jumped=this.vy=0;this.vault=null}
   this.carAction=null
   this.stories.reset()
   this.passage=null;this.crossed=null;this.cameraTurn=0
@@ -483,6 +487,10 @@ export class Game{
   p.pace=busy?0:approach(pace,target,dt*(target<pace?(angle>1.6?34:24):back?26:key.run?13:9))
   const beforeX=p.x,beforeZ=p.z
   const step=p.pace*dt
+  if(this.jumped>0&&this.vy>0&&step>.001&&!this.passage){
+   this.vault=vaultAhead(this,yaw)
+   if(this.vault){this.vy=0;return}
+  }
   if(this.passage){
    const {delta,exit}=advancePassage(this.passage,p,yaw,step)
    this.cameraTurn=delta;p.strideYaw+=delta
@@ -632,7 +640,8 @@ export class Game{
    this.encounter.step(dt)
    return
   }
-  if(this.carAction)advanceCarAction(this,dt)
+  if(this.vault)advanceVault(this,dt)
+  else if(this.carAction)advanceCarAction(this,dt)
   else if(this.ride===this.tram)this.rail(dt,key)
   else if(!this.ride)this.foot(dt,key,look)
   else if(this.ride.type!=='bus')this.drive(dt,key)

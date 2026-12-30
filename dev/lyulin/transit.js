@@ -1,6 +1,7 @@
 // Use the very same OSM features as the thematic maps. A point on a rail
 // or road is distinct from its boarding area, pole and safe walking approach.
 import {walk,dist} from './world.js'
+import {gameStairs} from './passage.js'
 import {mapping} from './coordinates.js'
 
 export function transitData(data,mobility){
@@ -17,6 +18,7 @@ export function transitData(data,mobility){
    else result.bus.push([x,z,p.name,p])
   }
  }
+ result.stairways=gameStairs(result.entrances)
  return result
 }
 export function stopTitle(p){

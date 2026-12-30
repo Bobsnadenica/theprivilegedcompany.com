@@ -68,13 +68,13 @@ test('curb cars allow driving, respond to a physical impact and return on restar
   game.takeCar()
   advanceCarAction(game,6)
   assert.equal(game.ride,parked)
-  game.leave()
+  game.leave();advanceCarAction(game,2)
   assert.ok(!game.ride)
  }
  Object.assign(game.person,game.exitPoint(car))
- game.interact()
+ game.interact();advanceCarAction(game,6)
  assert.equal(game.ride,car)
- game.leave()
+ game.leave();advanceCarAction(game,2)
  assert.ok(!game.ride)
  const van=game.van
  Object.assign(van,walk(car,car.yaw,-4.32),{yaw:car.yaw,speed:9})

@@ -70,6 +70,9 @@ export function interior(light=0xfff3df){
  const sun=new T.DirectionalLight(light,1.58)
  sun.position.set(-4,8,-2)
  scene.add(new T.HemisphereLight(0xfffcf5,0xc0d0e7,2.1),sun)
+ return interiorKit(scene)
+}
+export function interiorKit(scene){
  const box=batch(scene),lit=batch(scene,new T.MeshBasicMaterial()),sign=signs(scene)
  const tube=batch(scene,new T.MeshLambertMaterial(),new T.CylinderGeometry(.5,.5,1,12))
  const glass=batch(scene,new T.MeshBasicMaterial({transparent:true,opacity:.22,depthWrite:false}))

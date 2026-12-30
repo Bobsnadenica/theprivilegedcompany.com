@@ -199,11 +199,29 @@ function upperBody(chest,head,limbs,state){
 
 // Both sides use the same skeleton. Lift the leading knee over the sill
 // before bringing the back foot in and straightening under the roof.
+function overFence(root,spine,head,joints,t){
+  const plant=smooth(t/.32)*(1-smooth((t-.58)/.32))
+  root.position.y-=.11*plant
+  spine.rotation.x=mix(spine.rotation.x,.81,plant)
+  spine.rotation.z-=.19*plant
+  head.rotation.x-=.33*plant
+  for(const {k,hip,knee,foot,arm,elbow} of joints){
+    const lift=sin(PI*smooth((t-(k>0?.02:.17))/.81))
+    hip.rotation.x=mix(hip.rotation.x,k>0?-1.98:-1.43,lift)
+    hip.rotation.z+=k*.38*lift
+    knee.rotation.x=mix(knee.rotation.x,1.94,lift)
+    foot.rotation.x=mix(foot.rotation.x,.44,lift)
+    arm.rotation.x=mix(arm.rotation.x,-1.18+1.69*t,plant)
+    arm.rotation.z=mix(arm.rotation.z,k*.21,plant)
+    elbow.rotation.x=mix(elbow.rotation.x,-.4,plant)
+  }
+}
+
 function atCar(root,spine,head,joints,action){
-  const {side,reach=0,load=0,blow=0,pull=0,seat=0,slide=0,door=0}=action
+  const {side,tug=0,drag=0,reach=0,load=0,blow=0,pull=0,seat=0,slide=0,door=0}=action
   const duck=sin(PI*seat)
-  root.position.y-=.10*load+.035*blow+.08*pull+.405*seat+.045*duck
-  spine.rotation.x+=.53*reach+.12*load+.22*blow+.48*pull+.88*duck+.045*seat
+  root.position.y-=.14*tug+.10*load+.035*blow+.08*pull+.405*seat+.045*duck
+  spine.rotation.x+=tug*(.88-1.28*drag)+.53*reach+.12*load+.22*blow+.48*pull+.88*duck+.045*seat
   spine.rotation.y+=side*(.42*blow-.52*load+.11*reach-.17*pull)
   spine.rotation.z+=side*(.28*duck-.09*pull)
   head.rotation.x+=.24*reach+.16*load+.19*duck-.12*blow
@@ -232,6 +250,12 @@ function atCar(root,spine,head,joints,action){
       arm.rotation.x-=.54*load+.39*pull+1.26*door
       elbow.rotation.x-=1.56*load+.71*blow+.57*door
       arm.rotation.z+=k*.36*door
+    }
+    if(tug){
+      arm.rotation.x=mix(arm.rotation.x,-1.16-.46*drag,tug)
+      arm.rotation.z=mix(arm.rotation.z,k*.23,tug)
+      elbow.rotation.x=mix(elbow.rotation.x,-.18-1.15*drag,tug)
+      hip.rotation.x+=k*side*.23*tug
     }
     arm.rotation.x=mix(arm.rotation.x,-.89,slide)
     arm.rotation.z=mix(arm.rotation.z,-k*.078,slide)
@@ -505,6 +529,21 @@ function resident(seed,shopping,officer,role){
       stumble(hit,model,root,chest,head,legs,scale)
       if(!Number.isFinite(hit.rise))eyes.scale.y=1-smooth(hit.age/.37)
     }
+    else if(part?.drag!=null){
+      const u=part.drag,sit=1-smooth(u/.86),lurch=sin(PI*u)
+      root.position.y-=.41*sit+.11*lurch
+      chest.rotation.x+=.53*lurch+.08*sit
+      chest.rotation.z+=part.side*.38*lurch
+      head.rotation.x-=.33*lurch
+      for(const {side,hip,knee,arm,elbow} of legs){
+        const lift=sin(PI*smooth((u-(side===part.side?0:.19))/.78))
+        hip.rotation.x-=1.29*sit+.71*lift
+        knee.rotation.x+=1.02*sit+.89*lift
+        arm.rotation.x-=1.03*sit+.64*lurch
+        arm.rotation.z+=side*.96*lurch
+        elbow.rotation.x-=.9*sit
+      }
+    }
     else if(fight)upperBody(chest,head,legs,fight)
     else if(part){
       const {kick,point=0}=part
@@ -761,7 +800,8 @@ export function createPerson(seed=0,shopping=false,officer=false,role=null){
     if(fight?.down){
       stumble(fight.down,model,root,spine,head,joints,1)
       eyes.scale.y=1-smooth(fight.down.age/.37)
-    }else if(story?.kind==='steal'||story?.kind==='wipers')atCar(root,spine,head,joints,story)
+    }else if(story?.kind==='vault')overFence(root,spine,head,joints,story.t)
+    else if(story?.seat!=null)atCar(root,spine,head,joints,story)
     else if(fight)upperBody(spine,head,joints,fight)
   }
   const model=finish(animate,'Investigator')

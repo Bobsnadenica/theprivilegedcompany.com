@@ -1,12 +1,12 @@
 import {dist,walk,turn,clamp} from './world.js'
 import {arrange,arrow,sideName,backToTrain} from './concourse.js'
 
-// The points and numbers are the atlas entrances. The hall is deliberately
+// Mapped doors and game-only stairs keep separate sources. The hall is
 // compressed for play, and its layout is not a survey of Sofia's tunnels.
 export const bay=10.5
 export function metroLine(city){
  const line=city.data.metro.map(([x,z,name])=>({x,z,name,doors:[]})).sort((a,b)=>a.z-b.z)
- for(const [x,z,ref,source] of city.data.entrances){
+ for(const [x,z,ref,source] of city.data.stairways||city.data.entrances){
   const point={x,z}
   const station=line.find(s=>s.name===source?.station)||line.reduce((a,b)=>dist(point,a)<dist(point,b)?a:b)
   const street=source?.info?.split(' · ')[0]||city.street(x,z,true).name
@@ -138,10 +138,14 @@ export function stationMenu(root,hall,line,page,leave,ride,showMoney){
    for(const wing of end.wings){
     const col=append('div','','',wings)
     append('strong',arrow(wing.side)+' '+(wing.side>0?'Ляв тротоар':'Десен тротоар'),'',col)
-    for(const d of wing.doors){
+    for(const d of [...wing.primary,...wing.links]){
      const b=append('button','','metro-option',col)
      append('b',d.label,'',b)
      append('span',arrow(d.route.branch)+' '+sideName(d.route.branch)+' · '+d.street,'',b)
+     if(d.source?.model){
+      b.dataset.model=d.source.model
+      append('small','Добавен за играта','',b)
+     }else if(!d.route.branch)append('small','Допълнителна връзка','',b)
      if(d===hall.origin)append('small','Откъдето влезе','',b)
      b.onclick=()=>leave(d)
     }
@@ -157,5 +161,5 @@ export function stationMenu(root,hall,line,page,leave,ride,showMoney){
   }
  }
  if(showMoney)append('button','€  Терени за разширението от „Люлин“','pill metro-evidence').onclick=showMoney
- append('p','Входовете следват картата на OpenStreetMap. Подлезите, пероните и пътуването са игрова възстановка.')
+ append('p','Във всеки край на перона има по два основни изхода на тротоар. Картата следва OpenStreetMap. Двата добавени изхода на „Сливница“, магазините и подземните връзки са част от играта.')
 }

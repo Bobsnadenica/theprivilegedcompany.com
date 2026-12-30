@@ -74,11 +74,14 @@ async function check(browser,touch){
   assert.equal(await page.isVisible('#dialogue'),false)
   await snap('driver')
   await click('#action')
+  await visible('body[data-ride=car][data-car-action=exit]')
+  await snap('door-open')
   await visible('body[data-ride=foot] #action')
   // At this curb the metro entrance can still own the primary E action.
   const reenter=await page.isVisible('#takeCar')?'#takeCar':'#action'
   assert.match(await page.textContent(reenter),/Качи се в колата/)
   await click(reenter)
+  await visible('body[data-car-action=enter]')
   await visible('body[data-ride=car] #rear')
   assert.equal(await page.getAttribute('body','data-car-action'),null)
   await page.goto(site+'/share/lyulin/')

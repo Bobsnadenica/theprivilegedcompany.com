@@ -98,10 +98,10 @@ export function world(data){
   if(surface==='post')damage.posts.push(segment)
   return segment
  }
- function obstacle(x,z,radius,skipLow=false){
+ function obstacle(x,z,radius,skipLow=false,ignore=null){
   let nearest=null
   for(const segment of barriers.at(x,z)){
-   if(segment.broken)continue
+   if(segment.broken||ignore?.(segment))continue
    const {a,b,c,d,kind}=segment,r=radius+segment.radius
    if(skipLow&&kind==='metal'||x<Math.min(a,c)-r||x>Math.max(a,c)+r||z<Math.min(b,d)-r||z>Math.max(b,d)+r)continue
    const pt=project(x,z,a,b,c,d),depth=r-pt.d

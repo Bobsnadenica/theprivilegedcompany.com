@@ -585,11 +585,11 @@ export function busDisplay(model,route){
 }
 const templates=new Map(),finishes=new Map()
 let body,brake,parked
-function template(type,cheap,broken,raised){
- const key=[type,cheap,broken,raised].join(':')
+function template(type,cheap,broken,raised,swing){
+ const key=[type,cheap,broken,raised,swing].join(':')
  if(!templates.has(key)){
-  const door=broken&&builder(),shell=builder()
-  const m=broken?doorway(shell,door,broken):shell
+  const door=swing&&builder(),shell=builder()
+  const m=swing?doorway(shell,door,swing,broken):shell
   const bus=type==='bus'||type==='trolley'
   const [radius,width,axles]=bus?[.47,1.29,[-3.35,3.09]]:type==='tram'?[.358,.654,[-4.37,-2.99,2.99,4.37]]:
    type==='van'?[.365,.958,[-1.461,1.461]]:[.33,.896,[-1.31,1.31]]
@@ -655,7 +655,7 @@ function finish(base,color,n,occupied){
  out.boundingSphere=g.boundingSphere
  return out
 }
-export function createVehicle(type,color,number=1,cheap=false,broken=0,raised=false){
+export function createVehicle(type,color,number=1,cheap=false,broken=0,raised=false,swing=broken){
  if(!body){
   const {brakeMap,...maps}=atlas()
   body=new T.MeshStandardMaterial({...maps,vertexColors:true,metalness:1,roughness:1,
@@ -665,7 +665,7 @@ export function createVehicle(type,color,number=1,cheap=false,broken=0,raised=fa
  }
  if(type==='car')type=variant(number)
  if(type==='taxi')color=0xffc620
- const root=new T.Group(),base=template(type,cheap,broken,raised)
+ const root=new T.Group(),base=template(type,cheap,broken,raised,swing)
  fitBody(root,type)
  function add(g){
   const mesh=new T.Mesh(g,body)
@@ -676,18 +676,18 @@ export function createVehicle(type,color,number=1,cheap=false,broken=0,raised=fa
  const n=Math.abs(number|0)%24
  const tint=color??(type==='van'?0xffad29:0xcb483a)
  function chassis(occupied){
-  const key=[type,cheap,type==='tram'?0:tint,type==='tram'?0:n,occupied,broken,raised].join(':')
+  const key=[type,cheap,type==='tram'?0:tint,type==='tram'?0:n,occupied,broken,raised,swing].join(':')
   if(!finishes.has(key))finishes.set(key,finish(base,tint,n,occupied))
   return finishes.get(key)
  }
  const frame=add(chassis(true))
  if(base.flap){
-  const key=['door',type,tint,broken].join(':')
+  const key=['door',type,tint,broken,swing].join(':')
   if(!finishes.has(key))finishes.set(key,finish(base.flap,tint,n,true))
   const flap=add(finishes.get(key))
   flap.position.set(...base.hinge)
   root.userData.pane=base.pane
-  root.userData.door=angle=>{flap.rotation.y=-broken*angle}
+  root.userData.door=angle=>{flap.rotation.y=-swing*angle}
  }
  if(base.arm){
   const arms=base.pivots.map((p,i)=>{

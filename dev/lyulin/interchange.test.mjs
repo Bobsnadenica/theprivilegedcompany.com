@@ -6,7 +6,7 @@ import {world} from './world.js'
 import {transitData,placeTransit} from './transit.js'
 import {metroLine,enterMetro,boardMetro,moveMetro} from './metro.js'
 import {wing,startLobby,moveLobby,aisle,backToTrain} from './concourse.js'
-import {linkPassages,stairAxes,beginPassage,advancePassage} from './passage.js'
+import {linkPassages,stairAxes,beginPassage,advancePassage,nearStall} from './passage.js'
 import {CarIndex} from './parking.js'
 import {Game} from './game.js'
 import {crumple} from './bodywork.js'
@@ -17,7 +17,7 @@ const read=k=>JSON.parse(readFileSync(new URL(k+'.json',import.meta.url)))
 const raw=cityData(read('district'),read('features'),null,read('shops'),read('streetscape'))
 const city=world(transitData(raw,read('../public-money/data/mobility')))
 placeTransit(city)
-const line=metroLine(city),axis=stairAxes(city.data.entrances)
+const line=metroLine(city),axis=stairAxes(city.data.stairways)
 for(const d of line.flatMap(s=>s.doors))d.yaw=axis(d.source)
 city.passages=linkPassages(line)
 
@@ -25,7 +25,7 @@ test('walk both ends of all platforms through every fork to the correct OSM pave
  const seen=new Set()
  for(const station of line){
   assert.equal(station.ends.length,2)
-  if(station.name==='Люлин')assert.deepEqual(station.ends.map(e=>e.wings.map(w=>w.doors.length)),[[2,2],[2,2]])
+  assert.deepEqual(station.ends.map(e=>e.wings.map(w=>w.primary.length)),[[2,2],[2,2]])
   for(const end of station.ends)for(const d of end.doors){
    const h=enterMetro(end.doors[0])
    startLobby(h,h.origin)
@@ -47,7 +47,8 @@ test('walk both ends of all platforms through every fork to the correct OSM pave
    let exit
    for(let j=0;j<82&&!exit;j++)exit=advancePassage(trip,{yaw:d.yaw+Math.PI},d.yaw+Math.PI,.1).exit
    assert.equal(exit,d)
-   seen.add(d.source.url)
+   if(!d.source.model)seen.add(d.source.url)
+   else assert.equal(d.station.name,'Сливница')
   }
  }
  assert.equal(seen.size,24)
@@ -109,5 +110,37 @@ test('the owner and grandpa never fall back to Daria and each offline line fits 
   const voice=shout(key)
   assert.ok(voice.length>rate&&voice.length/rate<limit,key)
   assert.ok(voice.every(x=>Number.isFinite(x)&&Math.abs(x)<.93)&&voice.some(x=>x>.25))
+ }
+})
+
+test('both directions of every tunnel have two side links, a clear through route and four distinct counters',()=>{
+ assert.equal(city.passages.length,13)
+ assert.equal(city.data.entrances.length,24)
+ assert.equal(city.data.stairways.filter(d=>d[3].model).length,2)
+ for(const path of city.passages){
+  assert.equal(path.a.route.end,path.b.route.end)
+  assert.equal(path.a.route.area.side,-path.b.route.area.side)
+  assert.deepEqual(path.stalls.map(s=>s.index).sort(),[0,1,2,3])
+  for(const origin of [path.a,path.b]){
+   const trip=beginPassage(origin,path.length/2)
+   const {yaw}=path.sample(trip.s)
+   assert.equal(nearStall(trip),undefined)
+   const center=trip.s
+   for(const shop of path.stalls){
+    trip.s=shop.center;trip.side=shop.side*.75
+    assert.equal(nearStall(trip),shop)
+    trip.side*=-1
+    assert.equal(nearStall(trip),undefined)
+    assert.ok(Math.abs(trip.s-center)>shop.width/2+3)
+   }
+   for(const dir of [-1,1]){
+    trip.s=center;trip.side=0
+    advancePassage(trip,{yaw},yaw+(trip.forward?0:Math.PI),.14)
+    assert.ok(!trip.platform&&!trip.lobby)
+    advancePassage(trip,{yaw},yaw+dir*Math.PI/2,1.12)
+    assert.equal(trip.platform,dir<0)
+    assert.equal(trip.lobby,dir>0)
+   }
+  }
  }
 })

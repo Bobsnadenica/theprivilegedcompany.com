@@ -76,7 +76,8 @@ test('All mapped metro entrances keep a distinct address, approach and walkable 
  const line=metroLine(city),game=new Game(city)
  assert.deepEqual(line.map(s=>s.name),['Сливница','Люлин','Западен парк'])
  const mapped=points('metro').filter(t=>t.mode==='entrance')
- const doors=line.flatMap(s=>s.doors)
+ const doors=line.flatMap(s=>s.doors).filter(d=>!d.source.model)
+ assert.equal(line.flatMap(s=>s.doors).filter(d=>d.source.model).length,2)
  assert.equal(doors.length,24)
  assert.deepEqual(new Set(doors.map(d=>d.source.url)),new Set(mapped.map(p=>p.url)))
  for(const s of line){
@@ -134,12 +135,12 @@ test('Walk through a hall, climb its stairs and take the metro in both direction
 
 
 function passageWorld(){
- const axis=stairAxes(city.data.entrances)
+ const axis=stairAxes(city.data.stairways)
  const line=metroLine(city)
  for(const d of line.flatMap(s=>s.doors))d.yaw=axis(d.source)
  const links=linkPassages(line)
- assert.equal(links.length,12)
- assert.equal(new Set(links.flatMap(route=>[route.a,route.b])).size,24)
+ assert.equal(links.length,13)
+ assert.equal(new Set(links.flatMap(route=>[route.a,route.b])).size,26)
  return links
 }
 

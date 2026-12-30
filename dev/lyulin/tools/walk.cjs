@@ -84,8 +84,9 @@ async function check(browser,width,height,touch){
    const count=entrances.filter(p=>p.station===name).length
    for(let i=0;i<(!touch?count:1);i++){
     await click('#exits')
-    assert.equal(await p.locator('button.metro-option').count(),count)
-    const door=p.locator('button.metro-option').nth(i)
+    assert.equal(await p.locator('button.metro-option[data-model]').count(),name==='Сливница'?2:0)
+    assert.equal(await p.locator('button.metro-option:not([data-model])').count(),count)
+    const door=p.locator('button.metro-option:not([data-model])').nth(i)
     const chosen=await door.locator('b').textContent()
     if(touch)await door.tap()
     else await door.click()

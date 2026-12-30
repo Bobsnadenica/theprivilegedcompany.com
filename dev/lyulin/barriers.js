@@ -132,7 +132,7 @@ function plan(city,register){
  keep.put(spawn.x,spawn.z,11);keep.put(start.x,start.z,12)
  for(const p of city.stops)keep.put(p.x,p.z,17)
  for(const [x,z] of data.bus||[])keep.put(x,z,8)
- for(const [x,z] of data.entrances||[])keep.put(x,z,8)
+ for(const [x,z] of data.stairways||data.entrances||[])keep.put(x,z,8)
  for(const [x,z] of data.crossings||[])keep.put(x,z,4.7)
  for(const j of city.junctions){
   keep.put(j.x,j.z,Math.hypot(j.w*.5+.5,4.65))
@@ -233,7 +233,7 @@ export function barriers(scene,city,low){
   if(id<0)return
   const dx=(c-a)/count,dz=(d-b)/count,sections=[]
   cells.get(key).push({x,z,id,count,a,b,dx,dz,sections})
-  if(kind==='school')city.addBarrier(a,b,c,d,.147,'wall')
+  if(kind==='school')city.addBarrier(a,b,c,d,.147,'wall','school')
   else for(let j=0;j<count;j++){
    sections.push(city.addBarrier(a+j*dx,b+j*dz,a+(j+1)*dx,b+(j+1)*dz,
     id===1?.166:id===2?.144:.064,id<2?'wall':'metal',kind))

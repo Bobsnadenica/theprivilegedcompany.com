@@ -171,7 +171,7 @@ export function navigator(game,mini){
   for(const s of city.stops)spot(s.platform,'#ffb850',large?6:8,large?'':'8')
   if(!large){
    for(const q of city.poles)if(dist(p,q)<145)spot(q,'#a8defa',8)
-   for(const [x,z] of city.data.entrances)if(dist(p,{x,z})<145)spot({x,z},'#a1d3ff',7)
+   for(const [x,z,,src] of city.data.stairways||city.data.entrances)if(dist(p,{x,z})<145)spot({x,z},src?.model?'#ffd172':'#a1d3ff',7)
   }
   for(const dog of game.dogs)if(!dog.met)spot(dog,'#ffaacc',large?12:9,large?'♥':'')
   if(!large)for(const bus of city.buses||[])if(bus!==p&&dist(bus,p)<137)spot(bus,bus.route.mode==='ТБ'?'#65d6ff':'#ffb850',11,bus.route.number)

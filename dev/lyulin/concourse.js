@@ -27,12 +27,14 @@ export function arrange(station){
    const dir=side*(i?1:-1)
    const [east,south]=station.name==='Сливница'?[-.56,.83]:[.82,.57]
    doors.sort((a,b)=>((a.x-b.x)*east+(a.z-b.z)*south)*dir)
-   const area={side,label,street,doors}
+   const area={side,label,street,doors,primary:[],links:[]}
    end.wings.push(area)
    for(const [n,d] of doors.entries()){
     const branch=Math.sign((doors.length-1)/2-n)
     const dx=branch?0:side,dz=-side*branch
     d.route={end,area,branch,dx,dz,x:side*wing+dx*arm,z:dz*arm}
+    if(branch)area.primary.push(d)
+    else area.links.push(d)
    }
   }
   end.doors=end.wings.flatMap(w=>w.doors)

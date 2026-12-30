@@ -205,9 +205,12 @@ test('only a witnessed theft starts pursuit, never a later re-entry',()=>{
   assert.equal(f.stars,witness==='seen'?1:0)
   assert.ok(events.includes(witness==='seen'?'spotted':'keys'))
   g.leave()
+  advance(1.45)
+  assert.equal(g.ride,null)
   f.reset()
   add(0,5,true)
   g.takeCar()
+  advance(2)
   assert.equal(g.ride,car)
   assert.equal(f.stars,0)
   assert.equal(events.filter(x=>x==='alarm').length,1)
@@ -533,4 +536,76 @@ test('a held attack stops when the target falls, moves away or is replaced',()=>
   assert.equal(a.health??100,{'fall':0,'officer down':40,'miss':100,'new target':75}[stop])
   assert.ok(!f.hero.swing)
  }
+})
+
+test('exit opens the accessible door, steps down, latches and only then releases control',()=>{
+ for(const blocked of [false,true]){
+  const {g,p,advance,events}=street()
+  g.park([{x:0,z:0,yaw:0}])
+  const v=g.cars[0]
+  v.brokenWindow=1;v.claimed=true
+  g.enter(v)
+  if(blocked)g.city.addBarrier(1.18,-4,1.18,4,.09,'wall')
+  g.leave()
+  const a=g.carAction
+  assert.equal(a.side,blocked?-1:1)
+  assert.ok(a.door===0&&a.slide===1&&a.kind==='exit')
+  g.interact();g.leave();g.takeCar();g.jump()
+  advance(.45,forward)
+  assert.equal(g.carAction,a)
+  assert.ok(a.door>.95&&a.slide>0&&a.slide<1&&!g.jumped&&g.ride===v&&v.speed===0)
+  advance(.67)
+  assert.ok(a.door>.6&&a.slide===0&&g.ride===v)
+  advance(.32)
+  assert.ok(!g.carAction&&!g.ride&&a.door===0&&a.side*p.x>1.2&&v.brokenWindow===1)
+  assert.deepEqual(events.slice(-2),['latch','exit'])
+  g.takeCar()
+  assert.equal(g.carAction.kind,'enter')
+  assert.equal(g.carAction.side,a.side)
+  advance(2)
+  assert.ok(g.ride===v&&!events.includes('alarm'))
+ }
+})
+
+test('only the fence in front can be vaulted, including a running approach and a two metre school fence',()=>{
+ for(const kind of ['fence','school','railing','guard_rail']){
+  for(const moving of [false,true]){
+   const {g,p,advance}=street(),z=moving?3.2:.81
+   g.city.addBarrier(-4,z,4,z,.12,kind==='school'||kind==='fence'?'wall':'metal',kind)
+   if(moving)advance(.28,{...forward,run:true})
+   g.jump()
+   advance(.37,{...forward,run:true})
+   assert.equal(g.vault?.kind,'vault')
+   assert.ok(g.jumped>.31&&!g.encounter.punch())
+   g.jump()
+   advance(1.27)
+   assert.ok(!g.vault&&!g.jumped&&p.z>=z+.68&&!g.city.obstacle(p.x,p.z,.32))
+   p.yaw=Math.PI
+   g.jump()
+   advance(1.2)
+   assert.ok(p.z<z-.65)
+  }
+ }
+})
+test('vault cannot cross walls, closed landings or water',()=>{
+ for(const kind of ['facade','wall','bank','parked','wet','corner','blocked']){
+  const {g,p,advance}=street()
+  g.city.addBarrier(-5,.82,5,.82,.09,'wall',['facade','wall','bank'].includes(kind)?kind:'fence')
+  if(kind==='parked')g.park([{x:0,z:2.5,yaw:0}])
+  if(kind==='wet')g.wet=()=>true
+  if(kind==='corner')g.city.addBarrier(.14,.78,.14,3,.07,'wall','fence')
+  if(kind==='blocked')g.city.addBarrier(-4,1.72,4,1.72,.09,'wall','fence')
+  g.jump()
+  advance(1.25,forward)
+  assert.ok(!g.vault&&!g.jumped&&p.z<.82,kind)
+ }
+})
+test('if the landing closes after takeoff the player drops back onto the near side',()=>{
+ const {g,p,advance}=street()
+ g.city.addBarrier(-5,.85,5,.85,.1,'wall','fence')
+ g.jump();advance(.22)
+ assert.ok(g.vault)
+ g.park([{x:0,z:3.47,yaw:0}])
+ advance(1.1)
+ assert.ok(!g.vault&&!g.jumped&&p.z<.3)
 })

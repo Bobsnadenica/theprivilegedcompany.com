@@ -256,7 +256,7 @@ export function underground(renderer,reduced,person){
   if(hall.lobby){
    const {end}=hall.lobby
    if(!lobbies.has(end))lobbies.set(end,vestibule(end))
-   return drawLobby(renderer,camera,hero,lobbies.get(end),hall.lobby,t)
+   return drawLobby(renderer,camera,hero,lobbies.get(end),hall.lobby,t,riders,reduced)
   }
   const {scene,train,other,doors}=prepared(station)
   const progress=ride?ride.elapsed/ride.duration:0
