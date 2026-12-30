@@ -15,11 +15,12 @@ function latin(name){
 function labels(scene,low,city){
  const services=new Map(city.poles.map(p=>[p.source?.ref,p.lines]))
  const cols=8,size=low?256:384
- const entries=new Map(),vertices=[],uv=[],indices=[]
- function board(p,y,yaw,w,h,kind,name,en,ref=''){
-  const key=kind+' '+name+' '+ref
-  if(!entries.has(key))entries.set(key,{id:entries.size,kind,name,en,ref})
+ const entries=new Map(),vertices=[],uv=[],indices=[],locations=[]
+ function board(p,y,yaw,w,h,kind,name,en,ref='',origin){
+  const key=kind+' '+name+' '+ref+(origin?' '+origin.x+' '+origin.z:'')
+  if(!entries.has(key))entries.set(key,{id:entries.size,kind,name,en,ref,origin})
   const {id}=entries.get(key)
+  locations.push(p)
   // Two faces so text reads forward from either direction on the street.
   for(const a of [yaw,yaw+Math.PI]){
    const first=vertices.length/3
@@ -42,7 +43,7 @@ function labels(scene,low,city){
    p.fillStyle=color;p.textAlign='center';p.font=weight+' '+px+'px Arial, sans-serif'
    p.fillText(txt,x,y,w)
   }
-  for(const {id,kind,name,en,ref} of entries.values()){
+  for(const {id,kind,name,en,ref,origin} of entries.values()){
    p.save()
    p.translate(id%cols*400,Math.floor(id/cols)*100)
    const english=en||latin(name)
@@ -51,6 +52,57 @@ function labels(scene,low,city){
     p.lineWidth=2.6;p.strokeStyle='#e7f2ff';p.strokeRect(10,9,380,82)
     write(name,200,50,37,354)
     write(english,200,80,26,354,'#e1efff',500)
+   }else if(kind==='pylon'){
+    // A square panel on each face of the wayfinding cube.
+    p.scale(4,1)
+    rect('#f6fbf7',0,0,100,100)
+    p.fillStyle='#135792'
+    p.beginPath()
+    for(const [x,y] of [[11,7],[50,32],[89,7],[89,69],[50,94],[11,69]])p.lineTo(x,y)
+    p.fill()
+    p.strokeStyle='#fff';p.lineWidth=10
+    p.beginPath();p.moveTo(27,61);p.lineTo(27,38);p.lineTo(50,53);p.lineTo(73,38);p.lineTo(73,61);p.stroke()
+    p.beginPath();p.moveTo(24,56);p.lineTo(50,73);p.lineTo(76,56);p.stroke()
+   }else if(kind==='vicinity'){
+    // A real north-up excerpt around this exit. Reuse local geometry,
+    // including other exits that share the same number, without map tiles.
+    rect('#e3e3d6',0,0,400,100)
+    p.save()
+    p.beginPath();p.rect(16,18,368,73);p.clip()
+    p.translate(200,54);p.scale(1.34,.49)
+    p.translate(-origin.x,-origin.z)
+    function path(row,offset){
+     p.beginPath()
+     for(let i=offset;i<row.length;i+=2)p.lineTo(row[i],row[i+1])
+    }
+    for(const row of city.data.ground){
+     if(row[0]!==2&&row[0]!==3)continue
+     path(row,1);p.fillStyle='#9dc58c';p.fill()
+    }
+    for(const row of city.data.blocks){
+     if(Math.abs(row[3]-origin.x)>240||Math.abs(row[4]-origin.z)>190)continue
+     path(row,3);p.fillStyle='#8c8a83';p.fill()
+    }
+    for(const row of city.data.roads){
+     if(row[0]<4)continue
+     path(row,3);p.strokeStyle=row[0]>=8?'#efb650':'#fff';p.lineWidth=row[0];p.stroke()
+    }
+    for(const [x,z] of city.data.entrances){
+     p.fillStyle='#145289';p.fillRect(x-4,z-4,8,8)
+    }
+    p.fillStyle='#cc391d';p.beginPath();p.arc(origin.x,origin.z,7,0,Math.PI*2);p.fill()
+    p.restore()
+    rect('#164675',0,0,400,19)
+    p.scale(2.74,1)
+    write(name.toUpperCase()+'   ·   ИЗХОД '+ref,65,15,11,106)
+    write('↑ С',130,15,10,19)
+   }else if(kind==='parapet'){
+    rect('#0c3473',0,0,400,100)
+    rect('#bf2434',306,0,94,100)
+    write(name.toUpperCase(),155,48,36,260)
+    write(english,155,81,26,260,'#e1efff',500)
+    write('ИЗХОД',348,34,19,68)
+    write(ref,348,79,49,60)
    }else if(kind==='metro'){
     rect('#112c46',0,0,400,100)
     rect('#124c82',0,0,92,100)
@@ -98,10 +150,10 @@ function labels(scene,low,city){
   g.setIndex(indices)
   g.index.setUsage(T.DynamicDrawUsage)
   scene.add(new T.Mesh(g,new T.MeshBasicMaterial({map:atlas})))
-  return (list,x,z,range)=>{
+  return (x,z,range)=>{
    let count=0
-   for(let i=0;i<list.length;i++){
-    const {p}=list[i]
+   for(let i=0;i<locations.length;i++){
+    const p=locations[i]
     if((p.x-x)**2+(p.z-z)**2>range**2)continue
     for(let j=0;j<12;j++)g.index.array[count++]=indices[12*i+j]
    }
@@ -140,7 +192,52 @@ function entranceAxis(city,p,station,preferred){
  return best
 }
 
-function metro(city,sign,low){
+// Open stairs at Lyulin. Keep the centreline and collision rails common to
+// both entrance styles. Stone courses are separate from the handrails.
+function openStair(p,yaw,depth,box,board,name,en,ref){
+ const blue=0x235272,cap=0xc5c8c1,iron=0x303f40
+ const stones=[0x868f96,0xaab0b1,0x89969f,0xabb7bb,0x99a6ae,0x788890,0xb5b8b6]
+ const half=depth*.5,n=Math.ceil(depth/.89)
+ for(const sign of [-1,1]){
+  const u=sign*1.59
+  box(0x60696e,u,.433,half,.326,.866,depth)
+  for(let j=0;j<n;j++){
+   for(let i=0;i<2;i++)box(stones[(j*3+i*5+sign+1)%7],u,.225+.426*i,(j+.5)*depth/n,.343,.412,depth/n-.015)
+   box(cap,u,.887,(j+.5)*depth/n,.4,.072,depth/n-.009)
+  }
+  box(0x616d77,u,.434,.009,.357,.866,.06)
+  box(blue,sign*1.342,.812,.373,.052,.059,.544)
+  for(const d of [.19,.61])box(blue,sign*1.407,.785,d,.164,.043,.045,0,sign*.34)
+ }
+ box(0x535f68,0,.445,depth,3.54,.89,.34)
+ for(let i=-2;i<=2;i++){
+  box(stones[i+3],i*.706,.47,depth,.693,.831,.36)
+  box(cap,i*.706,.893,depth,.697,.076,.412)
+ }
+ board(walk(p,yaw,depth-.237),.478,yaw,2.71,.681,'parapet',name,en,ref)
+ for(const side of [-1.502,-.114])box(iron,side,1.56,depth,.052,1.31,.056)
+ box(iron,-.808,1.811,depth,1.57,1.102,.115)
+ box(cap,-.808,2.387,depth,1.64,.073,.193)
+ board(walk(p,yaw,depth,-.808),1.811,yaw,1.495,1.028,'vicinity',name,en,ref,p)
+ // Square metro marker and flared pavement lamp on opposite corners.
+ const s=-1.59
+ box(iron,s,1.81,.33,.108,1.81,.108,1)
+ box(iron,s,1.077,.33,.187,.32,.187,1)
+ box(0x525b60,s,2.824,.33,.758,.81,.758)
+ box(iron,s,3.26,.33,.81,.063,.81)
+ const pole=walk(p,yaw,.33,s)
+ for(let i=0;i<4;i++){
+  const a=yaw+i*Math.PI/2
+  board(walk(pole,a,.319),2.827,a,.756,.762,'pylon','')
+ }
+ box(iron,1.59,1.958,.33,.081,2.1,.081,1)
+ box(iron,1.59,1.13,.33,.156,.43,.156,1)
+ box(iron,1.59,2.992,.33,.236,.13,.236,1)
+ box(0xfdeac6,1.59,3.22,.33,.666,.336,.666,4)
+ box(0x69787b,1.59,3.41,.33,.69,.07,.69,1)
+}
+
+function metro(city,sign,low,site,board){
  city.metroViews=[]
  const navy=0x113851,blue=0x11608a,steel=0xa9bbc0,slate=0x546771
  const axis=stairAxes(city.data.entrances||[])
@@ -154,12 +251,13 @@ function metro(city,sign,low){
   if(!station)continue
   const {yaw,length}=entranceAxis(city,p,station,axis(source))
   const en={'Люлин':'Lyulin','Сливница':'Slivnitsa','Западен парк':'Zapaden Park'}[station.name]
-  const box=sign(p,yaw,3.55,.86,2.965,'metro',station.name,en,ref)
+  const open=station.name==='Люлин'&&length>=3.2
+  const box=open?site(p,yaw):sign(p,yaw,3.55,.86,2.965,'metro',station.name,en,ref)
   const rail=(s,d,t,e,r,kind='metal')=>{
    const a=walk(p,yaw,d,s),b=walk(p,yaw,e,t)
    city.addBarrier?.(a.x,a.z,b.x,b.z,r,kind)
   }
-  for(const s of [-1.63,1.63]){
+  if(!open)for(const s of [-1.63,1.63]){
    box(navy,s,1.257,0,.148,2.514,.18)
    box(navy,s,2.558,-.213,.131,.115,.536)
    box(steel,s,.265,0,.223,.53,.244)
@@ -171,55 +269,59 @@ function metro(city,sign,low){
   const depth=length-.19
   const half=depth*.5
   const h=3.24
-  // Steel base, protective parapet and translucent upper screens.
-  for(const sign of [-1,1]){
-   const u=sign*1.59
-   box(0x838682,u,.186,half,.333,.372,depth)
-   box(0xc0c1ba,u,.377,half,.35,.048,depth)
-   box(steel,u,.93,half,.065,.066,depth)
-   box(steel,u,1.19,half,.091,.077,depth)
-   box(navy,u,h-.06,half,.169,.181,depth+.46)
-   box(blue,u,h+.047,half,.177,.052,depth+.46)
-   box(0x9ac4d3,u,1.755,half,.018,2.69,depth-.08,2)
-   for(let k=1;k<=4;k++){
-    const d=k*depth/4
-    box(navy,u,1.77,d,.095,2.85,.092)
-    box(steel,u,1.69,d,.107,1.03,.099)
+  if(open){
+   openStair(p,yaw,depth,box,board,station.name,en,ref)
+  }else{
+   // Steel base, protective parapet and translucent upper screens.
+   for(const sign of [-1,1]){
+    const u=sign*1.59
+    box(0x838682,u,.186,half,.333,.372,depth)
+    box(0xc0c1ba,u,.377,half,.35,.048,depth)
+    box(steel,u,.93,half,.065,.066,depth)
+    box(steel,u,1.19,half,.091,.077,depth)
+    box(navy,u,h-.06,half,.169,.181,depth+.46)
+    box(blue,u,h+.047,half,.177,.052,depth+.46)
+    box(0x9ac4d3,u,1.755,half,.018,2.69,depth-.08,2)
+    for(let k=1;k<=4;k++){
+     const d=k*depth/4
+     box(navy,u,1.77,d,.095,2.85,.092)
+     box(steel,u,1.69,d,.107,1.03,.099)
+    }
+    // Narrow warning decals and LED light strips inside the canopy.
+    box(blue,u,1.44,half,.031,.047,depth)
+    box(0xecefe9,u,1.38,half,.028,.021,depth)
+    box(0xfff1d0,sign*1.434,h-.128,half,.076,.064,depth-.42,3)
+    box(slate,sign*1.375,.557,1.48,.077,.079,2.03,0,0,.5)
+    box(steel,sign*1.375,.566,.59,.056,1.02,.051)
+    box(steel,sign*1.48,.93,.59,.24,.048,.045)
+    // An illuminated M on both sides is visible along the boulevard.
+    box(blue,sign*1.681,2.53,.71,.957,.124,.957,1,Math.PI*.5)
+    for(const k of [-1,1]){
+     box(0xe5f4ff,sign*1.756,2.521,.71+k*.258,.026,.55,.084,3)
+     box(0xe5f4ff,sign*1.756,2.63,.71+k*.126,.026,.081,.398,3,0,-k*.84)
+    }
    }
-   // Narrow warning decals and LED light strips inside the canopy.
-   box(blue,u,1.44,half,.031,.047,depth)
-   box(0xecefe9,u,1.38,half,.028,.021,depth)
-   box(0xfff1d0,sign*1.434,h-.128,half,.076,.064,depth-.42,3)
-   box(slate,sign*1.375,.557,1.48,.077,.079,2.03,0,0,.5)
-   box(steel,sign*1.375,.566,.59,.056,1.02,.051)
-   box(steel,sign*1.48,.93,.59,.24,.048,.045)
-   // An illuminated M on both sides is visible along the boulevard.
-   box(blue,sign*1.681,2.53,.71,.957,.124,.957,1,Math.PI*.5)
-   for(const k of [-1,1]){
-    box(0xe5f4ff,sign*1.756,2.521,.71+k*.258,.026,.55,.084,3)
-    box(0xe5f4ff,sign*1.756,2.63,.71+k*.126,.026,.081,.398,3,0,-k*.84)
+   // Arched roof. Six curved bands of blue glazing on four steel ribs.
+   const segments=low?6:8
+   const curve=t=>h+.59*(1-t*t)
+   for(let j=0;j<segments;j++){
+    const a=2*j/segments-1,b=2*(j+1)/segments-1
+    const dy=curve(b)-curve(a),dx=1.81*(b-a)
+    const size=Math.hypot(dx,dy),roll=-Math.atan2(dy,dx)
+    const side=(a+b)*.905,y=(curve(a)+curve(b))*.5
+    box(0x6997b5,side,y,half-.1,size+.016,.041,depth+.66,2,roll)
+    for(const at of [-.35,depth*.34,depth*.67,depth+.12])
+     box(at<0?blue:slate,side,y+.016,at,size+.037,.125,.11,0,roll)
+    box(steel,a*1.81,curve(a)+.045,half-.1,.029,.03,depth+.64)
    }
-   rail(u,.06,u,depth,.167)
+   // A rear parapet, the stair opening and a tactile strip at pavement level.
+   box(0x838882,0,.38,depth,3.43,.76,.32)
+   box(steel,0,.765,depth,3.46,.079,.35)
+   box(navy,0,1.13,depth,3.28,.074,.11)
+   for(const side of [-.87,0,.87])box(steel,side,.91,depth,.066,.44,.066)
+   box(0x7fa8b9,0,2.008,depth,3.16,2.33,.047,2)
   }
-  // Arched roof. Six curved bands of blue glazing on four steel ribs.
-  const segments=low?6:8
-  const curve=t=>h+.59*(1-t*t)
-  for(let j=0;j<segments;j++){
-   const a=2*j/segments-1,b=2*(j+1)/segments-1
-   const dy=curve(b)-curve(a),dx=1.81*(b-a)
-   const size=Math.hypot(dx,dy),roll=-Math.atan2(dy,dx)
-   const side=(a+b)*.905,y=(curve(a)+curve(b))*.5
-   box(0x6997b5,side,y,half-.1,size+.016,.041,depth+.66,2,roll)
-   for(const at of [-.35,depth*.34,depth*.67,depth+.12])
-    box(at<0?blue:slate,side,y+.016,at,size+.037,.125,.11,0,roll)
-   box(steel,a*1.81,curve(a)+.045,half-.1,.029,.03,depth+.64)
-  }
-  // A rear parapet, the stair opening and a tactile strip at pavement level.
-  box(0x838882,0,.38,depth,3.43,.76,.32)
-  box(steel,0,.765,depth,3.46,.079,.35)
-  box(navy,0,1.13,depth,3.28,.074,.11)
-  for(const side of [-.87,0,.87])box(steel,side,.91,depth,.066,.44,.066)
-  box(0x7fa8b9,0,2.008,depth,3.16,2.33,.047,2)
+  for(const u of [-1.59,1.59])rail(u,.06,u,depth,.167)
   box(0xacaeaa,0,.032,.087,3.77,.062,1.16)
   // Keep the textured station apron exposed. Where the entrance runs
   // parallel to the street, branch from its guiding strip to the stair lip.
@@ -323,7 +425,7 @@ export function landmarks(scene,city,low){
   const box=sign(p,p.yaw,2.22,.65,2.76,p.source?.mode||'bus',p.name,null,p.source?.ref)
   shelter(city,p,box)
  }
- metro(city,sign,low)
+ metro(city,sign,low,site,board)
  // Space nameplates along real named carriageways. Exclude junctions,
  // carriageways and private buildings from the chosen curb positions.
  function street(p,first=false){
@@ -348,6 +450,7 @@ export function landmarks(scene,city,low){
   [new T.CylinderGeometry(.5,.5,1,8),new T.MeshLambertMaterial(),192],
   [cube,new T.MeshStandardMaterial({roughness:.23,metalness:.25,transparent:true,opacity:.46,depthWrite:false}),156],
   [cube,new T.MeshBasicMaterial({color:new T.Color(2.4,2.4,2.4)}),120],
+  [new T.CylinderGeometry(.5,.183,1,16),new T.MeshBasicMaterial({color:new T.Color(1.7,1.7,1.7)}),12],
  ].map(([g,material,count],i)=>{
   const mesh=new T.InstancedMesh(g,material,count)
   mesh.frustumCulled=false;mesh.castShadow=i<2;mesh.receiveShadow=i<2
@@ -359,7 +462,7 @@ export function landmarks(scene,city,low){
  return (x,z)=>{
   if(Math.abs(x-last.x)+Math.abs(z-last.z)<10)return
   last={x,z}
-  faces(sites,x,z,range)
+  faces(x,z,range)
   for(const mesh of batches)mesh.count=0
   for(const {p,parts} of sites){
    if((x-p.x)**2+(z-p.z)**2>range**2)continue

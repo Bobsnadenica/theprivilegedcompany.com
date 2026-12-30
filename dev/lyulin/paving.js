@@ -89,6 +89,13 @@ const surface=`
  // Wet patches extend further along the boulevard than across it.
  float basin=texture2D(wetAreas,pos/vec2(42.,71.)+vec2(.4453125,.734375)).r;
  basin+=(grain.g-.51)*.17+(macro-.5)*.24;
+ // Worn grass, dry wisps and deeper green in shaded hollows between
+ // buildings. Reuse the pavement grain and wetness maps at different scales.
+ float lawn=green*(1.-smoothstep(27.,86.,length(vViewPosition)));
+ float turfPatch=smoothstep(.35,.76,age+.6*(grain.r-.5)-.38*(macro-.5));
+ diffuseColor.rgb*=mix(vec3(1.),mix(vec3(.64,.83,.68),vec3(1.11,1.,.86),turfPatch),lawn);
+ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.21,.152,.078)*(.62+grain.r),
+                      lawn*smoothstep(.66,.79,basin+.25*turfPatch)*.48);
  float film=road*smoothstep(.51,.705,basin);
  float pool=road*smoothstep(.667,.742,basin);
  // Saturated wheel tracks, with a much thinner glaze on porous paving.
@@ -196,7 +203,12 @@ const surface=`
  }
  float closeDetail=hasPaving*(1.-smoothstep(42.,72.,length(vViewPosition)));
  if(closeDetail>.001){
-   if(road>.025||tar>.5){
+   if(lawn>.1){
+     vec3 grass=textureGrad(streetDetail,pos*.59,dx*.59,dy*.59).rgb;
+     float detailWeight=lawn*closeDetail*(1.-smoothstep(.012,.065,pixel));
+     diffuseColor.rgb*=1.+(grass.r-.52)*detailWeight;
+     grainN.xy+=(grass.rg-vec2(.52))*detailWeight*.74;
+   }else if(road>.025||tar>.5){
      float asphalt=max(road,tar*footFade);
      vec2 uv=pos/3.;
      vec3 stone=textureGrad(asphaltColor,uv,dx/3.,dy/3.).rgb;

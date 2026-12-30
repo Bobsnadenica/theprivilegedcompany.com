@@ -1,13 +1,33 @@
 import * as T from '../wreckshift/vendor/three.module.min.js'
-import {dist,clamp,walk} from './world.js'
+import {dist,clamp,walk,rand} from './world.js'
 import {depth,lip,steps,tread,riser,flight} from './passage.js'
+
+// One greyscale tile for the stone and paving. Flecks, saw marks and
+// mineral veins vary at the scale of a slab, including on the stairs.
+function granite(){
+ const random=rand(65711),n=256,pixels=new Uint8Array(n*n*4)
+ for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+  const i=(y*n+x)*4
+  const vein=y*.096+Math.sin(x*.027)+Math.sin(y*.074+x*.021)+x*.042
+  const mineral=Math.max(0,Math.sin(vein+random()*.29)-.9)
+  const value=219+Math.sin(vein*.69)*7+Math.sin(y*.2+x*.063)*5
+   +(random()-.5)*36-mineral*288-(random()<.04?47:0)
+  pixels[i]=pixels[i+1]=pixels[i+2]=Math.min(255,value)
+  pixels[i+3]=255
+ }
+ const map=new T.DataTexture(pixels,n,n)
+ map.generateMipmaps=true;map.anisotropy=2
+ map.magFilter=T.LinearFilter;map.minFilter=T.LinearMipmapLinearFilter;map.needsUpdate=true
+ return map
+}
 
 // Build the two flights and the curved connection in street coordinates.
 // All solid surfaces, handrails and inlays share one indexed vertex buffer.
 function build(path){
  const group=new T.Group()
- const vertices=[],colors=[],faces=[]
+ const vertices=[],colors=[],faces=[],uv=[]
  const {length:L,sample}=path,ground=-depth
+ const lyulin=path.a.station.name==='Люлин'
  const gate=L/2
  const color=new T.Color()
  const point=(s,x,y)=>{
@@ -17,6 +37,11 @@ function build(path){
  function quad(tint,a,b,c,d,shade=1,end=shade){
   const n=vertices.length/3
   vertices.push(...a,...b,...c,...d)
+  if(lyulin){
+   const span=(p,q)=>Math.min(.76,Math.hypot(p[0]-q[0],p[1]-q[1],p[2]-q[2])*.63)
+   const u=n%7*.031,v=n%11*.021,w=span(a,b),h=span(a,d)
+   uv.push(u,v,u+w,v,u+w,v+h,u,v+h)
+  }
   faces.push(n,n+1,n+2,n+2,n+3,n)
   color.setHex(tint)
   for(const light of [shade,shade,end,end])colors.push(color.r*light,color.g*light,color.b*light)
@@ -56,15 +81,24 @@ function build(path){
    for(const k of [-1,1]){
     flat(s,t,h+.005,k*1.12,k*1.21,0xf5b934)
     const x=k*1.315,u=h+.96
-    quad(0xb5c4c6,point(s,x,u),point(t,x,u-riser),point(t,x,u-riser+.055),point(s,x,u+.055),.49,1.08)
-    quad(0xd0d5d2,point(s,x,u+.055),point(t,x,u-riser+.055),point(t,x+.053*k,u-riser+.055),point(s,x+.053*k,u+.055))
+    quad(lyulin?0x21577a:0xb5c4c6,point(s,x,u),point(t,x,u-riser),point(t,x,u-riser+.055),point(s,x,u+.055),.49,1.08)
+    quad(lyulin?0x6190a9:0xd0d5d2,point(s,x,u+.055),point(t,x,u-riser+.055),point(t,x+.053*k,u-riser+.055),point(s,x+.053*k,u+.055))
     if(i%4===0)side(s,at(a+.046),x,h,u,0x6a8390)
-    if(i<17)side(s,at(Math.min(6.035,a+tread)),1.44*k,h-.05,.016,0xb7b5a7,.5,i%2?.87:.96)
+    if(i<17&&!lyulin)side(s,at(Math.min(6.035,a+tread)),1.44*k,h-.05,.016,0xb7b5a7,.5,i%2?.87:.96)
    }
   }
   const top=at(6)
   quad(0x4c5560,point(top,-1.48,-.11),point(top,1.48,-.11),point(top,1.48,.02),point(top,-1.48,.02))
   for(const k of [-1,1])side(at(.61),at(6.02),k*1.457,-3.3,.014,0x8a8882)
+  if(lyulin){
+   // Veined grey stone in courses that continue below the parapets.
+   const slate=[0x8d99a3,0xaab5bb,0xb5babb,0x929fa9,0xc0c5bf,0x96a6b0,0x9ca5a6]
+   for(const k of [-1,1])for(let i=0;i<6;i++)for(let j=0;j<=i+1;j++){
+    const a=lip+i*.894,b=a+.884,y=-.427*j
+    const light=.84-j*.069
+    side(at(a),at(b),1.44*k,y-.419,y,slate[(3*i+5*j+k+1)%7],light*.78,light)
+   }
+  }
   sign(at(flight+1),0,ground+2.775,reverse?Math.PI:0,'Изход №'+(reverse?path.b:path.a).ref,'↑')
  }
  // Keep the first metre of ceiling high enough for the ascending flight.
@@ -82,10 +116,19 @@ function build(path){
    if(low===ground){
     for(let j=0;j<7;j++){
      const y=ground+.47*j
-     side(a+.006,b-.006,k*1.455,y,y+.46,j===0?0x4c5c6a:j===4?0x176186:0xd9d7c8,lit*(j?.68:.4),lit*(j?.88:.58))
+     const stone=lyulin?[0x626066,0x736d68,0x746e6e,0x7d7772][(i+j*3)%4]:j===4?0x176186:0xd9d7c8
+     side(a+.006,b-.006,k*1.455,y,y+.46,j===0?0x4c5c6a:stone,lit*(j?.68:.4),lit*(j?.88:.58))
     }
-    side(a,b,k*1.45,ground+1.81,ground+1.855,0xeeb641,lit)
-    side(a,b,k*1.45,ground+.12,ground+.15,0xedc074,lit)
+    if(lyulin){
+     // Cladding on the piers flanking the walkway. Leave the gate clear.
+     if(i%8===0){
+      for(const s of [a,b])quad(0xc9bdab,point(s,1.457*k,ground),point(s,1.37*k,ground),point(s,1.37*k,h),point(s,1.457*k,h),.33,lit)
+      for(let j=0;j<7;j++)side(a,b,k*1.37,ground+j*.48,ground+(j+1)*.48-.012,0xf3ebdb,.69+.05*j,lit)
+     }
+    }else{
+     side(a,b,k*1.45,ground+1.81,ground+1.855,0xeeb641,lit)
+     side(a,b,k*1.45,ground+.12,ground+.15,0xedc074,lit)
+    }
    }else{
     // Recessed platform access. A turn into this opening takes the same
     // walker to the associated bay of the concourse.
@@ -95,6 +138,11 @@ function build(path){
    }
   }
   quad(0x5d686e,point(a,-1.47,h),point(a,1.47,h),point(b,1.47,g),point(b,-1.47,g),lit*.7)
+  if(lyulin&&a>flight+.5&&b<L-flight-.5){
+   flat(a,b-.023,h-.018,-1.455,1.455,0x453e3a,lit)
+   if(i%4===0)flat(a,a+.463,h-.079,-.57,.57,0xfff5dc,1.36)
+   else for(let j=1;j<=6;j++)flat(a+j*.068,a+j*.068+.022,h-.031,-1.45,1.45,0x211d1a,.72)
+  }
   const s=Math.max(flight,a),t=Math.min(L-flight,b)
   if(s>=t)continue
   flat(s,t,ground-.008,-1.47,1.47,0x41494c)
@@ -113,7 +161,8 @@ function build(path){
  geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
  geo.setAttribute('color',new T.Float32BufferAttribute(colors,3))
  geo.setIndex(faces)
- group.add(new T.Mesh(geo,new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide})))
+ if(lyulin)geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+ group.add(new T.Mesh(geo,new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide,map:lyulin?granite():null})))
  return group
 }
 

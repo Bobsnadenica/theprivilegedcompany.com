@@ -5,7 +5,8 @@ Only public trading names and geographic data are exported. No customer data,
 private addresses, contact fields, opening hours or operator records.
 """
 from collections import Counter, defaultdict
-from math import hypot
+from math import hypot, ceil
+from random import Random
 from pathlib import Path
 import json
 import re
@@ -32,6 +33,7 @@ main_ids = {s['id'] for s in shops}
 way_ids = {}
 existing = {s['block']:s for s in shops}
 facts, pieces, pois, entries = defaultdict(dict), defaultdict(list), [], {}
+plantings = []
 swatches = {'white':'#e6e5dd','brown':'#806148','gray':'#8c8c89','grey':'#8c8c89',
             'navy':'#34455b','black':'#383836','blue':'#475e93','red':'#a85843'}
 def colour(raw):
@@ -72,7 +74,8 @@ def business(t):
 def load(source):
     with osmium.io.Reader(source) as reader:
         assert reader.header().get('osmosis_replication_timestamp') == district['timestamp']
-    tags = ('shop','amenity','office','craft','tourism','building','building:part','leisure','entrance')
+    tags = ('shop','amenity','office','craft','tourism','building','building:part','leisure','entrance',
+            'barrier','natural','landuse')
     for o in osmium.FileProcessor(source).with_locations().with_filter(osmium.filter.KeyFilter(*tags)):
         if o.is_way() and len(o.nodes)>1 and o.nodes[0].location.valid():
             first = o.nodes[0].location
@@ -90,12 +93,16 @@ def load(source):
             entries[o.id] = (pos,t['entrance'])
         if o.is_way():
             xy = [(x/2,z/2) for x,z in compact([(n.lat,n.lon) for n in o.nodes if n.location.valid()])]
+            if t.get('barrier')=='hedge' and len(xy)>1:
+                plantings.append((2,LineString(xy)))
             if len(xy)<4 or xy[0]!=xy[-1]:
                 continue
             poly = Polygon(xy).buffer(0)
             if poly.is_empty:
                 continue
             pos = poly.representative_point()
+            if t.get('landuse')=='flowerbed' or t.get('natural')=='scrub':
+                plantings.append((3 if t.get('landuse')=='flowerbed' else 4,poly))
             if t.get('building'):
                 host = footprints.get((o.id%997,*(v for p in xy[:-1] for v in p)))
             if host is not None:
@@ -131,6 +138,129 @@ def load(source):
             if geoms[i].distance(pos)<2.5:
                 host = i
         pois.append((key,category,name,t.get('name:en',''),pos,host,t.get('level','0'),t.get('indoor','')))
+
+def garden_runs(businesses,views):
+    """Clip planting in metres offline, keeping the browser off the full OSM extract.
+
+    0 and 1 are scenic suggestions at flats and path edges. 2–4 sample
+    hedges, beds and scrub from actual tagged OSM features.
+    """
+    avoid = [g.buffer(.85) for g in geoms]
+    lanes, trails = [], []
+    for i,(w,_,_,*xy) in enumerate(district['roads']):
+        line = LineString(zip(xy[::2],xy[1::2]))
+        if w<4:
+            tag = features['walkways'].get(str(i),{})
+            width = tag.get('width',w)
+            if tag.get('footway')!='crossing' and line.length>7:
+                trails.append((line,width))
+            pad = width/2+.54
+        else:
+            lanes.append(line)
+            pad = w/2+(3.52 if w>6 else 1.68)
+        avoid.append(line.buffer(pad,quad_segs=3))
+    for xy in district['rails']:
+        if len(xy)>1:
+            avoid.append(LineString(xy).buffer(2.4))
+    lawns = []
+    for k,*xy in district['ground']:
+        if k in (1,4,5,6,7,8,9):
+            avoid.append(Polygon(zip(xy[::2],xy[1::2])).buffer(.8))
+        if k in (2,3,10):
+            lawns.append(Polygon(zip(xy[::2],xy[1::2])).buffer(0))
+    for x,z,*_ in features['entrances']:
+        avoid.append(Point(x,z).buffer(7.5))
+    for x,z,*_ in features['fixtures']:
+        avoid.append(Point(x,z).buffer(.81))
+    for s in shops+businesses:
+        if s.get('front') or s.get('width'):
+            avoid.append(LineString([s['door'],(s['x'],s['z'])]).buffer(max(2,s.get('width',0)*.5)))
+    lane_index = STRtree(lanes)
+    flats = []
+    for i,(kind,levels,*_) in enumerate(blocks):
+        data = facts.get(i,{})
+        if (kind!=1 and data.get('kind')!='apartments') or levels<3:
+            continue
+        flats.append(geoms[i])
+        for pt in data.get('entrances',[]):
+            door = Point(pt)
+            avoid.append(door.buffer(3.35))
+            street = lanes[lane_index.nearest(door)]
+            if street.distance(door)<24:
+                avoid.append(LineString([door,street.interpolate(street.project(door))]).buffer(1.58))
+    nearby = STRtree(flats)
+    blocked = STRtree(avoid)
+    runs = []
+    def clip(kind,line):
+        for j in sorted(blocked.query(line,predicate='intersects')):
+            line = line.difference(avoid[j])
+            if line.is_empty:
+                return
+        for part in get_parts(line):
+            if not isinstance(part,LineString):
+                continue
+            coords = list(part.coords)
+            for a,b in zip(coords,coords[1:]):
+                size = hypot(b[0]-a[0],b[1]-a[1])
+                if size<(2.35 if kind<2 else .83):
+                    continue
+                n = ceil(size/17)
+                for j in range(n):
+                    coords4 = [round(u+(v-u)*t/n,1) for t in (j,j+1) for u,v in zip(a,b)]
+                    if all(x0<x<x1 and z0<z<z1 for x,z in zip(coords4[::2],coords4[1::2])):
+                        runs.append([kind,*coords4])
+    for k,g in plantings:
+        if k==2:
+            clip(k,g)
+        else:
+            for p in get_parts(g.simplify(.87).buffer(-.37,quad_segs=2)):
+                clip(k,p.exterior)
+    # Beds along exposed window bays. Short runs with a gap at both ends.
+    for flat in flats:
+        for a,b,c,d,length,nx,nz in segments(flat.simplify(1.6)):
+            if length<6.2:
+                continue
+            clip(0,LineString([(a+1.85*nx-1.42*nz,b+1.85*nz+1.42*nx),
+                               (c+1.85*nx+1.42*nz,d+1.85*nz-1.42*nx)]))
+    for i,(path,width) in enumerate(trails):
+        if not len(nearby.query(path,predicate='dwithin',distance=37)):
+            continue
+        clip(1,path.offset_curve((width/2+.91)*(-1 if i%2 else 1),join_style='mitre',mitre_limit=1.5))
+
+    # Courtyards vary greatly in mapped tree coverage. Only fill open
+    # patches inside green/residential land, apart from real point trees
+    # and access routes. Keep this illustrative layer out of district.trees.
+    avoid_trees = STRtree(
+        [LineString([(x,z),(u,v)]).buffer(3.9) for _,_,x,z,u,v,_ in views]
+        + [Point(x,z).buffer(11) for x,z,*_ in features['entrances']]
+    )
+    green = STRtree(lawns)
+    mature = STRtree([Point(x,z) for x,z in district['trees']])
+    species = Random(82913)
+    by_cell = defaultdict(list)
+    fill = []
+    for k,x,z,u,v in runs:
+        if k>1 or species.random()<.54:
+            continue
+        line = LineString([(x,z),(u,v)])
+        # Try the open side of a front bed or either side of a grass margin.
+        d = species.uniform(2.4,6.1)*(-1 if k==0 or species.random()<.5 else 1)
+        loc = line.parallel_offset(abs(d),'left' if d>0 else 'right').interpolate(species.random(),normalized=True)
+        p = Point(round(loc.x,1),round(loc.y,1))
+        if not (x0<p.x<x1 and z0<p.y<z1):
+            continue
+        if (not len(green.query(p,predicate='within')) or len(avoid_trees.query(p,predicate='intersects'))
+                or len(mature.query(p,predicate='dwithin',distance=6.7))
+                or len(index.query(p,predicate='dwithin',distance=3.7))
+                or len(blocked.query(p,predicate='dwithin',distance=.91))):
+            continue
+        i,j = int(p.x//8),int(p.y//8)
+        if any(hypot(p.x-a,p.y-b)<7.5 for l in range(i-1,i+2) for m in range(j-1,j+2)
+               for a,b in by_cell.get((l,m),[])):
+            continue
+        by_cell[i,j].append((p.x,p.y))
+        fill.append((p.x,p.y))
+    return runs,fill
 
 def sections():
     # Keep the original footprint for collision and map search. Split only
@@ -412,5 +542,8 @@ if __name__=='__main__':
     print('Additional business records',len(businesses),Counter('canopy' if s.get('canopy') else 'pin' if s.get('pinOnly') else 'indoor' if s.get('indoor') else 'facade' if s.get('front') else 'centre' for s in businesses))
     print('Residential entrance points',sum(len(f.get('entrances',[])) for f in facts.values()))
     assert len({s['id'] for s in businesses})==len(businesses)
-    out=dict(timestamp=district['timestamp'],sections=split,extra=facts,businesses=businesses,views=blocks_tour)
+    gardens,courtyards = garden_runs(businesses,blocks_tour)
+    print('Planting runs',Counter(row[0] for row in gardens),'courtyard trees',len(courtyards))
+    out=dict(timestamp=district['timestamp'],sections=split,extra=facts,businesses=businesses,views=blocks_tour,
+             gardens=gardens,courtyards=courtyards)
     (ROOT/'streetscape.json').write_text(json.dumps(out,ensure_ascii=False,separators=(',',':'))+'\n')

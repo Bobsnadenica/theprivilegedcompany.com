@@ -5,6 +5,7 @@ import {sidewalkPlan,stampWalks,crossingEdges,tileIndex} from './sidewalks.js'
 import {pavementDetails} from './pavement-details.js'
 
 import {streetLife} from './street-life.js'
+import {gardenSites,gardens} from './gardens.js'
 
 const tau=Math.PI*2
 function texture(n,draw,repeat=false){
@@ -303,9 +304,28 @@ function terrain(scene,city,low,points,reflection){
 
 // Broadleaf sprays and tufts are drawn once, with transparent gaps through
 // the branches. Cutouts depth-test and cast their actual silhouette.
-function foliageMap(grass=false){
+function foliageMap(grass=false,spruce=false){
  const rng=rand(grass?572:663)
  return texture(grass?256:512,(p,n)=>{
+  if(spruce){
+   // One hanging bough. Keep gaps between the branchlets for backlighting.
+   p.lineCap='round'
+   for(let j=0;j<68;j++){
+    const side=j%2?1:-1,k=(j+rng())/68
+    const x=256,y=6+k*423,w=side*((1-k)*179+18+rng()*38)
+    const drop=45+rng()*92
+    p.lineWidth=7;p.strokeStyle='#756f50'
+    p.beginPath();p.moveTo(x,y);p.lineTo(x+w,y+drop);p.stroke()
+    for(let i=0;i<42;i++){
+     const t=rng(),u=x+w*t,v=y+drop*t
+     const b=.51+rng()*.52+t*.29
+     p.strokeStyle=`rgb(${190*b},${217*b},${197*b})`
+     p.lineWidth=2+rng()*5;p.beginPath();p.moveTo(u,v)
+     p.lineTo(u+side*(4+rng()*33),v+rng()*58-20);p.stroke()
+    }
+   }
+   return
+  }
   if(grass){
    for(let i=0;i<148;i++){
     const x=(.12+rng()*.76)*n,y=n*(.14+rng()*.64)
@@ -338,7 +358,7 @@ function foliageMap(grass=false){
   }
  })
 }
-function leaves(grass=false,low=false){
+function leaves(grass=false,low=false,spruce=false){
  const rng=rand(5521),pos=[],normals=[],uv=[],rgb=[],ix=[]
  function card(x,y,z,w,h,angle,lean,shade){
   const first=pos.length/3,dx=Math.cos(angle),dz=Math.sin(angle)
@@ -355,6 +375,17 @@ function leaves(grass=false,low=false){
  }
  if(grass){
   for(let j=0;j<3;j++)card(0,.485,0,1,1,j*Math.PI/3,.17,1)
+ }else if(spruce){
+  // Overlapping whorls reach almost to the ground. Each bough tilts
+  // out from the trunk, tapering from broad skirts to a narrow leader.
+  for(let i=0;i<9;i++){
+   const t=i/9,r=.195*(1-t)+.014,n=(low?6:8)-Math.floor(t*4)
+   for(let j=0;j<n;j++){
+    const a=tau*j/n+i*2.39,b=.56+t*.49+rng()*.33
+    card(r*Math.cos(a),.22+.79*t+rng()*.037,r*Math.sin(a),r*2.34+.09,.225-.094*t,
+     a+Math.PI*.5,r*8.6,b)
+   }
+  }
  }else{
   for(const [n,height,radius,size] of [[7,.48,.263,.5],[8,.663,.282,.543],[5,.813,.174,.412],[3,.888,.081,.311]]){
    for(let j=0;j<n;j++){
@@ -370,7 +401,7 @@ function leaves(grass=false,low=false){
  const g=new T.BufferGeometry()
  for(const [key,data,n] of [['position',pos,3],['color',rgb,3],['normal',normals,3],['uv',uv,2]])g.setAttribute(key,new T.Float32BufferAttribute(data,n))
  g.setIndex(ix)
- const mat=new T.MeshLambertMaterial({vertexColors:true,map:foliageMap(grass),alphaTest:grass?.32:.38,side:T.DoubleSide})
+ const mat=new T.MeshLambertMaterial({vertexColors:true,map:foliageMap(grass,spruce),alphaTest:grass?.32:.38,side:T.DoubleSide})
  mat.onBeforeCompile=shader=>{
   // The normals point out of the crown, regardless of which face is visible.
   shader.fragmentShader=shader.fragmentShader.replace('#include <normal_fragment_begin>',`#include <normal_fragment_begin>
@@ -487,7 +518,7 @@ export function streets(scene,city,low,reflection,clearView){
   const i=batches.length
   batches.push(m);group.add(m);return i
  }
- const leaf=leaves(false,low),tuft=leaves(true)
+ const leaf=leaves(false,low),tuft=leaves(true),spruce=leaves(false,low,true)
  const worn=texture(128,(p,n)=>{
   const rng=rand(134)
   p.fillStyle='#dfddcf';p.fillRect(0,0,n,n)
@@ -498,11 +529,12 @@ export function streets(scene,city,low,reflection,clearView){
  const lines=batch(new T.PlaneGeometry(1,1).rotateX(-Math.PI/2),650,false,new T.MeshLambertMaterial({map:worn,alphaTest:.5}))
  const shapes=batch(box,low?3680:5160),paint=batch(box,low?2340:3380,false)
  const canopy=batch(leaf.g,low?300:545,true,leaf.mat)
+ const conifer=batch(spruce.g,low?72:120,true,spruce.mat)
  const grass=batch(tuft.g,low?240:530,false,tuft.mat)
  const trunk=batch(branches(),low?300:545,true,new T.MeshLambertMaterial({vertexColors:true}))
  // Fade foreground foliage only where it masks the third-person camera.
  // Keep the original shadow and collision geometry.
- for(const i of [canopy,trunk]){
+ for(const i of [canopy,conifer,trunk]){
   const mat=batches[i].material,setup=mat.onBeforeCompile
   mat.onBeforeCompile=function(shader,renderer){
    setup.call(this,shader,renderer)
@@ -516,7 +548,7 @@ export function streets(scene,city,low,reflection,clearView){
      if(mask>fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584)))))discard;
     }`)
   }
-  mat.customProgramCacheKey=()=>i===canopy?'foliage-view':'trunk-view'
+  mat.customProgramCacheKey=()=>i===trunk?'trunk-view':'foliage-view'
  }
  const shade=batch(new T.PlaneGeometry(1,1).rotateX(-Math.PI/2),low?480:920,false,new T.MeshBasicMaterial({map:shadeMap(),transparent:true,depthWrite:false}))
  const poles=batch(new T.CylinderGeometry(.41,.5,1,8),low?620:990)
@@ -530,12 +562,12 @@ export function streets(scene,city,low,reflection,clearView){
    part.instances.push([g,m,new T.Color(color)])
   }
  }
- const foliage=['#8dad49','#65935f','#67a34e','#9fb948','#b7bc51','#4d875f','#c6a147','#6c9c50']
+ const foliage=['#91a45a','#819261','#6c914f','#9da84a','#a5ac54','#63805b','#bc9852','#739454']
  // Clear sightlines through the last few metres of each shop approach.
  const {nearShop}=city
  const planted=new Set()
  const park=city.data.park
- function tree(x,z){
+ function tree(x,z,courtyard=false){
   if(park&&z>100&&park.contains(x,z)){
    const lane=park.lane(x,z)
    if(lane.d<lane.w*.5+1.25||park.wet(x,z))return
@@ -545,13 +577,22 @@ export function streets(scene,city,low,reflection,clearView){
   planted.add(cell)
   const p=city.street(x,z)
   if(p.d<p.w/2+.92||city.blocks(x,z,1.3)||city.track.closest(x,z).d<3.2)return
-  const tall=random()<.19
-  const height=(tall?9:5.7)+random()*5,wide=height*(tall?.29+random()*.095:.56+random()*.224)
+  const species=rand(Math.imul(Math.round(x*10),14741)^Math.imul(Math.round(z*10),42383))
+  const fir=courtyard?species()<.31:p.d>p.w*.5+5&&species()<.11
+  const tall=random()<(courtyard?.4:.19)
+  const height=(tall?courtyard?12:9:5.7)+random()*5,wide=height*(tall?.29+random()*.095:.56+random()*.224)
   const add=object(x,z,low?114:160),c=foliage[Math.floor(random()*foliage.length)],yaw=random()*tau
-  city.addBarrier(x,z,x,z,Math.min(.4,wide*.05),'tree')
-  add(trunk,0x765540,0,0,0,wide,height,wide,yaw)
-  add(canopy,c,0,0,0,wide,height,wide,yaw)
-  add(shade,0xcccccc,0,.027,0,wide*.85,.01,wide*.84)
+  const span=fir?Math.min(6,height*.525):wide
+  city.addBarrier(x,z,x,z,Math.min(.4,span*.05),'tree')
+  if(fir){
+   add(poles,0x5c4a3d,0,height*.435,0,span*.082,height*.87,span*.082,yaw)
+   add(conifer,species()<.5?0x477355:0x537572,0,0,0,span,height,span,yaw)
+  }else{
+   const taper=.84+species()*.32
+   add(trunk,0x69513f,0,0,0,wide,height,wide*taper,yaw)
+   add(canopy,c,0,0,0,wide,height,wide*taper,yaw)
+  }
+  add(shade,0xcccccc,0,.027,0,span*.99,.01,span*.98)
   const close=object(x,z,low?40:65)
   // Where paving reaches an existing tree, expose the root bed. Never
   // add a new obstacle or move the surveyed tree to fit the surround.
@@ -814,6 +855,7 @@ export function streets(scene,city,low,reflection,clearView){
   }
  }
  for(const [x,z] of city.data.trees)tree(x,z)
+ for(const [x,z] of city.data.courtyards||[])tree(x,z,true)
  if(park){
   // Keep the entire woodland as points. Reuse the neighbourhood's existing
   // instance buffers and build transforms only within the visible cells.
@@ -897,6 +939,9 @@ export function streets(scene,city,low,reflection,clearView){
   const u=walk({x:0,z:0},t.yaw,5)
   add(poles,0x45535d,u.x,1.48,u.z,.096,2.96,.096)
  }
+ // Share the street grid and its update cadence with the garden layer.
+ const plant=gardens(batch,low,batches,tuft)
+ gardenSites(city.data.gardens||[],low,parts)
  // Bucket by location. Moving ten metres only refreshes nearby instances.
  const cells=new Map(),lights=[]
  const transform=new T.Object3D(),tint=new T.Color()
@@ -962,6 +1007,7 @@ export function streets(scene,city,low,reflection,clearView){
     if(!bucket)continue
     for(const part of bucket){
      if((x-part.x)**2+(z-part.z)**2>part.r**2)continue
+     if(part.bed){plant(part,(x-part.x)**2+(z-part.z)**2<(low?35:53)**2);continue}
      if(part.grove){grove(part,(x-part.x)**2+(z-part.z)**2<(low?30:47)**2);continue}
      for(const [id,m,c,d,k] of part.instances){
       const mesh=batches[id]

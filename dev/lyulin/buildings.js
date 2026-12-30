@@ -15,6 +15,10 @@ const officeGlass = [1664,416,384,96]
 const bay = n => [n * 256, 1024, 256, 512]
 const concrete = n => [n*512,1536,512,256]
 const shutter = n => [1024+n*256,1536,256,256]
+const intercom = [1792,1536,128,128]
+const notices = [1920,1536,128,128]
+const canvasShade = [1792,1664,256,128]
+const steelDoor = n => [1536+n*128,1536,128,256]
 const alphabet = '0123456789АБВГДЕЖЗИКЛМНП'
 const number = n => [(n%12)*80,1792+128*Math.floor(n/12),80,128]
 const solid = [1000,1830,24,24]
@@ -387,7 +391,7 @@ function paint() {
       panel(x,y)
     }
   }
-  for(let i=0;i<4;i++){
+  for(let i=0;i<2;i++){
     const [x,y]=shutter(i)
     rect(x,y,256,256,'#4b4743')
     rect(x+5,y+5,246,251,['#92938b','#827d77','#b7b1a6','#7f898f'][i])
@@ -401,10 +405,67 @@ function paint() {
     rect(x+7,y+5,4,251,'#2d362b4f')
     rect(x+245,y+5,4,251,'#fcfff359')
   }
+  // Two unused shutter cells in the facade atlas. Enamel-steel entrance
+  // doors, fluted glass, intercom and a noticeboard with tear-off tabs.
+  for(let i=0;i<2;i++){
+    const [x,y]=steelDoor(i)
+    const steel=i?'#3e5a56':'#604337'
+    rect(x,y,128,256,'#25272a')
+    rect(x+5,y+4,118,248,steel)
+    material(x,y,128,256,142,123)
+    for(const offset of [11,67]){
+      rect(x+offset,y+10,50,157,'#18262d')
+      rect(x+offset+3,y+14,44,148,shade('#53676f','#2b373a',y+14,148))
+      glassMask(x+offset+3,y+14,44,148)
+      material(x+offset+3,y+14,44,148,68,64,32)
+      for(let j=0;j<12;j++)rect(x+offset+4+j*3.6,y+14,1.3,148,'#e1ead929')
+      for(let j=1;j<=4;j++)rect(x+offset,y+8+j*32,51,i?3:2,steel)
+      if(i)for(let k=1;k<=2;k++)rect(x+offset+16*k,y+10,3,155,steel)
+      rect(x+offset,y+173,50,67,'#18191780')
+      rect(x+offset+3,y+176,46,61,steel)
+      for(let j=0;j<7;j++)rect(x+offset+5+j*6,y+179,2,53,'#e9e9d536')
+    }
+    rect(x+63,y+4,2,244,'#151c25')
+    rect(x+57,y+105,6,49,'#272c31')
+    rect(x+57,y+106,3,44,'#e8e2c7')
+    circle(x+59,y+157,3,'#cfbd91')
+    rect(x,y,128,48,shade('#161f21bb','#181d2300',y,48))
+  }
+  {
+    const [x,y]=intercom
+    rect(x,y,128,128,'#2f4249')
+    rect(x+6,y+6,116,116,'#c1c7bb')
+    rect(x+14,y+13,100,26,'#242f39')
+    for(let i=0;i<4;i++)rect(x+23,y+17+i*5,54,1,'#bcc8be')
+    circle(x+97,y+25,7,'#6cb276')
+    for(let i=0;i<6;i++)for(let j=0;j<2;j++){
+      rect(x+13+j*53,y+46+i*12,50,11,'#5f635f')
+      rect(x+15+j*53,y+47+i*12,33,8,'#ede7d3')
+      circle(x+55+j*53,y+51+i*12,4,'#c6c3b9')
+    }
+    const [a,b]=notices
+    rect(a,b,128,128,'#514738')
+    rect(a+4,b+4,120,120,'#99795b')
+    for(const [u,v,w,h,tone] of [[12,8,66,79,'#eeead9'],[74,25,42,63,'#e2cb87'],[22,79,59,39,'#c3d4d0']]){
+      rect(a+u,b+v,w,h,tone)
+      circle(a+u+w/2,b+v+3,2,'#954833')
+      rect(a+u+7,b+v+9,w-14,4,'#46434a')
+      for(let j=17;j<h-9;j+=5)rect(a+u+6,b+v+j,w-11-(j%3)*6,2,'#645f54')
+      for(let j=8;j<w;j+=6)rect(a+u+j,b+v+h-9,1,9,'#514738')
+    }
+    const [s,t]=canvasShade
+    rect(s,t,256,128,'#f9eee0')
+    for(let i=0;i<256;i+=32){
+      rect(s+i,t,17,128,'#918c83')
+      rect(s+i+2,t,1,128,'#d4cdbf')
+    }
+    rect(s,t,256,128,shade('#24292688','#e4d7b925',t,128))
+    rect(s,t+116,256,5,'#fff6dd')
+  }
   p.textAlign='center'
   for(let i=0;i<alphabet.length;i++){
     const [x,y]=number(i)
-    rect(x,y,80,128,'#425361')
+    rect(x,y,80,128,'#164d83')
     p.font='bold 110px Arial,sans-serif'
     p.fillStyle='#fffbec'
     p.fillText(alphabet[i],x+40,y+104,70)
@@ -536,6 +597,17 @@ function batch() {
     side(v,y,h,d,e,color)
     if(e!==0)face(v,y,u,h,e,color)
   }
+  // A sloped fabric awning, with the same UV/lighting as the facade.
+  function awning(u,v,y,d,color){
+    const shade=palette(color),[x,t,w,h]=canvasShade
+    quad()
+    point(u,y-.53,d+.8,0,.81,.58,x+2,t+h-2,shade)
+    point(v,y-.53,d+.8,0,.81,.58,x+w-2,t+h-2,shade)
+    point(v,y,d,0,.81,.58,x+w-2,t+2,shade)
+    point(u,y,d,0,.81,.58,x+2,t+2,shade)
+    face(u,y-.67,v,y-.53,d+.799,color,[x,t+85,w,43])
+    face(u,y-.55,v,y-.52,d+.814,0x64645b)
+  }
   function roof(points,y,color) {
     const c=palette(color),start=pos.length/3
     for (const pt of points) {
@@ -593,14 +665,15 @@ function batch() {
     mesh.castShadow=mesh.receiveShadow=true
     return mesh
   }
-  return {orient,face,side,cap,ledge,roof,pitch,finish}
+  return {orient,face,side,cap,ledge,awning,roof,pitch,finish}
 }
 
 const whites=[0xfffefa,0xf6e6cb,0xe5edec,0xf4f5ea,0xe3e4de,0xffefdf]
 const roofs=[0x69787c,0x697585,0x928e84,0x776e64]
 const WHITE=0xffffff
 const levels=[3.05,3.05,3.5,2.85,4]
-const tints=[0xfaf0d9,0x91c1be,0xe2c17c,0xffefe3,0xe49570,0xb1c8e3,0xe4dd9e,0xd4cfbf]
+const tints=[0xfff9e9,0xb0cac5,0xe9c588,0xfff3e7,0xf5bd99,0xbfcfdd,0xede3bf,0xe2d6c9]
+const newRender=[0xfaf7ef,0xf5ecdc,0xf8efe4,0xf9f8ed,0xe9e9df,0xe0e7e9,0xeee9d9]
 function mix(n) {
   n=Math.imul(n^(n>>>16), 0x7feb352d)
   n=Math.imul(n^(n>>>15), 0x846ca68b)
@@ -684,12 +757,12 @@ function profile(block,fact,shops){
   const height=Number(fact.height)
   const top=height>rise+1.5&&height<=180?height-rise:estimate
   const colorway=mix(seed+49)
-  const renewed=(panel||tower)&&!fact.colour&&colorway%4===0
+  const renewed=(panel||tower)&&!fact.colour&&colorway%9===0
   const fresh=!panel&&home&&(!tower||fact.material==='brick')&&(!fact.ref||fact.material==='brick')
   const roof=facadeTint(fact.roofColour,pitch?[0xffffff,0xdfb297,0xbb9480][seed%3]:industrial?0x9ca5a6:roofs[seed%roofs.length])
   const paint=facadeTint(fact.colour,fact.material==='brick'?0xd5a387:
     cottage?limewash[colorway%limewash.length]:renewed?0xfff5dc:
-    panel?[0xe5ddd1,0xf7eedf,0xdbcac6,0xd4dedb,0xedece2,0xe9e0ca][colorway%6]:tower?[0xe8ecf1,0xffefd7,0xd4dce4][seed%3]:education?0xfff3dc:whites[seed%whites.length])
+    panel?newRender[colorway%newRender.length]:tower?[0xe8ecf1,0xffefd7,0xd4dce4][seed%3]:education?0xfff3dc:whites[seed%whites.length])
   // A continuous elevation uses a consistent finish. Small repairs and
   // different glazing remain local to each apartment in the atlas.
   const accent=facadeTint(fact.colour,education?(use==='kindergarten'?0xe2a44a:0xaa6954):
@@ -829,7 +902,25 @@ function entrance(g,s,u,v,h,fine){
   g.ledge(u,v,0,.12,1,0x99978f)
   g.ledge(u,v,.12,.24,.68,0xb7b5b0)
   g.face(c-.36,cap-.27,c+.36,cap-.2,.10,WHITE,tube)
-  if(w>1.92&&s.home)address(g,s.fact.ref,c,cap-.035,.104,1.34)
+  if(w>1.92&&s.home){
+    if((s.panel||s.tower)&&w>2.42){
+      // Paired dark doors set behind the concrete portal, with mailboxes
+      // to the left. Keep the surveyed block number readable above it.
+      const style=mix(s.seed+Math.round(u*255))
+      const left=u+w*.365,right=u+w*.796
+      g.face(left,.21,right,cap-.283,.093,WHITE,steelDoor(style%2))
+      g.ledge(left-.04,left,.23,cap-.26,.142,0x525850)
+      g.ledge(right,right+.04,.23,cap-.26,.142,0x525850)
+      g.face(u+w*.181,1.14,u+w*.304,1.62,.107,WHITE,intercom)
+      if(style%3!==1)g.face(u+w*.809,1.21,v-.142,1.851,.107,WHITE,notices)
+      g.face(u-.03,cap-.359,v+.03,cap+.018,1.328,0x676863)
+      g.face(u-.03,cap-.322,v+.03,cap-.04,1.331,s.accent)
+      g.face(u+.23,cap-.39,u+.68,cap-.335,1.342,WHITE,tube)
+      g.face(u+.13,.097,v-.13,.125,1.01,0x66635f)
+      g.face(u+.13,.215,v-.13,.248,.691,0xe2dfd3)
+      address(g,s.fact.ref,c,cap-.166,.216,1.349)
+    }else address(g,s.fact.ref,c,cap-.035,.104,1.34)
+  }
   if(s.education&&w>2.6){
     for(const x of [u+.14,v-.24])g.ledge(x,x+.1,0,cap-.08,1.15,0x57595b,1.03)
   }
@@ -856,8 +947,12 @@ function loggia(g,s,e,u,v,y,fh,floors,fine){
       const style=(e.finish+Math.round(u*2)+n/4)%6
       const tile=bay(style)
       g.face(u,y+fh*n,v,y+fh*(n+f),depth,WHITE,[tile[0],tile[1],256,f*CELL])
-      if(s.renewed||s.fresh||s.seed%3===2){
-        for(let i=0;i<f;i++)g.face(u,y+fh*(n+i),v,y+fh*(n+i+.31),depth+.016,s.accent,concrete(1))
+      for(let i=0;i<f;i++){
+        const key=mix(e.finish+(n+i)*43+Math.round(u*97))
+        const uniform=s.renewed||s.fresh
+        if(!uniform&&(s.fact.colour||key%5>=2))continue
+        const color=uniform?s.accent:key%3?tints[(key>>>5)%tints.length]:0xfffbf1
+        g.face(u,y+fh*(n+i+.045),v,y+fh*(n+i+.383),depth+.016,color,concrete(1))
       }
     }
     return
@@ -872,7 +967,11 @@ function loggia(g,s,e,u,v,y,fh,floors,fine){
     g.face(u,f+fh*.388,v,f+fh*.41,depth+.043,0x4c5352)
     const appliance=mix(e.finish+n*43+Math.round(u*97))
     // Individual open balustrades, laundry, flower boxes, blinds and air conditioners.
-    if(w>2.35&&(s.fresh||appliance%7<2)){
+    if(w>2.35&&!s.fresh&&appliance%13===0){
+      const width=Math.min(w-.3,3.8)
+      const left=appliance%2===0?u+.15:v-.15-width
+      g.awning(left,left+width,f+fh-.076,depth+.059,[0xb35141,0x4f897a,0xe1ad57,0xdcc49e][appliance%4])
+    }else if(w>2.35&&(s.fresh||appliance%7<2)){
       g.ledge(u+.02,v-.02,f+.97,f+1.026,depth+.19,0x384343,depth+.073)
       for(let j=u+.14;j<v-.05;j+=.345)g.face(j,f+.066,j+.033,f+.99,depth+.159,0x41494b)
       if(!s.fresh&&appliance%2===0){
@@ -902,7 +1001,33 @@ function apartments(g,s,e,l,r,base,fh,floors,fine){
   const fullBay=e.projected&&!e.entries&&!e.shops
   const broad=s.panel&&!e.entries&&e.dx>-.24
   function windows(left,right){
-    if(fine||right<=left)return
+    if(right<=left)return
+    if(fine){
+      if(!(s.panel||s.tower)||base>=1||w<2.1)return
+      // Pavement-level projecting sills and grilles on individual flats.
+      for(let j=left;j<right;j++){
+        const x=l+(j+.5)*w,y=base+fh*.325,span=w*.323
+        const detail=mix(e.finish+Math.round(x*37))
+        g.face(x-span,y,x+span,y+.057,.176,0xd1d2c8)
+        g.cap(x-span,y+.057,x+span,.176,0,0xeee9db)
+        if(detail%4===0){
+          const top=base+fh*.824
+          for(let k=0;k<11;k++){
+            const u=x-span+span*.2*k
+            g.face(u-.016,y+.048,u+.016,top,.158,0x33403e)
+          }
+          for(const h of [y+.31,top-.19])g.face(x-span,h,x+span,h+.039,.163,0x35413c)
+        }else if(detail%5===1){
+          g.ledge(x-.59,x+.59,y+.059,y+.254,.31,0x9b5035,.085)
+          for(let i=0;i<5;i++){
+            const u=x-.55+i*.218
+            g.face(u,y+.245,u+.191,y+.383+.052*(i%3),.269,0x597447)
+            g.face(u+.066,y+.344,u+.141,y+.415,.278,i%2?0xe75451:0xf9b6aa)
+          }
+        }
+      }
+      return
+    }
     for(let j=left;j<right;j+=4){
       const count=Math.min(4,right-j)
       // Stagger the first band so curtains and planters don't line up
@@ -925,11 +1050,18 @@ function apartments(g,s,e,l,r,base,fh,floors,fine){
             g.face(l+(j+first)*w,base+fh*f,l+(j+first+width)*w,base+fh*(f+n),.032,s.accent,
               [batch[0]+CELL*(offset+first),batch[1]+CELL*row,CELL*width,CELL*n])
           }
-        }else if((s.panel||s.tower)&&!s.fact.colour&&variation%5<3){
-          const first=(variation>>>6)%count,width=Math.min(2,count-first),level=(variation>>>9)%n
-          const x=l+(j+first)*w,y=base+(f+level)*fh,repair=wall(2)
-          g.face(x,y,x+width*w,y+fh,.036,tints[(variation>>>4)%tints.length],
-            [repair[0]+CELL*((variation>>>11)%(5-width)),repair[1]+CELL*((variation>>>14)%4),CELL*width,CELL])
+        }else if((s.panel||s.tower)&&!s.fact.colour){
+          // Separate renovations often run horizontally across neighbouring
+          // rooms of a single flat. Vary their span and leave uninsulated gaps.
+          for(let level=0;level<n;level++){
+            const key=mix(variation+level*591)
+            if(key%100>=(count===1?29:56))continue
+            const first=(key>>>7)%count,width=Math.min(1+(key>>>11)%3,count-first)
+            const x=l+(j+first)*w,y=base+(f+level)*fh,repair=wall(2)
+            const color=key%4?tints[(key>>>16)%tints.length]:WHITE
+            g.face(x,y,x+width*w,y+fh,.077,color,
+              [repair[0]+CELL*((key>>>12)%(5-width)),repair[1]+CELL*((key>>>21)%4),CELL*width,CELL])
+          }
         }
         f+=n
       }

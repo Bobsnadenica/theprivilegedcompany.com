@@ -16,7 +16,8 @@ export function cityData(district,features,relief,shops,detail){
  })
  const fronts=[...shops,...businesses.filter(s=>s.front)]
  const canopies=new Set(businesses.filter(s=>s.canopy).map(s=>s.block))
- return {...district,...features,relief,shops,facts,businesses,blockViews,fronts,canopies,sections:detail.sections}
+ return {...district,...features,relief,shops,facts,businesses,blockViews,fronts,canopies,
+  sections:detail.sections,gardens:detail.gardens||[],courtyards:detail.courtyards||[]}
 }
 
 // Frame large exteriors from a clear spot on the car park or plaza.
