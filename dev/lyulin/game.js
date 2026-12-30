@@ -94,7 +94,7 @@ export class Game{
   return true
  }
  get action(){
-  if(this.passage||this.encounter.arrest)return
+  if(this.passage||this.encounter.over)return
   if(this.ride?.type==='bus')return {key:this.ride.dwell?'leave':this.ride.exit?'requested':'request',item:this.ride}
   if(this.ride)return {key:'leave',item:this.ride}
   let choice=null,score=Infinity
@@ -284,6 +284,8 @@ export class Game{
   if(where!=='tram')this.notify('ready')
  }
  restart(){
+  this.encounter.reset(true)
+  for(const a of this.encounter.actors){a.health=100;a.dead=null}
   this.hits=0;this.station=null;this.driverExit=null
   this.shock=null;this.loose.clear()
   this.dogs.forEach(d=>{d.met=false})
@@ -572,7 +574,7 @@ export class Game{
  }
  step(dt,key,look){
   this.time+=dt;this.toot-=dt;this.petTime-=dt
-  if(this.encounter.arrest){
+  if(this.encounter.over){
    this.encounter.step(dt)
    return
   }
@@ -582,7 +584,7 @@ export class Game{
   servicesStep(this,dt)
   settle(this,dt)
   this.flow(dt)
-  this.encounter.step(dt)
+  this.encounter.step(dt,key.punchHeld)
   if(this.nav?.taxi)taxiStep(this)
   else if(this.nav?.course)raceStep(this)
   else if(!this.passage&&this.nav&&dist(this.player,this.nav)<10){this.nav=null;this.notify('here')}

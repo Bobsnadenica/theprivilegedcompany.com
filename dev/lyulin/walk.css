@@ -297,3 +297,39 @@ body:not([data-ride=foot]) #entranceCue {display:none}
 @media (max-width:550px) and (orientation:portrait){
  #action.sprint{max-width:45vw;font-size:13px;line-height:1.15;padding:6px 12px;bottom:calc(var(--bottom) + 171px)}
 }
+
+/* Put health on the existing radar so neither thumb has to move. */
+#radar #health:not([hidden]){
+ display:flex;align-items:center;justify-content:center;gap:6px;position:absolute;
+ left:50%;bottom:-6px;transform:translateX(-50%);width:84%;min-width:94px;
+ padding:5px 8px;border:1px solid #ffffff73;border-radius:20px;pointer-events:none;
+ background:#0b1c2fed;color:white;font-size:13px;font-variant-numeric:tabular-nums;
+ box-shadow:0 3px 8px #081c344d
+}
+#health svg{width:15px;height:15px;flex:none;fill:#ff706c}
+.life{height:5px;flex:1;background:#ffffff36;overflow:hidden;border-radius:6px;display:block}
+.life i{width:var(--life,100%);height:100%;display:block;background:#66e8ad;border-radius:inherit}
+#health.low .life i,#targetCue.danger .life i{background:#ff726a}
+#health.low strong{color:#ff9f91}
+#targetCue{border-radius:11px;font-variant-numeric:tabular-nums;padding:6px 10px 7px;min-width:85px;text-align:center}
+#targetCue .life{margin-top:5px;height:3px}
+#targetCue .life i{background:#ffd264}
+#targetCue.danger{color:#ffede1;border-color:#ff8b76;background:#571b22ee}
+#wound,#defeat{position:absolute;inset:0;pointer-events:none}
+#wound{background:radial-gradient(ellipse at center,transparent 51%,#c82f2429 72%,#9f181691 100%)}
+#defeat:not([hidden]){display:flex;flex-direction:column;align-items:center;padding-top:21vh;
+ background:linear-gradient(#130f16bc,#210f1844 58%,#120c1599);text-align:center;gap:8px;
+ text-shadow:0 4px 20px #160a0d;color:#fff4ec}
+#defeat strong{font-size:clamp(34px,6.6vw,88px);letter-spacing:-.05em;line-height:1;font-weight:900}
+#defeat small{font-weight:750;font-size:clamp(14px,1.9vw,22px)}
+body[data-pursuit=death] #hud>:not(#defeat),body:is([data-ride=shop],[data-ride=metro]) #wound{display:none!important}
+@media (max-width:800px),(pointer:coarse){
+ #radar #health:not([hidden]){min-width:78px;font-size:11px;gap:4px;padding:4px 6px}
+ #health svg{width:12px;height:12px}
+ #targetCue{font-size:11px}
+}
+@media (prefers-reduced-motion:no-preference){
+ .life i{transition:width .18s ease-out}
+ #defeat:not([hidden]){animation:dim-scene .65s ease-out both}
+ @keyframes dim-scene{from{opacity:0}to{opacity:1}}
+}

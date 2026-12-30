@@ -44,6 +44,7 @@ const seconds=n=>n.toFixed(1).replace('.',',')+' с'
 const labels={
  passenger:'Пътникът се качи',cancelRide:'Курсът е прекратен',arrived:'Завършени курсове',noRide:'Няма свободен курс наблизо',
  sprint:'Старт · Парков спринт',sprintCancel:'Спринтът е прекъснат',
+ residentLost:'Загина минувач',officerLost:'Загина полицай',revived:'Отново си на крака · Метро Люлин',
  backup:'Полицаят повика подкрепление',moreBackup:'Идва още един патрул',
  escaped:'Избяга от полицията',released:'Отново си на свобода · Метро Люлин',noTravel:'Не можеш да се телепортираш по време на преследване',
  metro:'Към перона',blockedDoor:'Изходът е зает. Избери друг вход.',
@@ -514,6 +515,7 @@ function visitPlan(plan){
  align();tilt=-.12;resume()
 }
 function panel(which,page={}){
+ if(game?.encounter.over)return
  unmount?.();unmount=null
  if(!which){resume();return}
  clear();closed=true;audio()
@@ -728,9 +730,10 @@ function panel(which,page={}){
   html.innerHTML=`<p>Докато вървиш, виждаш най-близкия обект и сумите по документи. Избери знак € за всички записи. Докосни светеща фасада за договора или финансирането на обекта. При училища и градини контурът обозначава сградите в двора. Жълто означава плащане, оранжево — договор или план, червено — данни за проверка. Можеш да вземеш паркирана или бавно движеща се кола.</p>
    ${controls.join('')}${row('Висок или близък изглед от трето лице',touch.matches?'Камера':'V')}<p>Кликни върху картата за телепорт или избери „Маршрут“. Качи се на трамвай 8, погали куче или разгледай магазините и блоковете. Отвори запис за сумите, участниците и източниците.</p>
    ${row('Удар с юмрук',touch.matches?'Бутон „Удар“':'G')}
-   <p>Приближи се и се обърни към минувач. Когато видиш „Удар“, си достатъчно близо. Ако минувачът замахне, отстъпи назад. Патрулите са отбелязани с „П“ на малката карта. Ако полицай наблизо види удара, ще те подгони. За да избягаш, остани извън полезрението на патрула за 6 секунди.</p>
+   <p>Обърни се към минувач и го приближи. Натисни за един удар или задръж за серия срещу същия противник. Серията спира при пропуск или падане. Патрулите са отбелязани с „П“ на малката карта. Ако полицай наблизо види удара, ще те подгони. За да избягаш, остани извън полезрението на патрула за 6 секунди.</p>
+   <p><b>Здраве</b> · Сърцето до картата показва твоето здраве. Над противника виждаш неговото. Минувачите и полицаите могат да отвърнат на удар. Отдръпни се при замах. При нула здраве героят загива. Връщаш се при метро „Люлин“ с пълно здраве. Извън бой и преследване здравето ти започва да се възстановява след 10 секунди.</p>
    <p><b>Задържане</b> · Полицаят трябва да е до теб и да останеш на място 3 секунди. Помръдни или отвърни с удар, за да прекъснеш броенето. При арест се връщаш при метростанция „Люлин“.</p>
-   <p>Ако удариш полицай, той вика подкрепление и те издирват 10 секунди. След три удара полицаят пада за кратко, идва още един патрул и издирването продължава 12 секунди.</p>
+   <p>Ако удариш полицай, той вика подкрепление и те издирват 10 секунди. Третият удар поваля полицая за кратко. Ако загине минувач пред патрул или повалиш полицай, издирването се усилва и продължава 12 секунди.</p>
    <p>Слез по стълбите на метрото и следвай жълтата линия до отсрещния тротоар. За влаковете завий при табелата „Перон“ или избери „Към перона“. Подлезите са игрова възстановка.</p>
    <p><b>Магазини</b> · Върви към вратата или избери „Влез“ в „Места“ (B). В мола влез в магазин или смени етажа от „Магазини и етажи“. Интериорите са игрови.</p>
    <p>Реални улици и номера на блокове. Фасадите, движението и сигнализацията са игрова възстановка. Сравни с панорамата от картата. <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap · ODbL</a></p>
@@ -887,7 +890,7 @@ function interact(){
 $('action').onclick=interact
 $('taxi').onclick=()=>taxiToggle(game)
 function press(code){
- if(game.encounter.arrest)return
+ if(game.encounter.over)return
  if(code==='KeyE'){interact();return}
  if(indoor){
   if(code==='Escape'||code==='KeyP')panel('pause')
@@ -959,7 +962,7 @@ canvas.onpointermove=e=>{
  drag.x=e.clientX;drag.y=e.clientY;orbit=1.1
 }
 canvas.onpointerup=e=>{
- if(indoor||hall||game.passage||!drag||Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)>8)return
+ if(indoor||hall||game.encounter.over||game.passage||!drag||Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)>8)return
  for(const s of game.sites){
   if(!s.shown)continue
   const p=view.project(s.pin,s.elevation)
@@ -977,6 +980,7 @@ function input(){
  const touchDrive=game.ride&&game.ride!==game.tram
  return {steer:clamp(down('KeyA','ArrowLeft')-down('KeyD','ArrowRight')-stick.x,-1,1),
  go:clamp(down('KeyW','ArrowUp')-down('KeyS','ArrowDown')-(touchDrive?0:stick.y),-1,1),
+ punchHeld:!!down('KeyG'),
  brake:!!down('Space'),run:down('ShiftLeft','ShiftRight')||Math.hypot(stick.x,stick.y)>.82}
 }
 
@@ -987,22 +991,46 @@ function fightHUD(){
  const target=f.target()
  const cue=$('targetCue')
  $('punch').classList.toggle('ready',!!target&&!f.locked)
- const mark=target&&view.project(target,2.1)
- cue.hidden=!mark?.visible||f.locked||!!f.arrest
+ const hp=Math.ceil(f.health)
+ const health=$('health')
+ health.hidden=f.over||!(hp<100||f.wanted||f.guardTime>0||target||f.displayTime)
+ if($('hitPoints').textContent!==String(hp)){
+  text('hitPoints',String(hp))
+  health.style.setProperty('--life',hp+'%')
+  health.classList.toggle('low',hp<=30)
+  $('radar').ariaDescription='Здраве '+hp+' от 100'
+ }
+ const hurt=$('wound')
+ hurt.hidden=f.over||!f.impact||reduced
+ if(!hurt.hidden)hurt.style.opacity=String(Math.min(1,f.impact*2.7))
+ const last=f.displayTime>0&&f.lastTarget
+ const other=target||(!game.ride&&!game.passage&&last?.model?.visible&&dist(game.person,last)<8?last:null)
+ const fallen=other?.dead||other?.fight?.down?.age>.38
+ const mark=other&&view.project(other,fallen ? .77 : 2.08)
+ cue.hidden=!mark?.visible||f.over
  if(!cue.hidden){
-  text('targetCue',(touch.matches?'':'G · ')+(target.officer?'Удар по полицай':'Удар'))
-  const pad=target.officer?74:36
-  cue.style.left=clamp(mark.x,pad,innerWidth-pad)+'px';cue.style.top=mark.y+'px'
+  const remaining=other.health??100
+  const mayHit=target&&!f.locked
+  const incoming=other.fight?.swing&&!other.fight.swing.done
+  const title=other.dead?'Загинал':other.fight?.down?'Повален':incoming?'Отстъпи':mayHit?
+   (touch.matches?'':'G · ')+(other.officer?'Удар по полицай':'Удар'):other.officer?'Полицай':'Минувач'
+  text('strikeLabel',title+(remaining?' · '+remaining:''))
+  cue.style.setProperty('--life',remaining+'%')
+  cue.classList.toggle('danger',!!incoming||!!other.dead)
+  const pad=other.officer?94:63
+  cue.style.left=clamp(mark.x,pad,innerWidth-pad)+'px';cue.style.top=clamp(mark.y,65,innerHeight-35)+'px'
  }
  const badge=$('pursuit')
- badge.hidden=!f.wanted
- const status=f.arrest?'arrest':f.pin>0?'hold':f.lost>.25||!Number.isFinite(f.range)?'search':f.wanted?'chase':''
+ badge.hidden=!f.wanted||!!f.death
+ $('defeat').hidden=!f.death
+ if(f.death)text('respawn','Метро „Люлин“ след '+Math.ceil(f.death)+' с')
+ const status=f.death?'death':f.arrest?'arrest':f.pin>0?'hold':f.lost>.25||!Number.isFinite(f.range)?'search':f.wanted?'chase':''
  if((document.body.dataset.pursuit||'')!==status){
   if(status&&!document.body.dataset.pursuit&&!$('receipt').classList.contains('folded'))$('receipt').querySelector('[data-fold]').click()
   if(status)document.body.dataset.pursuit=status
   else if(document.body.hasAttribute('data-pursuit'))document.body.removeAttribute('data-pursuit')
  }
- if(!status)return
+ if(!status||f.death)return
  if(badge.dataset.level!==String(f.level))badge.dataset.level=String(f.level)
  if(status==='hold'){
   text('alertTitle',game.ride?'Потегли!':'Раздвижи се!')
@@ -1190,7 +1218,8 @@ function animate(now){
  for(let i=0;i<steps;i++){
   game.step(dt/steps,key,look)
   if(game.encounter.returning){
-   clear();markProject(null);startAtMetro();notify('released')
+   const died=game.encounter.returning==='death'
+   clear();markProject(null);startAtMetro();notify(died?'revived':'released')
    break
   }
   look+=game.cameraTurn||0

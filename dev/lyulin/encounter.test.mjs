@@ -306,3 +306,112 @@ test('an attempted punch that misses an officer does not call for help',()=>{
  advance(1)
  assert.ok(!f.level&&!f.wanted&&!events.includes('radio'))
 })
+test('a fatal hit ends targeting and persists through pursuit cleanup until the city restarts',()=>{
+ const {g,f,add,advance,events}=street()
+ const resident=add(0,1.1)
+ for(const hp of [75,50,25,0]){
+  assert.ok(f.punch())
+  advance(.5)
+  assert.equal(resident.health,hp)
+ }
+ assert.ok(resident.dead&&!resident.fight&&!f.wanted)
+ assert.equal(f.target(),null)
+ f.punch()
+ advance(1)
+ assert.equal(events.filter(e=>e==='residentLost').length,1)
+ f.reset()
+ assert.ok(resident.dead&&!f.target())
+ g.restart()
+ assert.ok(!resident.dead&&resident.health===100)
+})
+test('a witnessed death dispatches reserves once and an officer can die after getting up',()=>{
+ const {f,add,advance,events}=street()
+ const calls=[]
+ f.dispatch=(_,count)=>calls.push(count)
+ const resident=add(0,1.1),cop=add(0,18,true)
+ for(let i=0;i<4;i++){assert.ok(f.punch());advance(.5)}
+ assert.ok(resident.dead&&f.wanted&&f.level===2)
+ assert.deepEqual(calls,[3])
+ advance(1.7)
+ for(let i=0;i<3;i++){assert.ok(f.punch());advance(.5)}
+ assert.ok(!cop.dead&&cop.fight.down&&cop.health===40)
+ assert.equal(f.target(),null)
+ advance(4.2)
+ for(let i=0;i<2;i++){assert.ok(f.punch());advance(.5)}
+ assert.ok(cop.dead&&!cop.fight&&cop.health===0)
+ assert.equal(f.pursuers,0)
+ advance(13)
+ assert.ok(!f.wanted&&cop.dead&&resident.dead)
+ assert.deepEqual(calls,[3])
+ assert.equal(events.filter(e=>e==='officerLost').length,1)
+})
+test('breaking a hold gives the officer a wind-up. A retreat or a wall stops contact',()=>{
+ for(const avoid of ['stand','retreat','wall']){
+  const {f,g,add,advance,p}=street()
+  const officer=add(0,1.1,true)
+  f.punch()
+  advance(1)
+  assert.ok(f.pin>0)
+  assert.ok(f.punch())
+  advance(1.3)
+  assert.ok(officer.fight.swing&&!officer.fight.swing.done)
+  assert.equal(f.health,100)
+  if(avoid==='retreat')p.z-=3
+  if(avoid==='wall')g.clearPath=()=>false
+  advance(.35)
+  assert.equal(f.health,avoid==='stand'?80:100)
+  assert.ok(!f.arrest&&!f.pin)
+ }
+})
+test('police can defeat a moving player. Actions stop during the fall and health resets once',()=>{
+ const {g,f,add,advance,p}=street()
+ const cop=add(0,1.1,true)
+ f.punch()
+ advance(.5)
+ const hits=[]
+ for(let i=0;i<60*15&&!f.over;i++){
+  const before=f.health
+  advance(1/60,{go:-.48,steer:0})
+  if(f.health!==before)hits.push(f.health)
+ }
+ assert.deepEqual(hits,[80,60,40,20,0])
+ assert.ok(f.death&&!f.arrest&&!f.pin&&f.hero.down)
+ assert.equal(f.punch(),false)
+ const at={...p}
+ g.jump()
+ advance(2,forward)
+ assert.ok(f.hero.down.age>=1.9&&!g.jumped&&dist(p,at)===0)
+ assert.ok(!cop.fight.swing)
+ advance(1.25)
+ assert.equal(f.returning,'death')
+ assert.ok(!f.wanted&&!f.over&&!f.locked&&!f.hero.down&&f.health===100)
+})
+test('wounds survive travel and recover only after time out of combat',()=>{
+ const {f,add,advance}=street()
+ add(0,1.1)
+ f.punch()
+ advance(1.5)
+ assert.equal(f.health,88)
+ f.reset()
+ advance(9.8)
+ assert.equal(f.health,88)
+ advance(1)
+ assert.ok(f.health>88&&f.health<100)
+ advance(2)
+ assert.equal(f.health,100)
+})
+test('a held attack stops when the target falls, moves away or is replaced',()=>{
+ const held={...idle,punchHeld:true}
+ for(const stop of ['fall','miss','new target','officer down']){
+  const {f,add,advance}=street()
+  const a=add(0,1.1,stop==='officer down')
+  assert.ok(f.punch())
+  if(stop==='miss')a.z=4
+  advance(.25,held)
+  const b=add(0,stop==='new target' ? .68 : 2.45)
+  advance(2.2,held)
+  assert.equal(b.health??100,100)
+  assert.equal(a.health??100,{'fall':0,'officer down':40,'miss':100,'new target':75}[stop])
+  assert.ok(!f.hero.swing)
+ }
+})

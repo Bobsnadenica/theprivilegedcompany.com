@@ -177,6 +177,66 @@ function upperBody(chest,head,limbs,state){
   }
 }
 
+// Pose the body around its pelvis. A handful of contact spheres at the
+// joints support the animated body on the ground, including bent knees,
+// elbows and the carried bag. Only a falling character pays this cost.
+function stumble(hit,model,root,chest,head,legs,scale){
+  const {age,power,land,side,forward,rise}=hit
+  const ease=(a,b)=>Number.isFinite(a)?smooth((age-a)/(b-a)):0
+  const fold=ease(.01,.18)
+  const impact=ease(0,land),brace=ease(land-.19,land+.15)
+  const roll=ease(land-.21,land+.54)
+  const tuck=ease(rise-.23,rise+.27),push=ease(rise+.1,rise+.56)
+  const stand=ease(rise+.46,rise+1.12)
+  const jolt=sin(PI*ease(land,land+.28))
+  const reach=fold*(1-stand),body=impact*(1-push)
+  const crouch=tuck*(1-stand)
+  root.rotation.set(
+    forward*body*(1.46+.085*jolt),
+    side*(roll*1.35+.47*power*sin(PI*roll))*(1-push),
+    side*(.29*sin(impact*PI)+.12*body)
+  )
+  chest.rotation.set(.21*reach+.46*crouch-.14*body,side*(.32*body-.15*crouch),-.12*side*reach)
+  head.rotation.set(forward*reach*.19-.27*crouch,side*.36*body,.11*reach)
+  for(const limb of legs){
+    const {hip,knee,foot,arm,elbow,bag}=limb
+    const k=limb.k??limb.side,high=k===side,crumple=fold*(1-tuck)
+    const thigh=crumple*(high?-.83:-.29)+crouch*(high?-1.35:-.42)
+    const bend=crumple*(high?1.26:.96)+crouch*(high?2.16:2.18)
+    hip.rotation.x=mix(hip.rotation.x,thigh,reach)
+    knee.rotation.x=mix(knee.rotation.x,bend,reach)
+    foot.rotation.x=mix(foot.rotation.x,high?-thigh-bend:.25,reach)
+    arm.rotation.set(mix(arm.rotation.x,-1.23+.62*brace-.76*crouch,reach),0,
+      k*(.12+reach*(.85-.73*brace)+crouch*.18))
+    elbow.rotation.x-=reach*(.34+.49*brace)
+    if(bag){
+      bag.rotation.x=-chest.rotation.x-arm.rotation.x-elbow.rotation.x-.29*forward*body
+      bag.rotation.z=-arm.rotation.z
+    }
+  }
+  const standing=root.position.y
+  root.position.y=0
+  model.updateMatrixWorld(true)
+  let floor=.134
+  const touch=(joint,y,z,r)=>{
+    const m=joint.matrixWorld.elements
+    floor=Math.max(floor,r-(m[13]+m[5]*y+m[9]*z)/scale)
+  }
+  touch(head,.135,0,.129)
+  touch(chest,.34,0,.148)
+  for(const {knee,foot,arm,elbow,bag} of legs){
+    touch(knee,0,0,.067)
+    touch(foot,-.038,.169,.045)
+    touch(foot,-.038,-.071,.045)
+    touch(arm,0,0,.072)
+    touch(elbow,0,0,.066)
+    touch(elbow,-.342,0,.05)
+    if(bag)touch(bag,-.327,0,.158)
+  }
+  const flight=.899+hit.lift*age-4.905*age*age
+  root.position.y=mix(Math.max(flight,floor+.054*jolt),standing,stand)
+}
+
 // Neighbours share the player's skin builder, but have adult proportions,
 // individually tailored clothes and a weight-bearing, distance-driven gait.
 function resident(seed,shopping,officer){
@@ -329,65 +389,6 @@ function resident(seed,shopping,officer){
   }
   const temperament=pick(.93,1,1.055),age=hair===0xb7b2ac
   let phase=seed*.531%1,last=0,walk=0,pace=0,look=0,talk=0
-  // Pose the body around its pelvis. A handful of contact spheres at the
-  // joints support the animated body on the ground, including bent knees,
-  // elbows and the carried bag. Only a falling resident pays this cost.
-  function stumble(hit){
-    const {age,power,land,side,forward,rise}=hit
-    const ease=(a,b)=>smooth((age-a)/(b-a))
-    const fold=ease(.01,.18)
-    const impact=ease(0,land),brace=ease(land-.19,land+.15)
-    const roll=ease(land-.21,land+.54)
-    const tuck=ease(rise-.23,rise+.27),push=ease(rise+.1,rise+.56)
-    const stand=ease(rise+.46,rise+1.12)
-    const jolt=sin(PI*ease(land,land+.28))
-    const reach=fold*(1-stand),body=impact*(1-push)
-    const crouch=tuck*(1-stand)
-    root.rotation.set(
-      forward*body*(1.46+.085*jolt),
-      side*(roll*1.35+.47*power*sin(PI*roll))*(1-push),
-      side*(.29*sin(impact*PI)+.12*body)
-    )
-    chest.rotation.set(.21*reach+.46*crouch-.14*body,side*(.32*body-.15*crouch),-.12*side*reach)
-    head.rotation.set(forward*reach*.19-.27*crouch,side*.36*body,.11*reach)
-    for(const limb of legs){
-      const {hip,knee,foot,arm,elbow,bag}=limb
-      const high=limb.side===side,crumple=fold*(1-tuck)
-      const thigh=crumple*(high?-.83:-.29)+crouch*(high?-1.35:-.42)
-      const bend=crumple*(high?1.26:.96)+crouch*(high?2.16:2.18)
-      hip.rotation.x=mix(hip.rotation.x,thigh,reach)
-      knee.rotation.x=mix(knee.rotation.x,bend,reach)
-      foot.rotation.x=mix(foot.rotation.x,high?-thigh-bend:.25,reach)
-      arm.rotation.set(mix(arm.rotation.x,-1.23+.62*brace-.76*crouch,reach),0,
-        limb.side*(.12+reach*(.85-.73*brace)+crouch*.18))
-      elbow.rotation.x-=reach*(.34+.49*brace)
-      if(bag){
-        bag.rotation.x=-chest.rotation.x-arm.rotation.x-elbow.rotation.x-.29*forward*body
-        bag.rotation.z=-arm.rotation.z
-      }
-    }
-    const standing=root.position.y
-    root.position.y=0
-    model.updateMatrixWorld(true)
-    let floor=.134
-    const touch=(joint,y,z,r)=>{
-      const m=joint.matrixWorld.elements
-      floor=Math.max(floor,r-(m[13]+m[5]*y+m[9]*z)/scale)
-    }
-    touch(head,.135,0,.129)
-    touch(chest,.34,0,.148)
-    for(const {knee,foot,arm,elbow,bag} of legs){
-      touch(knee,0,0,.067)
-      touch(foot,-.038,.169,.045)
-      touch(foot,-.038,-.071,.045)
-      touch(arm,0,0,.072)
-      touch(elbow,0,0,.066)
-      touch(elbow,-.342,0,.05)
-      if(bag)touch(bag,-.327,0,.158)
-    }
-    const flight=.899+hit.lift*age-4.905*age*age
-    root.position.y=mix(Math.max(flight,floor+.054*jolt),standing,stand)
-  }
   function tick(time,speed=0,air=false,chat=false,gaze=0,hit=null,fight=null){
     const t=time+seed*3.2,dt=clip(time-last,0,.1)
     last=time
@@ -425,7 +426,10 @@ function resident(seed,shopping,officer){
         bag.rotation.z=-arm.rotation.z-chest.rotation.z+.045*sway*walk
       }
     }
-    if(hit)stumble(hit)
+    if(hit){
+      stumble(hit,model,root,chest,head,legs,scale)
+      if(!Number.isFinite(hit.rise))eyes.scale.y=1-smooth(hit.age/.37)
+    }
     else if(fight)upperBody(chest,head,legs,fight)
   }
   const model=finish(tick,officer?'Patrol':shopping?'Shopper':'Resident')
@@ -576,7 +580,7 @@ export function createPerson(seed=0,shopping=false,officer=false){
     const bounce=mix(-.025*beat,-.042*cos(2*p-1.11),run)
     root.position.y=.924+.003*sin(time*2.9)+walking*(-.038+bounce-.04*stairs)-pet*.196-jump*.087-.096*landing-.033*guard
     root.position.x=.032*weight+.012*(1-walking)*sin(time*1.1)-bank*.032
-    root.rotation.y=-.107*twist-pivot*.13
+    root.rotation.set(0,-.107*twist-pivot*.13,0)
     spine.rotation.set(.035+run*.205+pet*.75+jump*.2+walking*(.016*beat+slope*.4)+landing*.16-back*.18,
       twist*(.207+.09*run)+pivot*.29,.034*weight-.15*bank+pet*.1+.017*(1-walking)*sin(time*1.1))
     bag.position.y=.064-walking*(.008+.015*run)*sin(2*p-.6)
@@ -613,9 +617,13 @@ export function createPerson(seed=0,shopping=false,officer=false){
         elbow.rotation.x=mix(elbow.rotation.x,k<0?-.45:-.59,pet)
       }
     }
-    if(fight)upperBody(spine,head,joints,fight)
+    if(fight?.down){
+      stumble(fight.down,model,root,spine,head,joints,1)
+      eyes.scale.y=1-smooth(fight.down.age/.37)
+    }else if(fight)upperBody(spine,head,joints,fight)
   }
-  return finish(animate,'Investigator')
+  const model=finish(animate,'Investigator')
+  return model
 }
 
 export function createDog(seed=1){

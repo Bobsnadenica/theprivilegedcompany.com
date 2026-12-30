@@ -108,6 +108,12 @@ function shoppingRoute(shop,choices,safe){
 }
 
 export function createCrowd(scene,city,low,encounter){
+  // The pool reuses rigs for new residents only once their party leaves
+  // the neighbourhood. A fallen resident stays on the ground until then.
+  function recycle(a){
+    a.model.visible=false;a.fight=null;a.hit=null;a.dead=null;a.health=100
+    a.alert=0;a.cooldown=0;a.nextPose=0
+  }
   const random=rand(82415),nearby=paths(city.data.roads.concat((city.data.park?.trails||[]).map(([,,w,...xy])=>[Math.min(3,w),0,0,...xy])))
   const parties=[],actors=[],count=low?10:19
   const stores=(city.data.shops||[]).filter(s=>s.door&&s.outside),mapped=new Map()
@@ -391,7 +397,7 @@ export function createCrowd(scene,city,low,encounter){
       g={members:[a],driver:true}
       parties.push(g);drivers.push(g)
     }
-    if(!g)g=drivers.find(d=>!d.members[0].hit&&Math.hypot(d.members[0].x-p.x,d.members[0].z-p.z)>34)
+    if(!g)g=drivers.find(d=>!d.members[0].hit&&!d.members[0].dead&&Math.hypot(d.members[0].x-p.x,d.members[0].z-p.z)>34)
     if(!g)return
     const a=g.members[0]
     let best=24
@@ -414,7 +420,7 @@ export function createCrowd(scene,city,low,encounter){
     }
     Object.assign(g,path,{active:true,dir:path.s<path.lane.len/2?1:-1,pace:1.55,
       wait:1.65,until:7,reverse:false,reacting:true})
-    Object.assign(a,{x:p.x,z:p.z,hit:null,cooldown:0,alert:0,nextPose:0,rejoining:true})
+    Object.assign(a,{x:p.x,z:p.z,hit:null,health:100,fight:null,cooldown:0,alert:0,nextPose:0,rejoining:true})
     a.model.rotation.y=p.yaw
     a.model.visible=true
   }
@@ -424,8 +430,8 @@ export function createCrowd(scene,city,low,encounter){
       const distance=s=>(s.x-player.x)**2+(s.z-player.z)**2
       shops=stores.filter(s=>distance(s)<88**2).sort((a,b)=>distance(a)-distance(b))
       // Reassign distant shoppers as a new district comes into range.
-      for(const g of parties)if(g.shopping&&shops.length&&!g.shop&&!g.members[0].hit&&distance(g.members[0])>47**2){
-        g.members[0].model.visible=false
+      for(const g of parties)if(g.shopping&&shops.length&&!g.shop&&!g.members[0].hit&&!g.members[0].dead&&distance(g.members[0])>47**2){
+        recycle(g.members[0])
         g.active=false;g.retry=0
       }
       lastX=player.x;lastZ=player.z
@@ -434,15 +440,15 @@ export function createCrowd(scene,city,low,encounter){
     let hitSpeed=0
     shade.count=0
     for(const g of parties){
-      if(g.active&&(player.x-g.members[0].x)**2+(player.z-g.members[0].z)**2>108**2){
-        for(const a of g.members){a.model.visible=false;a.fight=null;a.hit=null;a.alert=0;a.cooldown=0;a.nextPose=0}
+      if(g.active&&g.members.every(a=>(player.x-a.x)**2+(player.z-a.z)**2>108**2)){
+        for(const a of g.members)recycle(a)
         g.active=false
       }
     }
     if(driverExit!==lastExit){
       lastExit=driverExit
       if(driverExit)leaveCar(driverExit)
-      else for(const g of drivers){g.active=false;g.members[0].model.visible=false}
+      else for(const g of drivers){g.active=false;recycle(g.members[0])}
     }
     for(const g of parties){
       if(!g.active){
@@ -451,7 +457,7 @@ export function createCrowd(scene,city,low,encounter){
         if(!place(g,player,traffic)){g.retry=time+.52+random();continue}
       }
       for(const a of g.members){
-        if(a.hit||a.fight?.down)continue
+        if(a.dead||a.hit||a.fight?.down)continue
         a.cooldown=Math.max(0,(a.cooldown||0)-dt)
         a.hit=strike(a,vehicle)
         if(a.hit)hitSpeed=Math.max(hitSpeed,vehicle.speed)
@@ -481,6 +487,17 @@ export function createCrowd(scene,city,low,encounter){
       }
       const {x,z,dx,dz}=g.lane
       for(const a of g.members){
+        if(a.dead){
+          const fall=a.dead
+          if(fall.age<1.2){
+            fall.age=Math.min(1.2,fall.age+dt)
+            a.model.position.set(a.x,0,a.z);a.model.rotation.y=a.yaw
+            a.model.userData.tick(time,0,false,false,0,fall)
+          }
+          matrix.makeRotationY(a.yaw).scale(prone).setPosition(a.x,.025,a.z)
+          shade.setMatrixAt(shade.count++,matrix)
+          continue
+        }
         if(a.hit){
           tumble(a,dt,time)
           matrix.makeRotationY(a.model.rotation.y).scale(prone).setPosition(a.x,.025,a.z)
@@ -513,7 +530,7 @@ export function createCrowd(scene,city,low,encounter){
         for(const v of traffic)avoid(a,v)
         // Keep space between passers-by even on the same path.
         for(const b of actors){
-          if(b===a||!b.model.visible)continue
+          if(b===a||b.dead||!b.model.visible)continue
           const rx=b.x-a.x,rz=b.z-a.z
           if(rx*rx+rz*rz>2.8)continue
           const gap=Math.abs(rx*dz-rz*dx)

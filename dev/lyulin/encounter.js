@@ -11,7 +11,9 @@ const responses=[
  {speed:6.32,range:64,search:12,reserves:3}
 ]
 const bearing=(a,b)=>Math.atan2(b.x-a.x,b.z-a.z)
-const visible=a=>a.model.visible&&!a.hit
+const visible=a=>a.model.visible&&!a.hit&&!a.dead
+const collapse=hand=>({age:0,land:.47,rise:Infinity,lift:0,power:.19,side:hand,forward:-1})
+const durationDown=3.2
 const face=(a,b,dt)=>a.yaw+=clamp(turn(a.yaw,bearing(a,b)),-14*dt,14*dt)
 const point=a=>({x:a.x,z:a.z})
 const fresh=()=>({swing:null,guard:0,recoil:0,hand:1})
@@ -34,9 +36,17 @@ export class Encounter{
  constructor(game){
   this.game=game
   this.actors=[]
+  this.health=100
+  this.recover=0
   this.reset()
  }
- reset(){
+ // Stopping a pursuit or travelling does not heal injuries. Only a new
+ // life, a city restart or time out of combat restores the player's health.
+ reset(heal=false){
+  if(heal){this.health=100;this.recover=0}
+  this.death=this.impact=this.policeDelay=0
+  this.lastTarget=null
+  this.displayTime=0
   for(const a of this.actors)if(a.fight)release(a)
   this.hero=fresh()
   this.guardTime=this.arrest=this.lost=this.range=0
@@ -45,11 +55,12 @@ export class Encounter{
   this.wanted=false
   this.returning=false;this.captor=null
  }
+ get over(){return !!(this.arrest||this.death)}
  get free(){
   const g=this.game
-  return !g.ride&&!g.passage&&!g.jumped&&!g.vy&&g.petTime<=0&&!this.arrest
+  return !g.ride&&!g.passage&&!g.jumped&&!g.vy&&g.petTime<=0&&!this.over
  }
- get locked(){return !!(this.arrest||this.hero.swing||this.hero.recoil>.19)}
+ get locked(){return !!(this.over||this.hero.swing||this.hero.recoil>.19)}
  get response(){return responses[this.level]}
  get progress(){return this.pin/arrestTime}
  get countdown(){return Math.ceil((arrestTime-this.pin)*10)/10}
@@ -76,7 +87,7 @@ export class Encounter{
   const h=this.hero
   h.hand=this.guardTime>0?-h.hand:1
   const target=this.target()
-  h.swing={age:0,target,contact}
+  h.swing={age:0,target,contact,breakHold:target?.fight?.grip>0}
   h.engaged=!!target
   h.dodge=0
   this.guardTime=1.75
@@ -94,16 +105,27 @@ export class Encounter{
   const g=this.game,p=g.person
   g.sound('thud')
   const s=this.involve(a)
+  a.health=Math.max(0,(a.health??100)-(a.officer?20:25))
+  this.lastTarget=a;this.displayTime=1.65
   s.hits++;s.recoil=.39;s.swing=null;s.timer=.78
   const previous=this.level
   if(a.officer){
    s.reaction=0
    this.level=Math.max(1,this.level)
+   s.counter=!!this.hero.swing?.breakHold||s.hits>1
    if(s.hits>=3){
+    s.counter=false
     s.down={age:0,land:.43,rise:2.9,lift:0,power:.12,side:this.hero.hand,forward:-1}
     s.hits=0
     this.level=2
    }
+  }
+  if(!a.health){
+   // A fatal fall belongs to the resident, independently of the pursuit.
+   // Losing the patrol must never turn it into a temporary knockdown.
+   a.dead=collapse(this.hero.hand)
+   release(a)
+   if(a.officer||this.wanted||this.actors.some(b=>b.officer&&visible(b)&&dist(b,p)<=sight&&this.sees(b,p)))this.level=2
   }
   const call=this.level>previous
   if(call){
@@ -111,6 +133,7 @@ export class Encounter{
    g.sound('radio')
    g.notify(this.level===1?'backup':'moreBackup')
   }
+  if(a.dead)g.notify(a.officer?'officerLost':'residentLost')
   for(const cop of this.actors){
    if(!cop.officer||!visible(cop))continue
    const radio=call&&(cop.reserve||dist(cop,p)<this.response.range)
@@ -135,12 +158,16 @@ export class Encounter{
   }
   return true
  }
- swing(dt){
+ swing(dt,held){
   const g=this.game,p=g.person,h=this.hero
   this.guardTime=Math.max(0,this.guardTime-dt)
   if(h.dodge>0)h.dodge=Math.max(0,h.dodge-dt)
   if(!this.free){this.guardTime=0;h.swing=null}
+  const previous=h.swing
   tickPose(h,dt,this.guardTime>0&&(p.speed<3||h.dodge>0))
+  // Holding the control chains landed punches on the same opponent only.
+  // A miss, a fall or a new person stepping in ends the combination.
+  if(held&&!h.swing&&previous?.landed&&previous.target===this.target())this.punch()
   const hit=h.swing,a=hit?.target
   if(!a||!visible(a)||hit.done)return
   face(p,a,a.officer?dt*1.3:dt)
@@ -148,7 +175,10 @@ export class Encounter{
   if(step>0)g.slideFoot(p,walk(p,bearing(p,a),step))
   if(hit.age<contact)return
   hit.done=true
-  if(dist(p,a)<=reach&&Math.abs(turn(p.yaw,bearing(p,a)))<.65&&g.clearPath(p,a))this.strike(a)
+  if(dist(p,a)<=reach&&Math.abs(turn(p.yaw,bearing(p,a)))<.65&&g.clearPath(p,a)){
+   hit.landed=true
+   this.strike(a)
+  }
  }
  move(a,yaw,speed,dt){
   const g=this.game,f=a.fight,step=speed*dt
@@ -180,6 +210,29 @@ export class Encounter{
    f.speed=best.d/dt
   }
  }
+ // Resolve at the contact frame, never at the start of the animation.
+ // Ducking out of reach, a barrier or stepping into a car cancels a hit.
+ receive(a){
+  const g=this.game,p=g.person,f=a.fight
+  if(!f.swing||f.swing.done||f.swing.age<f.swing.contact)return
+  f.swing.done=true
+  if(this.over||g.ride||g.passage||g.jumped>.32||this.impact>.18||dist(p,a)>reach||
+     Math.abs(turn(a.yaw,bearing(a,p)))>.86||!g.clearPath(p,a))return
+  this.health=Math.max(0,this.health-(a.officer?20:12))
+  this.recover=10;this.impact=.5
+  g.sound('thud')
+  this.hero.recoil=.4;this.hero.swing=null
+  this.hero.push=bearing(a,p)
+  if(this.health>0)return
+  this.death=durationDown
+  g.nav=null
+  this.hero={...fresh(),down:collapse(f.hand)}
+  this.pin=this.guardTime=0
+  g.person.speed=g.person.pace=g.person.bank=g.jumped=g.vy=g.petTime=0
+  for(const b of this.actors)if(b.fight){
+   b.fight.swing=null;b.fight.grip=b.fight.hold=b.fight.speed=0
+  }
+ }
  respond(a,dt){
   const g=this.game,p=g.person,f=a.fight,d=dist(p,a)
   if(g.ride||g.passage||g.petTime>0||d>4.5||f.timer< -1.35){release(a);return}
@@ -189,6 +242,9 @@ export class Encounter{
   if(f.recoil>.19){
    face(a,p,dt)
    this.move(a,bearing(p,a),1.25,dt)
+  }else if(flee&&f.hits>=3&&f.timer>.24){
+   // A heavy third impact briefly staggers a fleeing resident.
+   face(a,p,dt)
   }else if(flee){
    this.move(a,bearing(p,a),3.7,dt)
   }else{
@@ -199,14 +255,7 @@ export class Encounter{
     f.hand=-f.hand
     g.sound('swing')
    }
-   if(f.swing&&!f.swing.done&&f.swing.age>=f.swing.contact){
-    f.swing.done=true
-    if(d>reach||!g.clearPath(p,a)||g.jumped>.32)return
-    this.hero.recoil=.4
-    this.hero.swing=null
-    this.hero.push=bearing(a,p)
-    g.sound('thud')
-   }
+   this.receive(a)
   }
  }
  arrestPlayer(a){
@@ -225,7 +274,8 @@ export class Encounter{
  }
  pursue(a,dt,still){
   const g=this.game,p=g.player,f=a.fight,d=dist(a,p)
-  tickPose(f,dt,false)
+  tickPose(f,dt,!!f.swing)
+  f.timer=Math.max(0,f.timer-dt)
   if(f.down){
    f.down.age+=dt
    if(f.down.age<f.down.rise+1.12)return
@@ -243,9 +293,30 @@ export class Encounter{
   this.range=Math.min(this.range,d)
   const inCar=g.ride&&(p.type==='car'||p.type==='van')
   const near=seen&&(!g.ride||inCar)&&(inCar?g.vehicleGap(p,a)<.76:d<1.24)&&g.clearPath(a,p)
+  // A stationary suspect can surrender. During resistance one officer at
+  // a time winds up and steps in. A counter can interrupt this wind-up.
+  if(!seen||g.ride||d>2.8)f.counter=false
+  f.moving=seen&&d<2.8&&Math.abs(p.speed)>.08?(f.moving||0)+dt:0
+  const resisting=f.counter||f.moving>.1||this.hero.swing?.target&&!this.hero.swing.done
+  if(!g.ride&&seen&&resisting&&d<1.53&&!f.swing&&!f.recoil&&!f.timer&&
+     f.reaction<=0&&!this.policeDelay&&!this.hero.recoil&&g.clearPath(a,p)){
+   f.swing={age:0,contact:.31}
+   f.hand=-f.hand;f.timer=1.55;f.counter=false
+   this.policeDelay=1.12
+   g.sound('swing')
+  }
+  if(f.swing){
+   f.grip=0;f.hold=Math.max(0,f.hold-dt*7)
+   if(seen){
+    face(a,p,dt);this.lost=0
+    if(!g.ride&&!f.swing.done&&d>1.02&&d<1.85)this.move(a,a.yaw,Math.min(1.95,(d-.99)/dt),dt)
+   }
+   this.receive(a)
+   return
+  }
   // Each officer needs a full, uninterrupted hold. Several officers cannot
   // combine their timers. Inputs remain live until the cuffs actually close.
-  const holding=near&&still&&f.reaction<=0&&!f.recoil
+  const holding=near&&still&&f.reaction<=0&&!f.recoil&&!f.counter
   f.grip=holding?f.grip+dt:0
   f.hold=clamp(f.hold+(holding?dt*3:-dt*6),0,1)
   this.pin=Math.max(this.pin,f.grip)
@@ -265,7 +336,16 @@ export class Encounter{
   f.stuck=before-dist(a,goal)<dt*.22?f.stuck+dt:0
   if(seen&&f.stuck<2.5)this.lost=0
  }
- step(dt){
+ step(dt,held=false){
+  this.impact=Math.max(0,this.impact-dt)
+  this.policeDelay=Math.max(0,this.policeDelay-dt)
+  this.displayTime=Math.max(0,this.displayTime-dt)
+  if(this.death){
+   this.hero.down.age+=dt
+   this.death=Math.max(0,this.death-dt)
+   if(!this.death){this.reset(true);this.returning='death'}
+   return
+  }
   if(this.arrest){
    this.arrest=Math.max(0,this.arrest-dt)
    this.hero.surrender=Math.min(1,this.hero.surrender+dt*3.4)
@@ -274,10 +354,14 @@ export class Encounter{
    face(cop,g.player,dt)
    if(cop.fight)cop.fight.hold=1
    for(const a of this.actors)if(a.fight)tickPose(a.fight,dt,false)
-   if(!this.arrest){this.reset();this.returning=true}
+   if(!this.arrest){this.reset(true);this.returning='arrest'}
    return
   }
-  this.swing(dt)
+  if(!this.wanted&&!this.guardTime&&this.health<100){
+   this.recover=Math.max(0,this.recover-dt)
+   if(!this.recover)this.health=Math.min(100,this.health+dt*6)
+  }
+  this.swing(dt,held)
   const g=this.game,h=this.hero
   if(h.recoil>.22&&this.free)g.slideFoot(g.person,walk(g.person,h.push,2.1*dt))
   const intervene=this.wanted&&this.range<2.5
@@ -299,7 +383,7 @@ export class Encounter{
    if(a.officer)this.pursue(a,dt,still)
    else if(intervene&&!a.fight.recoil)release(a)
    else this.respond(a,dt)
-   if(this.arrest)break
+   if(this.over)return
   }
   if(this.wanted&&this.lost>=this.response.search){
    this.reset()

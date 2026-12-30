@@ -246,10 +246,11 @@ export function graphics(canvas,game,low,photo=null){
   const focus=frame||duel>.001?walk(p,p.yaw,.58*frame+.42*duel):p
   const passenger=p.type==='bus'
   const heading=look+duel*.94+(passenger?-.204:0)+frame*turn(look,p.yaw+(turn(p.yaw,look)>0?1.15:-1.15))
-  const height=passenger?1.63:tram?2.55:onFoot?.92+game.jumped*.5-.31*frame:1.34
+  const fallen=fight.down?clamp(fight.down.age/1.5,0,1):0
+  const height=passenger?1.63:tram?2.55:onFoot?.92+game.jumped*.5-.31*frame-.57*fallen:1.34
   const nearStairs=highView&&onFoot&&city.metroViews.some(d=>dist(p,d)<5)
   zoom+=(Number(highView&&!trip&&!nearStairs)-zoom)*(reduced?1:1-Math.exp(-dt*9))
-  const lift=zoom*(1-frame)
+  const lift=zoom*(1-frame)+(reduced?0:fallen*fallen*(3-2*fallen)*.85)
   const distance=(passenger?18.9:tram?15.6:onFoot?3.72-1.10*frame-.36*duel+surround*1.52:7.15+speed*.039)+(portrait?(onFoot?.46:1.6):0)+lift*(tram?7:4)
   const angle=clamp(tilt+(passenger?.267:tram?.33:onFoot?.333:.275)+.36*lift+.49*surround,.1,1.14)
   // Aim a little above and beside the player so the subject never covers a marker.
