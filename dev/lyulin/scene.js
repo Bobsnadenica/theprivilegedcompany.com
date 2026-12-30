@@ -6,6 +6,7 @@ import {tyreMarks} from './tyre-marks.js'
 import {parkScene} from './park-scene.js'
 import {playparks} from './playparks.js'
 import {beacons} from './beacons.js'
+import {fieldRadius} from './fieldwork.js'
 import {parked,curbPose,curbRows} from './parking.js'
 import {barriers} from './barriers.js'
 import {architecture} from './streetscape.js'
@@ -30,7 +31,54 @@ function shadeTexture(){
  c.fillStyle=g;c.fillRect(0,0,64,64)
  return new T.CanvasTexture(canvas)
 }
-function goalPost(scene){
+// One reusable pair of surfaces for the survey target. The rim shows actual
+// scan progress. Both surfaces are depth tested so walls stay opaque.
+function surveyMarker(){
+ const holder=new T.Group()
+ const uniforms={seconds:{value:0},progress:{value:0}}
+ function add(geometry,code){
+  const m=new T.ShaderMaterial({uniforms,side:T.DoubleSide,transparent:true,depthWrite:false,
+   vertexShader:`varying vec2 v;
+    void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+   fragmentShader:`varying vec2 v;
+    uniform float seconds,progress;
+    void main(){
+     vec3 cyan=vec3(.045,.86,1.);
+     vec3 gold=vec3(1.,.79,.16);
+     ${code}
+     #include <tonemapping_fragment>
+     #include <colorspace_fragment>
+    }`})
+  m.forceSinglePass=true
+  const mesh=new T.Mesh(geometry,m)
+  holder.add(mesh)
+  return mesh
+ }
+ const dial=add(new T.PlaneGeometry(fieldRadius*2,fieldRadius*2),`
+    vec2 p=2.*v-1.;
+    float r=length(p);
+    if(r>1.)discard;
+    float a=atan(p.x,p.y)/6.2831853+.5;
+    float sweep=fract(seconds*.32-a);
+    float pulse=fract(seconds*.54);
+    float grid=smoothstep(.86,.95,fract(a*24.))*step(.80,r);
+    float rim=smoothstep(.915,.93,r)*(1.-smoothstep(.974,.998,r));
+    float ripple=(1.-smoothstep(.0,.017,abs(r-pulse)))*(1.-pulse);
+    float done=step(a,progress);
+    float alpha=.075+.15*smoothstep(.5,.96,r)+.5*grid+.72*rim+.37*ripple+.35*pow(1.-sweep,7.);
+    gl_FragColor=vec4(mix(cyan,gold,done)*(1.+rim),min(1.,alpha));
+ `)
+ dial.rotation.x=-Math.PI/2;dial.position.y=.185
+ const veil=add(new T.CylinderGeometry(fieldRadius,fieldRadius,.83,48,1,true),`
+    float tick=1.-smoothstep(.02,.07,abs(fract(v.x*12.)-.5));
+    float rib=pow(1.-fract(v.x-seconds*.32),12.);
+    float fade=(1.-v.y)*(1.-v.y);
+    gl_FragColor=vec4(mix(cyan,gold,progress),fade*(.43+.4*tick+.17*rib));
+ `)
+ veil.position.y=.56
+ return {holder,uniforms}
+}
+function goalPost(scene,reduced){
  const g=new T.Group();scene.add(g)
  const bright=c=>new T.MeshBasicMaterial({color:c,side:T.DoubleSide})
  const ring=new T.Mesh(new T.RingGeometry(6.5,6.8,64),bright(0xffd24b))
@@ -39,9 +87,21 @@ function goalPost(scene){
  rim.position.y=.27;g.add(rim)
  const box=new T.Group();g.add(box)
  const tip=new T.Mesh(new T.ConeGeometry(.54,.65,4),bright(0xffcb37));tip.rotation.z=Math.PI;tip.position.y=-1.38;box.add(tip)
+ let scanner
  return (p,time)=>{
   g.visible=!!p
   if(!p)return
+  if(reduced)time=0
+  if(p.field&&!scanner){
+   scanner=surveyMarker()
+   g.add(scanner.holder)
+  }
+  if(scanner){
+   scanner.holder.visible=!!p.field
+   scanner.uniforms.seconds.value=time
+   scanner.uniforms.progress.value=p.progress||0
+  }
+  ring.visible=rim.visible=!p.field
   tip.material.color.setHex(0x5be6fc)
   const radius=p.course?4.4/6.8:1
   ring.scale.setScalar(radius);rim.scale.x=rim.scale.z=radius
@@ -134,7 +194,7 @@ export function graphics(canvas,game,low,photo=null){
  const funding=facades(scene,city,reduced)
  const lights=beacons(scene,low,reduced)
  const crowd=createCrowd(scene,city,low,game.encounter)
- const post=goalPost(scene)
+ const post=goalPost(scene,reduced)
  const shadow=new T.MeshBasicMaterial({map:shadeTexture(),transparent:true,depthWrite:false})
  function add(obj,mesh,w,l){
   const blob=new T.Mesh(new T.PlaneGeometry(w,l),shadow)
@@ -210,7 +270,7 @@ export function graphics(canvas,game,low,photo=null){
   tunnels(p,trip)
   key.intensity=trip?1.33:0
   ground(p.x,p.z,game.trafficTime);buildings(p.x,p.z);signs(p.x,p.z);stores(p.x,p.z);outlets(p.x,p.z);pumps(p.x,p.z)
-  fences(p.x,p.z);parks(p.x,p.z);west(p,time);drawPlans(p)
+  fences(p.x,p.z);parks(p.x,p.z);west(p,time);drawPlans(p,trip||game.nav?.field)
   const hitSpeed=crowd(dt,time,p,game.traffic,game.driverExit)
   if(hitSpeed>0&&!trip)game.pedestrianContact(hitSpeed)
   const jolt=impactFX()
@@ -291,7 +351,7 @@ export function graphics(canvas,game,low,photo=null){
   }
   const visibleSites=trip?[]:game.sites||[]
   funding.draw(visibleSites,p,time)
-  lights(visibleSites,p,camera,time)
+  lights(visibleSites,p,camera,time,game.nav?.field&&game.nav)
   fx.draw(sun,time,snap,floor<-.52)
   if(dt>0){
    total+=dt;frames++

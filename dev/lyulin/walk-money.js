@@ -32,6 +32,7 @@ export function headline(site){
  return site.items.reduce((a,b)=>priority(a)>=priority(b)?a:b)
 }
 export function spendingLines(p){
+ if(p.archiveKey)return p.lines
  const years=[...new Set(p.payments.map(t=>t.year))].sort().join('–')
  const amount=p.amount==null?'':money(p.amount)
  const paid=p.paid==null?'':money(p.paid)
@@ -70,13 +71,13 @@ export function streetCard(root,open,visit){
   set('paid',info.paid)
   get('doc').parentNode.hidden=!info.amount&&!!info.paid
   set('all',site.items.some(p=>p.paid!=null)?'Виж плащанията':'Документи')
-  set('position',(ordered.indexOf(p)+1)+' / '+site.items.length+'  ›')
-  next.hidden=site.items.length===1
+  set('position',(ordered.indexOf(p)+1)+' / '+ordered.length+'  ›')
+  next.hidden=ordered.length===1
   detail.ariaLabel='Досие и източници · '+site.place+' · '+info.title
   detail.title=info.title+' · '+info.note
  }
  next.onclick=()=>{
-  record=ordered[(ordered.indexOf(record)+1)%site.items.length]
+  record=ordered[(ordered.indexOf(record)+1)%ordered.length]
   paint()
  }
  detail.onclick=()=>open(site,record)
@@ -93,8 +94,8 @@ export function streetCard(root,open,visit){
   if(root.hidden){site=null;return}
   if(site!==nearest||preferred&&record!==preferred){
    site=nearest
-   record=preferred&&site.items.includes(preferred)?preferred:headline(site)
-   ordered=[record,...site.items.filter(r=>r!==record)]
+   record=preferred&&(preferred.archiveKey||site.items.includes(preferred))?preferred:headline(site)
+   ordered=[record,...site.items.filter(r=>r.id!==record.id)]
    paint()
   }
   const d=Math.round(dist(p,site.pin))

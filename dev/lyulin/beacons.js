@@ -95,7 +95,7 @@ export function beacons(scene,low,reduced){
  })
  const vector=new T.Vector3()
  const outlines=new Map()
- return (sites,p,camera,time)=>{
+ return (sites,p,camera,time,scanner)=>{
   let n=0
   for(const [site,graphic] of outlines)graphic.visible=sites.length>0&&dist(site,p)<245
   const t=reduced?0:time
@@ -103,7 +103,7 @@ export function beacons(scene,low,reduced){
   const near=[]
   for(const s of sites){
    s.shown=false
-   if(!s.pin)continue
+   if(!s.pin||scanner&&dist(s.pin,scanner)<8)continue
    const d=dist(s.pin,p)
    if(d>210)continue
    if(s.outline&&!outlines.has(s))outlines.set(s,plan(scene,s.outline))

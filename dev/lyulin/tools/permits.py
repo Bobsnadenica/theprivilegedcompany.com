@@ -1,4 +1,4 @@
-"""Match a reviewed list of 2026 permits to three public data exports.
+"""Match a reviewed list of 2025–26 permits to three public data exports.
 Inputs in a directory outside the site: https://bgpermit.info/permits.geojson
 and https://akt16.org/downloads/{permits,act16}.csv. Retain no personal fields.
 """
@@ -24,6 +24,31 @@ reviewed = {
     '32/13.02.2026': '68134.4354.827',
     '4/11.02.2026': '68134.4362.1512',
     '5/09.01.2026': '68134.4357.580',
+    '113/31.07.2026': '68134.4360.425',
+    '56/18.12.2025': '68134.4357.584',
+    '234/10.12.2025': '68134.4360.956',
+    '214/14.11.2025': '68134.4359.82',
+    '199/05.11.2025': '68134.4360.1001',
+    '184/17.10.2025': '68134.4360.174',
+    '180/13.10.2025': '68134.4357.583',
+    '175/09.10.2025': '68134.4359.86',
+    '45/24.09.2025': '68134.4357.170',
+    '43/12.09.2025': '68134.4354.5',
+    '42/12.09.2025': '68134.4354.671',
+    '40/04.09.2025': '68134.4357.558',
+    '39/02.09.2025': '68134.4357.548',
+    '38/02.09.2025': '68134.4357.387',
+    '37/02.09.2025': '68134.4357.388',
+    '34/14.08.2025': '68134.4357.567',
+    '31/31.07.2025': '68134.4357.402',
+    '26/27.06.2025': '68134.4357.385',
+    '94/30.04.2025': '68134.4362.1505',
+    '91/29.04.2025': '68134.4356.913',
+    '18/17.04.2025': '68134.4360.996',
+    '48/11.03.2025': '68134.4357.560',
+    '35/24.02.2025': '68134.4359.455',
+    '7/17.01.2025': '68134.4362.136',
+    '2/13.01.2025': '68134.4361.547',
 }
 def rows(name):
     with open(src/(name+'.csv'),encoding='utf-8-sig') as file:
@@ -49,7 +74,7 @@ for feature in json.loads((src/'permits.geojson').read_text())['features']:
     if not all(west<x<east and north<z<south for x,z in ring):
         print('Outside map',key)
         continue
-    title=' '.join(p['Object'].split()).replace(' ,', ',')
+    title=' '.join(p['Object'].split()).replace(' ,', ',').strip(chr(34))
     if title.isupper():
         title=title.capitalize()
     if key=='22/12.06.2026':
@@ -60,7 +85,7 @@ for feature in json.loads((src/'permits.geojson').read_text())['features']:
                        record=rec['Линк'],ring=ring))
 print(len(result),'matched permits')
 assert len(result)==len(set(i['parcel'] for i in result))>0
-text = json.dumps(dict(geometryDate='2026-09-14',checked='2026-12-29',items=result),
+text = json.dumps(dict(geometryDate='2026-09-14',checked='2026-12-30',items=result),
                   ensure_ascii=False,indent=1)+'\n'
 target = root/'permits.json'
 if '--check' in sys.argv:

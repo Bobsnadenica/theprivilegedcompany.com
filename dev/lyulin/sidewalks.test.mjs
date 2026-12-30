@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {world} from './world.js'
-import {sidewalkPlan,stampWalks,pathFinish,surface,crossingEdges,stairApron} from './sidewalks.js'
+import {sidewalkPlan,stampWalks,tileIndex,pathFinish,surface,crossingEdges,stairApron} from './sidewalks.js'
 
 const load=name=>JSON.parse(readFileSync(new URL(name+'.json',import.meta.url)))
 const district=load('district'),features=load('features')
@@ -87,4 +87,20 @@ test('each kerb drops at the crossing and explicit missing tactile paving is res
   assert.equal(edges.tactile({x,z:0}),x>0)
  }
  assert.equal(edges.height({x:12,z:0}),1)
+})
+
+test('indexed pavement masks match the complete painter on seams and negative tiles',()=>{
+ const shapes=[{l:0,r:178,t:-178,b:0},{l:-2,r:0,t:-2,b:1}]
+ for(const n of [384,512]){
+  const index=tileIndex(shapes,plan.bands,178,n)
+  const a=new Uint16Array(n*n*4),b=new Uint16Array(a.length)
+  for(const [x,z] of [[0,0],[178,-178],[-178,-178],[-356,-356],[356,178],[1068,-178],[-534,712]]){
+   const tile=index(x,z)
+   assert.deepEqual(tile.features,shapes.filter(f=>x<=f.r&&x+178>=f.l&&z<=f.b&&z+178>=f.t))
+   assert.ok(tile.bands.length<plan.bands.length/10)
+   stampWalks(plan.bands,a,n,178,x,z)
+   stampWalks(tile.bands,b,n,178,x,z)
+   assert.equal(Buffer.compare(Buffer.from(a.buffer),Buffer.from(b.buffer)),0)
+  }
+ }
 })

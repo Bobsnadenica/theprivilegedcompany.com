@@ -117,7 +117,7 @@ export function navigator(game,mini){
     c.save()
     c.strokeStyle=q.parcel?'#ff5d63':'#ffb13b';c.lineWidth=2.2*unit
     if(!q.uncertain){
-     path(c,q.ring.flat());c.closePath()
+     path(c,q.flat);c.closePath()
      c.fillStyle=q.parcel?'#ff485455':'#ffc04c44';c.fill()
      c.stroke()
     }
@@ -131,7 +131,7 @@ export function navigator(game,mini){
    c.beginPath();c.moveTo(p.x,p.z)
    for(let i=1;i<points.length;i++)c.lineTo(points[i].x,points[i].z)
    c.strokeStyle='#0e223e';c.lineWidth=13*unit;c.stroke()
-   c.strokeStyle='#ffcd4b';c.lineWidth=7*unit;c.stroke()
+   c.strokeStyle=t.field?'#66f3ff':'#ffcd4b';c.lineWidth=7*unit;c.stroke()
   }
   // Detailed signs are already visible at street scale. Keep the overview
   // legible and show only small nearby markers at walking scale.

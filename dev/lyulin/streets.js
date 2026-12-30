@@ -1,7 +1,7 @@
 import * as T from '../wreckshift/vendor/three.module.min.js'
 import {dist,walk,rand,start,signalAt} from './world.js'
 import {paving} from './paving.js'
-import {sidewalkPlan,stampWalks,crossingEdges} from './sidewalks.js'
+import {sidewalkPlan,stampWalks,crossingEdges,tileIndex} from './sidewalks.js'
 import {pavementDetails} from './pavement-details.js'
 
 import {streetLife} from './street-life.js'
@@ -273,19 +273,20 @@ function terrain(scene,city,low,points,reflection){
  const far=new T.Mesh(new T.PlaneGeometry(6950,6500),new T.MeshLambertMaterial({color:0x9aaa79}))
  reflection?.ground?.push(far)
  far.position.y=-7;far.rotation.x=-Math.PI/2;far.receiveShadow=true;scene.add(far)
+ const atTile=tileIndex(features,walks.bands,size,m)
  function paint(tile,x,z){
+  const local=atTile(x,z)
   const {mesh,map,index,c}=tile
   tile.x=x;tile.z=z
   mesh.position.set(x+size/2,0,z+size/2)
   c.setTransform(n/size,0,0,n/size,-x*n/size,-z*n/size)
   c.fillStyle='#828e58';c.fillRect(x,z,size,size)
   c.lineJoin='round'
-  for(const f of features){
-   if(x>f.r||x+size<f.l||z>f.b||z+size<f.t)continue
+  for(const f of local.features){
    if(f.fill){c.fillStyle=f.fill;c.fill(f.p)}
    if(f.stroke){c.lineCap=f.cap;c.strokeStyle=f.stroke;c.setLineDash(f.dash);c.lineWidth=f.width;c.stroke(f.p)}
   }
-  stampWalks(walks.bands,index.image.data,m,size,x,z)
+  stampWalks(local.bands,index.image.data,m,size,x,z)
   index.needsUpdate=map.needsUpdate=true
  }
  let a,b

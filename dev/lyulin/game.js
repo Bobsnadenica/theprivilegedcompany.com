@@ -587,6 +587,6 @@ export class Game{
   this.encounter.step(dt,key.punchHeld)
   if(this.nav?.taxi)taxiStep(this)
   else if(this.nav?.course)raceStep(this)
-  else if(!this.passage&&this.nav&&dist(this.player,this.nav)<10){this.nav=null;this.notify('here')}
+  else if(!this.passage&&this.nav&&!this.nav.field&&dist(this.player,this.nav)<10){this.nav=null;this.notify('here')}
  }
 }

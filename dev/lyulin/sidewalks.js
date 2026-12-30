@@ -129,8 +129,33 @@ export function sidewalkPlan(city,shape){
  return {frames,bands}
 }
 
-// Fill only the narrow spans touched by each line, even on a diagonal
-// boulevard. The index needs rebuilding only on an existing terrain tile swap.
+// Build once, in paint order. A line touching a seam belongs to both tiles.
+// The mask and canvas have different resolutions and different bleed.
+export function tileIndex(features,bands,size,resolution){
+ const tiles=new Map()
+ const key=(i,j)=>i+65536*j
+ function add(item,type,l,r,t,b){
+  if(!(l<=r&&t<=b))return
+  for(let i=Math.ceil(l/size)-1;i<=Math.floor(r/size);i++){
+   for(let j=Math.ceil(t/size)-1;j<=Math.floor(b/size);j++){
+    const id=key(i,j)
+    let tile=tiles.get(id)
+    if(!tile){tile={features:[],bands:[]};tiles.set(id,tile)}
+    tile[type].push(item)
+   }
+  }
+ }
+ for(const f of features)add(f,'features',f.l,f.r,f.t,f.b)
+ for(const a of bands){
+  const pad=a.width/2+.72/(resolution/size)
+  add(a,'bands',Math.min(a.x,a.u)-pad,Math.max(a.x,a.u)+pad,
+   Math.min(a.z,a.v)-pad,Math.max(a.z,a.v)+pad)
+ }
+ const empty={features:[],bands:[]}
+ return (x,z)=>tiles.get(key(x/size,z/size))||empty
+}
+
+// Only rasterise narrow spans, even along a diagonal boulevard.
 export function stampWalks(bands,out,n,size,x,z){
  out.fill(0)
  const scale=n/size

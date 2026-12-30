@@ -19,7 +19,7 @@ export function plans(city,permits){
    }
    return false
   })
-  all.push({...item,ring,x,z,radius,uncertain})
+  all.push({...item,ring,flat:ring.flat(),x,z,radius,uncertain})
  }
  for(const p of permits?.items||[])add({...p,id:p.parcel,name:'РС № '+p.number},p.ring)
  for(const [key,fact] of Object.entries(city.data.facts)){
@@ -49,12 +49,46 @@ export function nearbyPlan(city,player){
  return best
 }
 
+// Virtual inspection boards on the outline. Use one texture per layer and
+// put the board on a long edge, away from the mapped carriageway.
+function notice(permit){
+ const c=document.createElement('canvas')
+ c.width=512;c.height=256
+ const g=c.getContext('2d')
+ const color=permit?'#ff6473':'#ffb640'
+ g.fillStyle='#061826'
+ g.beginPath();g.roundRect(4,4,504,184,22);g.fill()
+ g.lineWidth=7;g.strokeStyle=color;g.stroke()
+ g.fillStyle=color
+ g.beginPath();g.moveTo(222,186);g.lineTo(256,246);g.lineTo(290,186);g.fill()
+ g.beginPath();g.roundRect(25,31,104,121,12);g.fill()
+ g.strokeStyle='#102138';g.lineWidth=8
+ g.beginPath();g.moveTo(48,133);g.lineTo(48,53);g.lineTo(91,53);g.lineTo(107,69)
+ g.lineTo(107,133);g.closePath();g.moveTo(61,85);g.lineTo(95,85);g.moveTo(61,104);g.lineTo(86,104);g.stroke()
+ g.fillStyle='#fff9ef';g.font='800 44px Arial';g.fillText(permit?'Разрешение':'Строеж',153,86)
+ g.fillStyle=color;g.font='bold 30px Arial'
+ g.fillText(permit?'ИМОТ · НАГ':'ПО КАРТА · OSM',155,133)
+ const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace
+ return new T.SpriteMaterial({map,depthWrite:false,toneMapped:false})
+}
+function anchor(plan,city){
+ let best,score=-Infinity
+ for(let i=1;i<plan.ring.length;i++){
+  const [a,b]=plan.ring[i-1],[u,v]=plan.ring[i]
+  const x=(a+u)/2,z=(b+v)/2
+  const road=city.street(x,z)
+  const weight=Math.min(9,Math.hypot(u-a,v-b))-Math.max(0,road.d-road.w/2)*.7
+  if(weight>score&&!city.blocks(x,z,.1,2)){best={x,z};score=weight}
+ }
+ return best
+}
 export function blueprint(scene,city){
  const edge=new T.MeshBasicMaterial({color:0xff2439,transparent:true,vertexColors:true,
   side:T.DoubleSide,depthWrite:false,toneMapped:false})
  edge.forceSinglePass=true
  const ink=new T.LineDashedMaterial({color:0xff4653,dashSize:1.55,gapSize:.73,toneMapped:false})
  const fence=new T.LineDashedMaterial({color:0xffb546,dashSize:1,gapSize:.64,toneMapped:false})
+ const boards=[notice(false),notice(true)]
  const lines=(city.plans||[]).map(plan=>{
   // Do not paint a guessed parcel boundary through a carriageway.
   if(plan.uncertain)return null
@@ -76,11 +110,27 @@ export function blueprint(scene,city){
    band.setIndex(idx)
    mesh.add(new T.Mesh(band,edge))
   }
+  const post=anchor(plan,city)
+  let sign
+  if(post){
+   sign=new T.Sprite(boards[Number(!!plan.parcel)])
+   sign.position.set(post.x,2.55,post.z)
+   mesh.add(sign)
+  }
   scene.add(mesh)
-  return {mesh,plan}
+  return {mesh,plan,post,sign}
  }).filter(Boolean)
- return p=>{
-  for(const {mesh,plan} of lines)mesh.visible=dist(plan,p)<168+plan.radius
+ return (p,hide)=>{
+  for(const {mesh,plan,post,sign} of lines){
+   mesh.visible=!hide&&(p.x-plan.x)**2+(p.z-plan.z)**2<(168+plan.radius)**2
+   if(!mesh.visible||!sign)continue
+   const range=dist(post,p)
+   sign.visible=range<64&&range>2
+   if(sign.visible){
+    const w=clamp(.19*range,1.9,6.6)*Math.min(1,(64-range)/12,(range-2)/2)
+    sign.scale.set(w,w/2,1)
+   }
+  }
  }
 }
 export function approachPlan(game,plan){
@@ -106,9 +156,9 @@ export function planCard(html,p,go,back){
  const info=p.parcel?`<div class="city-caption">Имот ${p.parcel}</div>
   <h3>${p.title}</h3>
   <p>Разрешение № ${p.number.replace('/',' от ')} г. · В сила от ${p.effective.split('-').reverse().join('.')} г.</p>
-  <p>${p.uncertain?'Контурът се застъпва с улица в модела. Показваме само ориентир.':'Червеният пунктир очертава приблизително имота. Не знаем точното място на сградата в него.'} Етапът на място и финансирането са неизвестни.</p>
+  <p>${p.uncertain?'Контурът се застъпва с улица в модела. Показваме само ориентир.':'Червеният пунктир очертава приблизително имота.'} Етапът на строителството на място е неизвестен.</p>
   <div class="city-links">${link(p.register,'НАГ')} ${link(p.record,'Акт 16 Тракер')} ${link('https://kais.cadastre.bg/bg/Map','Кадастър')}</div>
-  <p class="city-source">Акт 16 Тракер (akt16.org) по данни на НАГ — Столична община · 29.12.2026 г. Обхват от ${link('https://bgpermit.info/','BGPermit')} · 14.09.2026 г.</p>`:
+  <p class="city-source">Акт 16 Тракер (akt16.org) по данни на НАГ — Столична община · 30.12.2026 г. Обхват от ${link('https://bgpermit.info/','BGPermit')} · 14.09.2026 г.</p>`:
   `<h3>Строителен контур</h3><p>На 26.12.2026 г. този обект е отбелязан като строеж в картата.${p.levels?' Посочени етажи · '+p.levels+'.':''} Това не удостоверява издадено разрешение, текущ етап или общински разход.</p>
    <div class="city-links">${link('https://www.openstreetmap.org/way/'+p.way,'OpenStreetMap · '+p.way)}</div>`
  html.innerHTML=info+'<div class="actions"><button id="toPlan" class="primary">Отиди на място</button><button id="backPlans" class="pill">Всички строежи</button></div>'

@@ -1,0 +1,104 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {answers,catalogue,findRows} from './records.js'
+import {fieldTarget,fieldRadius,tours,progress,scan,onGround} from './fieldwork.js'
+import {loadFinance} from './finance.js'
+import {locateSites} from './sites.js'
+import {Game} from './game.js'
+import {dist,world} from './world.js'
+import {plans} from './planning.js'
+import {cityData} from './streetscape.js'
+import {withPark} from './west-park.js'
+import {transitData,placeTransit} from './transit.js'
+
+const read=k=>JSON.parse(readFileSync(new URL(k+'.json',import.meta.url)))
+const raw=withPark(cityData(...['district','features','relief','shops','streetscape'].map(read)),read('west-park'))
+const city=world(transitData(raw,read('../public-money/data/mobility')))
+placeTransit(city)
+city.plans=plans(city,read('permits'))
+const data=read('records')
+const g=new Game(city)
+const original=globalThis.fetch
+try{
+ globalThis.fetch=async url=>({ok:true,text:()=>readFileSync(url,'utf8')})
+ g.sites=locateSites(g,await loadFinance())
+}finally{globalThis.fetch=original}
+const index=catalogue(data,g)
+const byId=id=>index.find(r=>r.id===id)
+const byKey=k=>index.find(r=>r.key===k)
+
+test('distinct dated documents and signed contracts, no proximity or private person joins',()=>{
+ assert.equal(new Set(index.map(r=>r.key)).size,600)
+ assert.equal(data.tenders,84)
+ assert.equal(data.deals.length,63)
+ assert.equal(data.deals.filter(r=>r.record).length,19)
+ assert.equal(data.deals.flatMap(r=>r.annexes).length,21)
+ assert.equal(findRows(index,{kind:'deal',report:true}).length,25)
+ assert.equal(findRows(index,{kind:'permits',year:'2026'}).length,63)
+ assert.equal(findRows(index,{kind:'permits'}).length,404)
+ assert.equal(findRows(index,{kind:'act16'}).length,133)
+ assert.equal(index.filter(r=>r.plan).length,35)
+ for(const d of data.documents){
+  assert.match(d.slug,/^\d+-\d{8}(-\d+)?$/)
+  assert.ok(['permits','act16'].includes(d.kind))
+  assert.ok(!d.address&&!d.employer&&!d.company&&!d.paid&&!d.name)
+  if(d.contract)assert.ok(byId(d.contract))
+ }
+ for(const r of data.deals){
+  assert.ok(Number.isInteger(r.notice)&&Number.isInteger(r.tender))
+  assert.ok(r.date<=data.checked)
+  assert.equal(!!r.report,r.paid!=null)
+  if(r.report)assert.ok(r.closed>=r.date&&r.closed<=data.checked)
+  if(r.record&&r.agreed!=null&&byId(r.id).item&&!r.amended){
+   const item=byId(r.id).item
+   if(item.record.agreed!=null)assert.equal(r.agreed,item.amount)
+  }
+  if(byId(r.id).site)assert.ok(onGround(byId(r.id).site),r.id)
+ }
+})
+
+test('filters and cross references keep amounts, amended deadlines and conflicting parcels separate',()=>{
+ assert.equal(findRows(index,{kind:'deal',q:'40 СУ'}).at(0).id,104261)
+ assert.equal(byId(104261).paid,69604.26)
+ assert.equal(byId(104261).agreed,69617.81)
+ assert.equal(byId(96387).paid,0)
+ assert.equal(byId(264421).paid,null)
+ assert.equal(byId(222662).until,'2027-05-03')
+ assert.equal(byId(222662).previous,'2026-11-03')
+ assert.equal(byId(222662).paid,null,'park transfers are not assigned to a contractor')
+ assert.equal(byId(202323).amended,1126757.90)
+ assert.equal(byId(68389).agreed,undefined)
+ assert.equal(byKey('permits-43-17082023').contract,109563)
+ assert.equal(byKey('act16-1299-10112023').contract,undefined)
+ assert.equal(byKey('act16-1303-10112023').contract,109559)
+ assert.equal(byKey('act16-1233-06112026').site,byId(189160).site)
+ assert.equal(byKey('permits-113-31072026').plan.parcel,'68134.4360.425')
+ assert.ok(!byId(252906).site)
+})
+
+test('all four markers can be reached from their start on foot and scored from the displayed figures',()=>{
+ for(const t of tours){
+  const r=byId(t.id),site=r.site
+  const options=answers(t,index)
+  assert.equal(new Set(options.map(a=>a.label)).size,3)
+  assert.equal(options.filter(a=>a.correct).length,1)
+  g.visit(site.visit)
+  g.nav=fieldTarget(t,site)
+  assert.ok(dist(g.person,g.nav)>fieldRadius)
+  const yaw=g.person.yaw
+  for(let n=0;n<340&&dist(g.person,g.nav)>2;n++)g.step(1/60,{go:1,steer:0,run:true},yaw)
+  assert.ok(dist(g.person,g.nav)<=fieldRadius,t.name)
+  assert.equal(scan(g,.5),false)
+  for(let n=0;n<35;n++)g.step(1/60,{go:0,steer:0},yaw)
+  for(const reason of [{ride:g.van},{passage:{}},{encounter:{wanted:true}},{jumped:.8}]){
+   assert.equal(scan({...g,...reason},2),false)
+   assert.equal(g.nav.progress,0)
+  }
+  assert.equal(scan(g,.9),false)
+  assert.equal(scan(g,.31),true)
+  assert.equal(scan(g,1),false)
+ }
+ assert.deepEqual([...progress('6533,123,6533,nan')],[6533])
+ assert.equal(progress(null).size,0)
+})

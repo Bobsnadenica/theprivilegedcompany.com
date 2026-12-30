@@ -92,11 +92,21 @@ The 26 December 2026 extract includes 1,425 surface tags matched to the road net
 
 The municipality view and game use [the same service file](../public-money/data/services.json). The [Sofia Urban Mobility Center](https://www.sofiatraffic.bg/bg/info-center/danni) [static GTFS export](https://gtfs.sofiatraffic.bg/api/v1/static) for 29 December 2026 matched 138 stop codes within 40 m. Codes 1048 and 6452 were too far apart to match. The independently controlled tram retains its playable alignment. The other playable lines include both directions of А42, А82, А108, А111, А309, А310, ТБ6 and ТБ7. Only contiguous sequences of matched stops inside the game are used. Points are fitted to lanes, so the pavement pole and the stopping vehicle occupy different positions. Service times, traffic, frequencies and stopping durations are simulated.
 
+### Field missions and public documents
+
+- [Мисии](https://www.theprivilegedcompany.com/share/lyulin/?missions=1) or **N** opens four documented stops. Walk into the blue ring, stand still for 1.2 seconds, then answer a question using the displayed record. Choose a route from your current position or start on the approach. The top left button reopens the current task. Only solved contract IDs persist in local storage.
+- [Строежи и сделки](https://www.theprivilegedcompany.com/share/lyulin/?records=1) or **J** loads the archive on demand. Filter by year, text, map access or availability of a closing report. A contract link uses [C104261](https://www.theprivilegedcompany.com/share/lyulin/?records=c104261) as the pattern. Visiting a location from the archive shows the selected historical document on the walking card. These entries are kept outside the annual totals.
+- The [district buyer profile](https://app.eop.bg/buyer/27287) listed 84 procedures with 63 individual contracts signed in 2021–2026, counting lots separately. Of those, 19 also appear in the existing spending data. The game shows 21 annex references. For 25 contracts, section IV.6 of a closing notice provides an amount paid excluding VAT. Closing dates are separate from dates of bank transfers. Where a report is missing, only reviewed contract matches can supply a transfer amount. Contract C96387 explicitly reports zero.
+- Compare the original award, annexes and the current deadline in the contract tab. A stated deadline gives no assurance of completion. The cards flag differing figures in fields III.7 and IV.6 for review. Those fields may differ in scope. Unit prices and ambiguous values are shown separately. Original amounts in Bulgarian currency are converted at 1.95583 per euro and rounded to cents.
+- The district export from [Акт 16 Тракер](https://akt16.org/data/) по данни на НАГ — Столична община includes 404 permits issued since August 2021 and 133 commissioning certificates issued since April 2023. A certificate can cover a single alteration. No private applicant names or home addresses are imported. 34 documents were linked to 20 contracts by reviewed object and location descriptions. For the playground by block 030, [permit 43](https://akt16.org/register/permits/43-17082023/) and [C109563](https://app.eop.bg/today/316981) differ from [certificate 1299](https://akt16.org/register/act16/1299-10112023/) on the parcel ID. That certificate remains unlinked.
+- To rebuild, run `python3 dev/lyulin/tools/records.py /outside/site --fetch` with an external cache. Use `--check` without `--fetch` to validate a frozen cache. Before publishing a refresh, review new IDs, supplier types, amounts, dates and cross references and update the snapshot checks. Keep raw exports outside the web root.
+- A spatial index keeps features and pavement strips in original paint order per 178 m tile. The renderer reuses two inspection board textures and creates the animated survey marker only on the first mission.
+
 ### Construction records
 
-The layer covers 30 OpenStreetMap works inside the playable boundary and a reviewed selection of 10 building permits from 2026. Data checked 29 December 2026. [Акт 16 Тракер](https://akt16.org/data/) по данни на [НАГ — Столична община](https://nag.sofia.bg/RegisterBuildingPermitsPortal/Index). The public [BGPermit](https://bgpermit.info/) geometry snapshot is from 14 September 2026. Match by district, permit number, date, effective status and parcel ID. Exclude exact parcel or child building IDs in the completion export. Missing matches cannot establish construction status. OSM works and permit records can refer to the same place. Neither layer is evidence of public expenditure.
+The layer covers 30 OpenStreetMap works inside the playable boundary and a reviewed selection of 35 permits from 2025 and 2026. Data checked 30 December 2026. [Акт 16 Тракер](https://akt16.org/data/) по данни на [НАГ — Столична община](https://nag.sofia.bg/RegisterBuildingPermitsPortal/Index). The public [BGPermit](https://bgpermit.info/) geometry snapshot is from 14 September 2026. Match by district, permit number, date, effective status and parcel ID. Exclude exact parcel or child building IDs in the completion export. Missing matches cannot establish construction status. OSM works and permit records can refer to the same place. Neither layer is evidence of public expenditure.
 
-Red outlines indicate the approximate area associated with a permit. Six overlap the game's road surface and appear only as point references on the map. Orange outlines mark mapped construction. The [KAIS viewer](https://kais.cadastre.bg/bg/Map) is a separate lookup by parcel ID. The outlines carry no cadastral or legal authority.
+Red outlines indicate the approximate area associated with a permit. Seventeen overlap the game's road surface and appear only as point references on the map. Orange outlines mark mapped construction. The [KAIS viewer](https://kais.cadastre.bg/bg/Map) is a separate lookup by parcel ID. The outlines carry no cadastral or legal authority.
 
 ### West Park sources
 
@@ -116,6 +126,7 @@ node dev/lyulin/tools/sync-share.mjs --check
 python3 dev/public-money/tools/check.py
 python3 dev/public-money/tools/sync_share.py --check
 node dev/lyulin/tools/browser.cjs
+node dev/lyulin/tools/fieldwork.cjs
 node dev/lyulin/tools/park.cjs
 node dev/lyulin/tools/district.cjs
 node dev/lyulin/tools/walk.cjs

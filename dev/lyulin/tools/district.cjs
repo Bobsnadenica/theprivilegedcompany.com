@@ -41,7 +41,7 @@ async function check(browser,touch){
   await click('#atlas')
   await click('[data-map-mode="plans"]')
   const locations='#constructionList select'
-  assert.equal(await p.locator(locations+' option').count(),41)
+  assert.equal(await p.locator(locations+' option').count(),66)
   await p.selectOption(locations,'68134.4354.636')
   await p.waitForSelector('#toPlan')
   assert.match(await p.textContent('#sheet'),/22 от 12.06.2026/)

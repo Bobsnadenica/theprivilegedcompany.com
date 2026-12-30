@@ -24,6 +24,7 @@ import {createSound} from './sound.js'
 import {connect,board} from './service.js'
 import {plans,approachPlan,planCard,nearbyPlan} from './planning.js'
 import {journeys} from './journeys.js'
+import {fieldTarget,fieldRadius,scan,onGround,tours} from './fieldwork.js'
 
 // Keep old bookmarks playable and make copying the address use the public preview.
 // The document's <base> keeps assets under /dev/lyulin/ without a second load.
@@ -329,17 +330,19 @@ function navigate(){
 }
 function openSite(site,record){
  if(!site)return
+ if(record?.archiveKey){panel('records',{key:record.archiveKey});return}
  const item=record||(site.items.length===1&&site.items[0].kind!=='ledger'?site.items[0]:null)
  panel('spending',{site,item})
 }
 function navigationURL(){
  const url=new URL(location.href)
- for(const key of ['project','site','place','stats','layer','point','stop','explore','permit','line','inside','floor'])url.searchParams.delete(key)
+ for(const key of ['project','site','place','stats','layer','point','stop','explore','permit','line','inside','floor','records','missions'])url.searchParams.delete(key)
  return url
 }
 function markProject(item,query){
  const url=navigationURL()
- if(item)url.searchParams.set('project',item.id)
+ if(item?.archiveKey)url.searchParams.set('records',item.archiveKey)
+ else if(item)url.searchParams.set('project',item.id)
  if(query)for(const [k,v] of new URLSearchParams(query))url.searchParams.set(k,v)
  history.replaceState(null,'',url)
 }
@@ -363,6 +366,7 @@ function atSite(site,item){
 function routeSite(site,item){
  if(!site?.pin)return
  destination=null;active=site
+ preferredRecord=item
  markProject(item)
  game.nav={...site.pin,place:{en:site.place,bg:site.place},site}
  navigate()
@@ -514,6 +518,37 @@ function visitPlan(plan){
  markProject(null,new URLSearchParams({permit:plan.id}))
  align();tilt=-.12;resume()
 }
+function files(html,page){
+ // Keep the historical archive and search off the game startup path.
+ let live=true
+ text('heading',page.missions||page.task?'На терен':'Строежи и сделки')
+ html.innerHTML='<p role="status">Зареждане на документите…</p>'
+ import('./records.js').then(async mod=>{
+  const data=await mod.records()
+  if(!live)return
+  mod.mountFiles(html,data,game,page,{
+   store,resume,heading:title=>text('heading',title),
+   address:(key,value)=>markProject(null,new URLSearchParams({[key]:value})),
+   plan:visitPlan,visit:atSite,route:routeSite,openPlan:plan=>panel('plan',{plan}),
+   map:()=>panel('map',{plans:true}),site:openSite,
+   begin(task,site,jump){
+    if(jump&&pursuitBlocksTravel())return
+    active=site;destination=null;preferredRecord=null
+    if(jump){game.visit(site.visit);align();tilt=-.11}
+    game.nav=fieldTarget(task,site)
+    markProject(null,'missions='+task.id)
+    navigate()
+   },
+   stop(){if(game.nav?.field)game.nav=null;markProject(null);resume()}
+  })
+ }).catch(err=>{
+  if(!live)return
+  console.error('Field archive',err)
+  html.innerHTML='<p>Документите не се заредиха. Можеш да продължиш разходката.</p><button class="pill">Опитай отново</button>'
+  html.querySelector('button').onclick=()=>panel('records',page)
+ })
+ return ()=>{live=false}
+}
 function panel(which,page={}){
  if(game?.encounter.over)return
  unmount?.();unmount=null
@@ -529,8 +564,10 @@ function panel(which,page={}){
  const help='Как се играе'
  dialog.classList.toggle('map',which==='map')
  dialog.classList.toggle('directory',which==='shops')
- dialog.classList.toggle('budget',which==='spending'||which==='metroMoney')
- if(which==='tenants'&&indoor){
+ dialog.classList.toggle('budget',which==='spending'||which==='metroMoney'||which==='records')
+ if(which==='records'){
+  unmount=files(html,page)
+ }else if(which==='tenants'&&indoor){
   text('heading',(indoor.place.parent||indoor.place).name)
   directoryPanel(html,indoor,showRoom)
  }else if(which==='pause'&&indoor){
@@ -554,6 +591,12 @@ function panel(which,page={}){
  }else if(which==='plan'){
   text('heading',page.plan.parcel?'Разрешение за строеж':'Обект в строеж')
   planCard(html,page.plan,visitPlan,()=>panel('map',{plans:true}))
+  if(page.plan.parcel==='68134.4360.425'){
+   const park=document.createElement('button')
+   park.className='pill';park.textContent='Договор за парка'
+   park.onclick=()=>panel('records',{key:'c222662'})
+   html.querySelector('.actions').append(park)
+  }
  }else if(which==='spending'){
   text('heading',page.item?'Досие':page.site?.place||'Публични финанси')
   html.replaceChildren()
@@ -566,6 +609,7 @@ function panel(which,page={}){
     buildings.onclick=()=>panel('spending',{list:true,level:'buildings'})
     html.append(buildings)
    }
+   html.insertAdjacentHTML('beforeend',button('records','Строежи и сделки'))
    html.append(wrap)
    const params=new URLSearchParams({view:page.view||'overview',layer:page.layer||'funds'})
    if(page.requested)params.set('transfer',page.requested)
@@ -577,7 +621,16 @@ function panel(which,page={}){
      if(site)panel('spending',{site,item,requested:id})
     }
    })
-  }else spending({game,bg,open:p=>panel('spending',p),go:atSite,route:routeSite,visited,error:financeError})(html,page)
+  }else{
+   spending({game,bg,open:p=>panel('spending',p),go:atSite,route:routeSite,visited,error:financeError})(html,page)
+   if(onGround(page.site)){
+    const history=document.createElement('button')
+    history.className='pill field-history'
+    history.textContent='Договори на района за този обект  ›'
+    history.onclick=()=>panel('records',{site:page.site})
+    html.prepend(history)
+   }
+  }
  }else if(which==='shops'){
   text('heading','Разгледай Люлин')
   directory(html,gameOn)
@@ -602,6 +655,7 @@ function panel(which,page={}){
    <div id="constructionList" hidden></div>
    <div class="actions">${cancel}${button('journeys','Градски транспорт')}${button('spending','Публични финанси')+button('layers','Тематични карти')+(game.nav?button('route','Изчисти целта'):'')}${shuttle}</div>`
   const here=game.city.data.park.contains(p.x,p.z)
+  html.querySelector('.actions').insertAdjacentHTML('afterbegin',button('records','Строежи и сделки')+button('missions','Мисии'))
   text('current',here?'Западен парк':road.name||'Люлин · София')
   const plan=game.sites.find(s=>s.outline&&s.pin)
   if(plan){
@@ -729,6 +783,9 @@ function panel(which,page={}){
    [row('Движение и шофиране','W A S D · ↑ ← ↓ →'),row('Огледай се','Плъзни или Q / C'),row('Поглед назад при шофиране','Задръж X или огледалото'),row('Такси · започни или откажи курс','T в лека кола'),row('Качи се, слез или погали','E'),row('Бягай · Скок или спирачка','Shift · Space'),row('Карта · Клаксон · Повикай буса','M · H · R'),row('Финанси · Близък обект','I · F'),row('Магазини и блокове','B'),row('Пауза','Esc')]
   html.innerHTML=`<p>Докато вървиш, виждаш най-близкия обект и сумите по документи. Избери знак € за всички записи. Докосни светеща фасада за договора или финансирането на обекта. При училища и градини контурът обозначава сградите в двора. Жълто означава плащане, оранжево — договор или план, червено — данни за проверка. Можеш да вземеш паркирана или бавно движеща се кола.</p>
    ${controls.join('')}${row('Висок или близък изглед от трето лице',touch.matches?'Камера':'V')}<p>Кликни върху картата за телепорт или избери „Маршрут“. Качи се на трамвай 8, погали куче или разгледай магазините и блоковете. Отвори запис за сумите, участниците и източниците.</p>
+   ${row('Мисии „На терен“',touch.matches?'Карта → Мисии':'N')}
+   ${row('Строежи и сделки',touch.matches?'Карта → Строежи и сделки':'J')}
+   <p>Спри пеша в синия кръг. След сканирането провери документа и избери отговор. Докосни името на мисията горе вляво, за да я отвориш отново.</p>
    ${row('Удар с юмрук',touch.matches?'Бутон „Удар“':'G')}
    <p>Обърни се към минувач и го приближи. Натисни за един удар или задръж за серия срещу същия противник. Серията спира при пропуск или падане. Патрулите са отбелязани с „П“ на малката карта. Ако полицай наблизо види удара, ще те подгони. За да избягаш, остани извън полезрението на патрула за 6 секунди.</p>
    <p><b>Здраве</b> · Сърцето до картата показва твоето здраве. Над противника виждаш неговото. Минувачите и полицаите могат да отвърнат на удар. Отдръпни се при замах. При нула здраве героят загива. Връщаш се при метро „Люлин“ с пълно здраве. Извън бой и преследване здравето ти започва да се възстановява след 10 секунди.</p>
@@ -763,7 +820,7 @@ function panel(which,page={}){
     </select>
    </div>
    <div class="actions">${cancel}${button('shops','Места')}${shuttle}${button('map','Карта')}${button('help',help)}
-   ${button('spending','Публични финанси')}${button('restart','Възстанови града')}${button('home','При буса')}
+   ${button('missions','Мисии')}${button('records','Строежи и сделки')}${button('spending','Публични финанси')}${button('restart','Възстанови града')}${button('home','При буса')}
    <a class="pill" href="${atlasURL}">Публичен регистър ↗</a>
    <a class="pill" href="${$('back').href}">Проекти ↗</a></div>`
   $('rain').value=rainy?'rain':'clear'
@@ -794,6 +851,7 @@ $('sheet').onclick=e=>{
  if(hall&&key!=='resume'){panel(key);return}
  if(key==='layers'){panel('spending',{view:'maps'});return}
  if(key==='resume'){resume();return}
+ if(key==='missions'||key==='records'){panel('records',{missions:key==='missions'});return}
  if(key==='help'||key==='journeys'||key==='map'||key==='shops'||key==='spending'){panel(key);return}
  resume()
  if(['home','van','tram'].includes(key)&&pursuitBlocksTravel())return
@@ -817,7 +875,9 @@ $('close').onclick=resume
 $('how').onclick=()=>panel('help')
 $('shops').onclick=()=>panel('shops')
 $('numbers').onclick=()=>{startAtMetro();panel('spending')}
-$('job').onclick=()=>panel('spending')
+$('records').onclick=()=>{startAtMetro();panel('records')}
+$('missions').onclick=()=>{startAtMetro();panel('records',{missions:true})}
+$('job').onclick=()=>game.nav?.field?panel('records',{task:game.nav.field}):panel('spending')
 $('inspect').onclick=()=>openSite(nearest)
 $('pause').onclick=()=>panel('pause')
 $('radar').onclick=$('atlas').onclick=()=>panel('map')
@@ -906,6 +966,8 @@ function press(code){
   return
  }
  if(code==='KeyI')panel('spending')
+ if(code==='KeyN')panel('records',{missions:true})
+ if(code==='KeyJ')panel('records')
  if(code==='KeyF'&&!game.passage)openSite(nearest)
  if(code==='Space')game.jump()
  if(code==='KeyG')game.encounter.punch()
@@ -1103,6 +1165,13 @@ function hud(shop){
  const title=taxi?'Откажи курса (T)':'Вземи пътник (T)'
  if($('taxi').title!==title)$('taxi').title=title
  const race=game.nav?.course
+ const mission=game.nav?.field
+ if(document.body.hasAttribute('data-mission')!==!!mission){
+  document.body.toggleAttribute('data-mission',!!mission)
+  $('job').ariaLabel=mission?'Виж мисията':'Разгледай публичните финанси (I)'
+  text('stamp',mission?'◎':'€')
+  dirty=true
+ }
  text('timer',ride?'':'Пеша')
  if(trip){
   const {s,path,forward}=trip
@@ -1121,17 +1190,17 @@ function hud(shop){
   if(tick>lastMap+.092||dirty){
   nearest=nearbySite(game.sites,p,nearest,active)
   if(nearest&&game.city.data.park.contains(p.x,p.z)&&dist(p,nearest.pin)>100)nearest=null
-  card(nearest,p,!!game.nav||destination&&dist(destination,p)<18,active===nearest?preferredRecord:null)
-  preferredRecord=null
+  card(mission?null:nearest,p,!!game.nav||destination&&dist(destination,p)<18,active===nearest?preferredRecord:null)
+  if((active===nearest&&!ride)||game.nav?.site!==active)preferredRecord=null
  }
- tags(game.sites,view,bg,ride?null:nearest)
+ tags(mission?[]:game.sites,view,bg,ride?null:nearest)
  const inspect=$('inspect')
  inspect.hidden=!ride||!nearest||dist(p,nearest.pin)>48||nearest.shown&&Array.from($('beacons').children).some(b=>b.site===nearest&&!b.hidden)
  if(!inspect.hidden){
   text('inspect','€  Провери · '+nearest.place)
   inspect.style.setProperty('--pin',colors[nearest.level])
  }
- const caption=innerWidth<365?'€  Разходи  ›':'Публични финанси  ›'
+ let caption=innerWidth<365?'€  Разходи  ›':'Публични финанси  ›'
  let hint='Разгледай записите · '+visited.size+' / '+game.sites.length
  let name=nearest?nearest.place:'Регистър на разходите'
  let progress=visited.size/Math.max(1,game.sites.length)
@@ -1172,13 +1241,22 @@ function hud(shop){
   if(!destination||dist(destination,p)>18)name='Западен парк'
   hint='Карта → Западна порта за спринт'
  }
+ if(mission){
+  const distance=dist(p,goal)
+  caption='Мисия '+(tours.indexOf(mission)+1)+'/'+tours.length+' · '+mission.name+'  ›'
+  name=goal.scanned?'Отвори въпроса  ›':distance>fieldRadius?'До кръга · '+Math.ceil(distance)+' м':
+   ride?'Слез и спри в кръга':game.encounter.wanted?'Изчакай края на гонитбата':
+    goal.progress?'Сканиране · '+Math.floor(100*goal.progress)+'%':'Спри в кръга'
+  hint='Докосни тук за задачата'
+  progress=goal.progress
+ }
  text('task',name);text('counter',caption);text('advice',hint)
  const width=(progress*100)+'%'
  if($('meter').style.width!==width)$('meter').style.width=width
  const aim=$('aim')
- aim.hidden=!goal
- if(goal){
-  const screen=view.project(goal,rail?4:6.5)
+ aim.hidden=!goal||!!mission&&dist(p,goal)<=fieldRadius
+ if(!aim.hidden){
+  const screen=view.project(goal,mission?3.7:rail?4:6.5)
   const angle=turn(look,Math.atan2(goal.x-p.x,goal.z-p.z))
   const visible=screen.visible&&Math.abs(angle)<1.56
   const w=innerWidth,h=innerHeight
@@ -1189,7 +1267,7 @@ function hud(shop){
   const metres=dist(p,goal)
   const braking=taxi&&metres<10||ride&&speed>3&&metres<speed*speed/(rail?26:34)+speed*.31+1
   aim.classList.toggle('brake',!!braking)
-  aim.firstElementChild.textContent=(braking?'Спри · ':'')+Math.round(metres)+' м'
+  aim.firstElementChild.textContent=(braking?'Спри · ':'')+(mission?Math.ceil(metres):Math.round(metres))+' м'
   aim.lastElementChild.style.transform='rotate('+(-angle)+'rad)'
  }
  if(tick>lastMap+.092||dirty){
@@ -1248,9 +1326,11 @@ function animate(now){
  }
  sound.update(dt,p.type,Math.abs(p.speed),Math.abs(key.go),0,rainy&&!game.passage,game.person.gait)
  const rear=down('KeyX')&&(p.type==='car'||p.type==='van')
+ const inspected=scan(game,dt)
  view.frame(tick,dt,look+(rear?Math.PI:0),tilt,mode,key.brake||key.go*game.player.speed<0,dirty,highView)
  hud(shop||null)
  dirty=false
+ if(inspected)panel('records',{task:game.nav.field})
 }
 async function boot(){
  const finance=loadFinance().catch(err=>{financeError=true;console.error('Spending register',err);return []})
@@ -1279,7 +1359,7 @@ async function boot(){
  stations=metroLine(city)
  city.passages=linkPassages(stations)
  metroDossier=game.sites.flatMap(s=>s.items).find(r=>r.kind==='metroLand')
- $('projectStart').disabled=false
+ $('records').disabled=$('missions').disabled=$('projectStart').disabled=false
  view.rain(rainy)
  if(dusk)view.lighting(true)
  align()
@@ -1294,7 +1374,13 @@ async function boot(){
  const target=layer&&mobility?.layers.find(l=>l.id===layer)?.points.find(p=>
   stop?p.ref===stop:point===layer+'-'+p.url.split('/').at(-1))
  const permit=params.get('permit'),line=params.get('line')
- if(permit||line||requested||project||address||layer||params.has('explore')||params.has('stats')){
+ if(params.has('missions')||params.has('records')){
+  if(!navigator.userActivation?.isActive)muted=true
+  startAtMetro()
+  markProject(null,params.has('missions')?'missions=1':'records=1')
+  const task=tours.find(t=>t.id===Number(params.get('missions')))
+  panel('records',{task,missions:params.has('missions')&&!task,key:params.get('records')})
+ }else if(permit||line||requested||project||address||layer||params.has('explore')||params.has('stats')){
   if(!navigator.userActivation?.isActive)muted=true
   enterCity()
   if(permit){
