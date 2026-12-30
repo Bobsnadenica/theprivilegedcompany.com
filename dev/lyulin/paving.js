@@ -58,8 +58,12 @@ const surface=`
  vec2 pos=mat2(.808,.589,.589,-.808)*groundXZ;
  vec2 tiled=pos*.105;
  vec3 grain=texture2D(streetDetail,tiled).rgb;
- float green=smoothstep(.009,.049,diffuseColor.g-diffuseColor.r);
- float paving=smoothstep(.0,.049,diffuseColor.r-diffuseColor.b);
+ // Blue-green hydrography survives the canvas colour conversion and mipmaps.
+ float water=smoothstep(.068,.135,diffuseColor.g-diffuseColor.r)*smoothstep(.007,.036,diffuseColor.b-diffuseColor.g);
+ float green=smoothstep(.009,.049,diffuseColor.g-diffuseColor.r)*(1.-water);
+ // Warm ochre dirt paths and terracotta cycle lanes have no slab joints.
+ float paving=smoothstep(.0,.049,diffuseColor.r-diffuseColor.b)
+     *(1.-smoothstep(.072,.144,diffuseColor.r-diffuseColor.g));
  float road=smoothstep(.002,.016,diffuseColor.b-diffuseColor.r)
      * (1.-smoothstep(.013,.043,diffuseColor.g-diffuseColor.r))
      * smoothstep(.026,.05,diffuseColor.g)*(1.-smoothstep(.2,.3,diffuseColor.g));
@@ -142,6 +146,12 @@ const surface=`
  diffuseColor.rgb*=1.-(.24+.175*wet)*film-.13*pool;
  groundRoughness=mix(mix(groundRoughness,.38,film),.084,pool);
  grainN.xy*=1.-.947*pool;
+ if(water>.01){
+   pool=mix(pool,.94,water);
+   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.035,.149,.158)*(.85+.3*macro),water);
+   groundRoughness=mix(groundRoughness,.18,water);
+   grainN.xy+=vec2(sin(pos.x*3.4+pos.y+rainTime*1.35),cos(pos.y*5.7-rainTime*1.74))*.058*water;
+ }
  float disturbance=falling*pool*(1.-smoothstep(4.,15.,length(vViewPosition)));
  vec2 wave=vec2(0.);
  if(disturbance>.015){

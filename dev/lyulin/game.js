@@ -1,4 +1,6 @@
 import {Encounter} from './encounter.js'
+import {taxiStep} from './rides.js'
+import {raceStep} from './west-park.js'
 import {stride} from './gait.js'
 import {advancePassage,stairEntry} from './passage.js'
 import {dist,walk,clamp,turn,rand,home,spawn,start} from './world.js'
@@ -108,7 +110,7 @@ export class Game{
    }
    score=d;choice={item,key}
   }
-  for(const c of this.cars)check(c,c.type,4.95)
+  for(const c of this.cars)if(Math.abs(c.x-this.person.x)<5)check(c,c.type,4.95)
   for(const c of this.traffic)check(c,'steal',4.35)
   check(this.tram,'tram',7.4)
   for(const d of this.dogs)check(d,'pet',2.55)
@@ -205,7 +207,7 @@ export class Game{
  landing(point){
   const city=this.city
   if(!city.inside(point))return null
-  const wet=({x,z})=>this.water.some(ring=>{
+  const wet=({x,z})=>city.data.park?.contains(x,z)?city.data.park.wet(x,z):this.water.some(ring=>{
    let inside=false
    for(let i=1,j=ring.length-2;i<ring.length;j=i,i+=2){
     const a=ring[i],b=ring[i+1],c=ring[j],d=ring[j+1]
@@ -348,6 +350,7 @@ export class Game{
    this.returnTraffic(car)
    this.relocate(car)
   }
+  const nearby=this.cars.filter(v=>Math.abs(v.x-this.player.x)<230&&Math.abs(v.z-this.player.z)<230)
   for(const t of this.traffic){
    if(this.loose.has(t)||t.retry>this.trafficTime)continue
    if(t.crashed!=null){
@@ -366,7 +369,7 @@ export class Game{
    // Include the pedestrian's immediate crossing path, even when approaching from the side.
    const cross=!this.ride&&!this.passage&& dist(t,this.player)<4.3+t.speed*.45
    const red=this.city.redAhead(t,this.trafficTime)
-   const brake=red||cross||!this.passage&&blocked(this.player)||this.traffic.some(o=>o!==t&&blocked(o))||this.cars.some(blocked)||blocked(this.tram)||!!this.city.buses?.some(blocked)
+   const brake=red||cross||!this.passage&&blocked(this.player)||this.traffic.some(o=>o!==t&&blocked(o))||nearby.some(blocked)||blocked(this.tram)||!!this.city.buses?.some(blocked)
    t.speed=approach(t.speed,brake?0:t.limit,dt*(brake?14:3))
    t.braking=brake
    t.idle=!red&&t.speed<.5?(t.idle||0)+dt:0
@@ -461,7 +464,8 @@ export class Game{
  }
  vehicleGap(v,p){return clearance(v,p.x,p.z)}
  slideFoot(p,next){
-  const city=this.city,obstacles=[...this.cars,this.tram,...this.traffic,...(city.buses||[])]
+  const city=this.city,obstacles=[this.tram,...this.traffic,...(city.buses||[])]
+  for(const v of this.cars)if(Math.abs(next.x-v.x)<8&&Math.abs(next.z-v.z)<8)obstacles.push(v)
   const jump=p===this.person?this.jumped:0
   let vehicle
   const ok=(x,z)=>{
@@ -579,6 +583,8 @@ export class Game{
   settle(this,dt)
   this.flow(dt)
   this.encounter.step(dt)
-  if(!this.passage&&this.nav&&dist(this.player,this.nav)<10){this.nav=null;this.notify('here')}
+  if(this.nav?.taxi)taxiStep(this)
+  else if(this.nav?.course)raceStep(this)
+  else if(!this.passage&&this.nav&&dist(this.player,this.nav)<10){this.nav=null;this.notify('here')}
  }
 }

@@ -108,7 +108,7 @@ function shoppingRoute(shop,choices,safe){
 }
 
 export function createCrowd(scene,city,low,encounter){
-  const random=rand(82415),nearby=paths(city.data.roads)
+  const random=rand(82415),nearby=paths(city.data.roads.concat((city.data.park?.trails||[]).map(([,,w,...xy])=>[Math.min(3,w),0,0,...xy])))
   const parties=[],actors=[],count=low?10:19
   const stores=(city.data.shops||[]).filter(s=>s.door&&s.outside),mapped=new Map()
   const maxDrivers=3,patrols=2,reserves=[]

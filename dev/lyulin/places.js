@@ -57,6 +57,7 @@ for(const [brand,names] of Object.entries(aliases)){
  for(const name of [brand,...names])chainNames.set(normalize(name),normalize(brand))
 }
 export const categories={
+ park:['Park','Западен парк'],
  block:['Apartment blocks','Жилищни блокове'],
  groceries:['Groceries','Хранителни магазини'],
  dining:['Food & drink','Заведения'],
@@ -76,6 +77,7 @@ const words={
  veterinary:'ветеринар',tenant:'мол',chemist:'дрогерия',shoes:'обувки'
 }
 export function categoryOf(s){
+ if(s.category==='park')return 'park'
  if(s.category==='block')return 'block'
  if(s.mall||s.category==='tenant'||s.brand==='West Mall')return 'mall'
  if(s.brand==='Metro')return 'metro'
@@ -163,7 +165,7 @@ export function makeIndex(city){
    entries.push({...place,en:place.bg,terms})
   }
  }else for(const t of city.stops)add(t.platform,'Tram 8 · '+t.name,'Трамвай 8 · '+t.name)
- for(const s of [...(data.shops||[]),...(data.businesses||[])])entries.push({point:{x:s.x,z:s.z},en:s.en,bg:s.bg,terms:shopTerms(s),shop:s})
+ for(const s of [...(data.shops||[]),...(data.businesses||[]),...(data.park?.visits||[])])entries.push({point:{x:s.x,z:s.z},en:s.en,bg:s.bg,terms:shopTerms(s),shop:s})
  return query=>{
   const words=normalize(query).split(' ').filter(Boolean)
   if(!words.length)return []

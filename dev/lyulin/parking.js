@@ -1,4 +1,4 @@
-import {clamp,dist,walk,project,rand,spawn} from './world.js'
+import {clamp,dist,walk,project,rand,spawn,grid} from './world.js'
 
 // The compact car's tread centres are 1.54 m apart. Only the right wheels
 // ride the 11 cm kerb in streets.js. Ease them off independently when the
@@ -7,6 +7,19 @@ export function curbPose(car,model){
  const {x,z,yaw}=car.curb,dx=car.x-x,dz=car.z-z
  if(dx*dx+dz*dz>64)return
  const a=car.yaw-yaw,s=Math.sin(yaw),c=Math.cos(yaw)
+ if(car.row){
+  const center=dz*s-dx*c
+  const lift=(d,side)=>{
+   const h=center+side*.77*Math.cos(a)-d*Math.sin(a)
+   const k=clamp((h+.12)*4,0,1)*clamp(7-Math.abs(dz*c+dx*s+d*Math.cos(a)),0,1)
+   return .1135*k*k*(3-2*k)
+  }
+  const fl=lift(1.31,-1),fr=lift(1.31,1),rl=lift(-1.31,-1),rr=lift(-1.31,1)
+  model.position.y+=(fl+fr+rl+rr)/4
+  model.rotation.z-=(fr+rr-fl-rl)/(2*1.54)
+  model.rotation.x+=(rr+rl-fr-fl)/(2*2.62)
+  return
+ }
  const across=dz*s-dx*c+.77*Math.cos(a),along=dz*c+dx*s+.77*Math.sin(a)
  const wheel=d=>{
   const gap=Math.abs(across-d*Math.sin(a))
@@ -130,4 +143,60 @@ export function parked(city,existing=[]){
   if(poses.length>=160-curb.length)break
  }
  return poses.concat(curb)
+}
+
+// Residential rows are a seeded scene, not reports about individual cars.
+// Select stretches of kerb rather than isolated spaces. Protect crossings,
+// stops, doors, footpath connections and the lane used by moving traffic.
+export function curbRows(city,existing){
+ const random=rand(47249),streets=[],rows=[],forbidden=grid(22)
+ const reserve=(p,r)=>forbidden.add(p.x,p.z,p.x,p.z,r,{...p,r})
+ const {data}=city
+ for(const q of existing)reserve(q,5.63)
+ for(const q of [spawn,...city.stops,...city.junctions,...(city.poles||[])])reserve(q,13)
+ for(const group of [data.entrances,data.bus,data.metro])for(const [x,z] of group||[])reserve({x,z},12)
+ for(const q of [...(data.blockViews||[]),...(data.park?.visits||[])])reserve(q,6)
+ for(const [x,z] of data.trees)reserve({x,z},2.94)
+ for(const f of Object.values(data.facts||{}))for(const [x,z] of f.entrances||[])reserve({x,z},4.75)
+ for(const [w,one,id,...xy] of data.roads){
+  if(w<4){
+   // A through path or side entrance needs a gap where it meets the kerb.
+   for(let i=0;i<xy.length;i+=2)reserve({x:xy[i],z:xy[i+1]},3.55)
+  }
+  if(w<6.5||w>9.75||data.streets[id]?.includes('Околовръстен'))continue
+  for(let i=2;i<xy.length;i+=2){
+   const x=xy[i-2],z=xy[i-1],dx=xy[i]-x,dz=xy[i+1]-z,len=Math.hypot(dx,dz)
+   if(len<14)continue
+   const middle={x:x+dx/2,z:z+dz/2}
+   const yaw=Math.atan2(dx,dz)
+   for(const side of one?[1]:[-1,1]){
+    streets.push({middle,len,yaw:yaw+(side<0?Math.PI:0),w,order:random()+Math.max(0,32-len)*.013})
+   }
+  }
+ }
+ streets.sort((a,b)=>a.order-b.order)
+ function clear(q,r){return !city.obstacle(q.x,q.z,r)&&!city.blocks(q.x,q.z,r)}
+ for(const {middle,len,yaw,w} of streets){
+  if(rows.length>=950)break
+  const gap=5.94+random()*.97,count=Math.min(7,Math.floor((len-3.1)/gap))
+  const shift=(len-4-count*gap)*(random()-.5)
+  for(let i=0;i<count&&rows.length<950;i++){
+   const along=shift+gap*(i-(count-1)/2)+(random()-.5)*.24
+   const curb=walk(middle,yaw,along,w/2+.083)
+   const inset=w<7?.19+random()*.23:random()*.47-.36
+   const p=walk(curb,yaw,0,inset)
+   if(!city.inside(p,7)||forbidden.at(p.x,p.z).some(q=>dist(q,p)<q.r))continue
+   if(city.nearShop(p.x,p.z,5.1)||city.track.closest(p.x,p.z).d<8)continue
+   const angle=yaw+(random()-.5)*(w<7?.102:.19)
+   if([-2.58,-1.29,0,1.29,2.58].some(d=>{
+    const body=walk(p,angle,d),r=city.street(body.x,body.z)
+    return r.d<Math.max(3.43,r.w/2-.63)||Math.abs(Math.sin(r.yaw-yaw))>.04||
+     !clear(body,1.04)||!clear(walk(curb,yaw,d,2.06),.57)
+   }))continue
+   if(!clear(walk(p,angle,0,-1.85),.5))continue
+   rows.push({...p,row:true,yaw:angle,curb:{...curb,yaw}})
+   reserve(p,5.63)
+  }
+ }
+ return rows
 }

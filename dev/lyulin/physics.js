@@ -89,7 +89,7 @@ function pair(game,v,o){
  if(contact)solve(game,v,contact,o)
 }
 export function vehicleContacts(game,v){
- for(const other of game.cars)pair(game,v,other)
+ for(const other of game.cars)if(Math.abs(v.x-other.x)<=12&&Math.abs(v.z-other.z)<=12)pair(game,v,other)
  for(const other of game.traffic)pair(game,v,other)
  for(const bus of game.city.buses||[])pair(game,v,bus)
  if(v!==game.tram)pair(game,v,game.tram)

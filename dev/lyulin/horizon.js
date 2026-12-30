@@ -54,10 +54,13 @@ export function panorama(scene,relief,photo,low,sunPosition){
   const pts=[],index=[],stride=low?2:1,columns=steps/stride
   // Connect the inner rim to the fog below the horizon. Without this skirt
   // a camera below a nearby ridge can see sky underneath the terrain.
-  for(let i=0;i<=rings.length;i++){
+  // The park reaches beyond the old 2.4 km rim. Keep the vertical skirt
+  // outside every camera location while preserving the measured ridges.
+  const first=Math.max(0,rings.findIndex(r=>r>=3800))
+  for(let i=0;i<=rings.length-first;i++){
    for(let j=0;j<columns;j++){
-    const a=2*Math.PI*j/columns,r=rings[Math.max(0,i-1)]
-    const y=i===0?-1200:heights[(i-1)*steps+j*stride]-base
+    const a=2*Math.PI*j/columns,r=rings[first+Math.max(0,i-1)]
+    const y=i===0?-1200:heights[(first+i-1)*steps+j*stride]-base
     pts.push(Math.sin(a)*r,y,Math.cos(a)*r)
     if(i===0)continue
     const l=(i-1)*columns+j,k=(i-1)*columns+(j+1)%columns

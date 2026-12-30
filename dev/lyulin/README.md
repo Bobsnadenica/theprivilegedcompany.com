@@ -36,6 +36,13 @@ The [finance panel](https://www.theprivilegedcompany.com/share/lyulin/?stats=ove
 - [West Mall](https://www.theprivilegedcompany.com/share/lyulin/?place=w1025184332&inside=1) has a walkable arcade. Approach a storefront, or use **Магазини и етажи** to move between the six floors represented in the directory. Leave a shop to return to its floor. Choose **Към улицата** or walk through the main doors to return outdoors. The URL keeps the current business or mall floor, for example [BILLA on level −1](https://www.theprivilegedcompany.com/share/lyulin/?place=n8173094961&inside=1). Travel into stores is unavailable during pursuit.
 - Search the map in English or Bulgarian for a shop, street, metro station or numbered block. Selecting a result follows the selected map action. **Satellite** and **Street View** open Google Maps with the current game position. Street photos can be unavailable or out of date. A new tab sends the game coordinates to Google only if you follow the link.
 
+## West Park and street activities
+
+- Choose **Места → Западен парк**, the **До Западна порта** button on the map or [open the footbridge](https://www.theprivilegedcompany.com/share/lyulin/?place=west-park). The other destinations are the [fountains](https://www.theprivilegedcompany.com/share/lyulin/?place=park-fountains), northern entrance, southern avenue, forest path and lakeside. The map can include the full park. Pale green markers are walkable destinations. The dotted green crossing on grass is a game shortcut near the lake.
+- Walk freely or press **E** at the gate for a timed run through eight checkpoints. The fastest time is kept on the device. Taking a car, becoming wanted, entering the metro or clearing the route ends the attempt. The street card stays out of the way if the nearest financial record in the park is more than 100 m away.
+- Press **T** or tap **Такси** in a car without an active route to collect a passenger near a transit stop. Stop inside the circle for pickup and again at the named destination. Press **T** again to cancel. Completed trips count during this session. The fictional rides have no currency or effect on the public spending data.
+- Hold **X** or the mirror to look behind a car or van. **Space** applies the handbrake. Braking and drifting leave temporary tyre marks. Stars on the pursuit panel show the police response level.
+
 ## Interior scenes
 
 The three stations share one cast and WebGL renderer. The platform is an island between two tracks, with a passing train, door animations and a short carriage view. The station designs draw on the operator’s descriptions of [Lyulin](https://www.metropolitan.bg/shema/dejstvashto-metro/lyulin), [Slivnitsa](https://www.metropolitan.bg/shema/dejstvashto-metro/slivnicza) and [Zapaden Park](https://www.metropolitan.bg/en/scheme/operating-metro/zapaden-park). Dimensions, exit placement and journey times are compressed for play.
@@ -44,7 +51,7 @@ The 588 enterable listings include 28 branch records, 442 local fronts, 116 shar
 
 ## Street life and collisions
 
-The investigator walks at up to 1.88 m/s and sprints at up to 6.5 m/s outdoors or 4.8 m/s in the passage. Foot placement, weight shifts and footstep sounds share a distance-driven cycle. The rig rolls from heel to toe, leans into turns and absorbs landings. Reduce Motion disables the shift in camera angle during a fight. Parked cars include simulated bays in mapped parking areas. Parking positions and access restrictions in the game have no bearing on real parking rights. Residents and shoppers walk, try to avoid traffic and can fall and recover after impacts. An impact gives no reward.
+The investigator walks at up to 1.88 m/s and sprints at up to 6.5 m/s outdoors or 4.8 m/s in the passage. Foot placement, weight shifts and footstep sounds share a distance-driven cycle. The rig rolls from heel to toe, leans into turns and absorbs landings. Reduce Motion disables the shift in camera angle during a fight. Parked cars include simulated bays in mapped parking areas. Up to 950 additional cars appear in simulated rows along residential kerbs. Neighbourhood layouts use a fixed seed and collision, lane, crossing, transit and pedestrian clearance checks. Parking positions and access restrictions in the game have no bearing on real parking rights. Residents and shoppers walk, try to avoid traffic and can fall and recover after impacts. An impact gives no reward.
 
 Steering response depends on speed and wheelbase. The front tyres turn at their own hubs. The handbrake introduces lateral slip, with grip restored after release. Collision checks subdivide motion into steps of approximately 32 cm or less. Vehicles use overlapping rounded footprints and mass, inertia, contact speed and impact angle to estimate momentum transfer, skids and rotation. The game deforms the struck parts of vehicle meshes and adds material-specific sounds and brief camera movement. Rails embedded in the road give an axle jolt. Hard obstacles include buildings, tree trunks, lamp posts, metro railings and roadside barriers. The game uses a simplified planar simulation. The tram stays on its track. Resetting the city restores the vehicles. Reduced motion suppresses camera jolts and impact particles.
 
@@ -60,7 +67,7 @@ The main render target uses half-float color where supported. A lower-resolution
 
 Street geometry, building footprints, labeled residential blocks, crossings, traffic signals, entrances and the tram corridor come from mapped features. The geometry includes a buffer around the playable bounds. Only some buildings have measured heights or floor counts. The model uses estimates elsewhere. Road widths, heights, signs, building finishes, terrain, traffic and game destinations are illustrative. Routing allows pedestrian shortcuts and ignores traffic regulations. It is for gameplay only.
 
-The playable area covers approximately 12.33 km². The export contains 6,381 building footprints including the outer buffer. There are 24 entrance points around Lyulin, Slivnitsa and Zapaden Park metro stations. Each exit retains its source node, with west/east disambiguation for repeated numbers. The game pairs the street entrances with hand-designed walkable connections. Platform halls use a separate compressed scene entered by turning into the side opening. Stairs, corridors, trains and travel times are simulated, and do not establish an accessible route in real life. Cracked surfaces, scattered grit and sunken curbs are decorative and are not observations about any particular address. Some fences are mapped, others are generated along roads and tram tracks. Canopies and stairs are illustrative.
+The original district covers approximately 12.33 km². The district export contains 6,381 building footprints including the outer buffer. The union with the park outlines covers about 16 km² before subtracting water, buildings and other obstacles. There are 24 entrance points around Lyulin, Slivnitsa and Zapaden Park metro stations. Each exit retains its source node, with west/east disambiguation for repeated numbers. The game pairs the street entrances with hand-designed walkable connections. Platform halls use a separate compressed scene entered by turning into the side opening. Stairs, corridors, trains and travel times are simulated, and do not establish an accessible route in real life. Cracked surfaces, scattered grit and sunken curbs are decorative and are not observations about any particular address. Some fences are mapped, others are generated along roads and tram tracks. Canopies and stairs are illustrative.
 
 The walking tour includes 551 numbered residential blocks, three metro stations and 665 business and service listings. Block views prefer mapped entrances and longer facades with unobstructed approaches. The data includes 1,242 entrance associations across the full extract. 169 building footprints with sufficient mapped coverage have 579 separate rendered sections. Rooflines follow the recorded heights and storey counts where available. Panel construction, glazing, balconies, facade colors and aging use local architectural patterns and remain estimates.
 
@@ -86,6 +93,12 @@ The layer covers 30 OpenStreetMap works inside the playable boundary and a revie
 
 Red outlines indicate the approximate area associated with a permit. Six overlap the game's road surface and appear only as point references on the map. Orange outlines mark mapped construction. The [KAIS viewer](https://kais.cadastre.bg/bg/Map) is a separate lookup by parcel ID. The outlines carry no cadastral or legal authority.
 
+### West Park sources
+
+[Park overlay](west-park.json) · [OSM western park outline](https://www.openstreetmap.org/way/179145803) · [OSM adjoining outline](https://www.openstreetmap.org/way/1041686274) · [OpenStreetMap contributors, ODbL 1.0](https://www.openstreetmap.org/copyright). Coordinates use the district origin and the same Sofia extract. Regenerate with `python3 dev/lyulin/tools/west-park.py /path/to/Sofia.osm.pbf` using osmium and Shapely 2. Original building indices and financial records are preserved.
+
+The park overlay contains 405 path sections, mapped lamps, seats, water, flower beds and two fountain outlines. Trees combine mapped points with seeded infill. The game adds footboards where a path crosses a stream, plus a short grass connection. Foliage, bridge finishes, signage, park furniture and the spray are illustrative. Visual references include the [Western Gate design](https://archinova.bg/winner/701) and [neighbourhood photographs](https://stolica.bg/raion-liulin/antiparking-kolchetata-se-spirat-avtomobili-da-spirat-po-trotoarite-v-lyulin-snimki). The game contains no street photos, licence plate data or Google Maps API calls.
+
 ## Development
 
 Serve the repository root with `python3 -m http.server 5393 --bind 127.0.0.1` and open [the game](http://127.0.0.1:5393/dev/lyulin/).
@@ -98,6 +111,7 @@ node dev/lyulin/tools/sync-share.mjs --check
 python3 dev/public-money/tools/check.py
 python3 dev/public-money/tools/sync_share.py --check
 node dev/lyulin/tools/browser.cjs
+node dev/lyulin/tools/park.cjs
 node dev/lyulin/tools/district.cjs
 node dev/lyulin/tools/walk.cjs
 node dev/lyulin/tools/interiors.cjs

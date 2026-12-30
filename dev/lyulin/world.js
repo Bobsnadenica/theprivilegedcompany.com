@@ -35,7 +35,7 @@ export function line(points){
  }
  return {segments,length,sample,closest}
 }
-function grid(size){
+export function grid(size){
  const cells=new Map(),empty=[]
  const cell=x=>Math.floor(x/size)
  return {
@@ -113,7 +113,10 @@ export function world(data){
   }
   return null
  }
- const inside=(p,pad=0)=>p.x>x0+pad&&p.z>z0+pad&&p.x<x1-pad&&p.z<z1-pad
+ const inside=(p,pad=0)=>p.x>x0+pad&&p.z>z0+pad&&p.x<x1-pad&&p.z<z1-pad||!!data.park?.contains(p.x,p.z)
+ for(const bank of data.park?.banks||[]){
+  for(let i=2;i<bank.length;i+=2)addBarrier(bank[i-2],bank[i-1],bank[i],bank[i+1],.13,'bank')
+ }
  for(const [id,block] of data.blocks.entries()){
   if(data.canopies?.has(id))continue
   const xs=[],zs=[]
@@ -183,12 +186,36 @@ export function world(data){
   }
   if(queue.length>network.length){network.length=0;network.push(...queue)}
  }
- function routes(goal){
-  const root=network.reduce((best,p)=>dist(p,goal)<dist(best,goal)?p:best)
+ // Join the walking graph only for park trips. No car route or AI driver
+ // can use the pedestrian links as a shortcut through the trees.
+ const access=grid(40),links=new Map()
+ for(const p of network)access.add(p.x,p.z,p.x,p.z,24,p)
+ const onNetwork=(p,r)=>access.at(p.x,p.z).some(v=>(v.x-p.x)**2+(v.z-p.z)**2<=r*r)
+ for(const p of data.park?.nodes||[]){
+  if(!inside(p))continue
+  let best,limit=22
+  for(const n of access.at(p.x,p.z)){
+   const d=dist(p,n)
+   if(d>=limit)continue
+   const x=(p.x+n.x)/2,z=(p.z+n.z)/2
+   if(blocks(x,z,.4)||data.park.wet(x,z))continue
+   best=n;limit=d
+  }
+  if(best){
+   links.set(p,[best])
+   if(!links.has(best))links.set(best,[])
+   links.get(best).push(p)
+  }
+ }
+ function routes(goal,from){
+  const inPark=data.park?.contains(goal.x,goal.z)
+  const walking=inPark||from&&data.park?.contains(from.x,from.z)
+  const root=(inPark?data.park.nodes:network).reduce((best,p)=>dist(p,goal)<dist(best,goal)?p:best)
   const costs=new Map([[root,0]]),next=new Map(),q=[root]
   for(let i=0;i<q.length;i++){
    const p=q[i]
-   for(const v of p.next){
+   const adjacent=walking&&links.has(p)?p.next.concat(links.get(p)):p.next
+   for(const v of adjacent){
     if(!inside(v,1))continue
     const cost=costs.get(p)+dist(p,v)
     if(cost+.01>=(costs.get(v)??Infinity))continue
@@ -198,11 +225,11 @@ export function world(data){
   return player=>{
    let n,score=Infinity
    for(const [v,cost] of costs){
-    const s=dist(v,player)+.08*cost
+    const s=dist(v,player)+(walking?.016:.08)*cost
     if(s<score){n=v;score=s}
    }
    const path=[{x:player.x,z:player.z}]
-   if(n&&dist(n,player)<140&&dist(player,goal)>25)for(;n;n=next.get(n))path.push(n)
+   if(n&&dist(n,player)<140&&dist(player,goal)>(walking?5:25))for(;n;n=next.get(n))path.push(n)
    path.push(goal)
    return path
   }
@@ -237,5 +264,5 @@ export function world(data){
    return forward>2.7&&forward<ahead&&Math.abs(x*c-z*s)<j.w/2+.5
   })
  }
- return {data,blocks,nearShop,addBarrier,obstacle,railContact,street,edges,track,stops,inside,routes,clear,junctions,redAhead}
+ return {data,blocks,nearShop,addBarrier,obstacle,railContact,street,edges,track,stops,inside,routes,onNetwork,clear,junctions,redAhead}
 }

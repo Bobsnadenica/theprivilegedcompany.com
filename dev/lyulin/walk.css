@@ -275,3 +275,25 @@ body[data-ride=shop] #action {max-width:min(48vw,420px)}
 
 #entranceCue {position:absolute;transform:translate(-50%,-100%);pointer-events:none;background:#075644ee;border:1px solid #afffdb;box-shadow:0 3px 12px #06203266;padding:4px 11px;border-radius:20px;color:white;font-size:13px;font-weight:800}
 body:not([data-ride=foot]) #entranceCue {display:none}
+
+#parkMap{display:flex;justify-content:space-between;align-items:center;gap:4px;padding-top:5px}
+#parkMap button{min-height:36px;color:#b1f5da;font-weight:800;font-size:clamp(11px,2.4vw,14px);padding:4px 6px}
+#gateJump{background:#184738;border-radius:10px}
+#pursuit #alertTitle::before{content:'★';color:#ffda69;margin-right:5px}
+#pursuit[data-level="1"] #alertTitle::before{content:'★★'}
+#pursuit[data-level="2"] #alertTitle::before{content:'★★★'}
+#clock:has(#rear:not([hidden])){padding:4px 5px 4px 10px;gap:6px}
+#clock :is(#rear,#taxi){border-radius:9px;min-height:36px;padding:5px 9px;font-size:13px;font-weight:800;touch-action:none}
+#taxi{color:#10233d;background:#ffcd5e}
+#rear{background:#ffffff1a;color:white}
+#rear.held{background:#287277}
+#rear svg{width:21px;height:21px;display:block;stroke:currentColor;fill:none;stroke-width:1.75;stroke-linejoin:round;stroke-linecap:round}
+#timer:empty{display:none}
+@media (max-width:680px),(pointer:coarse){
+ #clock:has(#rear:not([hidden])){gap:4px;padding-left:7px;top:calc(var(--top) + 56px)}
+ #clock :is(#rear,#taxi){padding:4px 7px;min-height:34px}
+}
+
+@media (max-width:550px) and (orientation:portrait){
+ #action.sprint{max-width:45vw;font-size:13px;line-height:1.15;padding:6px 12px;bottom:calc(var(--bottom) + 171px)}
+}

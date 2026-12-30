@@ -2,9 +2,11 @@ import {facades} from './facades.js'
 import {underpass,followStairs} from './underpass.js'
 import * as T from '../wreckshift/vendor/three.module.min.js'
 import {blueprint} from './planning.js'
+import {tyreMarks} from './tyre-marks.js'
+import {parkScene} from './park-scene.js'
 import {playparks} from './playparks.js'
 import {beacons} from './beacons.js'
-import {parked,curbPose} from './parking.js'
+import {parked,curbPose,curbRows} from './parking.js'
 import {barriers} from './barriers.js'
 import {architecture} from './streetscape.js'
 import {forecourts} from './forecourts.js'
@@ -41,6 +43,8 @@ function goalPost(scene){
   g.visible=!!p
   if(!p)return
   tip.material.color.setHex(0x5be6fc)
+  const radius=p.course?4.4/6.8:1
+  ring.scale.setScalar(radius);rim.scale.x=rim.scale.z=radius
   g.position.set(p.x,0,p.z)
   box.position.y=4.75+Math.sin(time*2.7)*.32;box.rotation.y=time
   rim.scale.y=1+.38*Math.cos(time*3)
@@ -86,9 +90,10 @@ export function graphics(canvas,game,low,photo=null){
  const signs=landmarks(scene,city,low)
  const tunnels=underpass(scene,city)
  const fences=barriers(scene,city,low)
- const parks=playparks(scene,city,low)
+ const parks=playparks(scene,city,low),west=parkScene(scene,city,low)
  const drawPlans=blueprint(scene,city)
  game.park(parked(city,game.cars))
+ game.park(curbRows(city,game.cars.concat(game.traffic)))
  // A mapped traffic sign or tram shelter can occupy the viewing point.
  // Move the visitor one step, retaining the building's real entrance.
  for(const s of [...city.data.businesses,...city.data.blockViews]){
@@ -145,6 +150,9 @@ export function graphics(canvas,game,low,photo=null){
   position.detach=()=>scene.remove(mesh,blob)
   return position
  }
+ const marks=tyreMarks(scene,game,low)
+ const rider=createPerson(128,true)
+ const customer={},showRider=add(customer,rider,1.35,1.25)
  const hero=createPerson(),showHero=add(game.person,hero,1.8,1.45)
  const dogs=game.dogs.map((d,i)=>{
   const mesh=createDog(i+1),set=add(d,mesh,1.28,1.8)
@@ -159,7 +167,8 @@ export function graphics(canvas,game,low,photo=null){
   const traffic=game.traffic.includes(v),bus=v.type==='bus',long=bus||v===game.tram
   let cheap=low&&traffic||v.type==='car'&&!traffic&&i>8
   return (dt,p,brake)=>{
-   const d=dist(p,v),visible=d<(low?128:198)
+   const range=v.row?(low?88:132):(low?128:198)
+   const visible=(p.x-v.x)**2+(p.z-v.z)**2<range*range
    if(!visible){if(position)position(false);return}
    const occupied=bus||traffic&&!v.taken||game.ride===v
    // Upgrade only the occupied vehicle on budget devices. Its wheel hubs
@@ -201,11 +210,18 @@ export function graphics(canvas,game,low,photo=null){
   tunnels(p,trip)
   key.intensity=trip?1.33:0
   ground(p.x,p.z,game.trafficTime);buildings(p.x,p.z);signs(p.x,p.z);stores(p.x,p.z);outlets(p.x,p.z);pumps(p.x,p.z)
-  fences(p.x,p.z);parks(p.x,p.z);drawPlans(p)
+  fences(p.x,p.z);parks(p.x,p.z);west(p,time);drawPlans(p)
   const hitSpeed=crowd(dt,time,p,game.traffic,game.driverExit)
   if(hitSpeed>0&&!trip)game.pedestrianContact(hitSpeed)
   const jolt=impactFX()
   for(const set of fleet)set(dt,p,braking)
+  marks(braking)
+  const pickup=game.nav?.taxi==='pickup'&&dist(p,game.nav)<96
+  if(pickup){
+   Object.assign(customer,game.nav.rider)
+   rider.userData.tick(time,0,false,true)
+  }
+  showRider(!!pickup)
   for(const dog of dogs)dog(time,p)
   showHero(onFoot,floor+game.jumped,floor)
   hero.userData.tick(time,game.person.speed,game.jumped>.015,game.petTime>0,p.bank||0,incline,game.person,game.encounter.hero)
