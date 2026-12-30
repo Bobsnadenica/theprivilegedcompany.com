@@ -32,8 +32,15 @@ The [finance panel](https://www.theprivilegedcompany.com/share/lyulin/?stats=ove
 
 - Press **V** or tap the camera to switch between two third-person distances on foot, in a car or on the tram. Pause to change sunset to daylight, or choose Automatic, High detail or Performance graphics.
 - **Играй** and **Възстанови града** start by [Lyulin metro](https://www.theprivilegedcompany.com/share/lyulin/?place=metro-Lyulin). Follow the stairs and yellow lines with **W** or the stick to cross below the street. All 24 entrances are connected in 12 pairs. Turn toward **Перон** in the middle to enter the transit hall. Walk up the hall steps to emerge at that exit. **E** and **Изходи** remain optional shortcuts. **Качи се** opens travel to the other two stations. Use **I** in the station to inspect the separate land-transfer dossier for the extension from Lyulin. It includes internal transfers and does not price this ride or the existing station.
-- **Места** on the opening screen or **B** during play opens the walking tour. Search by block number, business name, street or service. The category list includes shops, fuel stations, residential blocks and metro entrances. **Виж на място** starts a third-person visit. Use **Route** during play to navigate there instead. Store interiors are outside the playable area. Copy the address after selecting a place to share the same starting view, for example [block 625](./?lang=en&place=block-625) or [West Mall](./?lang=en&place=w1025184332). The map’s route button keeps the actual door approach even when the shared view starts further back.
+- **Места** on the opening screen or **B** during play opens the walking tour. Search by block number, business name, street or service. The category list includes shops, fuel stations, residential blocks and metro entrances. **Виж на място** starts a third-person visit. Use **Маршрут** during play to navigate there instead. Walk towards the marked entrance, press **E** nearby or select **Влез** from the directory. Copy the address after selecting a place to share the same starting view, for example [block 625](./?lang=en&place=block-625) or [West Mall](./?lang=en&place=w1025184332). The map’s route button keeps the actual door approach even when the shared view starts further back.
+- [West Mall](https://www.theprivilegedcompany.com/share/lyulin/?place=w1025184332&inside=1) has a walkable arcade. Approach a storefront, or use **Магазини и етажи** to move between the six floors represented in the directory. Leave a shop to return to its floor. Choose **Към улицата** or walk through the main doors to return outdoors. The URL keeps the current business or mall floor, for example [BILLA on level −1](https://www.theprivilegedcompany.com/share/lyulin/?place=n8173094961&inside=1). Travel into stores is unavailable during pursuit.
 - Search the map in English or Bulgarian for a shop, street, metro station or numbered block. Selecting a result follows the selected map action. **Satellite** and **Street View** open Google Maps with the current game position. Street photos can be unavailable or out of date. A new tab sends the game coordinates to Google only if you follow the link.
+
+## Interior scenes
+
+The three stations share one cast and WebGL renderer. The platform is an island between two tracks, with a passing train, door animations and a short carriage view. The station designs draw on the operator’s descriptions of [Lyulin](https://www.metropolitan.bg/shema/dejstvashto-metro/lyulin), [Slivnitsa](https://www.metropolitan.bg/shema/dejstvashto-metro/slivnicza) and [Zapaden Park](https://www.metropolitan.bg/en/scheme/operating-metro/zapaden-park). Dimensions, exit placement and journey times are compressed for play.
+
+The 588 enterable listings include 28 branch records, 442 local fronts, 116 shared-entrance businesses and two additional shopping centres. The other 60 map pins and 17 fuel stations remain outdoor locations. [West Mall’s directory](https://www.westmall.bg/bg/magazini) places BILLA on level −1. Store arrangements, stock and common areas are original gameplay interpretations. Nine room types share a single active scene and use the same fixtures for collision tests and rendering.
 
 ## Street life and collisions
 
@@ -93,6 +100,7 @@ python3 dev/public-money/tools/sync_share.py --check
 node dev/lyulin/tools/browser.cjs
 node dev/lyulin/tools/district.cjs
 node dev/lyulin/tools/walk.cjs
+node dev/lyulin/tools/interiors.cjs
 node dev/lyulin/tools/crossing.cjs
 node dev/lyulin/tools/encounter.cjs
 node dev/lyulin/tools/statement.cjs

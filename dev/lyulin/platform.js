@@ -1,229 +1,294 @@
 import * as T from '../wreckshift/vendor/three.module.min.js'
-import {createPerson} from './people.js'
-import {clamp,walk,rand} from './world.js'
-import {bay,closestDoor} from './metro.js'
+import {clamp} from './world.js'
+import {bay,atStairs,closestDoor,blockedPlatform} from './metro.js'
+import {interior,batch,tileFloor,walker,follow,signs} from './indoor-kit.js'
 
-// A small, separate set uses the city's WebGL context. It is built on the
-// first visit, with no second simulation or surface draw calls underground.
-function texture(w,h,draw){
- const canvas=document.createElement('canvas')
- canvas.width=w;canvas.height=h
- draw(canvas.getContext('2d'),w,h)
- const map=new T.CanvasTexture(canvas)
- map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
- return map
-}
-function tiles(){
- const rng=rand(117)
- const map=texture(512,512,c=>{
-  c.fillStyle='#57595b';c.fillRect(0,0,512,512)
-  for(let i=0;i<64;i++){
-   const k=Math.round(rng()*16),x=i%8*64,y=Math.floor(i/8)*64
-   c.fillStyle='rgb('+(172+k)+','+(164+k)+','+(151+k)+')'
-   c.fillRect(x+1,y+1,63,63)
+const steel=0x9ca9ab,dark=0x152636,cream=0xefeede,gold=0xffbd36
+const graphite=0x383d43,marble=0xebe2d2,pi=Math.PI
+const names=['Сливница','Люлин','Западен парк']
+const finishes=[
+ {accent:0xb45d40,seat:0xcb5a32,roof:4.7,stone:[175,163,147]},
+ {accent:0x326284,seat:0x76419b,roof:4.55,stone:[146,145,143]},
+ {accent:0x248461,seat:0x287359,roof:6.25,stone:[177,179,174]}
+]
+
+function furniture({box,lit,sign},station,style){
+ for(const {kind,x,z,w,d} of station.furniture){
+  box(0x98989c,x,.008,z,w+.14,.01,d+.18)
+  if(kind==='pillar'){
+   box(marble,x,style.roof/2,z,w,style.roof,d)
+   box(graphite,x,.13,z,w+.04,.26,d+.04)
+   box(steel,x,style.roof-.16,z,w+.12,.29,d+.12)
+   for(const side of [-1,1]){
+    for(const i of [-1,1]){
+     box(steel,x+side*.325,2.1,z+i*.35,.055,4.2,.055)
+     box(0xb9b5b2,x+side*.341,2.1,z+i*.16,.008,4.2,.014)
+    }
+    for(const h of [.9,1.8,2.7,3.6])box(0xb8b3ab,x,h,z,w+.01,.015,d+.01)
+    sign('ЛЮЛИН',x,2.21,z+side*.373,.62,.22,side<0?pi:0,'#2f4960')
+   }
+  }else if(kind==='board'){
+   for(const i of [-1,1])box(steel,x+.76*i,1.25,z,.065,2.5,.1)
+   box(graphite,x,1.66,z,1.77,1.45,.16)
+   for(const side of [-1,1]){
+    const face=z+side*.09
+    lit(0xe4eeed,x,1.66,face,1.68,1.36,.015)
+    box(0xb12e31,x,1.69,face+side*.02,1.26,.058,.02)
+    for(const i of [-1,0,1]){
+     const u=x+i*side*.57,label=names[i+1],here=label===station.name
+     lit(here?gold:0x344953,u,1.69,face+side*.04,.12,.12,.04)
+     sign(label,u,1.43,face+side*.04,.52,.17,side<0?pi:0,'#e4eeed','#112633')
+    }
+    sign('М    ЛИНИЯ 1',x,2.08,face+side*.04,1.5,.29,side<0?pi:0)
+   }
+  }else{
+   // Low double-sided banks of moulded seats, with clear access either side.
+   for(const i of [-1,1])box(steel,x,.22,z+i*1.07,.91,.39,.09)
+   box(graphite,x,.4,z,.94,.085,d)
+   for(let j=-2;j<=2;j++)for(const side of [-1,1]){
+    box(style.seat,x+side*.28,.49,z+j*.56,.47,.12,.53)
+    box(style.seat,x+side*.083,.76,z+j*.56,.082,.55,.53,-side*.14)
+    box(0xffffff,x+side*.08,1.033,z+j*.56,.062,.015,.47)
+   }
   }
-  for(let i=0;i<35000;i++){
-   c.fillStyle=i%2?'#473f3933':'#fffbe72c'
-   c.fillRect(rng()*512,rng()*512,1+rng()*2,rng()*2)
-  }
-  const shade=c.createLinearGradient(0,0,0,512)
-  for(const [p,a] of [[0,.66],[.12,.12],[.4,0],[.76,0],[1,.55]])shade.addColorStop(p,'rgba(8,21,32,'+a+')')
-  c.fillStyle=shade;c.fillRect(0,0,512,512)
- })
- map.wrapS=map.wrapT=T.RepeatWrapping
- return map
-}
-function blockBatch(parent,material){
- const transforms=[],colors=[]
- const obj=new T.Object3D()
- function add(color,x,y,z,w,h,d,angle=0){
-  obj.position.set(x,y,z);obj.scale.set(w,h,d);obj.rotation.z=angle
-  obj.updateMatrix();transforms.push(obj.matrix.clone());colors.push(new T.Color(color))
  }
- add.end=()=>{
-  const mesh=new T.InstancedMesh(new T.BoxGeometry(),material,transforms.length)
-  transforms.forEach((m,i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,colors[i])})
-  parent.add(mesh)
- }
- return add
 }
-function panel(parent,words,x,y,z,w,h,angle,background='#102639',ink='#fff9de'){
- const map=texture(768,144,(c,W,H)=>{
-  c.fillStyle=background;c.fillRect(0,0,W,H)
-  c.fillStyle=ink;c.textAlign='center';c.textBaseline='middle'
-  c.font='bold 80px Arial';c.fillText(words,W/2,H/2+5,W-35)
- })
- const sign=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map}))
- sign.position.set(x,y,z);sign.rotation.y=angle
- parent.add(sign)
-}
-const steel=0x9ca9ab,dark=0x152636,glass=0x243b4c,cream=0xe7e8d8,gold=0xffbd36
-const accent={'Люлин':0x1c7190,'Сливница':0x9d4439,'Западен парк':0x2f8063}
-function build(station){
- const scene=new T.Scene(),train=new T.Group()
- scene.background=new T.Color(0x0d1d2b)
- scene.fog=new T.FogExp2(0x1b3142,.026)
- const hemi=new T.HemisphereLight(0xfff6e8,0xacc5de,1.9)
- const fill=new T.DirectionalLight(0xd7f4ff,1.45)
- fill.position.set(-4,7,3)
- scene.add(hemi,fill,train)
- const solid=new T.MeshLambertMaterial(),led=new T.MeshBasicMaterial()
- const box=blockBatch(scene,solid),light=blockBatch(scene,led),car=blockBatch(train,solid)
- const doors=[-1,1].map(side=>{
-  const group=new T.Group();train.add(group)
-  return {group,side,add:blockBatch(group,solid)}
- })
- const passengers=[]
- const {end}=station,blue=accent[station.name]||0x1c7190,west=-4.85
- const stone=tiles()
- stone.repeat.set(end/2,1)
- const floor=new T.Mesh(new T.PlaneGeometry(end*2,9.13),new T.MeshStandardMaterial({map:stone,roughness:.48}))
- floor.rotation.order='YXZ';floor.rotation.set(-Math.PI/2,Math.PI/2,0)
- floor.position.x=-.3;scene.add(floor)
- box(0x51535a,0,4.35,0,19,.25,2*end)
- box(0x333943,6,-.6,0,4,.5,end*2)
- box(0x797771,0,-.18,0,8.48,.35,end*2)
- for(const x of [-2.4,1.95]){
-  box(0x344452,x,4.12,0,.4,.19,2*end)
-  light(0xfff4da,x,4.01,0,.26,.04,2*end)
- }
- for(const x of [-1.25,3.54,4.13]){
-  box(x===4.13?cream:gold,x,.012,0,x===4.13?.12:.29,.02,end*2)
-  for(const d of [-.08,0,.08])box(0xd59224,x+d,.027,0,.022,.012,end*2)
+
+function architecture(kit,station,style){
+ const {scene,box,lit,sign,tube,glass}=kit
+ const {end,doors,name}=station,{roof,accent}=style,park=name===names[2]
+ const length=2*end
+ tileFloor(scene,-2,0,12.5,length,style.stone,.75,[
+  ...station.furniture,...doors.map(d=>({x:-6.47,z:d.at,w:3.85,d:3.41}))
+ ])
+ box(0x807d73,-2,-.48,0,12.5,.95,length)
+ box(0x454954,-2,roof+.1,0,22,.23,length)
+ // Slatted soffit with recessed lighting and transverse seams.
+ for(let x=-11.75;x<8;x+=.5)box(park?cream:0xc9c9c1,x,roof-.045,0,.47,.078,length)
+ for(let z=-end;z<=end;z+=bay/5)box(steel,-2,roof-.09,z,20,.034,.048)
+ for(const x of [-7.34,-3.69,-1.37,2.92]){
+  box(graphite,x,roof-.13,0,.56,.14,length)
+  for(const s of [-1,1])lit(0xfff9df,x+s*.107,roof-.206,0,.13,.025,length)
+  for(const d of doors)box(steel,x,roof-.211,d.at,.57,.03,.13)
  }
  for(const side of [-1,1]){
-  box(dark,0,2.1,side*end,10,4.2,.22)
-  panel(scene,'М    '+station.name.toUpperCase(),0,2.12,side*(end-.13),5.2,.85,side<0?0:Math.PI)
+  const rail=-2+side*7.95,edge=-2+side*6.24,wall=rail+side*2.08
+  box(0x1b2024,rail,-1.12,0,3.98,.2,length+45)
+  for(let z=-end-8;z<end+8;z+=.69)box(0x484341,rail,-.94,z,2.48,.13,.23)
+  for(const i of [-1,1]){
+   box(0x695a4c,rail+i*.72,-.82,0,.13,.17,length+35)
+   box(steel,rail+i*.72,-.716,0,.085,.045,length+35)
+  }
+  box(marble,wall,roof/2-.5,0,.2,roof+1,length)
+  box(0x605e57,wall-side*.13,.09,0,.11,1.18,length)
+  for(const h of park?[1.23,1.52]:[1.46])box(accent,wall-side*.14,h,0,.12,park?.14:.41,length)
+  for(let z=-end;z<end;z+=.75){
+   box(0xaaa99f,wall-side*.107,roof/2,z,.02,roof,.018)
+   if(park){
+    const green=Math.round((z+end)/.75)%4===0
+    box(green?accent:0xe9ebe6,wall-side*.126,3.66,z,.06,.735,.735)
+    tube(green?0x5ea985:0xd9dcd5,wall-side*.165,3.66,z,.56,.027,.56,pi/2)
+   }
+  }
+  for(const d of doors){
+   sign('М   '+name.toUpperCase(),wall-side*.233,2.44,d.at,4.2,.72,-side*pi/2)
+   for(let i=0;i<30;i++)box(0xb98022,edge-side*.61,.029,d.at-bay/2+i*.35,.32,.014,.042)
+  }
+  box(cream,edge-side*.081,.013,0,.14,.02,length)
+  box(gold,edge-side*.61,.015,0,.34,.02,length)
+  box(0x454f57,edge-side*.95,.009,0,.066,.016,length)
+  for(const endSide of [-1,1]){
+   const z=endSide*end
+   // Receding tunnel instead of a wall that cuts through the departing coach.
+   for(const face of [-1,1]){
+    box(0x161e26,rail+face*1.82,1.62,z+endSide*70,.18,5.63,140)
+    for(let i=1;i<=21;i++)lit(0xffcb76,rail+face*1.71,1.67,z+endSide*6.4*i,.045,.086,.76)
+   }
+   box(0x131a21,rail,3.54,z+endSide*70,3.8,.22,140)
+   box(0x282f34,rail,roof-.34,z,4,.85,.25)
+   for(const [i,c] of [0xe93b22,0x353639,0x353639].entries()){
+    box(dark,rail+side*1.7,2.8-i*.22,z,.23,.22,.21)
+    lit(c,rail+side*1.7,2.8-i*.22,z-endSide*.12,.11,.11,.04)
+   }
+  }
+  box(0x565856,-2,roof/2,side*end,12.5,roof,.25)
+  sign('М    '+name.toUpperCase(),-.2,2.37,side*(end-.135),5.2,.85,side<0?0:pi)
  }
- for(const door of station.doors){
+ furniture(kit,station,style)
+ for(const door of doors){
   const z=door.at
-  // Recessed stairs, skirting and steel handrails between stone piers.
+  // Low stone stringers and glass guards keep the opposite track in view.
   for(const side of [-1,1]){
-   const edge=z+side*2.56
-   box(cream,west,2,edge,.24,4.2,1.87)
-   box(blue,west+.14,1.75,edge,.08,.54,1.87)
-   box(dark,west+.14,.26,edge,.08,.52,1.87)
-   box(steel,west+.2,1.58,z+side*1.6,.18,3.16,.19)
-   box(0x988b76,-6.8,1.98,z+side*1.68,4.2,4.18,.15)
-   box(steel,-6.66,1.93,z+side*1.44,4.16,.078,.068,-.47)
+   const v=z+side*1.68
+   box(0x8c8980,-6.47,.53,v,3.87,1.06,.17)
+   glass(0x80c7dc,-6.47,1.99,v,3.86,1.85,.068)
+   for(let j=0;j<=4;j++)box(steel,-4.55-j*.94,1.48,v,.062,2.96,.07)
+   box(steel,-6.44,2.92,v,3.84,.075,.075)
+   box(steel,-6.51,1.92,z+side*1.44,4.15,.075,.073,-.47)
   }
   for(let k=0;k<12;k++){
-   const x=-5-.31*k,h=(k+1)*.153
+   const x=-4.86-.31*k,h=(k+1)*.153
    box(0x827d73,x,h/2,z,.31,h,3.23)
-   box(0xc3b7a4,x+.13,h,z,.05,.024,3.22)
+   box(k===0?gold:0xc3b7a4,x+.13,h,z,.05,.024,3.22)
   }
-  light(0xffecbc,-8.55,2.17,z,.18,4,3.22)
-  box(blue,west,3.58,z,.42,1.25,bay)
-  panel(scene,'↖  '+door.label,west+.23,3.36,z,3.9,.65,Math.PI/2,'#ffcb48','#112538')
-  box(gold,-3,.014,z,3.5,.018,.27)
-  for(let j=0;j<20;j++)box(0x9b742d,3.56,.028,z+(j-9.5)*.35,.31,.015,.045)
-  box(0x34434c,-.2,4.1,z,9.8,.22,.11)
-  const lamp=new T.PointLight(0xffefd6,20,8,2)
-  lamp.position.set(-.42,3.68,z);scene.add(lamp)
-  // Higher, slimmer hanging boards keep the camera below the sign.
-  box(dark,-.2,3.62,z,3.62,.55,.11)
-  for(const x of [-1.65,1.25])box(steel,x,3.99,z,.032,.27,.038)
-  for(const side of [-1,1]){
+  box(marble,-8.41,2.02,z,.17,4.05,3.5)
+  lit(0xffecbc,-8.3,2.87,z,.09,2.2,3.05)
+  box(steel,-6.46,4.05,z,4.13,.14,3.52)
+  box(dark,-4.58,3.42,z,.21,.66,3.6)
+  sign('↖  '+door.label,-4.46,3.42,z,3.54,.59,pi/2,'#ffcb48','#112538')
+  box(gold,-1.55,.014,z,5.98,.018,.235)
+  // Hang the sign on the approach side so it doesn't fill the portrait
+  // camera just as the walker reaches the door.
+  const approach=z+Math.sign(z)*2.46
+  for(const i of [-1,1])box(steel,-1.55+i*1.59,(roof+3.78)/2,approach,.039,roof-3.78,.04)
+  box(dark,-1.55,3.8,approach,3.94,.56,.11)
+  for(const s of [-1,1]){
    const exit='Изход '+door.ref
-   panel(scene,side===1?'← '+exit+'     М  '+station.name:'М  '+station.name+'     '+exit+' →',
-    -.2,3.62,z+side*.063,3.55,.53,side===1?0:Math.PI)
-  }
-  // One set of sliding doors per bay, with recessed seats and windows.
-  car(0xb8c3bc,7.36,1.44,z,.12,3.08,bay-.065)
-  car(0x536771,5.95,.1,z,2.88,.18,bay-.04)
-  car(steel,4.54,.195,z,.46,.046,1.46)
-  car(0x42617a,6.93,.62,z,.61,.18,2.7)
-  car(blue,7.17,.92,z,.14,.62,2.7)
-  car(glass,7.29,1.77,z,.08,.91,2.7)
-  car(steel,5.75,1.48,z+.68,.058,2.6,.058)
-  car(gold,5.8,2.2,z,.05,.05,bay)
-  car(steel,4.53,2.57,z,.16,.13,1.63)
-  car(0xecdcb2,4.48,2.56,z,.045,.072,1.21)
-  car(cream,6,2.91,z,2.87,.15,bay-.06)
-  car(cream,4.58,2.66,z,.1,.36,bay-.09)
-  car(0x191f27,4.45,.09,z,.2,.17,bay-.09)
-  for(const {add,side} of doors){
-   const centre=z+side*2.08
-   car(0x479bbb,4.58,.59,centre,.1,1.23,2.76)
-   car(0xe35236,4.5,.86,centre,.06,.12,2.76)
-   car(dark,4.62,1.84,centre,.14,1.4,2.76)
-   car(glass,4.56,1.84,centre,.14,1.08,2.32)
-   for(let j=0;j<3;j++)car(0x255872,4.49,.38+j*.09,centre,.05,.028,2.54)
-   car(steel,4.48,1.86,centre,.04,1.07,.043)
-   car(0x7096ae,4.5,2.23,centre,.055,.048,2.29)
-   car(dark,4.42,1.32,z+side*.75,.21,2.46,.11)
-   add(cream,4.413,1.31,z+side*.35,.105,2.45,.68)
-   add(glass,4.342,1.8,z+side*.35,.05,1.06,.53)
-   add(blue,4.342,.43,z+side*.35,.05,.66,.68)
-   add(0xd34f32,4.336,.86,z+side*.35,.06,.12,.68)
-   add(steel,4.31,1.08,z+side*.115,.06,.2,.05)
-  }
-  const i=station.doors.indexOf(door)
-  if(i%2===0){
-   const rider=createPerson(i+13,i%4===0)
-   rider.position.set(6.11,.195,z+.15)
-   rider.rotation.y=-1.24
-   passengers.push(rider);train.add(rider)
-  }else{
-   const resident=createPerson(i+25,i%3===0)
-   resident.position.set(-4.33,.012,z+2.49)
-   resident.rotation.y=1.2
-   passengers.push(resident);scene.add(resident)
+   sign(s===1?'← '+exit+'     М  '+name:'М  '+name+'     '+exit+' →',
+    -1.55,3.8,approach+s*.064,3.88,.54,s===1?0:pi)
   }
  }
- for(const x of [5.06,6.54])box(steel,x,-.3,0,.11,.21,end*2)
- for(const batch of [box,light,car,...doors.map(d=>d.add)])batch.end()
- return {scene,train,doors,passengers}
 }
-export function underground(renderer,reduced){
- const halls=new Map(),camera=new T.PerspectiveCamera(60,1,.045,150)
- const hero=createPerson()
- const shadowMap=texture(96,96,c=>{
-  const g=c.createRadialGradient(48,48,2,48,48,48)
-  g.addColorStop(0,'#141521ba');g.addColorStop(1,'#14152100')
-  c.fillStyle=g;c.fillRect(0,0,96,96)
+
+function carriage(scene,station){
+ const train=new T.Group(),other=new T.Group()
+ scene.add(train,other)
+ const car=batch(train),glow=batch(train,new T.MeshBasicMaterial()),panel=signs(train)
+ const doors=[-1,1].map(side=>{
+  const group=new T.Group();train.add(group)
+  return {group,side,add:batch(group)}
  })
- const shadow=new T.Mesh(new T.PlaneGeometry(1.75,1.62),new T.MeshBasicMaterial({map:shadowMap,transparent:true,depthWrite:false}))
- shadow.rotation.x=-Math.PI/2
+ const {end}=station,L=end*2
+ car(0x686b72,5.95,.025,0,2.86,.24,L)
+ car(cream,5.95,2.91,0,2.87,.15,L)
+ for(const s of [-1,1]){
+  const x=5.96+s*.73
+  glow(0xfff6dc,x,2.817,0,.19,.04,L)
+  car(gold,x,2.26,0,.043,.043,L)
+ }
+ for(const d of station.doors){
+  for(const off of [-bay/2,0]){
+   const z=d.at+off,mid=z+bay*.25
+   car(cream,7.36,1.46,mid,.13,2.86,bay/2)
+   car(0x142738,7.284,1.84,mid,.058,1.07,3.23)
+   car(0x31485a,7.243,1.84,mid,.04,.94,3.1)
+   car(steel,7.213,1.84,mid,.035,1.04,.061)
+   panel('Сливница   ●   Люлин   ●   Западен парк',7.266,2.58,mid,3.59,.34,-pi/2,'#f8f6df','#29394a')
+   car(steel,4.5,.14,z,.46,.046,1.46)
+   car(cream,4.58,2.66,mid,.15,.36,bay/2-.06)
+   car(dark,4.48,.09,mid,.2,.17,bay/2-.06)
+   for(const side of [-1,1]){
+    const x=5.95+side*.99
+    for(let i=-2;i<=2;i++){
+     car(0x377097,x,.58,mid+i*.54,.51,.19,.51)
+     car(0x538db2,x+side*.2,.913,mid+i*.54,.12,.59,.51,-side*.12)
+     car(0xe0b319,x-side*.26,2.15,mid+i*.54,.028,.22,.029)
+     car(gold,x-side*.26,2.035,mid+i*.54,.037,.054,.15)
+    }
+    car(steel,x-side*.28,1.48,mid+1.39,.047,2.69,.048)
+   }
+   car(0x3287ab,4.58,.59,mid,.106,1.23,3.81)
+   car(0xdd4a31,4.5,.86,mid,.06,.12,3.81)
+   for(let j=0;j<3;j++)car(0x255872,4.49,.38+j*.09,mid,.05,.028,3.71)
+   // Open, framed windows let you see the riders from the platform and vice versa.
+   for(const s of [-1,1]){
+    car(dark,4.58,1.82,mid+s*1.727,.16,1.36,.37)
+    car(dark,4.58,1.84+s*.61,mid,.16,.15,3.34)
+    car(steel,4.56,1.83,mid+s*.7,.073,1.16,.041)
+   }
+   car(steel,4.57,2.57,z,.16,.13,1.63)
+   glow(0xffd26e,4.48,2.56,z,.045,.072,1.21)
+   for(const {add,side} of doors){
+    car(dark,4.42,1.32,z+side*.75,.21,2.46,.11)
+    add(cream,4.413,1.31,z+side*.35,.105,2.45,.68)
+    add(0x243b4c,4.342,1.8,z+side*.35,.05,1.06,.53)
+    add(0x3287ab,4.342,.43,z+side*.35,.05,.66,.68)
+    add(0xd34f32,4.336,.86,z+side*.35,.06,.12,.68)
+    add(steel,4.31,1.08,z+side*.115,.06,.2,.05)
+   }
+  }
+ }
+ for(const b of [car,glow,panel,...doors.map(d=>d.add)])b.end()
+
+ const shell=batch(other),lamp=batch(other,new T.MeshBasicMaterial())
+ const size=bay*4
+ for(let j=0;j<4;j++){
+  const z=(j-1.5)*bay
+  shell(0xb9cdd4,0,1.43,z,2.96,2.88,bay-.16)
+  shell(0x2765ac,0,.59,z,3.01,.71,bay-.16)
+  shell(dark,0,1.79,z,3.035,1.15,bay-.24)
+  for(let i=-4;i<=4;i++)lamp(0xffe6bc,1.53,1.8,z+i*1.1,.048,.87,.96)
+  for(const s of [-1,1]){
+   shell(0x497eac,1.57,1.35,z+s*2.74,.083,2.49,1.51)
+   for(const k of [-1,1])shell(dark,1.625,1.77,z+s*2.74+k*.34,.02,1.03,.54)
+   shell(0x252731,0,-.27,z+s*3.1,2.47,.65,1.73)
+  }
+ }
+ shell(dark,0,1.83,size/2,2.75,1.39,.31)
+ for(const s of [-1,1])lamp(0xfffcde,s*.98,.73,size/2,.45,.28,.21)
+ other.position.x=-9.96
+ shell.end();lamp.end()
+ return {train,other,doors}
+}
+
+function build(station){
+ const style=finishes[names.indexOf(station.name)]||finishes[1]
+ const kit=interior()
+ architecture(kit,station,style)
+ kit.end()
+ return {scene:kit.scene,...carriage(kit.scene,station)}
+}
+
+// All three stations share one renderer and one cast. No surface draw calls underground.
+export function underground(renderer,reduced){
+ const halls=new Map(),camera=new T.PerspectiveCamera(60,1,.045,190)
+ const hero=walker(),riders=Array.from({length:7},(_,i)=>walker(i+16,i%3===0))
+ const prepared=s=>{
+  if(!halls.has(s))halls.set(s,build(s))
+  return halls.get(s)
+ }
+ let arrivedAt=-10
  return (hall,t)=>{
   const {ride,station,look}=hall
-  if(!halls.has(station))halls.set(station,build(station))
-  const {scene,train,doors,passengers}=halls.get(station)
-  if(hero.parent!==scene)scene.add(hero,shadow)
+  const {scene,train,other,doors}=prepared(station)
   camera.aspect=innerWidth/innerHeight
-  camera.fov=camera.aspect<.94?76:62
   const progress=ride?ride.elapsed/ride.duration:0
-  for(const rider of passengers){
-   rider.visible=rider.parent===train||Math.abs(hall.z-rider.position.z)>1.1||hall.x> -3.2
-   if(rider.visible)rider.userData.tick(reduced?0:t)
-  }
-  hero.visible=shadow.visible=!ride
-  if(ride&&!reduced){
-   const run=clamp((progress-.2)/.8,0,1)
-   train.position.z=ride.dir*run*run*station.end*2.3
-   const door=closestDoor(hall)
-   const z=clamp(door.at,-station.end+8,station.end-8)
-   camera.position.set(-.25,1.67,z-ride.dir*3.1)
-   camera.lookAt(4.5,1.56,z+ride.dir*(1+run*5))
-  }else{
-   train.position.z=0
-   const rise=clamp((-hall.x-4.77)*.5,0,1.4)
-   hero.position.set(hall.x,rise+.043,hall.z);hero.rotation.y=hall.yaw
-   hero.userData.tick(t,hall.speed,false,false)
-   shadow.position.set(hall.x,rise+.053,hall.z)
-   const d=closestDoor(hall)
-   let len=camera.aspect<.94?3.9:3.58
-   for(let i=.42;i<len;i+=.12){
-    const p=walk(hall,look,-i)
-    if(p.x>4.06||Math.abs(p.z)>station.end-.28||p.x< -4.4&&(p.x< -8||Math.abs(p.z-d.at)>1.34)){
-     len=Math.max(.31,i-.15);break
-    }
+  if(ride&&progress>.48)prepared(ride.to)
+  const run=clamp((progress-.2)/.8,0,1)
+  train.position.z=ride&&!reduced?ride.dir*run*run*station.end*2.4:0
+  other.position.z=reduced?-9:((t+4)%18)*12-station.end-25
+  const door=closestDoor(hall)
+  const rise=atStairs(hall)?clamp((-hall.x-4.64)*.5,0,1.4):0
+  hero(scene,hall.x,rise,hall.z,hall.yaw,t,hall.speed,!ride)
+  for(const [i,draw] of riders.entries()){
+   const z=station.doors[(i+2)%station.doors.length].at
+   if(i<3)draw(train,6.51,.145,z+.52,-1.42,reduced?0:t)
+   else{
+    const x=i%2?2.45:-3.24
+    const at=i===4&&!reduced?Math.sin(t*.074)*station.end*.59:z+2.94
+    const speed=i===4&&!reduced?Math.cos(t*.074)*station.end*.0437:0
+    draw(scene,x,0,at,speed?speed<0?pi:0:i%2?1.26:-1.45,reduced?0:t,Math.abs(speed),
+     Math.hypot(x-hall.x,at-hall.z)>1.24&&Math.abs(at-hall.z)<32)
    }
-   const eye=walk(hall,look,-len),focus=walk(hall,look,.8)
-   camera.position.set(eye.x,Math.min(3.77,2.4+rise+Math.max(0,1.9-len)*.58),eye.z)
-   camera.lookAt(focus.x,1.24+rise,focus.z)
   }
-  for(const {side,group} of doors)group.position.z=side*.63*(1-clamp(progress*6,0,1))
+  if(ride&&!reduced){
+   arrivedAt=t
+   const z=clamp(door.at,-station.end+8,station.end-8)
+   camera.fov=70
+   if(progress<.23){
+    camera.position.set(1.05,1.57,z-ride.dir*2.74)
+    camera.lookAt(4.5,1.44,z+ride.dir*.3)
+   }else{
+    const q=train.position.z+z
+    camera.position.set(6.39,1.68,q-ride.dir*.28)
+    camera.lookAt(4.46,1.66,q+ride.dir*(1.9+run))
+   }
+  }else{
+   follow(camera,hall,(x,z)=>x>4.06||Math.abs(z)>station.end-.28||x< -7.98||blockedPlatform(station,x,z,.15),rise)
+   if(camera.aspect<.94)camera.rotateY(.102*Math.cos(look))
+  }
+  const open=ride?1-clamp(progress*6,0,1):clamp((t-arrivedAt)*1.62,0,1)
+  for(const {side,group} of doors)group.position.z=side*.66*open
   camera.updateProjectionMatrix()
   renderer.setRenderTarget(null);renderer.render(scene,camera)
  }

@@ -22,7 +22,7 @@ export function cityData(district,features,relief,shops,detail){
 // Frame large exteriors from a clear spot on the car park or plaza.
 // Routes, shared entrances and map pins retain the original door approach.
 const views={
- w1025184332:[-10,42,-.25], // West Mall
+ w1025184332:[0,17,-.29], // West Mall
  w26672720:[-1,24,-.236], // Technopolis
  w1238947584:[-1,10,-.36] // Lidl on Rayko Daskalov
 }

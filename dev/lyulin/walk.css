@@ -248,3 +248,30 @@ body[data-pursuit]:has(#message.on) #beacons{visibility:hidden}
  #alertValue{padding-left:6px;white-space:nowrap}
  body[data-pursuit=arrest] #pursuit{font-size:14px;padding:12px}
 }
+
+body[data-ride=shop] #hud :is(#job,#beacons,#inspect,#receipt,#street,#radar,#clock,#aim,#camera,#atlas,.touch button,#pursuit,#targetCue) {display:none}
+body[data-ride=shop] #mute {position:static}
+#retail .station-title>span {background:#146b55}
+#retail .station-title>span svg {width:65%;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linejoin:round}
+#retail .station-title>div {min-width:0}
+#retail .station-title :is(b,small) {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#retail .station-buttons {max-width:min(49vw,260px)}
+#retail .station-buttons button {justify-content:center;overflow-wrap:anywhere;white-space:normal;line-height:1.15}
+#shopList button[data-enter] {padding-block:10px;min-width:88px;margin-bottom:3px}
+.floors {display:flex;flex-wrap:wrap;gap:7px;position:sticky;top:0;background:#112940;padding:7px 0;z-index:1}
+.floors button {padding:9px 14px;min-height:44px}
+.floors [aria-pressed=true] {color:var(--ink);background:var(--yellow)}
+.room-list b {flex-shrink:1;overflow-wrap:anywhere}
+.room-list span {flex-shrink:0}
+.room-list button:disabled {background:#183448;color:#fed071}
+body[data-ride=shop] #action {max-width:min(48vw,420px)}
+@media(max-width:600px){
+ #retail .station-buttons button {font-size:13px;padding:10px 12px;min-height:45px}
+ body[data-ride=shop] #action {max-width:84vw;bottom:calc(var(--bottom) + 145px)}
+}
+@media(max-height:500px){
+ body[data-ride=shop] #action {max-width:36vw;bottom:calc(var(--bottom) + 12px)}
+}
+
+#entranceCue {position:absolute;transform:translate(-50%,-100%);pointer-events:none;background:#075644ee;border:1px solid #afffdb;box-shadow:0 3px 12px #06203266;padding:4px 11px;border-radius:20px;color:white;font-size:13px;font-weight:800}
+body:not([data-ride=foot]) #entranceCue {display:none}

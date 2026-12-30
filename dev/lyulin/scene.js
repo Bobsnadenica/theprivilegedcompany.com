@@ -240,9 +240,12 @@ export function graphics(canvas,game,low,photo=null){
   const side=passenger?-1.08:tram?2.45:(onFoot&&!portrait ? .54*(1-frame)*(1-duel) : 0)
   const y=height+Math.sin(angle)*distance
   let length=Math.cos(angle)*distance
+  // Glass doors and their frames project beyond the mapped wall. Keep the
+  // lens in front of this trim when looking away from a shop on the pavement.
+  const clearance=onFoot&&!trip&&city.nearShop(p.x,p.z,7.8)?1.37:.22
   for(let j=.6;j<length;j+=.36){
    const t=walk(focus,heading,-j,side*j/length)
-   if(city.blocks(t.x,t.z,.22,height+(y-height)*j/length)){length=Math.max(.4,j-.38);break}
+   if(city.blocks(t.x,t.z,clearance,height+(y-height)*j/length)){length=Math.max(.4,j-.38);break}
   }
   const fraction=length/(Math.cos(angle)*distance)
   const eye=walk(focus,heading,-length,side*fraction)

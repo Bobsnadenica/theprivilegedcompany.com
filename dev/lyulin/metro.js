@@ -2,7 +2,7 @@ import {dist,walk,turn,clamp} from './world.js'
 
 // The points and numbers are the atlas entrances. The hall is deliberately
 // compressed for play, and its layout is not a survey of Sofia's tunnels.
-export const bay=7
+export const bay=10.5
 export function metroLine(city){
  const line=city.data.metro.map(([x,z,name])=>({x,z,name,doors:[]})).sort((a,b)=>a.z-b.z)
  for(const [x,z,ref,source] of city.data.entrances){
@@ -21,6 +21,15 @@ export function metroLine(city){
    door.at=((s.doors.length-1)/2-i)*bay
   })
   s.end=bay*s.doors.length/2
+  // Leave the transverse paths from the stairs to the train completely clear.
+  s.furniture=[]
+  for(const [i,d] of s.doors.slice(1).entries()){
+   const z=d.at+bay/2
+   s.furniture.push({kind:'bench',x:.1,z,w:1.04,d:2.86})
+   if(s.name==='Люлин'){
+    for(const side of [-1,1])s.furniture.push({kind:'pillar',x:.1,z:z+side*2.48,w:.68,d:.72})
+   }else if(i%2===0)s.furniture.push({kind:'board',x:.1,z:z-2.33,w:1.75,d:.18})
+  }
  }
  return line.filter(s=>s.doors.length)
 }
@@ -65,6 +74,16 @@ export function boardMetro(hall,to,reduced=false){
  hall.speed=0
  return true
 }
+export function atStairs(hall){
+ return Math.abs(closestDoor(hall).at-hall.z)<1.24
+}
+export function blockedPlatform(station,x,z,pad=.32){
+ if(x< -4.46){
+  const gap=Math.min(...station.doors.map(d=>Math.abs(d.at-z)))
+  if(gap>1.55-pad&&gap<1.78+pad)return true
+ }
+ return station.furniture.some(f=>Math.abs(f.x-x)<f.w/2+pad&&Math.abs(f.z-z)<f.d/2+pad)
+}
 export function moveMetro(hall,key,dt){
  if(hall.ride){
   const ride=hall.ride
@@ -82,12 +101,16 @@ export function moveMetro(hall,key,dt){
  if(move>.01)hall.yaw+=turn(hall.yaw,direction)*Math.min(1,dt*15)
  const q=walk(hall,direction,move*(key.run?5.8:2.6)*dt)
  const end=hall.station.end-.52
- // Only the openings in the tiled wall lead to the stairs.
- const valid=(x,z)=>x>=-4.43||Math.abs(closestDoor({...hall,z}).at-z)<1.23
+ const valid=(x,z)=>!blockedPlatform(hall.station,x,z)
  const z=clamp(q.z,-end,end),x=clamp(q.x,-7.35,3.8)
  const oldX=hall.x,oldZ=hall.z
- if(valid(hall.x,z))hall.z=z
- if(valid(x,hall.z))hall.x=x
+ // Short substeps keep a sprint from passing through a narrow handrail.
+ const steps=Math.max(1,Math.ceil(Math.hypot(x-oldX,z-oldZ)/.16))
+ for(let i=1;i<=steps;i++){
+  const u=oldX+(x-oldX)*i/steps,v=oldZ+(z-oldZ)*i/steps
+  if(valid(hall.x,v))hall.z=v
+  if(valid(u,hall.z))hall.x=u
+ }
  hall.speed=Math.hypot(hall.x-oldX,hall.z-oldZ)/dt
  return false
 }

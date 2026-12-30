@@ -5,8 +5,10 @@ import {transitData,placeTransit,arrive} from './transit.js'
 import {extra,mountPulse} from '../public-money/pulse.js'
 import {ids} from '../public-money/model.js'
 import {loadFinance,renderFinance} from './finance.js'
-import {metroLine,nearEntrance,enterMetro,closestDoor,exitPoint,moveMetro,boardMetro,stationMenu} from './metro.js'
+import {metroLine,nearEntrance,enterMetro,closestDoor,exitPoint,atStairs,moveMetro,boardMetro,stationMenu} from './metro.js'
 import {underground} from './platform.js'
+import {retailDirectory,nearStore,walkingIn,roomFor,moveInside,nearGate,directoryPanel} from './interiors.js'
+import {retailScene} from './retail-scene.js'
 import {locateSites,lookup,colors} from './sites.js'
 import {nearbySite,streetCard} from './walk-money.js'
 import {spending,siteLabels,atlasURL} from './spending.js'
@@ -58,6 +60,104 @@ const sound=createSound()
 let highView=store.get('highView')==='1'
 let walks=[],destination=null
 let stations=[],hall=null,drawMetro,metroDossier
+let retail,indoor=null,drawShop,streetDoor
+function streetEntrance(){
+ if(game.ride||game.passage||game.jumped>0||game.petTime>0||game.encounter.wanted||game.encounter.locked)return
+ return nearStore(retail,game.person,(p,q)=>game.clearPath(p,q))
+}
+function showRoom(place,floor,from){
+ clear()
+ indoor=roomFor(place,floor,from)
+ const host=place.parent||place
+ document.body.dataset.ride='shop'
+ document.body.removeAttribute('data-metro-door')
+ document.body.removeAttribute('data-passage')
+ $('retail').hidden=false
+ $('targetCue').hidden=$('action').hidden=true
+ $('message').classList.remove('on')
+ text('storeName',place.name)
+ const mall=host.site.category==='mall'
+ const details=mall?(place.parent?host.name+' · ':'')+'Етаж '+indoor.floor:
+  place.parent?.name||place.site.bg.split(' · ').slice(1).join(' · ')
+ text('storeInfo',details)
+ $('directory').hidden=!host.children.length
+ text('directory',mall?'Магазини и етажи':'Още тук')
+ text('retailExit',place.parent?'Към '+host.name:'Към улицата')
+ text('hint','WASD  Разходка　 Плъзни за оглед　 E  '+(indoor.kind==='mall'?'Магазини':'Изход')+'　 Esc  Пауза')
+ const url=navigationURL()
+ url.searchParams.set('place',place.site.id)
+ url.searchParams.set('inside','1')
+ if(mall&&!place.parent&&indoor.floor)url.searchParams.set('floor',String(indoor.floor))
+ history.replaceState(null,'',url)
+ previousAction=''
+ drawShop??=retailScene(view.renderer,reduced)
+ resume()
+ sound.play('enter')
+}
+function enterShop(door,place=door.place,floor){
+ if(pursuitBlocksTravel())return
+ if(mode==='menu')enterCity()
+ game.resetWalk()
+ streetDoor=door
+ showRoom(place,floor)
+}
+function visitInside(place,floor){
+ if(pursuitBlocksTravel())return
+ const door=place.door
+ // Directory visits also start at a safe pavement position for the return.
+ const q=game.landing({x:door.x+door.nx*3.61,z:door.z+door.nz*3.61})
+ const at=q&&dist(door,q)<8?q:door.place.site
+ game.visit({...at,door:[door.x,door.z]})
+ const valid=place.site.category==='mall'&&place.children.some(t=>t.floor===floor)
+ enterShop(door,place,valid?floor:place.floor)
+}
+function leaveShop(){
+ const {place,floor}=indoor
+ if(place.parent)return showRoom(place.parent,floor,place)
+ const {nx,nz}=streetDoor
+ const yaw=Math.atan2(nx,nz)
+ const p=game.person,depth=(p.x-streetDoor.x)*nx+(p.z-streetDoor.z)*nz
+ // Give the follow camera enough space behind the walker after crossing the threshold.
+ if(depth<3.61){
+  const q={x:p.x+(3.61-depth)*nx,z:p.z+(3.61-depth)*nz}
+  if(game.clearPath(p,q)&&!game.city.obstacle(q.x,q.z,.49)&&!game.city.blocks(q.x,q.z,.49)&&
+   game.cars.every(c=>dist(c,q)>2.6)&&game.traffic.every(c=>dist(c,q)>4))Object.assign(p,q)
+ }
+ game.person.yaw=yaw
+ game.resetWalk()
+ destination={...place.site,x:game.person.x,z:game.person.z}
+ markProject(null,'place='+place.site.id)
+ active=indoor=streetDoor=null
+ $('retail').hidden=true
+ $('action').hidden=true
+ clear();align();resume()
+ sound.play('exit')
+}
+function useGate(gate){
+ if(gate?.type==='tenant')return showRoom(gate.tenant)
+ if(gate?.type==='lift')return panel('tenants')
+ if(gate?.type==='exit')return leaveShop()
+ if(indoor.kind==='mall')panel('tenants')
+ else leaveShop()
+}
+function retailFrame(key,dt){
+ indoor.look+=dt*2.35*(down('KeyQ')-down('KeyC'))
+ const crossed=moveInside(indoor,key,dt)
+ if(crossed){useGate(crossed);return}
+ const gate=nearGate(indoor)
+ const label=gate?.type==='tenant'?'Влез · '+gate.tenant.name:gate?.type==='lift'?'Асансьор':''
+ if(previousAction!==label){
+  previousAction=label
+  $('action').hidden=!label
+  $('action').innerHTML='<kbd>E</kbd>'
+  $('action').append(label)
+ }
+ sound.update(dt,'foot',indoor.speed,0,0,false)
+ drawShop(indoor,tick)
+}
+$('retailExit').onclick=leaveShop
+$('directory').onclick=()=>panel('tenants')
+
 function enterStation(door,key){
  game.encounter.reset()
  document.body.removeAttribute('data-pursuit')
@@ -124,7 +224,7 @@ function metroFrame(key,dt){
  if(moveMetro(hall,key,dt)){clear();sound.play('stop')}
  const {station,ride}=hall
  const door=closestDoor(hall)
- if(!ride&&door.passage&&hall.x< -7.18){walkOut(door,key);return}
+ if(!ride&&door.passage&&hall.x< -7.18&&atStairs(hall)){walkOut(door,key);return}
  const step=metroAction()
  $('action').hidden=!!ride
  const label=step==='leave'?door.label:step==='board'?'Избери станция':'Избери изход'
@@ -142,7 +242,7 @@ function metroFrame(key,dt){
   text('arriving','Към „'+ride.to.name+'“')
   const progress=ride.elapsed/ride.duration
   $('journeyTime').value=progress
-  $('journey').style.setProperty('--fade',reduced?0:clamp((progress-.52)*2.5,0,1))
+  $('journey').style.setProperty('--fade',reduced?0:clamp((progress-.85)*7,0,1))
  }
  sound.update(dt,ride?'tram':'foot',ride?15:hall.speed,0,0,false)
  drawMetro(hall,tick)
@@ -224,7 +324,7 @@ function openSite(site,record){
 }
 function navigationURL(){
  const url=new URL(location.href)
- for(const key of ['project','site','place','stats','layer','point','stop','explore','permit','line'])url.searchParams.delete(key)
+ for(const key of ['project','site','place','stats','layer','point','stop','explore','permit','line','inside','floor'])url.searchParams.delete(key)
  return url
 }
 function markProject(item,query){
@@ -275,7 +375,7 @@ function startWalk(shop){
 function directory(html,gameOn){
  const shops=[...walks].sort((a,b)=>dist(a,game.player)-dist(b,game.player))
  const search='Име, номер на блок, улица или услуга'
- const help='Избери място за разходка. Разстоянията са по права линия.'
+ const help='Избери „Влез“ за разходка вътре или „Виж на място“ за фасадата. Интериорите са игрови.'
  const popular=['Fantastico','Lidl','BILLA','West Mall','Метро']
  html.innerHTML=`<p>${help}</p>
   <input type="search" id="shopSearch" autocomplete="off" placeholder="${search}" aria-label="${search}" aria-controls="shopList">
@@ -326,6 +426,15 @@ function directory(html,gameOn){
    go.className='pill';go.textContent=s.pinOnly?'Наблизо':s.indoor||s.mall?'До входа':visit;go.dataset.visit=s.id
    go.ariaLabel=go.textContent+' · '+s.bg
    go.onclick=()=>startWalk(s)
+   const place=retail.places.get(s.id)
+   if(place){
+    const enter=document.createElement('button')
+    enter.className='pill';enter.textContent='Влез';enter.dataset.enter=s.id
+    enter.ariaLabel='Влез · '+s.bg
+    enter.onclick=()=>visitInside(place)
+    actions.append(enter)
+    go.className=''
+   }
    actions.append(go)
    if(gameOn){
     const pin=document.createElement('button')
@@ -404,7 +513,14 @@ function panel(which,page={}){
  dialog.classList.toggle('map',which==='map')
  dialog.classList.toggle('directory',which==='shops')
  dialog.classList.toggle('budget',which==='spending'||which==='metroMoney')
- if(which==='exits'||which==='train'){
+ if(which==='tenants'&&indoor){
+  text('heading',(indoor.place.parent||indoor.place).name)
+  directoryPanel(html,indoor,showRoom)
+ }else if(which==='pause'&&indoor){
+  text('heading',indoor.place.name)
+  html.innerHTML='<p>Движи се със стрелките или джойстика. За изход мини през вратите или използвай бутона. Интериорите са игрова възстановка.</p><div class="actions">'+cancel+
+   ($('directory').hidden?'':button('tenants',$('directory').textContent))+button('outside','Изход')+'</div>'
+ }else if(which==='exits'||which==='train'){
   text('heading',which==='exits'?'Изходи · '+hall.station.name:'Пътувай с метрото')
   stationMenu(html,hall,stations,which,leaveStation,departure,metroDossier?()=>panel('metroMoney'):null)
  }else if(which==='metroMoney'){
@@ -590,6 +706,7 @@ function panel(which,page={}){
    <p><b>Задържане</b> · Полицаят трябва да е до теб и да останеш на място 3 секунди. Помръдни или отвърни с удар, за да прекъснеш броенето. При арест се връщаш при метростанция „Люлин“.</p>
    <p>Ако удариш полицай, той вика подкрепление и те издирват 10 секунди. След три удара полицаят пада за кратко, идва още един патрул и издирването продължава 12 секунди.</p>
    <p>Слез по стълбите на метрото и следвай жълтата линия до отсрещния тротоар. За влаковете завий при табелата „Перон“ или избери „Към перона“. Подлезите са игрова възстановка.</p>
+   <p><b>Магазини</b> · Върви към вратата или избери „Влез“ в „Места“ (B). В мола влез в магазин или смени етажа от „Магазини и етажи“. Интериорите са игрови.</p>
    <p>Реални улици и номера на блокове. Фасадите, движението и сигнализацията са игрова възстановка. Сравни с панорамата от картата. <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap · ODbL</a></p>
    <details><summary>Източници за пейзажа</summary><p><a href="https://registry.opendata.aws/terrain-tiles/" target="_blank" rel="noopener">Mapzen Terrain Tiles</a> · Европейски релеф по данни на Copernicus, финансирани от ЕС (EU-DEM). Глобален релеф от U.S. Geological Survey (GMTED2010 и SRTM). Небе · <a href="https://polyhaven.com/a/kloppenheim_03" target="_blank" rel="noopener">Greg Zaal / Poly Haven, CC0</a>.</p></details><div class="actions">${cancel}</div>`
  }else{
@@ -641,6 +758,8 @@ function panel(which,page={}){
 $('sheet').onclick=e=>{
  const key=e.target.closest('button')?.dataset.do
  if(!key)return
+ if(indoor&&key==='outside'){leaveShop();return}
+ if(indoor&&key==='tenants'){panel('tenants');return}
  if(hall&&key!=='resume'){panel(key);return}
  if(key==='layers'){panel('spending',{view:'maps'});return}
  if(key==='resume'){resume();return}
@@ -691,13 +810,14 @@ function startAtMetro(){
  else {enterCity();explore()}
 }
 $('play').onclick=()=>{if(view&&mode==='menu')startAtMetro()}
-function currentAction(){
+function currentAction(shop=streetEntrance()){
  if(game.encounter.locked)return
  if(game.passage){
   const {path,s}=game.passage
   return Math.abs(s-path.length/2)<4?{key:'metro',item:s<path.length/2?path.a:path.b}:null
  }
  if(!game.ride&&destination?.plan&&dist(destination,game.person)<16)return {key:destination.plan.parcel?'plan':'works',item:destination.plan}
+ if(shop)return {key:'shop',item:shop.door}
  const act=game.action
  if(!game.ride){
   const door=nearEntrance(stations,game.person)
@@ -713,6 +833,7 @@ function currentAction(){
  if(item)return {key:item.parcel?'plan':'works',item}
 }
 function interact(){
+ if(indoor){useGate(nearGate(indoor));return}
  if(game.encounter.locked)return
  if(hall){
   if(hall.ride)return
@@ -722,6 +843,7 @@ function interact(){
   return
  }
  const act=currentAction()
+ if(act?.key==='shop'){enterShop(act.item);return}
  if(act?.key==='metro'){enterStation(act.item);return}
  if(act?.key==='plan'||act?.key==='works'){panel('plan',{plan:act.item});return}
  if(act?.key==='services'){panel('journeys',{from:act.item});return}
@@ -738,6 +860,11 @@ $('action').onclick=interact
 function press(code){
  if(game.encounter.arrest)return
  if(code==='KeyE'){interact();return}
+ if(indoor){
+  if(code==='Escape'||code==='KeyP')panel('pause')
+  if((code==='KeyM'||code==='KeyB')&&!$('directory').hidden)panel('tenants')
+  return
+ }
  if(hall){
   if(code==='Escape'||code==='KeyP')panel('pause')
   if(!hall.ride&&code==='KeyM')panel('train')
@@ -791,8 +918,9 @@ canvas.onpointerdown=e=>{
 }
 canvas.onpointermove=e=>{
  if(drag?.id!==e.pointerId)return
- if(hall){
-  if(!hall.ride)hall.look-=(e.clientX-drag.x)*.006
+ if(hall||indoor){
+  if(indoor)indoor.look-=(e.clientX-drag.x)*.006
+  else if(!hall.ride)hall.look-=(e.clientX-drag.x)*.006
   drag.x=e.clientX;drag.y=e.clientY
   return
  }
@@ -801,7 +929,7 @@ canvas.onpointermove=e=>{
  drag.x=e.clientX;drag.y=e.clientY;orbit=1.1
 }
 canvas.onpointerup=e=>{
- if(hall||game.passage||!drag||Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)>8)return
+ if(indoor||hall||game.passage||!drag||Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)>8)return
  for(const s of game.sites){
   if(!s.shown)continue
   const p=view.project(s.pin,s.elevation)
@@ -862,7 +990,21 @@ function fightHUD(){
   text('alertValue',Math.ceil(f.range)+' м')
  }
 }
-function hud(){
+function doorCue(p,act){
+ const cue=$('entranceCue')
+ const selected=game.nav?game.nav.place:destination
+ const door=retail.places.get(selected?.id)?.door
+ if(!door||game.ride||game.passage||game.encounter.wanted||act==='shop'||dist(p,door)>50){
+  cue.hidden=true;return
+ }
+ const front=(p.x-door.x)*door.nx+(p.z-door.z)*door.nz
+ const point=view.project(door,3.55)
+ cue.hidden=front<.25||!point.visible||point.x<44||point.x>innerWidth-44||point.y<95||point.y>innerHeight*.72
+ if(!cue.hidden){
+  cue.style.left=point.x+'px';cue.style.top=point.y+'px'
+ }
+}
+function hud(shop){
  fightHUD()
  const {player:p}=game,ride=game.ride,rail=p===game.tram
  const riding=p.type==='bus'
@@ -870,12 +1012,17 @@ function hud(){
  if(!!trip!==document.body.hasAttribute('data-passage')){
   document.body.toggleAttribute('data-passage',!!trip);dirty=true
  }
- const act=currentAction()?.key||''
- if(act!==previousAction||dirty){
+ const action=currentAction(shop),act=action?.key||''
+ doorCue(p,act)
+ const label=act==='shop'?'Влез · '+action.item.place.name:say(act)
+ if(label!==previousAction||dirty){
   document.body.toggleAttribute('data-metro-door',act==='metro'&&!trip)
-  previousAction=act
+  previousAction=label
   $('action').hidden=!act
-  if(act)$('action').innerHTML='<kbd>E</kbd>'+say(act)
+  if(act){
+   $('action').innerHTML='<kbd>E</kbd>'
+   $('action').append(label)
+  }
  }
  if(p.type!==prevType||dirty){
   prevType=p.type
@@ -981,6 +1128,7 @@ function animate(now){
  const dt=clamp((now-lastTime)/1000,.001,.1)
  lastTime=now;tick+=dt
  const key=input()
+ if(indoor){retailFrame(key,dt);return}
  if(hall){metroFrame(key,dt);return}
  const rotate=down('KeyQ')-down('KeyC')
  if(rotate){look+=dt*rotate*2.35;orbit=1.1}
@@ -1007,6 +1155,8 @@ function animate(now){
   if(!game.nav)markProject(null,'point=metro-'+door.source.url.split('/').at(-1))
   dirty=true
  }
+ const shop=streetEntrance()
+ if(walkingIn(shop,key,look)){enterShop(shop.door);return}
  const p=game.player
  if(passenger&&!game.ride){align();markProject(null)}
  if(game.ride&&!drag&&orbit<=0){
@@ -1015,7 +1165,7 @@ function animate(now){
  }
  sound.update(dt,p.type,Math.abs(p.speed),Math.abs(key.go),0,rainy&&!game.passage,game.person.gait)
  view.frame(tick,dt,look,tilt,mode,key.brake||key.go*game.player.speed<0,dirty,highView)
- hud()
+ hud(shop||null)
  dirty=false
 }
 async function boot(){
@@ -1035,6 +1185,7 @@ async function boot(){
  connect(city,await services)
  city.plans=plans(city,await permits)
  game=new Game(city,notify,event=>sound.play(event))
+ retail=retailDirectory(city.data)
  map=mapUI(game,$('radar').firstElementChild)
  view=graphics(canvas,game,matchMedia('(pointer:coarse)').matches||innerWidth<750,photo)
  walks=[...game.city.data.shops,...game.city.data.businesses,...game.city.data.blockViews,...metroViews(game.city)]
@@ -1071,6 +1222,8 @@ async function boot(){
    const index=route?.stops.findIndex(t=>t.code===stop)
    if(route&&index>=0&&index<route.stops.length-1)travelLine(route,index)
    else panel('journeys')
+  }else if(requested&&params.get('inside')==='1'&&retail.places.has(requested.id)){
+   visitInside(retail.places.get(requested.id),Number(params.get('floor')))
   }else if(requested)startWalk(requested)
   else if(project){
    const item=lookup(game.sites.flatMap(s=>s.items),project)

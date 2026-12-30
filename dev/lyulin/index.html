@@ -94,6 +94,7 @@
  <div id="street"></div>
  <div id="clock" class="glass"><span id="limit" hidden></span><span id="speed"></span><span id="timer"></span></div>
  <div id="aim"><span></span><i></i></div>
+ <div id="entranceCue" aria-hidden="true" hidden>Вход ↓</div>
  <div id="targetCue" hidden></div>
  <div id="pursuit" role="status" hidden>
   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 3 6v5c0 5 4 9 9 11 5-2 9-6 9-11V6Z"/><path d="M12 7l1.5 3 3.2.4-2.4 2.4.6 3.2-2.9-1.6L9.1 16l.6-3.2-2.4-2.4 3.2-.4Z"/></svg>
@@ -102,6 +103,13 @@
  <div id="message" role="status"></div>
  <div id="hint" class="glass"></div>
  <button id="action" class="primary" hidden></button>
+ <div id="retail" hidden>
+  <div class="station-title glass"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v11h16V10M2 10l3-7h14l3 7M9 21v-7h6v7M2 10h20"/></svg></span><div><b id="storeName"></b><small id="storeInfo"></small></div></div>
+  <div class="station-buttons">
+   <button class="primary" id="directory">Магазини и етажи</button>
+   <button class="pill" id="retailExit">Към улицата</button>
+  </div>
+ </div>
  <div id="underground" hidden>
   <div class="station-title glass"><span>М</span><div><b id="stationName"></b><small id="stationInfo"></small></div></div>
   <div class="station-buttons">
