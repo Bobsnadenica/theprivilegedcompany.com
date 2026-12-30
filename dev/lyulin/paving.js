@@ -318,9 +318,9 @@ export function paving(fine,low,reflection,apertures,frames){
     groundXZ=groundPos.xz;
     rainClip=rainProjection*groundPos;
    `)
-   shader.fragmentShader='uniform vec4 apertures[2];\n'+varyings+uniforms+shader.fragmentShader
+   shader.fragmentShader='uniform vec4 apertures[6];\n'+varyings+uniforms+shader.fragmentShader
     .replace('#include <clipping_planes_fragment>',`#include <clipping_planes_fragment>
-     for(int i=0;i<2;++i){
+     for(int i=0;i<6;++i){
       vec4 door=apertures[i];
       vec2 offset=groundXZ-door.xy;
       float along=dot(offset,door.zw);

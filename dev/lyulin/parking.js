@@ -43,7 +43,7 @@ function inside(x,z,polygon){
 
 // Call once after streets, shops and fences have registered their colliders.
 // Parking areas are mapped polygons. Individual spaces are simulated.
-export function parked(city,existing=[]){
+export function parked(city,existing=[],limit=160){
  const random=rand(7081),poses=[],lots=[],data=city.data
  const clear=[...city.stops,spawn,...(data.entrances||[]).map(([x,z])=>({x,z})),...(data.metro||[]).map(([x,z])=>({x,z}))]
  const shops=data.shops||[],exclusions=[],candidates=[]
@@ -126,7 +126,7 @@ export function parked(city,existing=[]){
   return [-1,1].some(s=>bodyFree(walk(p,yaw,s*3.25))&&bodyFree(walk(p,yaw,s*5.2)))
  }
  for(const {edges,polygon,shop} of lots){
-  const target=Math.min(160-curb.length,poses.length+(shop?5:2)+Math.floor(random()*3))
+  const target=Math.min(limit-curb.length,poses.length+(shop?5:2)+Math.floor(random()*3))
   for(const edge of edges){
    if(poses.length>=target)break
    const end=walk(edge,edge.yaw,edge.len)
@@ -140,7 +140,7 @@ export function parked(city,existing=[]){
     if(allowed(p,yaw,polygon,nearby))poses.push({...p,yaw})
    }
   }
-  if(poses.length>=160-curb.length)break
+  if(poses.length>=limit-curb.length)break
  }
  return poses.concat(curb)
 }
@@ -149,6 +149,7 @@ export function parked(city,existing=[]){
 // Select stretches of kerb rather than isolated spaces. Protect crossings,
 // stops, doors, footpath connections and the lane used by moving traffic.
 export function curbRows(city,existing){
+ const limit=4400
  const random=rand(47249),streets=[],rows=[],forbidden=grid(22)
  const reserve=(p,r)=>forbidden.add(p.x,p.z,p.x,p.z,r,{...p,r})
  const {data}=city
@@ -177,10 +178,10 @@ export function curbRows(city,existing){
  streets.sort((a,b)=>a.order-b.order)
  function clear(q,r){return !city.obstacle(q.x,q.z,r)&&!city.blocks(q.x,q.z,r)}
  for(const {middle,len,yaw,w} of streets){
-  if(rows.length>=950)break
+  if(rows.length>=limit)break
   const gap=5.94+random()*.97,count=Math.min(7,Math.floor((len-3.1)/gap))
   const shift=(len-4-count*gap)*(random()-.5)
-  for(let i=0;i<count&&rows.length<950;i++){
+  for(let i=0;i<count&&rows.length<limit;i++){
    const along=shift+gap*(i-(count-1)/2)+(random()-.5)*.24
    const curb=walk(middle,yaw,along,w/2+.083)
    const inset=w<7?.19+random()*.23:random()*.47-.36
@@ -204,9 +205,50 @@ export function curbRows(city,existing){
       city.track.closest(high.x,high.z).d>=8&&[-2.58,-1.29,0,1.29,2.58].every(d=>
        clear(walk(high,angle,d),1.08)&&clear(walk(curb,yaw,d,2.92),.78)))spot=high
    }
-   rows.push({...spot,row:true,yaw:angle,curb:{...curb,yaw}})
+   rows.push({...spot,row:true,batch:rows.length%22+1,yaw:angle,curb:{...curb,yaw}})
    reserve(spot,5.63)
   }
  }
  return rows
+}
+
+// Keep far-away cars as simulation data. Cache the few neighbouring cells
+// used by the walker, AI and renderer. A collision can push a car between
+// cells, so membership follows the actual car rather than its original slot.
+export class CarIndex {
+ constructor(cars){
+  this.bins=new Map()
+  this.cell=new WeakMap()
+  this.cache=new Map()
+  for(const v of cars)this.update(v)
+ }
+ remove(v){
+  const key=this.cell.get(v)
+  if(key==null)return
+  this.bins.get(key).delete(v)
+  this.cell.delete(v)
+  this.cache.clear()
+ }
+ update(v){
+  const key=Math.floor(v.x/48)*10000+Math.floor(v.z/48)
+  if(this.cell.get(v)===key)return
+  this.remove(v)
+  if(!this.bins.has(key))this.bins.set(key,new Set())
+  this.bins.get(key).add(v)
+  this.cell.set(v,key)
+  this.cache.clear()
+ }
+ around(p,distance=14){
+  const mid=Math.floor(p.x/48)*10000+Math.floor(p.z/48),r=Math.ceil(distance/48)
+  const key=mid+r*1e8
+  if(this.cache.has(key))return this.cache.get(key)
+  const cars=[]
+  for(let i=-r;i<=r;i++)for(let j=-r;j<=r;j++){
+   const bin=this.bins.get(mid+i*10000+j)
+   if(bin)cars.push(...bin)
+  }
+  if(this.cache.size>=64)this.cache.clear()
+  this.cache.set(key,cars)
+  return cars
+ }
 }

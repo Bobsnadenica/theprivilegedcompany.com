@@ -2,6 +2,7 @@ import * as T from '../wreckshift/vendor/three.module.min.js'
 import {clamp} from './world.js'
 import {bay,atStairs,closestDoor,blockedPlatform} from './metro.js'
 import {interior,batch,tileFloor,walker,follow,signs} from './indoor-kit.js'
+import {drawLobby,vestibule} from './vestibule.js'
 
 const steel=0x9ca9ab,dark=0x152636,cream=0xefeede,gold=0xffbd36
 const graphite=0x383d43,marble=0xebe2d2,pi=Math.PI
@@ -135,7 +136,7 @@ function architecture(kit,station,style){
   lit(0xffecbc,-8.3,2.87,z,.09,2.2,3.05)
   box(steel,-6.46,4.05,z,4.13,.14,3.52)
   box(dark,-4.58,3.42,z,.21,.66,3.6)
-  sign('↖  '+door.label,-4.46,3.42,z,3.54,.59,pi/2,'#ffcb48','#112538')
+  sign('↖  '+door.route.end.wings.map(w=>w.label).join('  /  ')+'   ·   '+door.route.end.toward,-4.46,3.42,z,3.54,.59,pi/2,'#ffcb48','#112538')
   box(gold,-1.55,.014,z,5.98,.018,.235)
   // Hang the sign on the approach side so it doesn't fill the portrait
   // camera just as the walker reaches the door.
@@ -143,7 +144,7 @@ function architecture(kit,station,style){
   for(const i of [-1,1])box(steel,-1.55+i*1.59,(roof+3.78)/2,approach,.039,roof-3.78,.04)
   box(dark,-1.55,3.8,approach,3.94,.56,.11)
   for(const s of [-1,1]){
-   const exit='Изход '+door.ref
+   const exit='Изходи '+door.route.end.wings.map(w=>w.label).join(' / ')
    sign(s===1?'← '+exit+'     М  '+name:'М  '+name+'     '+exit+' →',
     -1.55,3.8,approach+s*.064,3.88,.54,s===1?0:pi)
   }
@@ -241,6 +242,7 @@ function build(station){
 
 // All three stations share one renderer and one cast. No surface draw calls underground.
 export function underground(renderer,reduced){
+ const lobbies=new Map()
  const halls=new Map(),camera=new T.PerspectiveCamera(60,1,.045,190)
  const hero=walker(),riders=Array.from({length:7},(_,i)=>walker(i+16,i%3===0))
  const prepared=s=>{
@@ -250,8 +252,13 @@ export function underground(renderer,reduced){
  let arrivedAt=-10
  return (hall,t)=>{
   const {ride,station,look}=hall
-  const {scene,train,other,doors}=prepared(station)
   camera.aspect=innerWidth/innerHeight
+  if(hall.lobby){
+   const {end}=hall.lobby
+   if(!lobbies.has(end))lobbies.set(end,vestibule(end))
+   return drawLobby(renderer,camera,hero,lobbies.get(end),hall.lobby,t)
+  }
+  const {scene,train,other,doors}=prepared(station)
   const progress=ride?ride.elapsed/ride.duration:0
   if(ride&&progress>.48)prepared(ride.to)
   const run=clamp((progress-.2)/.8,0,1)

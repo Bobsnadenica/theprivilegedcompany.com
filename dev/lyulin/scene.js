@@ -10,7 +10,9 @@ import {fieldRadius} from './fieldwork.js'
 import {fieldPhoto} from './dispatch.js'
 import {handset,streetPhoto} from './handset.js'
 import {stationCars} from './yoanna.js'
-import {parked,curbPose,curbRows} from './parking.js'
+import {parked,curbPose,curbRows,CarIndex} from './parking.js'
+import {parkedFleet} from './park-fleet.js'
+import {debris} from './car-debris.js'
 import {barriers} from './barriers.js'
 import {wreckage} from './wreckage.js'
 import {architecture} from './streetscape.js'
@@ -117,6 +119,9 @@ function goalPost(scene,reduced){
 export function graphics(canvas,game,low,photo=null){
  const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance',alpha:false})
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(56,1,.06,850)
+ // The mirror camera lives below street level. Its view must never include
+ // the staircase or the back of a tunnel under the reflective pavement.
+ camera.layers.enable(1)
  scene.add(camera)
  scene.fog=new T.FogExp2(0xcfdbe3,.00405)
  const sunPosition=daylight.clone()
@@ -145,6 +150,7 @@ export function graphics(canvas,game,low,photo=null){
  }
  const city=game.city,reduced=matchMedia('(prefers-reduced-motion:reduce)').matches
  const damage=wreckage(scene,city.damage,low,reduced)
+ const fragments=debris(scene,game,low,reduced)
  city.shells=new Map()
  const buildings=createBuildings(scene,...architecture(city.data),city.shells,damage.cut)
  const outlets=localShops(scene,city,low,damage.cut)
@@ -157,17 +163,18 @@ export function graphics(canvas,game,low,photo=null){
  const fences=barriers(scene,city,low)
  const parks=playparks(scene,city,low),west=parkScene(scene,city,low)
  const drawPlans=blueprint(scene,city)
- game.park(parked(city,game.cars))
- game.park(curbRows(city,game.cars.concat(game.traffic)))
+ game.park(parked(city,game.cars,460).map((v,i)=>({...v,batch:i%22+1})))
  game.park(stationCars(city,game.cars.concat(game.traffic)))
+ game.park(curbRows(city,game.cars.concat(game.traffic)))
+ game.carIndex=new CarIndex(game.cars)
  // A mapped traffic sign or tram shelter can occupy the viewing point.
  // Move the visitor one step, retaining the building's real entrance.
  for(const s of [...city.data.businesses,...city.data.blockViews]){
-  if(!city.obstacle(s.x,s.z,.5)&&!game.cars.some(c=>dist(c,s)<2.35))continue
+  if(!city.obstacle(s.x,s.z,.5)&&!game.nearCars(s).some(c=>dist(c,s)<2.35))continue
   search:for(const d of [1,2,3,4])for(let i=0;i<16;i++){
    const q=walk(s,i*Math.PI/8,d),road=city.street(q.x,q.z)
    if(!city.inside(q,2)||road.d<road.w/2+.5||city.obstacle(q.x,q.z,.6)||city.blocks(q.x,q.z,.6)||
-      game.cars.some(c=>dist(c,q)<2.5))continue
+      game.nearCars(q).some(c=>dist(c,q)<2.5))continue
    s.x=q.x;s.z=q.z;break search
   }
  }
@@ -229,12 +236,12 @@ export function graphics(canvas,game,low,photo=null){
    if(visible)mesh.userData.tick(time,0,false,(game.petTime>0&&game.petting===d)||dist(p,d)<3)
   }
  })
- const fleet=[...game.cars,game.tram,...game.traffic,...city.buses].map((v,i)=>{
+ function individual(v,i){
   let model,position,current
   const traffic=game.traffic.includes(v),bus=v.type==='bus',long=bus||v===game.tram
   let cheap=low&&traffic||v.type==='car'&&!traffic&&i>8
-  return (dt,p,brake)=>{
-   const range=v.row?(low?88:132):(low?128:198)
+  function draw(dt,p,brake){
+   const range=v.batch?(low?86:135):v.row?(low?88:132):(low?128:198)
    const visible=(p.x-v.x)**2+(p.z-v.z)**2<range*range
    if(!visible){if(position)position(false);return}
    const occupied=bus||traffic&&!v.taken||game.ride===v
@@ -256,7 +263,11 @@ export function graphics(canvas,game,low,photo=null){
    if(v.curb)curbPose(v,model)
    model.userData.tick(v.speed*dt,bus||traffic&&!v.taken?v.braking:brake&&v===p,v.wheelAngle||0)
   }
- })
+  draw.remove=()=>{model?.userData.damage(null);position?.detach()}
+  return draw
+ }
+ const fleet=[...game.cars.filter(v=>!v.batch),game.tram,...game.traffic,...city.buses].map(individual)
+ fleet.push(parkedFleet(scene,game,low,shadow,individual))
  let scale=1,quality="auto"
  function resize(){
   const w=innerWidth,h=innerHeight
@@ -275,7 +286,6 @@ export function graphics(canvas,game,low,photo=null){
   const step=onFoot&&!trip&&city.data.school?city.data.school.stairHeight(p):0
   const floor=surface?.y??step
   const incline=trip?trip.path.sample(trip.s+Math.cos(p.yaw-surface.yaw)*.5).y-floor:0
-  tunnels(p,trip)
   key.intensity=trip?1.33:0
   ground(p.x,p.z,game.trafficTime);buildings(p.x,p.z);signs(p.x,p.z);stores(p.x,p.z);outlets(p.x,p.z);pumps(p.x,p.z)
   fences(p.x,p.z);parks(p.x,p.z);west(p,time);drawPlans(p,trip||game.nav?.field)
@@ -286,6 +296,7 @@ export function graphics(canvas,game,low,photo=null){
   const hitSpeed=crowd(dt,time,p,game.traffic,game.driverExit)
   if(hitSpeed>0&&!trip)game.pedestrianContact(hitSpeed)
   const jolt=impactFX()
+  fragments(p,game.time)
   for(const set of fleet)set(dt,p,braking)
   marks(braking)
   const pickup=game.nav?.taxi==='pickup'&&dist(p,game.nav)<96
@@ -369,6 +380,7 @@ export function graphics(canvas,game,low,photo=null){
   }
   // The look heading is already damped. Follow the subject at full speed.
   camera.position.copy(pos);camera.lookAt(target)
+  tunnels(p,trip,camera.position)
   clearView.value=pos.distanceTo(target)+.75
   if(jolt)camera.rotateZ(.023*jolt)
   camera.fov+=(fov-camera.fov)*(snap?1:1-Math.exp(-dt*5))

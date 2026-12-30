@@ -27,6 +27,15 @@ body[data-ride=metro] #message {top:30%}
 .metro-option b {flex-shrink:0;font-size:14px}
 .metro-option span {text-align:right;color:#c5e1f3;font-size:13px}
 .metro-option.current,.metro-option:hover {background:#133251;color:var(--yellow)}
+.metro-end {padding:8px 0}
+.metro-end h3 {margin:0 0 8px;font-size:16px}
+.metro-end.nearby h3 {color:#ffd365}
+.metro-wings {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.metro-wings>div {display:grid;align-content:start;gap:6px}
+.metro-wings strong {font-size:13px;color:#c5e1f3}
+.metro-wings .metro-option {display:grid;gap:3px;justify-content:stretch;overflow-wrap:anywhere}
+.metro-wings .metro-option span {text-align:left;font-size:12px}
+.metro-wings small {color:#ffdc76}
 .metro-evidence {margin-top:16px;color:#ffd675}
 @media(max-width:500px){
  body[data-ride=metro] #mute {position:static}
@@ -296,6 +305,9 @@ body:not([data-ride=foot]) #entranceCue {display:none}
 #parkMap button{min-height:36px;color:#b1f5da;font-weight:800;font-size:clamp(11px,2.4vw,14px);padding:4px 6px}
 #gateJump{background:#184738;border-radius:10px}
 #clock:has(#rear:not([hidden])){padding:4px 5px 4px 10px;gap:6px}
+.dashboard {display:grid;line-height:1.15;white-space:nowrap}
+#wear {color:#ffd570;font-size:11px;font-weight:800}
+#wear:empty {display:none}
 #clock :is(#rear,#taxi){border-radius:9px;min-height:36px;padding:5px 9px;font-size:13px;font-weight:800;touch-action:none}
 #taxi{color:#10233d;background:#ffcd5e}
 #rear{background:#ffffff1a;color:white}

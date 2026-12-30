@@ -144,7 +144,18 @@ export function createCrowd(scene,city,low,encounter){
   function nearbyLane(g,p,traffic){
     let best=null,score=Infinity
     const sx=Math.sin(p.yaw),sz=Math.cos(p.yaw),officer=g.members[0].officer
-    for(const {lane} of choices){
+    // At a station the paths on the basemap stop at the pavement. Include
+    // the tiled approach itself, leaving its central tactile guide clear.
+    const approaches=[]
+    if(!officer)for(const d of city.metroViews||[]){
+      if(Math.hypot(d.x-p.x,d.z-p.z)>11)continue
+      const dx=Math.sin(d.yaw),dz=Math.cos(d.yaw)
+      for(const side of [.86,-.86]){
+        const x=d.x-11*dx-side*dz,z=d.z-11*dz+side*dx
+        approaches.push({lane:{x,z,dx,dz,len:11}})
+      }
+    }
+    for(const {lane} of approaches.concat(choices)){
       const {x,z,dx,dz,len}=lane
       const t=(p.x+sx*g.near-x)*dx+(p.z+sz*g.near-z)*dz
       const s=clamp(t,2,len-2),u=x+s*dx,v=z+s*dz
@@ -172,6 +183,8 @@ export function createCrowd(scene,city,low,encounter){
   }
   function safe(x,z){
     if(!city.inside({x,z},3)||blocked(x,z,.62))return false
+    const game=encounter?.game
+    if(game?.carIndex&&game.nearCars({x,z}).some(v=>Math.abs(v.x-x)<4&&Math.abs(v.z-z)<4&&game.vehicleGap(v,{x,z})<.47))return false
     const road=city.street(x,z)
     return road.d>road.w*.5+.7&&city.track.closest(x,z).d>3.5
   }
@@ -187,7 +200,9 @@ export function createCrowd(scene,city,low,encounter){
     for(const {lane,s} of choices){
       const {dx,dz}=lane
       const x=lane.x+dx*s,z=lane.z+dz*s,d=Math.hypot(x-p.x,z-p.z)
-      if(d<16||d>52||!safe(x,z))continue
+      // Leave space for the first patrol to react before backup arrives.
+      // Avoid materialising a reserve in the next row of parked cars.
+      if(d<27||d>52||!safe(x,z))continue
       const at={x,z}
       if(!clear(at))continue
       const forward=((x-p.x)*Math.sin(p.yaw)+(z-p.z)*Math.cos(p.yaw))/d
@@ -199,7 +214,7 @@ export function createCrowd(scene,city,low,encounter){
     // landing checks as the map, then patrol a short segment on foot.
     function courtyard(){
       let candidate
-      for(const radius of [18,28,40])for(let i=0;i<20;i++){
+      for(const radius of [28,40,50])for(let i=0;i<20;i++){
         const yaw=p.yaw+Math.PI+i*2.4,dx=-Math.sin(yaw),dz=-Math.cos(yaw)
         const x=p.x-dx*radius,z=p.z-dz*radius,at={x,z}
         if(!safe(x,z)||!open(at)||!clear(at))continue
@@ -271,6 +286,9 @@ export function createCrowd(scene,city,low,encounter){
       const x=lane.x+dx*at,z=lane.z+dz*at,rx=x-p.x,rz=z-p.z
       const distance=rx*rx+rz*rz
       if(distance>(first&&attempt<20?50:93)**2||distance<(first?7:53)**2)continue
+      // The second officer covers a different block. A smaller pedestrian
+      // pool on phones used to put both patrols at the starting stairway.
+      if(first&&g.members[0].officer&&!g.near&&distance<38**2)continue
       if(attempt<14&&rx*Math.sin(p.yaw)+rz*Math.cos(p.yaw)<0)continue
       if(actors.some(a=>a.model.visible&&(a.x-x)**2+(a.z-z)**2<32))continue
       if(traffic.some(a=>(a.x-x)**2+(a.z-z)**2<11))continue
@@ -576,6 +594,13 @@ export function createCrowd(scene,city,low,encounter){
           }
         }
         for(const v of traffic)avoid(a,v)
+        const game=encounter?.game
+        if(game?.carIndex){
+          for(const v of game.nearCars(a)){
+            if(v===player||Math.abs(v.x-a.baseX)>4||Math.abs(v.z-a.baseZ)>4)continue
+            avoid(a,v)
+          }
+        }
         // Keep space between passers-by even on the same path.
         for(const b of actors){
           if(b===a||b.dead||!b.model.visible)continue

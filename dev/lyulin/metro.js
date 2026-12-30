@@ -1,4 +1,5 @@
 import {dist,walk,turn,clamp} from './world.js'
+import {arrange,arrow,sideName,backToTrain} from './concourse.js'
 
 // The points and numbers are the atlas entrances. The hall is deliberately
 // compressed for play, and its layout is not a survey of Sofia's tunnels.
@@ -20,6 +21,7 @@ export function metroLine(city){
    door.label='Изход №'+door.ref+suffix
    door.at=((s.doors.length-1)/2-i)*bay
   })
+  s.ends=arrange(s)
   s.end=bay*s.doors.length/2
   // Leave the transverse paths from the stairs to the train completely clear.
   s.furniture=[]
@@ -70,6 +72,7 @@ export function closestDoor(hall){
 }
 export function boardMetro(hall,to,reduced=false){
  if(!to||to===hall.station||hall.ride)return false
+ if(hall.lobby)backToTrain(hall)
  hall.ride={to,elapsed:0,duration:reduced?.35:3.8,dir:Math.sign(hall.station.z-to.z)}
  hall.speed=0
  return true
@@ -126,13 +129,23 @@ export function stationMenu(root,hall,line,page,leave,ride,showMoney){
  root.replaceChildren()
  const list=append('div','','metro-list')
  if(page==='exits'){
-  const near=closestDoor(hall)
-  for(const d of hall.station.doors){
-   const b=append('button','','metro-option',list)
-   const context=d===hall.origin?'Откъдето влезе':d===near?'До теб':null
-   append('b',d.label,'',b)
-   append('span',[d.street,context].filter(Boolean).join(' · '),'',b)
-   b.onclick=()=>leave(d)
+  const near=hall.lobby?.door||closestDoor(hall)
+  for(const end of hall.station.ends){
+   const current=near.route.end===end
+   const card=append('section','','metro-end'+(current?' nearby':''),list)
+   append('h3','Към „'+end.toward+'“'+(current?'  ·  До теб':''),'',card)
+   const wings=append('div','','metro-wings',card)
+   for(const wing of end.wings){
+    const col=append('div','','',wings)
+    append('strong',arrow(wing.side)+' '+(wing.side>0?'Ляв тротоар':'Десен тротоар'),'',col)
+    for(const d of wing.doors){
+     const b=append('button','','metro-option',col)
+     append('b',d.label,'',b)
+     append('span',arrow(d.route.branch)+' '+sideName(d.route.branch)+' · '+d.street,'',b)
+     if(d===hall.origin)append('small','Откъдето влезе','',b)
+     b.onclick=()=>leave(d)
+    }
+   }
   }
  }else{
   for(const station of line){

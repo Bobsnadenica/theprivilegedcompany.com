@@ -267,7 +267,7 @@ function terrain(scene,city,low,points,reflection){
   if(city.data.canopies?.has(id)||city.data.facts?.[id]?.underground)continue
   shape(b.slice(3),'#222630','#33362035',2.5)
  }
- city.apertures={value:[new T.Vector4(1e6,1e6,0,1),new T.Vector4(1e6,1e6,0,1)]}
+ city.apertures={value:Array.from({length:6},()=>new T.Vector4(1e6,1e6,0,1))}
  const groundMaterial=paving(fine,low,reflection,city.apertures,walks.frames)
  const size=178,n=low?768:1024,m=low?384:512,tiles=[]
  for(let i=0;i<9;i++){

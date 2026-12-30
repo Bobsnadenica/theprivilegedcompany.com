@@ -65,6 +65,7 @@ function build(path){
   const map=new T.CanvasTexture(canvas)
   map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
   const mesh=new T.Mesh(new T.PlaneGeometry(width,width*184/1024),new T.MeshBasicMaterial({map}))
+  mesh.userData.sign=true
   const p=sample(s,x)
   mesh.rotation.y=p.yaw+angle
   mesh.position.set(p.x,y,p.z)
@@ -163,29 +164,44 @@ function build(path){
  geo.setIndex(faces)
  if(lyulin)geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
  group.add(new T.Mesh(geo,new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide,map:lyulin?granite():null})))
+ for(const child of group.children)child.layers.set(1)
  return group
 }
 
 export function underpass(scene,city){
- let current=null,mesh
- return (p,trip)=>{
-  let next=trip?.path||null,range=34
-  if(!trip)for(const route of city.passages||[]){
-   const d=Math.min(dist(p,route.a),dist(p,route.b))
-   if(d<range){range=d;next=route}
-  }
-  if(current===next)return
-  if(current){
-   scene.remove(mesh)
-   for(const child of mesh.children){
-    child.geometry.dispose();child.material.map?.dispose();child.material.dispose()
+ const active=new Map(),cuts=city.apertures.value
+ let lastX=Infinity,lastZ=Infinity,lastPath
+ return (p,trip,eye)=>{
+  // Keep the entire junction open. Hysteresis prevents rebuilding the
+  // granite and flipping the ground mask as two entrances trade places.
+  if(trip?.path!==lastPath||Math.abs(lastX-p.x)>2||Math.abs(lastZ-p.z)>2){
+   lastX=p.x;lastZ=p.z;lastPath=trip?.path
+   const selected=[]
+   for(const route of city.passages||[]){
+    const d=route===lastPath?-1:Math.min(dist(p,route.a),dist(p,route.b))
+    if(d<(active.has(route)?73:58))selected.push({route,d})
    }
+   const keep=new Set(selected.sort((a,b)=>a.d-b.d).slice(0,cuts.length/2).map(item=>item.route))
+   for(const [route,mesh] of active)if(!keep.has(route)){
+    scene.remove(mesh);active.delete(route)
+    for(const child of mesh.children){
+     child.geometry.dispose();child.material.map?.dispose();child.material.dispose()
+    }
+   }
+   let n=0
+   for(const path of keep){
+    if(!active.has(path)){
+     const mesh=build(path)
+     active.set(path,mesh);scene.add(mesh)
+    }
+    for(const d of [path.a,path.b])cuts[n++].set(d.x,d.z,Math.sin(d.yaw),Math.cos(d.yaw))
+   }
+   while(n<cuts.length)cuts[n++].set(1e6,1e6,0,1)
   }
-  current=next
-  if(next){
-   mesh=build(next);scene.add(mesh)
-   for(const [i,d] of [next.a,next.b].entries())city.apertures.value[i].set(d.x,d.z,Math.sin(d.yaw),Math.cos(d.yaw))
-  }else for(const v of city.apertures.value)v.set(1e6,1e6,0,1)
+  for(const [route,mesh] of active){
+   mesh.visible=!trip||trip.path===route||eye.y>-.6
+   for(const child of mesh.children)if(child.userData.sign)child.visible=child.position.distanceToSquared(eye)>1.95
+  }
  }
 }
 

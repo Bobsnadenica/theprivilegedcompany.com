@@ -83,7 +83,7 @@ test('the park sprint can be completed in order at normal running speed and canc
 test('residential parking is clustered, keeps doors and pavement clear and responds to driving',()=>{
  const g=new Game(city)
  const rows=curbRows(city,g.cars.concat(g.traffic))
- assert.ok(rows.length>=650&&rows.length<=950)
+ assert.ok(rows.length>=4000&&rows.length<=4400)
  let grouped=0
  for(const [i,p] of rows.entries()){
   const near=rows.some(q=>p!==q&&dist(p,q)<8)

@@ -32,7 +32,7 @@ function stage(g,scene,name,side,arrive){
  const role=kicks?'grandpa':name===owner?'owner':'witness'
  // The actor may still be recovering from a previous street incident.
  if(g.encounter.actors.some(a=>a.resident===role&&busy(a)))return
- const occupied=[...g.cars,...g.traffic,g.tram,...(c.buses||[])].filter(v=>dist(v,h)<14)
+ const occupied=[...g.nearCars(h),...g.traffic,g.tram,...(c.buses||[])].filter(v=>dist(v,h)<14)
  function free(p){
   if(!c.inside(p,1)||c.obstacle(p.x,p.z,.37)||c.blocks(p.x,p.z,.37))return false
   if(scene.cast.some(a=>dist(a.end,p)<.77)||occupied.some(v=>g.vehicleGap(v,p)<.41))return false
@@ -79,7 +79,7 @@ export class StreetStories {
  nearby(reach){
   const g=this.game,p=g.person
   let best
-  for(const car of g.cars){
+  for(const car of g.nearCars(p)){
    if(Math.abs(p.x-car.x)>reach+3||Math.abs(p.z-car.z)>reach+3||!freeCar(car))continue
    const gap=g.vehicleGap(car,p)
    if(gap>reach||!g.clearPath(p,car))continue

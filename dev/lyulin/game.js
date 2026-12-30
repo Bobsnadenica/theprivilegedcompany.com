@@ -1,4 +1,5 @@
 import {Encounter} from './encounter.js'
+import {crumple} from './bodywork.js'
 import {StreetStories} from './street-stories.js'
 import {taxiStep} from './rides.js'
 import {raceStep} from './west-park.js'
@@ -78,10 +79,13 @@ export class Game{
  park(poses){
   for(const p of poses){
    const id=this.cars.length
-   this.cars.push({...fixed('car',p,p.yaw),id,press:p.press??(id%10===1),color:palette[id%palette.length],initial:{...p}})
+   const car={...fixed('car',p,p.yaw),id,press:p.press??(id%10===1),color:p.color??palette[(p.batch??id)%palette.length],initial:{...p}}
+   this.cars.push(car)
+   this.carIndex?.update(car)
   }
  }
  get player(){return this.ride||this.person}
+ nearCars(p,range){return this.carIndex?.around(p,range)||this.cars}
  get target(){return this.nav}
  placeTram(s,dir){
   const rail=this.city.track
@@ -112,7 +116,7 @@ export class Game{
    }
    score=d;choice={item,key}
   }
-  for(const c of this.cars)if((c===this.van||c.press)&&Math.abs(c.x-this.person.x)<5)check(c,c.type,4.95)
+  for(const c of this.nearCars(this.person))if((c===this.van||c.press)&&Math.abs(c.x-this.person.x)<5)check(c,c.type,4.95)
   for(const c of this.traffic)if(c.press)check(c,'handover',4.35)
   check(this.tram,'tram',7.4)
   for(const d of this.dogs)check(d,'pet',2.55)
@@ -134,6 +138,7 @@ export class Game{
    this.traffic.splice(this.traffic.indexOf(item),1)
    item.taken=true;item.braking=false
    this.cars.push(item);this.taken.add(item)
+   this.carIndex?.update(item)
    this.driverExit={...exit,yaw:Math.atan2(item.x-exit.x,item.z-exit.z)}
    this.notify('keys')
   }
@@ -226,7 +231,7 @@ export class Game{
     if(!city.inside(q,2)||city.blocks(q.x,q.z,.65)||city.obstacle(q.x,q.z,.6))continue
     const rd=city.street(q.x,q.z)
     if(rd.d<rd.w/2+.6||city.track.closest(q.x,q.z).d<2||wet(q))continue
-    if(dist(q,this.tram)<7||this.cars.some(v=>dist(v,q)<3)||this.traffic.some(v=>dist(v,q)<4))continue
+    if(dist(q,this.tram)<7||this.nearCars(q).some(v=>dist(v,q)<3)||this.traffic.some(v=>dist(v,q)<4))continue
     return q
    }
   }
@@ -286,6 +291,7 @@ export class Game{
    }else Object.assign(this.van,this.van.initial)
    this.enter(this.van)
   }
+  this.carIndex?.update(this.van)
   if(where!=='tram')this.notify('ready')
  }
  restart(){
@@ -296,7 +302,7 @@ export class Game{
   this.shock=null;this.loose.clear()
   this.dogs.forEach(d=>{d.met=false})
   for(const c of this.taken)this.returnTraffic(c)
-  for(const c of this.cars){stop(c);c.damage=null;Object.assign(c,c.initial)}
+  for(const c of this.cars){stop(c);c.damage=null;c.wear=0;c.crashed=null;Object.assign(c,c.initial);this.carIndex?.update(c)}
   this.travel('home')
   stop(this.tram)
   this.placeTram(this.city.track.closest(start.x,start.z).s-12,1)
@@ -317,6 +323,7 @@ export class Game{
  returnTraffic(c){
   this.taken.delete(c)
   this.cars.splice(this.cars.indexOf(c),1)
+  this.carIndex?.remove(c)
   c.taken=false
   this.traffic.push(c)
  }
@@ -343,7 +350,7 @@ export class Game{
    car.x=car.z=-9999;car.retry=this.trafficTime+.8
    return
   }
-  stop(car);car.crashed=null;car.damage=null;this.loose.delete(car)
+  stop(car);car.crashed=null;car.damage=null;car.wear=0;this.loose.delete(car)
   car.idle=car.retry=0;car.right=car.braking=false
   car.edge=e;car.offset=0;car.yaw=e.yaw
   Object.assign(car,walk(e.from,e.yaw,0,e.one?-1.35:1.55))
@@ -358,7 +365,6 @@ export class Game{
    this.returnTraffic(car)
    this.relocate(car)
   }
-  const nearby=this.cars.filter(v=>Math.abs(v.x-this.player.x)<230&&Math.abs(v.z-this.player.z)<230)
   for(const t of this.traffic){
    if(this.loose.has(t)||t.retry>this.trafficTime)continue
    if(t.crashed!=null){
@@ -377,7 +383,7 @@ export class Game{
    // Include the pedestrian's immediate crossing path, even when approaching from the side.
    const cross=!this.ride&&!this.passage&& dist(t,this.player)<4.3+t.speed*.45
    const red=this.city.redAhead(t,this.trafficTime)
-   const brake=red||cross||!this.passage&&blocked(this.player)||this.traffic.some(o=>o!==t&&blocked(o))||nearby.some(blocked)||blocked(this.tram)||!!this.city.buses?.some(blocked)
+   const brake=red||cross||!this.passage&&blocked(this.player)||this.traffic.some(o=>o!==t&&blocked(o))||this.nearCars(t).some(blocked)||blocked(this.tram)||!!this.city.buses?.some(blocked)
    t.speed=approach(t.speed,brake?0:t.limit,dt*(brake?14:3))
    t.braking=brake
    t.idle=!red&&t.speed<.5?(t.idle||0)+dt:0
@@ -474,7 +480,7 @@ export class Game{
  vehicleGap(v,p){return clearance(v,p.x,p.z)}
  slideFoot(p,next){
   const city=this.city,obstacles=[this.tram,...this.traffic,...(city.buses||[])]
-  for(const v of this.cars)if(Math.abs(next.x-v.x)<8&&Math.abs(next.z-v.z)<8)obstacles.push(v)
+  for(const v of this.nearCars(next))if(Math.abs(next.x-v.x)<8&&Math.abs(next.z-v.z)<8)obstacles.push(v)
   const jump=p===this.person?this.jumped:0
   let vehicle
   const ok=(x,z)=>{
@@ -514,10 +520,11 @@ export class Game{
  drive(dt,key){
   const v=this.ride,speed=v.speed,van=v.type==='van'
   const road=this.city.street(v.x,v.z),onRoad=road.d<road.w/2+.5
-  const limit=onRoad?(van?23:33):12
+  const loss=clamp(((v.wear||0)-.14)/.86,0,1)
+  const limit=(onRoad?(van?23:33):12)*(1-.66*loss)
   const reversing=speed*key.go<0,handbrake=!!key.brake,fast=Math.abs(speed)
   const target=handbrake||reversing?0:key.go*(key.go<0?8:limit)
-  const throttle=(van?9.3:12.6)*(1-.56*clamp(fast/limit,0,1))
+  const throttle=(van?9.3:12.6)*(1-.56*clamp(fast/limit,0,1))*(1-.49*loss)
   const rolling=(onRoad?1.95:5.5)+speed*speed*.006
   const force=handbrake?16:reversing?14:!key.go?rolling:throttle
   v.speed=approach(speed,target,dt*force)
@@ -552,11 +559,16 @@ export class Game{
   else this.sound(kind==='tree'?'wood':kind==='metal'?'scrape':kind==='person'?'thud':speed>7?'crash':'bump')
   if(kind==='person'||speed<4)return
   for(const car of [v,other]){
-   if(!car||car.type==='tram')continue
-   const c=Math.cos(car.yaw),s=Math.sin(car.yaw),dx=x-car.x,dz=z-car.z
-   const mark={x:dx*c-dz*s,z:dx*s+dz*c,force}
-   car.damage=[...(car.damage||[]).slice(-4),mark]
+   if(!car||car.type==='tram'||car.type==='bus')continue
+   const {broken,hit}=crumple(car,x,z,force)
+   if(broken){
+    const yaw=car.yaw+(hit.bumper<0?Math.PI:0)
+    const point=walk(car,yaw,car.type==='van'?2.44:2.16)
+    this.shock.bumpers??=[]
+    this.shock.bumpers.push({...point,yaw,color:car.color,side:Math.sign(hit.x)||1})
+   }
   }
+  if(force>.58)this.sound('shatter')
  }
  pedestrianContact(speed){
   const v=this.ride

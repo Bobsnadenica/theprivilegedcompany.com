@@ -177,7 +177,7 @@ export function navigator(game,mini){
   if(!large)for(const bus of city.buses||[])if(bus!==p&&dist(bus,p)<137)spot(bus,bus.route.mode==='ТБ'?'#65d6ff':'#ffb850',11,bus.route.number)
   if(!tram)spot(game.tram,'#ff815e',14,'8')
   if(game.player!==game.van)spot(game.van,'#fff9e9',13,'Б')
-  if(!large&&!tram)for(const car of game.cars)if(car.press&&car!==p&&Math.abs(car.x-p.x)<115&&Math.abs(car.z-p.z)<115)spot(car,'#92ffec',10,'Р')
+  if(!large&&!tram)for(const car of game.nearCars(p,115))if(car.press&&car!==p&&Math.abs(car.x-p.x)<115&&Math.abs(car.z-p.z)<115)spot(car,'#92ffec',10,'Р')
   if(t&&!tram)spot(t,game.nav?'#5be6fc':'#ffdc45',14,'◆')
   for(const s of game.sites||[]){
    if(!s.outline||!large&&dist(s,p)>240)continue

@@ -1,35 +1,60 @@
+import {shout,rate} from './shout.js'
+const maleName=/(?:\b(?:male|borislav|ivan|georgi|stefan|nikolay|dimitar)\b|мъжки|борислав|иван|георги|стефан|николай|димитър)/iu
+export function localVoice(voices,name){
+ const bg=voices.filter(v=>/^bg([_-]|$)/i.test(v.lang)&&v.localService)
+ if(name==='Съседката')return bg.find(v=>!maleName.test(v.name))
+ return bg.find(v=>v.gender==='male'||maleName.test(v.name))
+}
+
 // All effects are synthesised locally. A muted game allocates no audio context.
 export function createSound(){
  let ctx,noise,master,ambient,sleepTimer,enabled=false
- let speaking=null,lastLine=null
+ let speaking=null,lastLine=null,actor
+ const lines=new Map()
+ function perform(words){
+  if(!lines.has(words)){
+   const data=shout(words)
+   if(!data)return
+   const buffer=ctx.createBuffer(1,data.length,rate)
+   buffer.copyToChannel(data,0);lines.set(words,buffer)
+  }
+  const source=ctx.createBufferSource(),gain=ctx.createGain(),echo=ctx.createDelay(.2),wall=ctx.createGain()
+  source.buffer=lines.get(words)
+  gain.gain.value=1.38
+  echo.delayTime.value=.071;wall.gain.value=.18
+  source.connect(gain);source.connect(echo);echo.connect(wall)
+  wall.connect(gain);gain.connect(master)
+  source.onended=()=>{if(actor===source)actor=null}
+  actor=source;source.start()
+ }
  // Resolve Bulgarian speech on the device. Only scripted subtitles are
  // spoken. Do not fall back to reading Cyrillic in an unrelated language.
  function dialogue(line){
   if(!enabled)line=null
   if(line===lastLine)return
   lastLine=line
+  if(actor){actor.stop();actor=null}
+  if(speaking){try{globalThis.speechSynthesis.cancel()}catch{}speaking=null}
+  if(!line)return
+  const [,name,words]=line
+  const older=name==='Дядо Гошо',woman=name==='Съседката'
   try{
    const synth=globalThis.speechSynthesis
-   if(!synth||!globalThis.SpeechSynthesisUtterance)return
-   if(!line){
-    if(speaking)synth.cancel()
-    speaking=null
+   const voice=localVoice(synth?.getVoices()||[],name)
+   if(!voice||!globalThis.SpeechSynthesisUtterance){
+    if(!woman)perform(words)
     return
    }
-   const [,name,words]=line
-   const voices=synth.getVoices().filter(v=>/^bg([_-]|$)/i.test(v.lang)&&v.localService)
-   if(!voices.length)return
-   const older=name==='Дядо Гошо',woman=name==='Съседката'
-   const speech=new SpeechSynthesisUtterance(words.toLowerCase())
+   const speech=new SpeechSynthesisUtterance(woman?words:words.replaceAll('!','! ').trim())
    speech.lang='bg-BG'
-   speech.voice=voices[(woman?0:older?2:1)%voices.length]
-   speech.pitch=older?.66:woman?1.13:.79
-   speech.rate=older?1:woman?1.08:1.16
-   speech.volume=.86
+   speech.voice=voice
+   speech.pitch=older?.76:woman?1.11:.93
+   speech.rate=older?1:woman?1.08:1.24
+   speech.volume=woman?.86:1
    speech.onend=speech.onerror=()=>{if(speaking===speech)speaking=null}
    speaking=speech
    synth.speak(speech)
-  }catch{ /* Printed dialogue and local effects remain available. */ }
+  }catch{if(!woman&&!actor)perform(words)}
  }
  let lastFoot,step=0,left=false,nextUpdate=0,nextDrop=0
  const cooldown=new Map()
@@ -223,6 +248,13 @@ export function createSound(){
     knock(0,.53)
     hit('noise',900,85,.51,.51,0,.003,.6)
     for(let i=0;i<6;i++)hit('noise',1700+i*320,260,.174-i*.015,.16,.08+i*.087,.001,1.2)
+    break
+   case 'shatter':
+    hit('noise',7100,1800,.21,.23,.027,.003,1.3)
+    for(let i=0;i<9;i++){
+     const hz=4200+2000*Math.sin(i*12)
+     hit('sine',hz,hz*.92,.038,.086,.092+.058*i)
+    }
     break
    case 'crash':
     knock(0,.54);knock(.09,.27)

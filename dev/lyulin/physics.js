@@ -52,6 +52,7 @@ function solve(game,v,contact,other){
  if(other&&!fixed(other)){
   const share=(depth+.002)*(1-split)
   other.x-=nx*share;other.z-=nz*share
+  if(game.carIndex?.cell.has(other))game.carIndex.update(other)
  }
  if(closing<=.01)return
  const restitution=other?.type==='tram'?.04:other?.type==='car'?.16:kind==='metal'?.22:.1
@@ -101,7 +102,7 @@ function pair(game,v,o){
  if(contact)solve(game,v,contact,o)
 }
 export function vehicleContacts(game,v){
- for(const other of game.cars)if(Math.abs(v.x-other.x)<=12&&Math.abs(v.z-other.z)<=12)pair(game,v,other)
+ for(const other of game.nearCars(v))if(Math.abs(v.x-other.x)<=12&&Math.abs(v.z-other.z)<=12)pair(game,v,other)
  for(const other of game.traffic)pair(game,v,other)
  for(const bus of game.city.buses||[])pair(game,v,bus)
  if(v!==game.tram)pair(game,v,game.tram)
@@ -111,6 +112,7 @@ export function moveCar(game,v,dt,steer=0,handbrake=false){
  // rails and posts at speed, even when a browser frame takes 100 ms.
  const steps=Math.max(1,Math.ceil(dt*(Math.hypot(v.speed,v.slide||0)+2.5*Math.abs(steer+(v.spin||0)))/.32))
  for(let i=0;i<steps;i++)integrate(game,v,dt/steps,steer,handbrake)
+ if(game.carIndex?.cell.has(v))game.carIndex.update(v)
 }
 function integrate(game,v,dt,steer,handbrake){
  const previous={x:v.x,z:v.z,yaw:v.yaw}

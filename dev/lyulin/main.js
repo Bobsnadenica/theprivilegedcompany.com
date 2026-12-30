@@ -7,6 +7,7 @@ import {ids} from '../public-money/model.js'
 import {loadFinance,renderFinance} from './finance.js'
 import {metroLine,nearEntrance,enterMetro,closestDoor,exitPoint,atStairs,moveMetro,boardMetro,stationMenu} from './metro.js'
 import {underground} from './platform.js'
+import {startLobby,moveLobby,backToTrain,directions} from './concourse.js'
 import {retailDirectory,nearStore,walkingIn,roomFor,moveInside,nearGate,directoryPanel} from './interiors.js'
 import {retailScene} from './retail-scene.js'
 import {locateSites,lookup,colors} from './sites.js'
@@ -225,16 +226,33 @@ function departure(station){
  sound.play('bell')
 }
 function metroAction(){
+ if(hall.lobby)return 'exits'
  if(hall.x<-.55&&Math.abs(closestDoor(hall).at-hall.z)<2.5)return 'leave'
  if(hall.x>1.3)return 'board'
  return 'exits'
 }
 function metroFrame(key,dt){
- if(!hall.ride)hall.look+=dt*2.35*(down('KeyQ')-down('KeyC'))
+ if(!hall.ride)(hall.lobby||hall).look+=dt*2.35*(down('KeyQ')-down('KeyC'))
+ if(hall.lobby){
+  const p=hall.lobby,out=moveLobby(p,key,dt)
+  if(out==='train'){backToTrain(hall);return}
+  if(out){walkOut(out,key);return}
+  text('stationName','Към „'+p.end.toward+'“')
+  text('stationInfo',directions(p))
+  text('hint','Избери тротоар, после изход. Назад към перона по жълтата линия.')
+  $('action').hidden=true
+  previousAction=''
+  sound.update(dt,'foot',p.speed,0,0,false)
+  drawMetro(hall,tick)
+  return
+ }
  if(moveMetro(hall,key,dt)){clear();sound.play('stop')}
  const {station,ride}=hall
  const door=closestDoor(hall)
- if(!ride&&door.passage&&hall.x< -7.18&&atStairs(hall)){walkOut(door,key);return}
+ if(!ride&&door.passage&&(hall.x< -7.18&&atStairs(hall)||Math.abs(hall.z)>station.end-.61)){
+  startLobby(hall,door)
+  return
+ }
  const step=metroAction()
  $('action').hidden=!!ride
  const label=step==='leave'?door.label:step==='board'?'Избери станция':'Избери изход'
@@ -244,7 +262,7 @@ function metroFrame(key,dt){
   $('action').append(label)
  }
  text('stationName',station.name)
- text('stationInfo',ride?'Пътуване с метро':door.label+' · '+door.street)
+ text('stationInfo',ride?'Пътуване с метро':door.label+' · Вестибюл към „'+door.route.end.toward+'“')
  text('hint','WASD  Разходка　 Плъзни за оглед　 E  Действие　 Esc  Пауза')
  $('journey').hidden=!ride
  $('underground').classList.toggle('moving',!!ride)
@@ -597,7 +615,7 @@ function panel(which,page={}){
   renderFinance(html,metroDossier,true)
  }else if(which==='pause'&&hall){
   text('heading','Метро · '+hall.station.name)
-  html.innerHTML='<p>Изкачи стълбите за изход или избери от списъка. За пътуване натисни „Качи се“. Входовете са по карта, подземните пространства са игрова възстановка.</p><div class="actions">'+cancel+
+  html.innerHTML='<p>Върви до единия край на перона. Следвай жълтата линия, избери тротоар и завий към своя изход. „Изходи“ те отвежда направо на улицата. За пътуване натисни „Качи се“. Входовете са по карта, подземните пространства са игрова възстановка.</p><div class="actions">'+cancel+
    (hall.ride?'':button('exits','Изходи')+button('train','Пътувай')+(metroDossier?button('metroMoney','€ Досие за метрото'):''))+'</div>'
  }else if(which==='journeys'){
   text('heading','Градски транспорт')
@@ -819,8 +837,8 @@ function panel(which,page={}){
    <p><b>Задържане</b> · Полицаят трябва да е до теб и да останеш на място 3 секунди. Помръдни или отвърни с удар, за да прекъснеш броенето. При арест се връщаш при метростанция „Люлин“.</p>
    <p><b>Издирване</b> · Една звезда при нападение пред патрул, две при удар по полицай, три при повален полицай или загинал минувач пред патрул. При загинал полицай получаваш четири звезди, а при втори в същото преследване — пет. Важи и при сблъсък с кола.</p>
    <p>Излез от полезрението на патрулите. Звездите ще пулсират, докато те търсят. Времето за укриване расте от 6 до 20 секунди.</p>
-   <p><b>Щети</b> · При силен удар можеш да събориш колчета, огради и части от зидове. По сградите остават следи от удара. „Възстанови града“ поправя щетите.</p>
-   <p>Слез по стълбите на метрото и следвай жълтата линия до отсрещния тротоар. За влаковете завий при табелата „Перон“ или избери „Към перона“. Подлезите са игрова възстановка.</p>
+   <p><b>Щети</b> · При удар се огъват ламарини, пукат се стъкла и падат брони. До скоростта виждаш колко е повредена колата. При сериозни щети губиш мощност. Можеш да събориш колчета, огради и части от зидове. „Възстанови града“ поправя щетите.</p>
+   <p><b>Метро</b> · За да пресечеш отдолу, слез по стълбите и следвай жълтата линия. За влаковете завий при табелата „Перон“. За изход тръгни към единия край на перона. Във вестибюла избери първо тротоар, после стълби. Подлезите са игрова възстановка.</p>
    <p><b>Магазини</b> · Върви към вратата или избери „Влез“ в „Места“ (B). В мола влез в магазин или смени етажа от „Магазини и етажи“. Интериорите са игрови.</p>
    <p>Реални улици и номера на блокове. Фасадите, движението и сигнализацията са игрова възстановка. Сравни с панорамата от картата. <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap · ODbL</a></p>
    <details><summary>Източници за пейзажа</summary>
@@ -1069,7 +1087,7 @@ canvas.onpointermove=e=>{
  if(drag?.id!==e.pointerId)return
  if(hall||indoor){
   if(indoor)indoor.look-=(e.clientX-drag.x)*.006
-  else if(!hall.ride)hall.look-=(e.clientX-drag.x)*.006
+  else if(!hall.ride)(hall.lobby||hall).look-=(e.clientX-drag.x)*.006
   drag.x=e.clientX;drag.y=e.clientY
   return
  }
@@ -1241,6 +1259,8 @@ function hud(shop){
  }
  const speed=Math.abs(p.speed)
  text('speed',ride?Math.round(speed*3.6)+' км/ч':'')
+ const wear=ride&&['car','van'].includes(p.type)?Math.round((p.wear||0)*100):0
+ text('wear',wear?'Щети '+wear+'%':'')
  const taxi=game.nav?.taxi
  $('taxi').hidden=p.type!=='car'||!!game.encounter.wanted||!!game.nav&&!taxi
  $('rear').hidden=!['car','van'].includes(p.type)

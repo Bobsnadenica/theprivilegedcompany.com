@@ -50,7 +50,7 @@ export function stationCars(city,existing){
   [-2.26,0,2.26].every(d=>{
    const q=walk(p,axis-.065,d)
    return !city.obstacle(q.x,q.z,1.03)&&!city.blocks(q.x,q.z,1.03)
-  }))result.push({...p,yaw:axis-.065,curb:{...curb,yaw:axis},row:true,press:false})
+  }))result.push({...p,yaw:axis-.065,curb:{...curb,yaw:axis},row:true,press:false,color:0xa92925})
  return result
 }
 
