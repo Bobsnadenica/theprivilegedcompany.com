@@ -1,7 +1,7 @@
 // All effects are synthesised locally. A muted game allocates no audio context.
 export function createSound(){
  let ctx,noise,master,ambient,sleepTimer,enabled=false
- let step=0,left=false,nextUpdate=0,nextDrop=0
+ let lastFoot,step=0,left=false,nextUpdate=0,nextDrop=0
  const cooldown=new Map()
  const clamp=x=>Math.max(0,Math.min(1,x||0))
 
@@ -130,6 +130,18 @@ export function createSound(){
     knock(0,.43);hit('noise',1900,540,.32,.3,.012,.003,1.3)
     hit('triangle',211,59,.15,.25)
     break
+   case 'swing':
+    hit('noise',520,1450,.075,.16,.03,.067,.68)
+    break
+   case 'whistle':
+    for(const hz of [1880,1950])hit('sine',hz,hz*1.08,.034,.42,.12,.064)
+    break
+   case 'cuffs':
+    for(const delay of [0,.16]){
+     hit('noise',4100,1600,.19,.09,delay,.004,1.9)
+     hit('triangle',1630,640,.076,.08,delay+.014)
+    }
+    break
    case 'thud':
     knock(0,.29);hit('noise',380,140,.17,.21)
     break
@@ -168,18 +180,20 @@ export function createSound(){
   }
  }
 
- function update(dt,type,speed,throttle,nearTram,rain=false){
+ function update(dt,type,speed,throttle,nearTram,rain=false,gait){
   if(!enabled)return
   const now=ctx.currentTime,v=Math.abs(speed||0)
   if(type==='foot'&&v>.35){
-   step+=Math.min(.1,dt)*v/(.74+.12*v)
-   if(step>=1){
+   const foot=gait==null?null:Math.floor(gait*2)
+   if(foot==null)step+=Math.min(.1,dt)*v/(.74+.12*v)
+   if(foot==null?step>=1:lastFoot!=null&&foot>lastFoot){
     step%=1;left=!left
     const force=.054+.061*clamp(v/6)
     hit('noise',left?860:1050,390,force,.145,0,.004,.73)
     hit('sine',left?112:123,57,force*.67,.123)
    }
   }else step=0
+  lastFoot=gait==null?null:Math.floor(gait*2)
   if(now<nextUpdate)return
   nextUpdate=now+.043
   const car=type==='car'||type==='van',tram=type==='tram',gas=clamp(throttle)

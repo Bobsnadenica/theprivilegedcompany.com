@@ -107,25 +107,56 @@ function shoppingRoute(shop,choices,safe){
   return null
 }
 
-export function createCrowd(scene,city,low){
+export function createCrowd(scene,city,low,encounter){
   const random=rand(82415),nearby=paths(city.data.roads)
   const parties=[],actors=[],count=low?10:19
   const stores=(city.data.shops||[]).filter(s=>s.door&&s.outside),mapped=new Map()
-  const maxDrivers=3
-  const shade=shadows(count+maxDrivers),matrix=new T.Matrix4(),prone=new T.Vector3(1.05,1,1.96)
+  const maxDrivers=3,patrols=2
+  const shade=shadows(count+maxDrivers+patrols),matrix=new T.Matrix4(),prone=new T.Vector3(1.05,1,1.96)
   scene.add(shade)
-  for(let i=0;i<count;){
+  for(let i=0;i<count+patrols;){
+    const officer=i>=count
     const members=[],pair=i%6===1&&i+1<count
-    const shopping=i%6===3
+    const shopping=!officer&&i%6===3
     for(let k=0;k<(pair?2:1);k++){
-      const model=createPerson(++i,shopping)
+      const model=createPerson(++i,shopping,officer)
       model.visible=false
       scene.add(model)
-      const person={model,x:0,z:0,lateral:pair?(k?-.51:.51):random()*.34-.17,noise:random()*6.28}
+      const person={model,officer,shopping,x:0,z:0,lateral:pair?(k?-.51:.51):random()*.34-.17,noise:random()*6.28}
       members.push(person)
       actors.push(person)
     }
     parties.push({members,pair,shopping,active:false,retry:0})
+  }
+  if(encounter)encounter.actors=actors
+  // At the start of a walk, put one passer-by and one beat officer on
+  // real pavement in view. Further patrols use the normal recycling pool.
+  parties[0].near=4.5
+  parties.at(-2).near=16
+  function nearbyLane(g,p,traffic){
+    let best=null,score=Infinity
+    const sx=Math.sin(p.yaw),sz=Math.cos(p.yaw),officer=g.members[0].officer
+    for(const {lane} of choices){
+      const {x,z,dx,dz,len}=lane
+      const t=(p.x+sx*g.near-x)*dx+(p.z+sz*g.near-z)*dz
+      const s=clamp(t,2,len-2),u=x+s*dx,v=z+s*dz
+      const ahead=(u-p.x)*sx+(v-p.z)*sz,side=(u-p.x)*sz-(v-p.z)*sx
+      const rank=(ahead-g.near)**2+(Math.abs(side)-1.2)**2
+      if(ahead<2.8||rank>(officer?196:52)||rank>=score||!safe(u,v))continue
+      if(actors.some(a=>a.model.visible&&(a.x-u)**2+(a.z-v)**2<3.5))continue
+      if(traffic.some(a=>(a.x-u)**2+(a.z-v)**2<11))continue
+      if(encounter&&!encounter.sees({x:u,z:v},p))continue
+      if(officer&&encounter&&actors[0].model.visible&&!encounter.game.clearPath({x:u,z:v},actors[0]))continue
+      best={lane,s,x:u,z:v,dir:dx*sx+dz*sz<0?1:-1}
+      score=rank
+    }
+    if(!best)return false
+    const {x,z,lane,s,dir}=best,a=g.members[0]
+    Object.assign(g,{lane,s,dir,active:true,pace:1.13,wait:a.officer?2:5.5,until:7,reverse:false})
+    a.x=x;a.z=z;a.lateral=0;a.rejoining=false
+    a.model.rotation.y=Math.atan2(dir*lane.dx,dir*lane.dz)
+    a.model.visible=true
+    return true
   }
   function blocked(x,z,radius){
     // The local obstacle index also contains the building outlines.
@@ -163,6 +194,7 @@ export function createCrowd(scene,city,low){
   }
   function place(g,p,traffic){
     g.shop=null;g.route=null
+    if(first&&g.near&&nearbyLane(g,p,traffic))return true
     if(g.shopping&&placeShopper(g,p))return true
     const close=first&&!parties[2].active?choices.filter(({lane,s})=>{
       const x=lane.x+lane.dx*s-p.x,z=lane.z+lane.dz*s-p.z
@@ -349,7 +381,7 @@ export function createCrowd(scene,city,low){
     shade.count=0
     for(const g of parties){
       if(g.active&&(player.x-g.members[0].x)**2+(player.z-g.members[0].z)**2>108**2){
-        for(const a of g.members){a.model.visible=false;a.hit=null;a.alert=0;a.cooldown=0;a.nextPose=0}
+        for(const a of g.members){a.model.visible=false;a.fight=null;a.hit=null;a.alert=0;a.cooldown=0;a.nextPose=0}
         g.active=false
       }
     }
@@ -370,7 +402,7 @@ export function createCrowd(scene,city,low){
         a.hit=strike(a,vehicle)
         if(a.hit)hitSpeed=Math.max(hitSpeed,vehicle.speed)
       }
-      if(g.members.some(a=>a.hit))g.wait=Math.max(.56,g.wait)
+      if(g.members.some(a=>a.hit||a.fight))g.wait=Math.max(.56,g.wait)
       const {len}=g.lane
       g.wait=Math.max(0,g.wait-dt)
       if(!g.wait){
@@ -401,6 +433,15 @@ export function createCrowd(scene,city,low){
           shade.setMatrixAt(shade.count++,matrix)
           continue
         }
+        if(a.fight){
+          const {model,fight}=a
+          model.position.set(a.x,0,a.z)
+          model.rotation.y=a.yaw
+          model.userData.tick(time,encounter?.arrest?0:fight.speed,false,false,0,null,fight)
+          matrix.makeRotationY(a.yaw).setPosition(a.x,.025,a.z)
+          shade.setMatrixAt(shade.count++,matrix)
+          continue
+        }
         const side=g.route?0:a.lateral+.055*Math.sin(time*1.35+a.noise)
         a.baseX=x+g.s*dx-side*dz
         a.baseZ=z+g.s*dz+side*dx
@@ -409,8 +450,8 @@ export function createCrowd(scene,city,low){
         if(vehicle)avoid(a,player,vehicle,dt)
         else{
           const rx=a.baseX-player.x,rz=a.baseZ-player.z,d=Math.hypot(rx,rz)
-          if(d<1.6){
-            const k=(1.68-d)/(d||1)
+          if(d<.93){
+            const k=(.93-d)/(d||1)
             a.offsetX+=k*rx;a.offsetZ+=k*rz
           }
         }

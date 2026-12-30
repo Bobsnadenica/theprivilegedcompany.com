@@ -37,6 +37,7 @@ const store={
 const bg=true
 const text=(id,value)=>{if($(id).textContent!==value)$(id).textContent=value}
 const labels={
+ escaped:'Избяга от полицията',released:'Отново си на свобода · Метро Люлин',noTravel:'Не можеш да се телепортираш по време на преследване',
  metro:'Към перона',blockedDoor:'Изходът е зает. Избери друг вход.',
  plan:'Виж документа',works:'Виж източника',services:'Градски транспорт',request:'Слизам на следващата',requested:'Заявено слизане',
  dog:'Кучето се радва',
@@ -57,6 +58,9 @@ let highView=store.get('highView')==='1'
 let walks=[],destination=null
 let stations=[],hall=null,drawMetro,metroDossier
 function enterStation(door,key){
+ game.encounter.reset()
+ document.body.removeAttribute('data-pursuit')
+ $('pursuit').hidden=$('targetCue').hidden=true
  if(!key)clear()
  hall=enterMetro(door)
  if(key){
@@ -228,7 +232,14 @@ function markProject(item,query){
  if(query)for(const [k,v] of new URLSearchParams(query))url.searchParams.set(k,v)
  history.replaceState(null,'',url)
 }
+function pursuitBlocksTravel(){
+ if(!game.encounter.wanted)return false
+ if(closed)resume()
+ notify('noTravel')
+ return true
+}
 function atSite(site,item){
+ if(pursuitBlocksTravel())return
  if(!site?.visit)return
  destination=null;active=site;preferredRecord=item
  game.visit(site.visit)
@@ -246,6 +257,7 @@ function routeSite(site,item){
  navigate()
 }
 function startWalk(shop){
+ if(pursuitBlocksTravel())return
  active=null
  if(mode==='menu')enterCity()
  const url=navigationURL()
@@ -345,6 +357,7 @@ function directory(html,gameOn){
  show()
 }
 function visitPoint(p,query=''){
+ if(pursuitBlocksTravel())return
  const city=game.city
  const site=p.amount&&game.sites.find(s=>s.id===p.id&&s.visit)
  if(site){atSite(site);return true}
@@ -361,12 +374,14 @@ function visitPoint(p,query=''){
  return true
 }
 function travelLine(route,index){
+ if(pursuitBlocksTravel())return
  if(!board(game,route,index))return
  destination=active=null
  markProject(null,new URLSearchParams({line:route.id,stop:route.stops[index].code}))
  align();resume()
 }
 function visitPlan(plan){
+ if(pursuitBlocksTravel())return
  if(!approachPlan(game,plan))return
  destination={...game.person,bg:plan.name,plan}
  active=null
@@ -520,6 +535,7 @@ function panel(which,page={}){
     if(!visitPoint(place.source))text('mapHelp','Няма свободно място до спирката.')
     return
    }
+   if(pursuitBlocksTravel())return
    if(!game.teleport(point,look)){
     text('mapHelp','Не открих свободно място наблизо. Избери друга точка.')
     return
@@ -568,6 +584,8 @@ function panel(which,page={}){
    [row('Движение и шофиране','W A S D · ↑ ← ↓ →'),row('Огледай се','Плъзни или Q / C'),row('Качи се, слез или погали','E'),row('Бягай · Скок или спирачка','Shift · Space'),row('Карта · Клаксон · Повикай буса','M · H · R'),row('Финанси · Близък обект','I · F'),row('Магазини и блокове','B'),row('Пауза','Esc')]
   html.innerHTML=`<p>Докато вървиш, виждаш най-близкия обект и сумите по документи. Избери знак € за всички записи. Докосни светеща фасада за договора или финансирането на обекта. При училища и градини контурът обозначава сградите в двора. Жълто означава плащане, оранжево — договор или план, червено — данни за проверка. Можеш да вземеш паркирана или бавно движеща се кола.</p>
    ${controls.join('')}${row('Висок или близък изглед от трето лице',touch.matches?'Камера':'V')}<p>Кликни върху картата за телепорт или избери „Маршрут“. Качи се на трамвай 8, погали куче или разгледай магазините и блоковете. Отвори запис за сумите, участниците и източниците.</p>
+   ${row('Удар с юмрук',touch.matches?'Бутон „Удар“':'G')}
+   <p>Приближи се и се обърни към минувач. Когато видиш „Удар“, си достатъчно близо. Ако минувачът замахне, отстъпи назад. Патрулите са отбелязани с „П“ на малката карта. Ако полицай наблизо види удара, ще те подгони. За да избягаш, остани извън полезрението му за 6 секунди. Ако те залови, се връщаш при метростанция „Люлин“.</p>
    <p>Слез по стълбите на метрото и следвай жълтата линия до отсрещния тротоар. За влаковете завий при табелата „Перон“ или избери „Към перона“. Подлезите са игрова възстановка.</p>
    <p>Реални улици и номера на блокове. Фасадите, движението и сигнализацията са игрова възстановка. Сравни с панорамата от картата. <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap · ODbL</a></p>
    <details><summary>Източници за пейзажа</summary><p><a href="https://registry.opendata.aws/terrain-tiles/" target="_blank" rel="noopener">Mapzen Terrain Tiles</a> · Европейски релеф по данни на Copernicus, финансирани от ЕС (EU-DEM). Глобален релеф от U.S. Geological Survey (GMTED2010 и SRTM). Небе · <a href="https://polyhaven.com/a/kloppenheim_03" target="_blank" rel="noopener">Greg Zaal / Poly Haven, CC0</a>.</p></details><div class="actions">${cancel}</div>`
@@ -625,6 +643,7 @@ $('sheet').onclick=e=>{
  if(key==='resume'){resume();return}
  if(key==='help'||key==='journeys'||key==='map'||key==='shops'||key==='spending'){panel(key);return}
  resume()
+ if(['home','van','tram'].includes(key)&&pursuitBlocksTravel())return
  if(['home','restart','route'].includes(key)){
   destination=null;active=null
   markProject(null)
@@ -670,6 +689,7 @@ function startAtMetro(){
 }
 $('play').onclick=()=>{if(view&&mode==='menu')startAtMetro()}
 function currentAction(){
+ if(game.encounter.locked)return
  if(game.passage){
   const {path,s}=game.passage
   return Math.abs(s-path.length/2)<4?{key:'metro',item:s<path.length/2?path.a:path.b}:null
@@ -678,7 +698,7 @@ function currentAction(){
  const act=game.action
  if(!game.ride){
   const door=nearEntrance(stations,game.person)
-  if(door){
+  if(door&&!game.encounter.wanted){
    const d=dist(door,game.person)
    const byMetro=destination?.brand==='Metro'||destination?.stop?.station
    const other=act&&(act.item.platform||act.item.pole||act.item)
@@ -690,6 +710,7 @@ function currentAction(){
  if(item)return {key:item.parcel?'plan':'works',item}
 }
 function interact(){
+ if(game.encounter.locked)return
  if(hall){
   if(hall.ride)return
   const step=metroAction()
@@ -712,6 +733,7 @@ function interact(){
 }
 $('action').onclick=interact
 function press(code){
+ if(game.encounter.arrest)return
  if(code==='KeyE'){interact();return}
  if(hall){
   if(code==='Escape'||code==='KeyP')panel('pause')
@@ -722,9 +744,10 @@ function press(code){
  if(code==='KeyI')panel('spending')
  if(code==='KeyF'&&!game.passage)openSite(nearest)
  if(code==='Space')game.jump()
+ if(code==='KeyG')game.encounter.punch()
  if(code==='KeyH')game.horn()
  if(code==='KeyV')switchView()
- if(code==='KeyR'){game.travel('van');align()}
+ if(code==='KeyR'&&!pursuitBlocksTravel()){game.travel('van');align()}
  if(code==='KeyM')panel('map')
  if(code==='KeyB')panel('shops')
  if(code==='Escape'||code==='KeyP')panel('pause')
@@ -744,9 +767,10 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden&&mode==='pl
 window.addEventListener('resize',()=>{view?.resize();dirty=true})
 for(const el of document.querySelectorAll('[data-key]')){
  const code=el.dataset.key
- el.onpointerdown=e=>{el.setPointerCapture(e.pointerId);keys.add(code);el.classList.add('held');press(code)}
+ el.onpointerdown=e=>{if(closed||mode!=='play')return;el.setPointerCapture(e.pointerId);keys.add(code);el.classList.add('held');press(code)}
  el.onlostpointercapture=el.onpointercancel=el.onpointerup=()=>{keys.delete(code);el.classList.remove('held')}
 }
+$('punch').onclick=e=>{if(!e.detail&&!closed&&mode==='play')press('KeyG')}
 const pad=$('stick')
 pad.onpointerdown=e=>{pad.setPointerCapture(e.pointerId);stick.id=e.pointerId;pad.onpointermove(e)}
 pad.onpointermove=e=>{
@@ -797,7 +821,31 @@ function input(){
 
 
 let lastMap=-1,previousAction='',prevType=''
+function fightHUD(){
+ const f=game.encounter
+ const target=f.target()
+ const cue=$('targetCue')
+ $('punch').classList.toggle('ready',!!target&&!f.locked)
+ const mark=target&&view.project(target,2.1)
+ cue.hidden=!mark?.visible||f.locked||!!f.arrest
+ if(!cue.hidden){
+  text('targetCue',touch.matches?'Удар':'G · Удар')
+  cue.style.left=mark.x+'px';cue.style.top=mark.y+'px'
+ }
+ const badge=$('pursuit')
+ badge.hidden=!f.wanted
+ const status=f.arrest?'arrest':f.lost>.25?'search':f.wanted?'chase':''
+ if((document.body.dataset.pursuit||'')!==status){
+  if(status&&!document.body.dataset.pursuit&&!$('receipt').classList.contains('folded'))$('receipt').querySelector('[data-fold]').click()
+  if(status)document.body.dataset.pursuit=status
+  else if(document.body.hasAttribute('data-pursuit'))document.body.removeAttribute('data-pursuit')
+ }
+ if(!status)return
+ text('alertTitle',f.arrest?'Арестуван':status==='search'?'Полицията те издирва':'Полицията те преследва')
+ text('alertValue',f.arrest?'Метро Люлин · '+Math.ceil(f.arrest)+' с':status==='search'?f.remaining+' с':Math.ceil(f.range)+' м')
+}
 function hud(){
+ fightHUD()
  const {player:p}=game,ride=game.ride,rail=p===game.tram
  const riding=p.type==='bus'
  const trip=game.passage
@@ -818,7 +866,7 @@ function hud(){
   $('camera').setAttribute('aria-pressed',String(highView))
   text('jump',ride?'Спри':say('jump'))
   text('honk',rail?'🔔':'Сигнал')
-  $('hint').innerHTML=riding?'E　Слизане на спирка　　 M　Карта':rail?'W / S  Газ или назад　 Space  Спри　 H  Звънец':ride?'← →  Завой　 ↑ ↓  Газ и назад　 Space  Спри　 H  Клаксон　 M  Карта':'WASD  Движение　 Shift  Бягай　 Space  Скок　 Плъзни за оглед'
+  $('hint').innerHTML=riding?'E　Слизане на спирка　　 M　Карта':rail?'W / S  Газ или назад　 Space  Спри　 H  Звънец':ride?'← →  Завой　 ↑ ↓  Газ и назад　 Space  Спри　 H  Клаксон　 M  Карта':'WASD  Движение　 Shift  Бягай　 Space  Скок　 G  Удар　 Плъзни за оглед'
  }
  const speed=Math.abs(p.speed)
  text('speed',ride?Math.round(speed*3.6)+' км/ч':'')
@@ -923,6 +971,10 @@ function animate(now){
  const steps=Math.ceil(dt*60)
  for(let i=0;i<steps;i++){
   game.step(dt/steps,key,look)
+  if(game.encounter.returning){
+   clear();markProject(null);startAtMetro();notify('released')
+   break
+  }
   look+=game.cameraTurn||0
   game.cameraTurn=0
   if(game.passage?.platform){
@@ -943,7 +995,7 @@ function animate(now){
   look+=turn(look,p.yaw)*(1-Math.exp(-dt*5.7))
   tilt*=Math.exp(-dt*2.1)
  }
- sound.update(dt,p.type,Math.abs(p.speed),Math.abs(key.go),0,rainy&&!game.passage)
+ sound.update(dt,p.type,Math.abs(p.speed),Math.abs(key.go),0,rainy&&!game.passage,game.person.gait)
  view.frame(tick,dt,look,tilt,mode,key.brake||key.go*game.player.speed<0,dirty,highView)
  hud()
  dirty=false

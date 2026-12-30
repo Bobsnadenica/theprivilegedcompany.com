@@ -128,7 +128,7 @@ export function graphics(canvas,game,low,photo=null){
  }
  const funding=facades(scene,city,reduced)
  const lights=beacons(scene,low,reduced)
- const crowd=createCrowd(scene,city,low)
+ const crowd=createCrowd(scene,city,low,game.encounter)
  const post=goalPost(scene)
  const shadow=new T.MeshBasicMaterial({map:shadeTexture(),transparent:true,depthWrite:false})
  function add(obj,mesh,w,l){
@@ -189,7 +189,7 @@ export function graphics(canvas,game,low,photo=null){
   fx.resize()
  }
  resize()
- let lastShadow=-1,frames=0,total=0,zoom=0
+ let lastShadow=-1,frames=0,total=0,zoom=0,duel=0
  const target=new T.Vector3(),pos=new T.Vector3()
  function frame(time,dt,look,tilt,mode,braking,snap=false,highView=false){
   if(mode==='menu')return
@@ -208,24 +208,32 @@ export function graphics(canvas,game,low,photo=null){
   for(const set of fleet)set(dt,p,braking)
   for(const dog of dogs)dog(time,p)
   showHero(onFoot,floor+game.jumped,floor)
-  hero.userData.tick(time,game.person.speed,game.jumped>.015,game.petTime>0,p.bank||0,incline)
+  hero.userData.tick(time,game.person.speed,game.jumped>.015,game.petTime>0,p.bank||0,incline,game.person,game.encounter.hero)
   post(!trip&&!tram&&!game.nav?.site?game.target:null,time)
   const speed=Math.abs(p.speed)
   let fov=portrait?68:59
   // Briefly frame the player and dog together, then restore the player’s heading.
   const pet=game.petTime>0?Math.min(1,game.petTime*2.7,(1.6-game.petTime)*2.7):0
   const frame=pet*pet*(3-2*pet)
-  const focus=frame?walk(p,p.yaw,.58*frame):p
+  // Ease sideways so a close opponent stays visible past the player's
+  // shoulder. Preserve free look and immediately stop steering on a run.
+  const fight=game.encounter.hero
+  const sideView=onFoot&&!trip&&!highView&&!reduced&&!frame&&speed<2.4
+  const separation=Math.abs(turn(look,p.yaw))
+  const show=sideView&&p.pace<.1?Math.max(fight.engaged?fight.guard:0,fight.surrender||0):0
+  const shoulder=show*(fight.surrender?1:clamp(1.17-separation,0,1))
+  duel+=(shoulder-duel)*(snap?1:1-Math.exp(-dt*(shoulder>duel?12:7)))
+  const focus=frame||duel>.001?walk(p,p.yaw,.58*frame+.42*duel):p
   const passenger=p.type==='bus'
-  const heading=look+(passenger?-.204:0)+frame*turn(look,p.yaw+(turn(p.yaw,look)>0?1.15:-1.15))
+  const heading=look+duel*.94+(passenger?-.204:0)+frame*turn(look,p.yaw+(turn(p.yaw,look)>0?1.15:-1.15))
   const height=passenger?1.63:tram?2.55:onFoot?.92+game.jumped*.5-.31*frame:1.34
   const nearStairs=highView&&onFoot&&city.metroViews.some(d=>dist(p,d)<5)
   zoom+=(Number(highView&&!trip&&!nearStairs)-zoom)*(reduced?1:1-Math.exp(-dt*9))
   const lift=zoom*(1-frame)
-  const distance=(passenger?18.9:tram?15.6:onFoot?3.72-1.10*frame:7.15+speed*.039)+(portrait?(onFoot?.46:1.6):0)+lift*(tram?7:4)
+  const distance=(passenger?18.9:tram?15.6:onFoot?3.72-1.10*frame-.36*duel:7.15+speed*.039)+(portrait?(onFoot?.46:1.6):0)+lift*(tram?7:4)
   const angle=clamp(tilt+(passenger?.267:tram?.33:onFoot?.333:.275)+.36*lift,.1,1.14)
   // Aim a little above and beside the player so the subject never covers a marker.
-  const side=passenger?-1.08:tram?2.45:(onFoot&&!portrait ? .54*(1-frame) : 0)
+  const side=passenger?-1.08:tram?2.45:(onFoot&&!portrait ? .54*(1-frame)*(1-duel) : 0)
   const y=height+Math.sin(angle)*distance
   let length=Math.cos(angle)*distance
   for(let j=.6;j<length;j+=.36){

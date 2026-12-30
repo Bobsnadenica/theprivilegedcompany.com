@@ -1,0 +1,220 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {dist,world} from './world.js'
+import {Game} from './game.js'
+
+const district=JSON.parse(readFileSync(new URL('./district.json',import.meta.url)))
+const idle={go:0,steer:0}
+const forward={...idle,go:1}
+function street(){
+ const city=world({...district,blocks:[],roads:[[9,0,0,0,-80,0,80]],rails:[]})
+ const events=[]
+ const g=new Game(city,e=>events.push(e),s=>events.push(s))
+ Object.assign(g.person,{x:0,z:0,yaw:0})
+ Object.assign(g.tram,{x:150,z:150})
+ g.traffic=[];g.cars=[]
+ const f=g.encounter
+ const add=(x,z,officer=false)=>{
+  const a={x,z,officer,model:{visible:true,rotation:{y:Math.PI}}}
+  f.actors.push(a)
+  return a
+ }
+ const advance=(t,key=idle,yaw=0)=>{
+  for(let i=0;i<Math.round(t*60);i++)g.step(1/60,key,yaw)
+ }
+ return {g,f,add,advance,events,p:g.person}
+}
+test('stride follows ground distance, slows before reversing and stops at walls',()=>{
+ const {p,advance,g}=street()
+ advance(1,forward)
+ assert.ok(p.gait>1&&p.gait<1.4)
+ assert.ok(Math.abs(g.distanceWalked-p.gait*1.46)<.001)
+ const at=p.z
+ advance(.07,forward,Math.PI)
+ assert.ok(p.z>=at&&p.pace<.1)
+ advance(.65,forward,Math.PI)
+ assert.ok(p.z<at-.35)
+ g.city.addBarrier(-5,-1,5,-1,.1,'metal')
+ advance(2,forward,Math.PI)
+ const locked=p.gait
+ advance(.5,forward,Math.PI)
+ assert.equal(p.gait,locked)
+ assert.ok(p.z> -1)
+})
+test('running, landing and stopping have their own blends',()=>{
+ const {p,advance,g}=street()
+ advance(.68,{...forward,run:true})
+ assert.ok(p.speed>6&&p.run>.9)
+ g.jump()
+ advance(.25,forward)
+ assert.ok(g.jumped>0&&!g.encounter.punch())
+ advance(1.3)
+ assert.equal(g.jumped,0)
+ assert.ok(p.run<.01&&p.landing<.05)
+ assert.equal(p.speed,0)
+})
+test('a swing lands once at contact, can be dodged, and alternates hands',()=>{
+ const {f,add,advance,events}=street()
+ const a=add(0,1.52)
+ assert.equal(f.target(),a)
+ assert.ok(f.punch())
+ assert.equal(f.punch(),false)
+ advance(.13)
+ assert.ok(!a.fight)
+ advance(.09)
+ assert.equal(a.fight.hits,1)
+ assert.equal(f.wanted,false)
+ advance(.28)
+ const hand=f.hero.hand
+ assert.ok(f.punch())
+ assert.equal(f.hero.hand,-hand)
+ a.x=2
+ advance(.5)
+ assert.equal(events.filter(s=>s==='thud').length,1)
+})
+test('no alert on empty swings, behind the player, through walls, or from out of range',()=>{
+ const {f,g,add,advance}=street()
+ const a=add(0,-1),officer=add(-10,1,true)
+ assert.equal(f.target(),null)
+ f.punch()
+ advance(.6)
+ assert.equal(f.wanted,false)
+ a.z=1
+ g.city.addBarrier(-2,.75,2,.75,0,'metal')
+ assert.equal(f.target(),null)
+ a.z=.45;a.x=.85
+ g.city.addBarrier(-5,-8,-5,8,0,'wall')
+ add(0,35,true)
+ assert.equal(f.target(),a)
+ f.punch()
+ advance(.25)
+ assert.equal(a.fight.hits,1)
+ assert.ok(!officer.fight&&!f.wanted)
+})
+test('a bystander can counter. Moving away avoids the counter and ends the encounter',()=>{
+ const {f,add,advance,p}=street()
+ const a=add(0,1.1)
+ f.punch()
+ advance(1.16)
+ const before=p.z
+ advance(.22)
+ assert.ok(f.hero.recoil>0&&p.z<before-.12)
+ advance(1.6,{...forward,run:true},Math.PI)
+ assert.ok(!a.fight&&!f.wanted)
+})
+test('a repeated attack makes a resident retreat and then rejoin the street',()=>{
+ const {f,add,advance}=street()
+ const a=add(0,1.1)
+ for(let i=0;i<3;i++){assert.ok(f.punch());advance(.5)}
+ assert.ok(a.fight.hits===3)
+ advance(1.6)
+ assert.ok(a.z>4&&!a.fight&&a.rejoining)
+})
+test('police must witness a landed blow, pursue on foot, stop movement and release',()=>{
+ const {g,f,p,add,advance,events}=street()
+ const a=add(0,1.35),officer=add(12,0,true)
+ f.punch()
+ advance(.1)
+ assert.ok(!f.wanted)
+ advance(.28)
+ assert.ok(f.wanted&&a.fight.hits===1)
+ assert.equal(events.filter(e=>e==='whistle').length,1)
+ advance(1.1)
+ assert.ok(officer.x<10&&officer.x>1&&!f.arrest)
+ advance(2)
+ assert.ok(f.arrest&&dist(p,officer)<1.25)
+ const point={...p}
+ g.jump();assert.ok(!f.punch())
+ advance(.6,forward)
+ assert.equal(g.jumped,0)
+ assert.equal(dist(p,point),0)
+ assert.ok(f.hero.surrender>.8)
+ advance(3)
+ assert.ok(!f.wanted&&f.returning&&!a.fight&&!officer.fight)
+})
+test('patrol searches at last sighting. A solid wall prevents an arrest',()=>{
+ const {g,f,add,advance,events}=street()
+ add(0,1.1)
+ const officer=add(8,0,true)
+ f.punch()
+ advance(.32)
+ g.city.addBarrier(2,-40,2,40,.1,'wall')
+ advance(2)
+ assert.ok(f.wanted&&f.lost>1&&f.remaining<=5)
+ assert.ok(officer.x>2&&!f.arrest)
+ advance(5)
+ assert.ok(!f.wanted&&events.includes('escaped')&&!f.returning)
+})
+test('being in the tunnel breaks sight, leaving it before the countdown brings the patrol back',()=>{
+ const {g,f,add,advance}=street()
+ add(0,1)
+ add(21,0,true)
+ f.punch()
+ advance(.25)
+ g.passage={}
+ for(let i=0;i<160;i++)f.step(1/60)
+ assert.ok(f.wanted&&f.lost>2&&!f.punch())
+ g.passage=null
+ advance(.24)
+ assert.ok(f.wanted&&f.lost<.1)
+})
+test('entering a car does not clear a pursuit, and an officer cannot arrest a moving driver',()=>{
+ const {g,f,add,advance}=street()
+ add(0,1.1)
+ add(8,0,true)
+ f.punch()
+ advance(.29)
+ Object.assign(g.van,{x:0,z:0,yaw:0})
+ g.cars.push(g.van)
+ g.enter(g.van)
+ assert.ok(!f.punch()&&f.wanted)
+ g.van.speed=7
+ for(let i=0;i<150;i++)f.step(1/60)
+ assert.ok(!f.arrest)
+ g.van.speed=0
+ f.step(1/60)
+ assert.ok(f.arrest)
+ g.restart()
+ assert.ok(!f.wanted&&!f.arrest&&!f.returning)
+})
+test('a pursuing officer turns and takes a clear path around parked cars',()=>{
+ for(const yaw of [0,.7,Math.PI/2]){
+  const {f,g,add,advance}=street()
+  add(0,1.1)
+  const cop=add(13,0,true),car={type:'car',x:5,z:0,yaw,speed:0}
+  g.cars.push(car)
+  f.punch()
+  for(let i=0;i<300&&!f.arrest;i++){
+   advance(1/60)
+   assert.ok(g.vehicleGap(car,cop)>.319)
+   if(i===90)assert.ok(Math.sin(cop.yaw)<-.9)
+  }
+  assert.ok(f.arrest)
+ }
+})
+test('running out of sight clears a pursuit without moving the player back to the metro',()=>{
+ const {p,f,add,advance,events}=street()
+ add(0,1.1);add(30,0,true)
+ f.punch()
+ advance(.48)
+ assert.ok(f.wanted)
+ advance(22,{...forward,run:true},-Math.PI/2)
+ assert.ok(p.x< -100)
+ assert.ok(!f.wanted&&!f.arrest&&!f.returning)
+ assert.ok(events.includes('escaped'))
+})
+test('stepping back avoids an oncoming counter. No punches while petting or riding',()=>{
+ const {g,f,add,advance}=street()
+ const a=add(0,1.1)
+ g.petTime=1
+ assert.equal(f.punch(),false)
+ g.petTime=0
+ f.punch()
+ advance(1)
+ assert.ok(a.fight.swing)
+ advance(.38,{go:-1,steer:0,run:true})
+ assert.equal(f.hero.recoil,0)
+ g.enter(g.van)
+ assert.equal(f.punch(),false)
+})

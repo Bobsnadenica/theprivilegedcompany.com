@@ -21,6 +21,8 @@ The [finance panel](https://www.theprivilegedcompany.com/share/lyulin/?stats=ove
 - A dashed red trace is a passable design outline. See [the parking tender near block 957](https://www.theprivilegedcompany.com/share/lyulin/?project=c-619962) and [the source geometry notes](../public-money/README.md#проектни-контури). No site progress or payment is inferred.
 
 - Walk and drive with **WASD** or the arrow keys. Sprint with **Shift**, jump or brake with **Space**, drag to look around and sound the horn or tram bell with **H**.
+- Face a pedestrian at close range. Press **G** or tap **Удар** when the cue appears. A pedestrian can counter or retreat. Step away to dodge. Moving out of reach during the wind-up causes a miss.
+- Blue **П** markers on the minimap show patrols. An officer within 32 m who sees a punch land gives chase. The badge shows the nearest pursuing officer’s distance, then the remaining search time if you break sight. Stay out of sight for six seconds to escape. Arrest returns you to Lyulin metro. Fast travel is disabled during a chase.
 - Press **E** or use the on-screen action to drive a parked vehicle, take a stopped or slow car from traffic, greet a dog or board a tram. The driver needs a clear exit. Slow down before getting out.
 - At a served stop press **E** or open **M → Градски транспорт**. Choose the line, direction and boarding stop. A playable vehicle arrives on demand. **E** during travel requests the next stop. Use **E** at rest for an immediate exit. Try [trolleybus 7 at Община Люлин](https://www.theprivilegedcompany.com/share/lyulin/?line=TB779&stop=1716). The last playable stop can be short of the advertised destination.
 - **M → Строежи** opens a separate map layer. Pick a marker or a list entry to see the sources and visit it. Press **E** on arrival or near a visible outline. [Example permit](https://www.theprivilegedcompany.com/share/lyulin/?permit=68134.4354.636).
@@ -34,7 +36,7 @@ The [finance panel](https://www.theprivilegedcompany.com/share/lyulin/?stats=ove
 
 ## Street life and collisions
 
-The investigator walks at up to 1.88 m/s and sprints at up to 6.5 m/s outdoors or 4.8 m/s in the passage. The articulated figure has a distance-driven gait, jointed hands and feet, and additional knee lift on steps. Parked cars include simulated bays in mapped parking areas. Parking positions and access restrictions in the game have no bearing on real parking rights. Residents and shoppers walk, try to avoid traffic and can fall and recover after impacts. An impact gives no reward.
+The investigator walks at up to 1.88 m/s and sprints at up to 6.5 m/s outdoors or 4.8 m/s in the passage. Foot placement, weight shifts and footstep sounds share a distance-driven cycle. The rig rolls from heel to toe, leans into turns and absorbs landings. Reduce Motion disables the shift in camera angle during a fight. Parked cars include simulated bays in mapped parking areas. Parking positions and access restrictions in the game have no bearing on real parking rights. Residents and shoppers walk, try to avoid traffic and can fall and recover after impacts. An impact gives no reward.
 
 Steering response depends on speed and wheelbase. The front tyres turn at their own hubs. The handbrake introduces lateral slip, with grip restored after release. Collision checks subdivide motion into steps of approximately 32 cm or less. Vehicles use overlapping rounded footprints and mass, inertia, contact speed and impact angle to estimate momentum transfer, skids and rotation. The game deforms the struck parts of vehicle meshes and adds material-specific sounds and brief camera movement. Rails embedded in the road give an axle jolt. Hard obstacles include buildings, tree trunks, lamp posts, metro railings and roadside barriers. The game uses a simplified planar simulation. The tram stays on its track. Resetting the city restores the vehicles. Reduced motion suppresses camera jolts and impact particles.
 
@@ -91,6 +93,7 @@ node dev/lyulin/tools/browser.cjs
 node dev/lyulin/tools/district.cjs
 node dev/lyulin/tools/walk.cjs
 node dev/lyulin/tools/crossing.cjs
+node dev/lyulin/tools/encounter.cjs
 node dev/lyulin/tools/statement.cjs
 ```
 

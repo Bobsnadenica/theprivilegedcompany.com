@@ -94,6 +94,11 @@
  <div id="street"></div>
  <div id="clock" class="glass"><span id="limit" hidden></span><span id="speed"></span><span id="timer"></span></div>
  <div id="aim"><span></span><i></i></div>
+ <div id="targetCue" hidden></div>
+ <div id="pursuit" role="status" hidden>
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 3 6v5c0 5 4 9 9 11 5-2 9-6 9-11V6Z"/><path d="M12 7l1.5 3 3.2.4-2.4 2.4.6 3.2-2.9-1.6L9.1 16l.6-3.2-2.4-2.4 3.2-.4Z"/></svg>
+  <strong id="alertTitle"></strong><span id="alertValue" aria-live="off"></span>
+ </div>
  <div id="message" role="status"></div>
  <div id="hint" class="glass"></div>
  <button id="action" class="primary" hidden></button>
@@ -110,6 +115,10 @@
   <button data-key="ArrowRight" class="steer" id="right" aria-label="Завий надясно">→</button>
   <div id="stick"><i></i></div>
   <button data-key="Space" id="jump"></button>
+  <button id="punch" data-key="KeyG" aria-label="Удар" aria-keyshortcuts="G">
+   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19v-2l-2-4V7a2 2 0 0 1 4 0v3-5a2 2 0 0 1 4 0v5-6a2 2 0 0 1 4 0v6-4a2 2 0 0 1 4 0v6m-2 8v-2l4-5c0-3-2-4-4-3l-5 2c-1 1 0 3 2 3h2m-11 5h12"/></svg>
+   Удар
+  </button>
   <button id="honk" data-key="KeyH">♪</button>
   <button data-key="KeyS" id="reverse">▼</button>
   <button data-key="KeyW" id="gas">▲</button>
