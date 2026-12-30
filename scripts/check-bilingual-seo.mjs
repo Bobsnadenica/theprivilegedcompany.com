@@ -107,6 +107,10 @@ function checkPage(html, lang, route) {
     assert.equal(h1.length, 1, 'Expected one heading in the active view');
     assert.ok(!hidden(h1[0][1]) && text(h1[0][2]), 'Hidden or empty H1');
     assert.match(text(view), alphabet, 'Missing localized body copy');
+    if (['', 'manifest', 'who-are-we'].includes(route)) {
+        const title = lang === 'bg' ? 'сертифициран ИТ архитект' : 'certified IT architect';
+        assert.ok(text(view).includes(title), 'Check the architect title on ' + path);
+    }
     const anchors = [...view.matchAll(/<a\b([^>]*)>(.*?)<\/a>/gis)]
         .filter(([, attributes, body]) => !hidden(attributes) && text(body))
         .map(([, attributes]) => attrs(attributes).href)

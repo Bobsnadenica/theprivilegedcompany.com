@@ -8,7 +8,7 @@ export const pageMeta = {
     '': {
         en: {
             title: 'Websites, Apps, SEO & IT Services',
-            description: 'We build websites and mobile apps, improve search visibility and automate routine work. Get a project quote or book a 1:1 with a certified senior cloud architect.'
+            description: 'We build websites and mobile apps, improve search visibility and automate routine work. Get a project quote or book a 1:1 with a certified IT architect.'
         },
         bg: {
             title: 'Изработка на сайтове, приложения и SEO',
@@ -29,11 +29,11 @@ export const pageMeta = {
     'who-are-we': {
         en: {
             title: 'About Our Software Studio',
-            description: 'Meet the software studio behind our websites, apps and cloud systems. Learn how you work directly with a certified senior cloud architect.'
+            description: 'Meet the software studio behind our websites, apps and cloud systems. Learn how you work directly with a certified IT architect.'
         },
         bg: {
             title: 'За нашето софтуерно студио',
-            description: 'Запознайте се с опита ни в разработката на софтуер и облачни системи и вижте как работим по вашия проект със сертифициран старши облачен архитект.'
+            description: 'Запознайте се с опита ни в разработката на софтуер и облачни системи и вижте как работим по вашия проект със сертифициран ИТ архитект.'
         }
     },
     'data-engine': {

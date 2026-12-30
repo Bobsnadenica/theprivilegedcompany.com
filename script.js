@@ -1,6 +1,6 @@
 // Shared navigation, language, contact and visual behaviour for the public site.
-import { languageMeta, translations } from './translations.js?v=site2';
-import { getSeo, pageMeta, routePath, serviceText, siteOrigin } from './site-seo.js?v=seo1';
+import { languageMeta, translations } from './translations.js?v=site3';
+import { getSeo, pageMeta, routePath, serviceText, siteOrigin } from './site-seo.js?v=seo2';
 
 Object.assign(translations.bg.text, serviceText);
 const routes = Object.fromEntries(Object.keys(pageMeta).map(key => [key, key ? { view: key + '.html' } : { isStatic: true }]));
@@ -17,7 +17,7 @@ const dynamicView = document.getElementById('dynamic-view');
 const transitionMask = document.getElementById('transition-mask');
 const cursor = document.getElementById('cursor');
 const follower = document.getElementById('cursor-follower');
-const assetVersion = 'site2';
+const assetVersion = 'site3';
 
 const getCampaignAttribution = search => {
     const params = new URLSearchParams(search);
@@ -379,7 +379,7 @@ const router = async () => {
         hubView.style.display = 'block';
         if (!studioStarted) {
             studioStarted = true;
-            import('./scroll-studio.js?v=studio4')
+            import('./scroll-studio.js?v=studio5')
                 .then(({ initScrollStudio }) => initScrollStudio())
                 .catch(() => { /* The static scene and links remain available. */ });
         }
@@ -1050,6 +1050,8 @@ class QuantumWeb {
             }
         }
         const spanX = this.width + 100, spanY = this.height + 100;
+        // Quiet the ambient stars on paper without dimming the cursor or its ripples.
+        const ambient = this.isLight ? .31 : 1;
         for (const star of this.particles) {
             star.x += (.04 + star.depth * .24) * step;
             star.y -= (.025 + star.depth * .1) * step;
@@ -1124,7 +1126,7 @@ class QuantumWeb {
                     light += lens * .25;
                 }
             }
-            const alpha = Math.min(1, (.62 + star.depth * .35) * shimmer + light) * star.life;
+            const alpha = Math.min(1, (.62 + star.depth * .35) * shimmer * ambient + light) * star.life;
             const color = star.layer === 0 ? this.accent : this.starlight;
             if (star.layer === 2 && this.starGlow) {
                 const radius = star.size * 8;

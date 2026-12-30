@@ -39,4 +39,4 @@ are present in source; those browser settings were not changed for QA.
 
 Campaign images and publication records belong in the sibling `Social` project,
 not in this public game directory. The in-game contact link offers app/game
-development and 1:1 consultations with a certified senior cloud architect.
+development and 1:1 consultations with a certified IT architect.

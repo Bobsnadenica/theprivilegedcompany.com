@@ -144,7 +144,7 @@ No email was sent. Regression, syntax, CSP and whitespace checks pass.
 ## One-to-one mentoring (2026-09-27)
 
 The homepage and Individuals service card now describe practical AI and IT mentoring
-with a certified senior cloud architect. The existing 100 EUR session price is unchanged.
+with a certified IT architect. The existing 100 EUR session price is unchanged.
 The homepage's Discuss mentoring link selects the existing Tech Training enquiry;
 old service links remain compatible. The Tool Suite card highlights command practice
 and interactive cloud and networking examples. English and Bulgarian copy stay in sync.

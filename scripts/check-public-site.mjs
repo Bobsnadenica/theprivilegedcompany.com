@@ -528,15 +528,21 @@ const luminance = hex => {
 for (const theme of [':root', ':root[data-theme="light"]']) {
     const block = css.slice(css.indexOf(theme + ' {')).split('}')[0];
     const tokens = Object.fromEntries([...block.matchAll(/(--c-[a-z-]+):\s*(#[a-f0-9]{6})/g)].map(([, key, value]) => [key, value]));
-    const pairs = ['--c-fg', '--c-muted', '--c-accent', '--c-accent-strong'].flatMap(fg => ['--c-bg', '--c-surface'].map(bg => [fg, bg]));
+    const surfaces = ['--c-bg', '--c-surface', '--c-surface-strong'];
+    const pairs = ['--c-fg', '--c-muted', '--c-accent', '--c-accent-strong'].flatMap(fg => surfaces.map(bg => [fg, bg]));
     pairs.push(['--c-on-accent', '--c-accent'], ['--c-on-accent', '--c-accent-strong']);
-    for (const [fg, bg] of pairs) {
+    if (theme !== ':root') {
+        for (const bg of surfaces) pairs.push(['--c-control-border', bg, 3]);
+        // The hero uses dark lettering on orange. The header reverses the pair.
+        pairs.push(['--c-fg', '--c-orange'], ['--c-fg', '--c-orange-hover'], ['--c-control-border', '--c-fg', 3]);
+    }
+    for (const [fg, bg, minimum = 4.5] of pairs) {
         const a = luminance(tokens[fg]), b = luminance(tokens[bg]);
         const ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
-        assert.ok(ratio >= 4.5, `${theme}: ${fg}/${bg} contrast ${ratio.toFixed(2)}`);
+        assert.ok(ratio >= minimum, `${theme}: ${fg}/${bg} contrast ${ratio.toFixed(2)}`);
     }
 }
-console.log('Form privacy defaults and 20 core palette contrast pairs passed (at least 4.5:1).');
+console.log('Form privacy defaults and palette contrast passed for text (4.5:1) and light-theme control edges (3:1).');
 
 // Service cards expose real, encoded links without nested interactive wrappers.
 const serviceCards = ['Licensed Market Intelligence', 'Learn Any Tech Topic'].map(name => ({

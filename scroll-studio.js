@@ -202,7 +202,6 @@ export function initScrollStudio() {
         const blendChanged=blend!==appliedBlend;
         if(blendChanged){
             stage.style.setProperty('--field-opacity', String(1-blend));
-            stage.classList.toggle('field-cleared', blend>.57);
             score?.setDeparture(blend);
             appliedBlend=blend;
         }

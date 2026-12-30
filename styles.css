@@ -34,23 +34,29 @@
     --ease-in-out: cubic-bezier(0.76, 0, 0.24, 1);
 }
 
-/* Light theme — amber paper / burnt orange */
+/* Orange Box. Use orange for light, graphics and fills, graphite for type. */
 :root[data-theme="light"] {
     color-scheme: light;
-    --c-bg: #f4d2a6;
-    --c-bg-rgb: 244, 210, 166;
-    --c-surface: #ffe4bf;
-    --c-surface-rgb: 255, 228, 191;
-    --c-surface-strong: #edba7c;
-    --c-fg: #301a0c;
-    --c-muted: #69401f;
-    --c-dim: #c99a68;
-    --c-accent: #8d3c09;
-    --c-accent-rgb: 141, 60, 9;
-    --c-accent-strong: #873a08;
-    --c-accent-strong-rgb: 135, 58, 8;
-    --c-starlight-rgb: 135, 58, 8;
+    --c-bg: #f5f6f7;
+    --c-bg-rgb: 245, 246, 247;
+    --c-surface: #ffffff;
+    --c-surface-rgb: 255, 255, 255;
+    --c-surface-strong: #e7e9eb;
+    --c-fg: #181a1d;
+    --c-muted: #474c51;
+    --c-dim: #c9cdd0;
+    --c-orange: #fb7e14;
+    --c-orange-hover: #ff982e;
+    --c-accent: #303439;
+    --c-accent-strong: #181a1d;
+    /* The particle renderers and transparent highlights take RGB triples. */
+    --c-accent-rgb: 251, 126, 20;
+    --c-accent-strong-rgb: 24, 26, 29;
+    --c-starlight-rgb: 224, 85, 0;
     --c-on-accent: #ffffff;
+    --c-control-border: #777e84;
+    --c-accent-soft: rgba(var(--c-accent-rgb), .14);
+    --border-soft: rgba(24, 26, 29, .18);
 }
 
 * {
@@ -148,6 +154,12 @@ body::before {
         var(--c-bg);
 }
 
+/* Keep the starfield visible without putting dark specks through the copy. */
+:root[data-theme="light"] #bg-canvas {
+    background: radial-gradient(ellipse at 86% 16%, rgba(var(--c-accent-rgb), .09), transparent 50%),
+                radial-gradient(ellipse at 8% 95%, #fff, transparent 50%);
+}
+
 /* Transition Mask */
 #transition-mask {
     position: fixed;
@@ -226,8 +238,41 @@ body.has-custom-cursor #cursor-follower {
 }
 
 :root[data-theme="light"] #main-hud {
-    box-shadow: 0 14px 36px rgba(73, 42, 18, 0.14), 0 0 0 1px rgba(var(--c-accent-rgb), 0.04);
+    --c-muted: #f1f2f3;
+    --c-accent: var(--c-orange);
+    --c-accent-strong: var(--c-orange);
+    background: var(--c-fg);
+    box-shadow: 0 5px 22px rgba(24, 26, 29, .07);
 }
+
+:root[data-theme="light"] .nav-idx { opacity: 1; }
+:root[data-theme="light"] .logo-icon { background: var(--c-surface); }
+:root[data-theme="light"] #main-hud :is(.logo-full,.portal-link) { color: var(--c-surface); }
+:root[data-theme="light"] :is(.theme-toggle, .language-switcher) {
+    border-color: var(--c-control-border);
+}
+:root[data-theme="light"] :is(.theme-toggle, .language-switcher):is(:hover, :focus-within) {
+    border-color: var(--c-accent);
+}
+
+:root[data-theme="light"] .hud-nav a:not(.btn-hud)::after,
+:root[data-theme="light"] .hero-intent-options span::after { background: var(--c-orange); }
+
+:root[data-theme="light"] :is(.hud-nav a.btn-hud, .btn-hud-primary, .hero-action-primary, .contact-submit, .tab-trigger.active) {
+    background: var(--c-orange);
+    border-color: transparent;
+    color: var(--c-fg);
+    box-shadow: none;
+}
+:root[data-theme="light"] :is(.hud-nav a.btn-hud, .btn-hud-primary, .hero-action-primary, .contact-submit):is(:hover, :focus-visible) {
+    background: var(--c-orange-hover);
+    color: var(--c-fg);
+}
+:root[data-theme="light"] :is(.home-text-link, .pricing-note a, .contact-person a, .contact-email) {
+    text-decoration: underline var(--c-orange) 2px;
+    text-underline-offset: .26em;
+}
+:root[data-theme="light"] .service-art .beacon { fill: var(--c-orange); }
 
 .hud-logo a {
     text-decoration: none;
@@ -1375,6 +1420,15 @@ body[data-route="contact"]::after { transform: translateX(-10%); }
 .contact-person h2 { font: 700 1.6rem/1.2 var(--f-display); margin: 0 0 .4rem; }
 .contact-person p { font-size: .85rem; line-height: 1.55; color: var(--c-muted); margin-bottom: .5rem; }
 .contact-person a { display: inline-flex; align-items: center; min-height: 44px; color: var(--c-accent-strong); font-size: .85rem; text-underline-offset: .25em; }
+:root[data-theme="light"] .contact-shell {
+    border-color: var(--border-soft);
+    box-shadow: 0 12px 40px rgba(24, 26, 29, .07);
+}
+:root[data-theme="light"] .contact-form label span { color: var(--c-fg); }
+:root[data-theme="light"] .contact-view :is(input, select, textarea):not(:focus) {
+    border-color: var(--c-control-border);
+    background: var(--c-bg);
+}
 @media (max-width: 640px) {
     .contact-person { grid-template-columns: 64px minmax(0, 1fr); padding: 1rem; }
     .contact-person img { width: 64px; height: 80px; }
@@ -1504,7 +1558,10 @@ body[data-route="contact"]::after { transform: translateX(-10%); }
 /* Full-viewport studio tour. The document remains the scroll container. */
 .mesh-tour { color:#eaf1e7; background:#080b0d; position:relative; isolation:isolate; }
 .mesh-stage { position:relative; isolation:isolate; overflow:clip; }
-.mesh-surface { position:absolute; inset:0; z-index:-1; background:#080b0d url('/assets/field/poster.webp?v=continuity1') center/cover; }
+.mesh-surface {
+    --field-poster: #080b0d url('/assets/field/poster.webp?v=continuity1') center/cover;
+    position:absolute; inset:0; z-index:-1; background:var(--field-poster);
+}
 .mesh-surface canvas { display:block; width:100%; height:100%; }
 .mesh-scene { min-height:78svh; display:grid; align-content:center; justify-items:center; text-align:center; padding:8rem var(--gap) 6rem; }
 .mesh-scene h1,.mesh-scene h2 { color:#e1e9e4; font:470 clamp(3.2rem,9vw,10rem)/.94 var(--f-logic); letter-spacing:-.073em; margin:0; }
@@ -1516,6 +1573,10 @@ body[data-route="contact"]::after { transform: translateX(-10%); }
         .mesh-opening h1 span:last-child {
             color:transparent; background:linear-gradient(112deg,#f6f9ed 12%,#e0f6b6 69%,#afdc63);
             background-clip:text; -webkit-background-clip:text; padding-right:.035em;
+            /* The gradient clips to its box. Give Cyrillic descenders room
+               below the tight line without moving the baseline. */
+            padding-bottom: .26em;
+            margin-bottom: -.26em;
         }
     }
 }
@@ -1542,8 +1603,6 @@ body[data-route="contact"]::after { transform: translateX(-10%); }
 .mesh-tour.is-live { height:497svh; background:transparent; }
 .is-live .mesh-surface { opacity:var(--field-opacity,1); }
 .is-live .mesh-scene:last-child :is(h2,p,a) { text-shadow:0 1px 3px #080b0d, 0 2px 12px #080b0d99; }
-:root[data-theme="light"] .is-live .field-cleared :is(.scene-label,.mesh-beat h2,.mesh-beat p,.mesh-beat a,.mesh-controls) { color:var(--c-fg); text-shadow:0 1px 6px var(--c-bg); }
-:root[data-theme="light"] .is-live .field-cleared .mesh-index button[aria-current=true]::after { background:var(--c-accent); }
 .is-live .mesh-stage { position:sticky; top:0; height:100svh; }
 .is-live .mesh-scenes,.is-live .mesh-scene { position:absolute; inset:0; }
 /* Let the old title clear before the next arrives, even if scrolling stops at a midpoint. */
@@ -1575,7 +1634,6 @@ body[data-route="contact"]::after { transform: translateX(-10%); }
     .is-live .mesh-beat { padding-bottom:70px; }
     .is-live .mesh-beat p { margin:.6rem 0 1rem; }
 }
-:root[data-theme="light"] .is-live .field-cleared .mesh-beat { background:none; }
 .mesh-controls:not([hidden]) { position:absolute; left:var(--gap); right:var(--gap); bottom:max(1rem,env(safe-area-inset-bottom)); display:grid; grid-template-columns:1fr auto 1fr; align-items:center; gap:1rem; font:600 .72rem/1.4 var(--f-logic); }
 .mesh-controls button { border:0; color:inherit; background:transparent; font:inherit; cursor:pointer; }
 .mesh-index { position:relative; display:flex; grid-column:2; gap:clamp(.65rem,1.8vw,2rem); }
@@ -1586,7 +1644,6 @@ body[data-route="contact"]::after { transform: translateX(-10%); }
 .mesh-index button:is([aria-current=true],:hover) .chapter-number { color:inherit; }
 .mesh-index button:is([aria-current=true],:hover)::after { opacity:1; transform:scaleX(1); }
 .mesh-controls button:focus-visible { outline:2px solid currentColor; outline-offset:3px; border-radius:4px; }
-:root[data-theme="light"] .is-live .field-cleared .mesh-index :is(button,.chapter-number) { text-shadow:none; color:var(--c-fg); }
 @media(max-width:940px) {
     .mesh-index { grid-column:1/3; justify-self:start; gap:clamp(2px,1vw,.65rem); }
     .mesh-index button { justify-content:center; min-width:44px; padding:0 .25rem; gap:0; }
@@ -1626,7 +1683,6 @@ body[data-route="contact"]::after { transform: translateX(-10%); }
 .mesh-beat a::after { content:"→"; margin-left:.8em; transition:transform .3s var(--ease-out); }
 .mesh-beat a:is(:hover,:focus-visible)::after { transform:translateX(4px); }
 .mesh-beat a:hover { border-color:currentColor; }
-:root[data-theme="light"] .is-live .field-cleared .mesh-beat a { background:var(--c-surface); border-color:var(--c-accent); }
 
 /* The marker tracks the same continuous position as the particle sculpture. */
 .mesh-index::before {
@@ -1635,7 +1691,86 @@ body[data-route="contact"]::after { transform: translateX(-10%); }
     transform:translateX(var(--marker,0px)) translateX(-50%); pointer-events:none;
 }
 .mesh-index button, .chapter-number { transition:color .35s ease; }
-:root[data-theme="light"] .is-live .field-cleared .mesh-index::before { background:var(--c-accent); }
+
+/* Keep the same orange field on WebGL, the frame sequence and the still
+   poster. Screen the highlights over orange, then fade the layer as a unit. */
+:root[data-theme="light"] .mesh-tour { color: var(--c-fg); }
+:root[data-theme="light"] .mesh-tour:not(.is-live) { background: var(--c-orange); }
+:root[data-theme="light"] .mesh-surface {
+    isolation: isolate;
+    background: var(--c-orange);
+}
+:root[data-theme="light"] .mesh-surface:empty::before,
+:root[data-theme="light"] .mesh-surface::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+}
+:root[data-theme="light"] .mesh-surface:empty::before,
+:root[data-theme="light"] .mesh-surface canvas {
+    background: var(--field-poster);
+    filter: grayscale(1) contrast(1.05) brightness(1.85);
+}
+:root[data-theme="light"] .mesh-surface::after {
+    background: linear-gradient(180deg, var(--c-orange-hover), var(--c-orange) 30% 60%, #ff8819);
+    mix-blend-mode: screen;
+}
+:root[data-theme="light"] .mesh-scene { background: rgba(var(--c-accent-rgb), .68); }
+:root[data-theme="light"] .is-live .mesh-scene { background: none; }
+/* Quiet the dots beneath the text. Leave the opposite side clear for the sculpture. */
+:root[data-theme="light"] .is-live .mesh-beat::before,
+:root[data-theme="light"] .mesh-controls::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: linear-gradient(0deg, var(--c-orange), rgba(var(--c-accent-rgb), .8) 28%, transparent 56%);
+    opacity: var(--field-opacity, 1);
+    pointer-events: none;
+}
+@media (min-width:761px) and (min-aspect-ratio:11/10) {
+    :root[data-theme="light"] .is-live .mesh-beat::before {
+        background: linear-gradient(90deg, var(--c-orange), rgba(var(--c-accent-rgb), .7) 33%, transparent 58%);
+    }
+}
+:root[data-theme="light"] .mesh-controls::before {
+    inset: -1.6rem calc(-1 * var(--gap)) calc(-1 * max(1rem,env(safe-area-inset-bottom)));
+    background: linear-gradient(transparent, var(--c-orange) 80%);
+}
+:root[data-theme="light"] .mesh-tour .mesh-scene :is(h1,h2,p,a),
+:root[data-theme="light"] .mesh-index button { text-shadow: none; }
+:root[data-theme="light"] .mesh-scene :is(h1,h2,p),
+:root[data-theme="light"] .scene-label,
+:root[data-theme="light"] .mesh-index :is(button,.chapter-number) { color: var(--c-fg); }
+:root[data-theme="light"] .mesh-opening h1 span:last-child {
+    color: var(--c-fg);
+    background: none;
+}
+:root[data-theme="light"] .is-live .mesh-intro-copy {
+    background: radial-gradient(ellipse, rgba(var(--c-accent-rgb), .9) 12%, transparent 72%);
+}
+:root[data-theme="light"] .mesh-actions a {
+    color: var(--c-fg);
+    background: var(--c-surface);
+    border-color: transparent;
+    box-shadow: none;
+}
+:root[data-theme="light"] .mesh-actions a:hover { background: var(--c-surface-strong); }
+:root[data-theme="light"] .mesh-actions a:first-child,
+:root[data-theme="light"] .mesh-beat a {
+    color: var(--c-surface);
+    background: var(--c-fg);
+    border-color: transparent;
+    box-shadow: none;
+}
+:root[data-theme="light"] :is(.mesh-actions a:first-child, .mesh-beat a)::after { color: var(--c-orange); }
+:root[data-theme="light"] :is(.mesh-actions a:first-child, .mesh-beat a):hover { background: var(--c-accent); }
+:root[data-theme="light"] .mesh-scene a:focus-visible { outline-color: var(--c-fg); }
+:root[data-theme="light"] .scene-label::before,
+:root[data-theme="light"] .mesh-index::before { background: var(--c-fg); box-shadow: none; }
+:root[data-theme="light"] .mesh-index button { font-weight: 700; }
+:root[data-theme="light"] .mesh-index button[aria-current=true]::after { height: 2px; }
 @keyframes rise {
     from { opacity:.15; translate:0 min(1.1rem, 2vw); }
     to { opacity:1; translate:0 0; }

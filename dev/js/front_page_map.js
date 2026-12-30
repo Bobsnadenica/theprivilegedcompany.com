@@ -95,7 +95,7 @@
         toggle.setAttribute('aria-pressed', String(dark));
         document.getElementById('sun-icon').classList.toggle('hidden', !dark);
         document.getElementById('moon-icon').classList.toggle('hidden', dark);
-        document.getElementById('theme-color-meta').content = dark ? '#10100f' : '#fff0d7';
+        document.getElementById('theme-color-meta').content = dark ? '#10100f' : '#fb7e14';
     }
     // Honour the main site preference, with a fallback for older hub visits.
     setTheme((read('tpc-theme') || read('theme')) !== 'light');
