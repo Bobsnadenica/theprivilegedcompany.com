@@ -1,3 +1,4 @@
+import { pageMeta, routePath, serviceText } from '../site-seo.js';
 // Run with node scripts/check-public-site.mjs. No browser or network required.
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -10,7 +11,7 @@ const pending = [];
 const timers = [];
 let routeKey = 'manifest';
 let seo;
-const view = { style: {}, innerHTML: '' };
+const view = { style: {}, innerHTML: '', replaceChildren() { this.innerHTML = ''; } };
 const classes = { add() {}, remove() {} };
 const context = vm.createContext({
     getCurrentRoute: () => ({ key: routeKey, route: { view: routeKey + '.html' } }),
@@ -20,9 +21,52 @@ const context = vm.createContext({
     setTimeout: resolve => timers.push(resolve),
     fetch: () => new Promise((resolve, reject) => pending.push({ resolve, reject })),
     assetVersion: 'test', AbortSignal, updateSeo: key => { seo = key; }, console: { error() {} },
-    applyTranslations() {}, initMagnetic() {}, ScrambleText: class {}, AnagramText: class {},
+    applyTranslations() {}, initMagnetic() {},
     initArchitectureCanvas() {}, initTabs() {}, initServiceCards() {}, initContactForm() {}
 });
+// A first visit should reveal the generated page without a mask or a second request.
+const firstVisit = { ...context, dynamicView: { ...view, dataset: { prerendered: 'manifest' }, innerHTML: 'services' } };
+await vm.runInNewContext(routerSource + '\nrouter()', firstVisit);
+assert.equal(firstVisit.dynamicView.innerHTML, 'services');
+assert.equal(timers.length, 0);
+assert.equal(pending.length, 0);
+
+// Back reuses the actual form and its handlers. Keep the draft out of history.
+const draftNode = { value: 'Unsubmitted text' };
+const history = { state: null, replaceState(value) { this.state = value; } };
+const contactView = {
+    ...view, dataset: { prerendered: 'contact' }, childNodes: [draftNode],
+    replaceChildren(...nodes) { this.childNodes = nodes; }
+};
+let bindings = 0;
+const restored = [];
+const homeCTA = { closest: () => null, focus: () => restored.push('focus') };
+const tour = { dispatchEvent: event => restored.push(event.type) };
+const visit = vm.createContext({
+    ...context, dynamicView: contactView, history, crypto, Event,
+    hubView: { style: {}, querySelectorAll: () => [homeCTA] },
+    document: { ...context.document, getElementById: id => ({ 'contact-form': contactView.childNodes[0], 'mesh-tour': tour }[id] ?? null) },
+    window: { ...context.window, history, matchMedia: () => ({ matches: true }) },
+    initContactForm: () => { bindings++; }
+});
+routeKey = 'contact';
+await vm.runInContext(routerSource + '\nrouter()', visit);
+const originalEntry = history.state;
+assert.deepEqual(Object.keys(originalEntry), ['enquiry']);
+assert.ok(!JSON.stringify(originalEntry).includes(draftNode.value));
+routeKey = '';
+history.state = { homeAction: 0 };
+await vm.runInContext('router()', visit);
+assert.deepEqual(restored, ['tourrestore','focus'], 'restore the chapter before focusing its action');
+assert.equal(contactView.childNodes.length, 0);
+history.state = originalEntry;
+routeKey = 'contact';
+await vm.runInContext('router()', visit);
+assert.equal(contactView.childNodes[0], draftNode);
+assert.equal(bindings, 1);
+assert.equal(pending.length, 0);
+console.log('Direct pages and in-memory enquiry restoration passed.');
+
 vm.runInContext(routerSource, context);
 const navigate = key => { routeKey = key; return vm.runInContext('router()', context); };
 const uncover = async () => { timers.shift()(); await Promise.resolve(); };
@@ -50,7 +94,7 @@ pending[2].reject(new Error('late failure'));
 await failed;
 assert.equal(seo, '');
 assert.equal(view.style.display, 'none');
-assert.equal(view.innerHTML, 'contact');
+assert.equal(view.innerHTML, '');
 
 // Rapid clicks during the mask should fetch only the final destination.
 const skipped = navigate('manifest');
@@ -133,8 +177,8 @@ const resolveRoute = vm.runInNewContext(
     { window: { location: {} }, routes: { '': {}, contact: {} }, notFoundKey: '404' }
 );
 for (const path of ['/', '/index.html']) assert.equal(resolveRoute(path), '');
-for (const path of ['/contact', '/contact/', '/contact/index.html']) assert.equal(resolveRoute(path), 'contact');
-for (const path of ['/wrong/contact', '/index.html/contact', '/toString', '/__proto__', '//contact']) assert.equal(resolveRoute(path), '404');
+for (const path of ['/contact', '/contact/', '/contact/index.html', '/bg/contact/', '/bg/contact/index.html']) assert.equal(resolveRoute(path), 'contact');
+for (const path of ['/bg/bg/contact/', '/wrong/contact', '/index.html/contact', '/toString', '/__proto__', '//contact']) assert.equal(resolveRoute(path), '404');
 
 // A current failed route renders a recoverable error with a page heading.
 const currentFailure = navigate('contact');
@@ -149,9 +193,9 @@ const clickHandlers = [];
 let routed = 0;
 let pushed = 0;
 vm.runInNewContext(source.slice(source.indexOf("document.addEventListener('click', e => {", source.indexOf('* Event Interceptor')), source.indexOf("window.addEventListener('popstate'")), {
-    document: { addEventListener: (_, handler) => clickHandlers.push(handler) }, URL,
+    document: { addEventListener: (_, handler) => clickHandlers.push(handler), getElementById: () => null, querySelector: () => null }, URL, currentLanguage: 'en',
     window: { location: { origin: 'https://example.test', href: 'https://example.test/' } },
-    history: { pushState() { pushed++; } }, router() { routed++; }
+    history: { replaceState() {}, pushState() { pushed++; } }, router() { routed++; }
 });
 const link = { href: 'https://example.test/contact', target: '', hasAttribute: () => false };
 const click = overrides => {
@@ -179,6 +223,7 @@ console.log('Navigation QA passed: exact routes, offline fallback, modifier keys
 const formSource = source.slice(source.indexOf('const initContactForm ='), source.indexOf('/**\n * Architecture Canvas'));
 const translationSource = await readFile(new URL('../translations.js', import.meta.url), 'utf8');
 const bgText = vm.runInNewContext(translationSource.replace(/export const /g, 'const ') + '; translations.bg.text;');
+const bgAttrs = vm.runInNewContext(translationSource.replace(/export const /g, 'const ') + '; translations.bg.attrs;');
 const serviceRequestTypes = vm.runInNewContext(source.slice(source.indexOf('const serviceRequestTypes ='), source.indexOf('const knownServiceNames =')) + '; serviceRequestTypes;');
 const intentSource = source.slice(source.indexOf('const consultationTopics ='), source.indexOf('const getCurrentRoute ='));
 const { consultationTopics, getConsultationTopic } = vm.runInNewContext(intentSource + '; ({ consultationTopics, getConsultationTopic });', { URLSearchParams });
@@ -188,7 +233,14 @@ const formHarness = (campaignAttribution = null, language = 'en', clipboardBlock
     const button = { disabled: true };
     const data = new Map(Object.entries({ name: 'QA Test', email: 'qa@example.test', phone: '', details: 'Test brief', requestType: 'Website or app build' }));
     const elements = Object.fromEntries(Object.entries({ name: 120, email: 254, phone: 80, details: 20000 }).map(([key, maxLength]) => [key, { required: key !== 'phone', maxLength, focus() { focused = key; } }]));
+    Object.assign(elements.details, { dataset: {}, placeholder: 'General' });
     elements.requestType = { get value() { return data.get('requestType'); }, set value(value) { data.set('requestType', value); } };
+    const requestChoice = { hidden: false };
+    const changeService = {
+        addEventListener(event, callback) { this[event] = callback; },
+        setAttribute(name, value) { this[name] = value; }
+    };
+    elements.requestType.focus = () => { focused = 'requestType'; };
     const serviceContext = { hidden: true };
     const serviceValue = { dataset: {}, textContent: '' };
     const topicContext = { hidden: true };
@@ -212,16 +264,17 @@ const formHarness = (campaignAttribution = null, language = 'en', clipboardBlock
     const location = { pathname: '/contact', search: topicSearch || '?fbclid=private-click-id&email=private@example.test', href: '' };
     vm.runInNewContext(formSource.replace("import('./contact-inbox.js?v=1')", 'loadInbox()') + '; initContactForm();', {
         crypto, loadInbox: async () => ({ putBriefInInbox: deliver }),
-        document: { getElementById: id => ({ 'contact-form': form, 'prepare-email': emailButton, 'enquiry-fields': fields, 'contact-service-context': serviceContext, 'contact-service-value': serviceValue, 'contact-service-name': serviceInput, 'contact-topic-context': topicContext, 'contact-topic-value': topicValue, 'contact-form-status': status, 'contact-draft-tools': draftTools, 'contact-draft-text': draftText, 'contact-email-draft': draftLink, 'contact-copy': copyButton, 'contact-copy-address': addressButton, 'contact-address-value': addressValue, 'contact-address-status': addressStatus }[id] || null) },
+        document: { getElementById: id => ({ 'contact-form': form, 'prepare-email': emailButton, 'enquiry-fields': fields, 'request-choice': requestChoice, 'change-service': changeService, 'contact-service-context': serviceContext, 'contact-service-value': serviceValue, 'contact-service-name': serviceInput, 'contact-topic-context': topicContext, 'contact-topic-value': topicValue, 'contact-form-status': status, 'contact-draft-tools': draftTools, 'contact-draft-text': draftText, 'contact-email-draft': draftLink, 'contact-copy': copyButton, 'contact-copy-address': addressButton, 'contact-address-value': addressValue, 'contact-address-status': addressStatus }[id] || null) },
         getSelectedServiceName: () => selectedService, getConsultationTopic, serviceRequestTypes, FormData: class { get(key) { return data.get(key); } },
         t: text => language === 'bg' ? (bgText[text] || text) : text,
+        translateAttribute: text => language === 'bg' ? (bgAttrs[text] || text) : text,
         campaignAttribution, window: { location },
         navigator: { clipboard: { async writeText(value) { if (clipboardBlocked) throw new Error('blocked'); copied = value; } } },
         fetch() { assert.fail('Preparing an email must not send network requests'); }
     });
     assert.equal(button.disabled, false);
     assert.equal(addressButton.disabled, false);
-    return { send: () => handlers.submit({ preventDefault() {} }), fields, data, status, button, location, draftTools, draftText, draftLink, addressValue, addressStatus, serviceContext, topicContext, topicValue,
+    return { requestChoice, changeService, details: elements.details, send: () => handlers.submit({ preventDefault() {} }), fields, data, status, button, location, draftTools, draftText, draftLink, addressValue, addressStatus, serviceContext, topicContext, topicValue,
         changeRequest(value) { data.set('requestType', value); handlers.change({ target: { name: 'requestType', value } }); },
         submit: () => handlers.submit({ submitter: emailButton, preventDefault() {} }), edit: () => handlers.input(), copy: () => copyHandler(), copyAddress: () => addressHandler(),
         get focused() { return focused; }, get copied() { return copied; }, get selected() { return selected; } };
@@ -312,7 +365,7 @@ for (const language of ['en', 'bg']) {
     const link = { href: '' };
     const translate = text => language === 'bg' ? (bgText[text] || text) : text;
     const connect = vm.runInNewContext(intentSource + '; initHomeIntent();', {
-        URLSearchParams, t: translate,
+        URLSearchParams, t: translate, currentLanguage: language, routePath,
         document: { getElementById: id => ({ 'hero-intents': choices, 'hero-intent-description': description, 'hero-intent-link': link }[id]) }
     });
     assert.equal(choices.hidden, false);
@@ -327,14 +380,23 @@ for (const language of ['en', 'bg']) {
         assert.equal(description.textContent, translate(topic.description));
         assert.equal(description.dataset.i18nSource, topic.description, 'Language changes retain the chosen English source');
         const enquiry = new URL(link.href, 'https://example.test');
+        assert.equal(enquiry.pathname, language === 'bg' ? '/bg/contact/' : '/contact/');
         const targeted = formHarness(null, language, false, enquiry.searchParams.get('service'), enquiry.search);
         assert.equal(targeted.data.get('requestType'), '1:1 consultation');
         assert.equal(targeted.topicValue.textContent, translate(topic.label));
         assert.equal(targeted.topicContext.hidden, false);
+        assert.equal(targeted.requestChoice.hidden, true);
+        targeted.changeService.click();
+        assert.equal(targeted.requestChoice.hidden, false);
+        assert.equal(targeted.changeService['aria-expanded'], 'true');
+        assert.equal(targeted.focused, 'requestType');
+        assert.equal(targeted.details.placeholder, language === 'bg' ? bgAttrs[topic.prompt] : topic.prompt);
         targeted.submit();
         assert.ok(targeted.draftText.value.includes(`${translate('Focus:')} ${translate(topic.label)}`));
         targeted.changeRequest('Website or app build');
         assert.equal(targeted.topicContext.hidden, true);
+        assert.equal(targeted.requestChoice.hidden, false);
+        assert.equal(targeted.details.placeholder, 'General');
         targeted.submit();
         assert.ok(!targeted.draftText.value.includes(translate('Focus:')), 'Changing service removes stale consultation context');
         assert.equal(targeted.data.get('details'), 'Test brief');
@@ -375,10 +437,12 @@ for (const search of ['', '?fbclid=private-id', '?utm_source=facebook&utm_medium
 console.log('Campaign checks passed: EN/BG labels, content allowlist, query privacy, email draft inclusion.');
 
 // Explicit language links override a stored preference without accepting unsupported languages.
-const initialLanguage = (search, stored, blocked = false) => vm.runInNewContext(
+const initialLanguage = (search, stored, blocked = false, pathname = '/') => vm.runInNewContext(
     source.slice(source.indexOf('const supportedLanguages ='), source.indexOf('const normalizeI18nKey =')) + '; currentLanguage;',
-    { languageMeta: { en: {}, bg: {} }, URLSearchParams, window: { location: { search } }, localStorage: { getItem() { if (blocked) throw new Error('blocked'); return stored; } } }
+    { languageMeta: { en: {}, bg: {} }, URLSearchParams, window: { location: { search, pathname } }, localStorage: { getItem() { if (blocked) throw new Error('blocked'); return stored; } } }
 );
+assert.equal(initialLanguage('', 'en', false, '/bg/seo/'), 'bg');
+assert.equal(initialLanguage('?lang=en', 'bg', false, '/bg/seo/'), 'en');
 assert.equal(initialLanguage('?lang=bg', 'en'), 'bg');
 assert.equal(initialLanguage('?lang=en', 'bg'), 'en');
 assert.equal(initialLanguage('?lang=unknown', 'bg'), 'bg');
@@ -388,9 +452,28 @@ assert.equal(initialLanguage('', null, true), 'en');
 console.log('Language landing checks passed: explicit EN/BG links, stored preference, blocked storage, safe default.');
 
 // Every published shell must enforce its policy before any script and match its hashes.
-for (const route of ['', 'manifest/', 'who-are-we/', 'data-engine/', 'b2b/', 'personal-it/', 'architecture/', 'privacy/', 'terms/', 'faq/', 'contact/', '404.html']) {
+const shells = Object.keys(pageMeta).flatMap(key => ['en', 'bg'].map(lang => routePath(key, lang).slice(1)));
+for (const route of [...shells, '404.html']) {
     const file = route === '404.html' ? route : `${route}index.html`;
     const html = await readFile(new URL('../' + file, import.meta.url), 'utf8');
+    if (route !== '404.html') {
+        const nav = html.match(/<ul id="main-nav">([\s\S]*?)<\/ul>/)?.[1];
+        const portalHref = route.startsWith('bg/') ? '/portal/?lang=bg' : '/portal/';
+        const portal = nav?.match(/<a [^>]*href="\/portal\/(?:\?lang=bg)?"[^>]*>/)?.[0];
+        assert.ok(portal, file + ': portal missing in main navigation');
+        assert.ok(portal.includes(`href="${portalHref}"`), file + ': wrong portal language');
+        assert.doesNotMatch(portal, /data-link/, 'The portal owns its login route');
+        assert.equal(html.match(/href="\/portal\/(?:\?lang=bg)?"/g)?.length, 1, file + ': duplicate portal link');
+        assert.doesNotMatch(html, /probe-script-template|diagnostic-dock/, file + ': retired diagnostics panel');
+        assert.doesNotMatch(html, /data-scramble/, file + ': translated titles must stay readable');
+    }
+    if (route.endsWith('/') && !route.startsWith('bg/')) {
+        const name = route.slice(0, -1);
+        assert.ok(html.includes(`<body data-route="${name}">`), file);
+        assert.ok(html.includes('id="hub-view" class="view-container" style="display:none"'), file);
+        const fragment = await readFile(new URL('../views/' + name + '.html', import.meta.url), 'utf8');
+        assert.ok(html.includes(`data-prerendered="${name}">\n${fragment}</div>`), file + ': run sync-route-pages.mjs');
+    }
     const policy = html.match(/<meta http-equiv="Content-Security-Policy" content="([^"]*)">/);
     assert.ok(policy, file);
     assert.ok(policy.index < html.indexOf('<script'), file);
@@ -401,7 +484,7 @@ for (const route of ['', 'manifest/', 'who-are-we/', 'data-engine/', 'b2b/', 'pe
         assert.ok(policy[1].includes(`'sha256-${createHash('sha256').update(code).digest('base64')}'`), `${file}: stale script hash`);
     }
 }
-console.log('Security checks passed: CSP placement and script hashes on all 12 shells.');
+console.log(`CSP and script hashes verified on ${shells.length} route pages and the 404 page.`);
 
 // Motion preference changes and hidden tabs must not create extra animation loops.
 const lifecycleEvents = new Map();
@@ -455,27 +538,6 @@ for (const theme of [':root', ':root[data-theme="light"]']) {
 }
 console.log('Form privacy defaults and 20 core palette contrast pairs passed (at least 4.5:1).');
 
-// Switching language during a heading animation must restore translated source text.
-let scrambleTick;
-let cleared = false;
-const heading = { dataset: {}, textContent: 'Build Anything' };
-const scrambleContext = vm.createContext({
-    currentLanguage: 'en', window: { matchMedia: () => ({ matches: false }) },
-    document: { querySelectorAll: () => [] }, getSourceText: element => element.textContent,
-    t: text => scrambleContext.currentLanguage === 'bg' ? 'Изграждаме всичко' : text,
-    setInterval: callback => { scrambleTick = callback; return 1; }, clearInterval: () => { cleared = true; }
-});
-const Scramble = vm.runInContext(source.slice(source.indexOf('class ScrambleText'), source.indexOf('/**\n * Anagram Pulse Engine')) + '; ScrambleText;', scrambleContext);
-new Scramble('h1').scramble(heading, heading.textContent);
-scrambleTick();
-scrambleContext.currentLanguage = 'bg';
-scrambleTick();
-assert.equal(heading.dataset.i18nSource, 'Build Anything');
-assert.equal(heading.textContent, 'Изграждаме всичко');
-assert.equal(heading.scrambling, false);
-assert.ok(cleared);
-console.log('Language animation check passed: source survives switching languages mid-animation.');
-
 // Service cards expose real, encoded links without nested interactive wrappers.
 const serviceCards = ['Licensed Market Intelligence', 'Learn Any Tech Topic'].map(name => ({
     dataset: {}, querySelector: selector => selector === 'h3' ? { textContent: name } : null,
@@ -483,16 +545,32 @@ const serviceCards = ['Licensed Market Intelligence', 'Learn Any Tech Topic'].ma
 }));
 vm.runInNewContext(source.slice(source.indexOf('const initServiceCards ='), source.indexOf('const initContactForm =')) + '; initServiceCards();', {
     document: { querySelectorAll: () => serviceCards, createElement: tag => ({ tag, dataset: {}, attributes: {}, setAttribute(key, value) { this.attributes[key] = value; }, toggleAttribute(key, enabled) { if (enabled) this.attributes[key] = ''; else delete this.attributes[key]; } }) },
-    getSourceText: node => node.textContent, t: text => text, currentLanguage: 'en',
+    getSourceText: node => node.textContent, t: text => text, currentLanguage: 'en', routePath,
     serviceRequestTypes: { 'Licensed Market Intelligence': 'Data', 'Learn Any Tech Topic': 'Training' }
 });
 assert.equal(serviceCards[0].anchor.tag, 'a');
-assert.equal(serviceCards[0].anchor.href, '/contact?service=Licensed%20Market%20Intelligence');
+assert.equal(serviceCards[0].anchor.href, '/contact/?service=Licensed%20Market%20Intelligence');
 assert.ok(Object.hasOwn(serviceCards[0].anchor.attributes, 'data-link'));
-assert.equal(serviceCards[1].anchor.href, '/contact?service=Learn%20Any%20Tech%20Topic');
+assert.equal(serviceCards[1].anchor.href, '/contact/?service=Learn%20Any%20Tech%20Topic');
 assert.ok(Object.hasOwn(serviceCards[1].anchor.attributes, 'data-link'));
 for (const card of serviceCards) assert.equal(card.anchor.textContent, 'Request a quote');
 console.log('Release checks passed: native service links.');
+
+// Direct Bulgarian visits must still resolve every card to its enquiry key.
+// A duplicate Bulgarian label could otherwise silently remove a quote link.
+const reversed = new Map(Object.entries({ ...bgText, ...serviceText }).map(([en, bg]) => [bg, en]));
+const cardsIn = html => [...html.matchAll(/<article class="service-card\b([^>]*)>[\s\S]*?<h3>([^<]+)<\/h3>/g)]
+    .map(([, attrs, title]) => ({ key: attrs.match(/data-service-name="([^"]+)"/)?.[1], title: title.replaceAll('&amp;', '&') }));
+const enCards = cardsIn(await readFile(new URL('../views/manifest.html', import.meta.url), 'utf8'));
+const bgCards = cardsIn(await readFile(new URL('../bg/manifest/index.html', import.meta.url), 'utf8'));
+assert.ok(enCards.length > 0);
+assert.equal(bgCards.length, enCards.length);
+for (const [i, card] of enCards.entries()) {
+    const key = card.key || card.title;
+    assert.ok(Object.hasOwn(serviceRequestTypes, key), 'Missing request type for ' + key);
+    assert.equal(bgCards[i].key || reversed.get(bgCards[i].title), key, 'Broken Bulgarian enquiry for ' + key);
+}
+console.log(`Matched all ${bgCards.length} Bulgarian services to their enquiry types.`);
 
 // A skip link must focus locally, never follow <base href="/"> and lose a draft.
 let skip;

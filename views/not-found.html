@@ -1,16 +1,15 @@
 <section class="monolith-view not-found-view">
     <header class="view-header reveal-mask">
         <span class="label">404 / Not found</span>
-        <h1 class="display-huge" data-scramble>Page not found.</h1>
+        <h1 class="display-huge">Page not found.</h1>
         <p class="view-lead">We could not find the page at this address.</p>
     </header>
 
     <div class="not-found-panel reveal-mask">
-        <span class="not-found-code">ERR_WHERE_DID_IT_GO</span>
         <p>The link may be outdated or the address may be incorrect. Return home or explore our services to continue.</p>
         <div class="not-found-actions">
             <a href="/" class="btn-hud" data-link>Return home</a>
-            <a href="/manifest" class="btn-hud" data-link>View services</a>
+            <a href="/manifest/" class="btn-hud" data-link>View services</a>
         </div>
     </div>
 </section>
@@ -18,7 +17,6 @@
 <style>
     .not-found-view { min-height: 100vh; }
     .not-found-panel { width: min(760px, 100%); margin: 0 auto; border-top: 1px solid var(--c-dim); border-bottom: 1px solid var(--c-dim); padding: clamp(2rem, 5vw, 4rem) 0; }
-    .not-found-code { display: inline-flex; margin-bottom: 1.25rem; color: var(--c-accent); font-size: 0.68rem; font-weight: 800; letter-spacing: 0.18em; text-transform: uppercase; }
     .not-found-panel p { max-width: 580px; margin: 0 auto; color: var(--c-muted); font-size: 1.05rem; line-height: 1.8; }
     .not-found-actions { display: flex; justify-content: center; gap: 1rem; flex-wrap: wrap; margin-top: 2rem; }
 </style>

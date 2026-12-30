@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+<html lang="bg">
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-irGoY1c0IU9ICVxf0ib0bW9lPvdyx0wTjV/c8XX++Ko=' 'sha256-ZUJhLLxqmeCLmq4xv2cJgd2VLEZEOVAI8uZG+dYK/6o=' 'sha256-tqN/qGyBc7KtT/KfjphLwF9YT5yKyqHL7tN9eWC8Z4U='; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://cognito-identity.eu-west-1.amazonaws.com https://theprivilegedcompany-bucket.s3.eu-west-1.amazonaws.com; base-uri 'self'; form-action 'self' mailto:; object-src 'none'; upgrade-insecure-requests">
+    <base href="/">
+    <script>
+        // SPA fallback restore: 404.html redirects unknown paths to /?/orig-path
+        // so GitHub Pages deep-linking works. Restore the original URL before the router runs.
+        (function (l) {
+            if (l.search.charAt(1) === '/') {
+                var decoded = l.search.slice(1).split('&').map(function (part) {
+                    return part.replace(/~and~/g, '&');
+                }).join('?');
+                window.history.replaceState(null, null, l.pathname.slice(0, -1) + decoded + l.hash);
+            }
+        }(window.location));
+    </script>
+    <script>
+        // Apply the saved theme before first paint to avoid a flash of the wrong theme.
+        (function () {
+            try {
+                var t = localStorage.getItem('tpc-theme');
+                if (t === 'light' || t === 'dark') {
+                    document.documentElement.setAttribute('data-theme', t);
+                }
+            } catch (e) { /* storage blocked */ }
+        })();
+    </script>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <!-- search:start -->
+    <meta name="robots" content="index, follow, max-image-preview:large">
+    <title>Контакти и запитване за оферта | The Privileged Company</title>
+    <meta name="description" content="Изпратете запитване за сайт, приложение, SEO или индивидуална ИТ консултация. Ще уточним обхвата, цената и сроковете с вас, преди да започнем.">
+    <link rel="canonical" href="https://www.theprivilegedcompany.com/bg/contact/">
+    <link rel="alternate" hreflang="en" href="https://www.theprivilegedcompany.com/contact/">
+    <link rel="alternate" hreflang="bg" href="https://www.theprivilegedcompany.com/bg/contact/">
+    <link rel="alternate" hreflang="x-default" href="https://www.theprivilegedcompany.com/contact/">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="The Privileged Company">
+    <meta property="og:locale" content="bg_BG">
+    <meta property="og:locale:alternate" content="en_GB">
+    <meta property="og:title" content="Контакти и запитване за оферта | The Privileged Company">
+    <meta property="og:description" content="Изпратете запитване за сайт, приложение, SEO или индивидуална ИТ консултация. Ще уточним обхвата, цената и сроковете с вас, преди да започнем.">
+    <meta property="og:url" content="https://www.theprivilegedcompany.com/bg/contact/">
+    <meta property="og:image:alt" content="The Privileged Company — преплетени златни нишки">
+    <meta name="twitter:title" content="Контакти и запитване за оферта | The Privileged Company">
+    <meta name="twitter:description" content="Изпратете запитване за сайт, приложение, SEO или индивидуална ИТ консултация. Ще уточним обхвата, цената и сроковете с вас, преди да започнем.">
+    <meta name="twitter:image:alt" content="The Privileged Company — преплетени златни нишки">
+    <script type="application/ld+json" id="site-schema">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://www.theprivilegedcompany.com/#organization","name":"The Privileged Company","url":"https://www.theprivilegedcompany.com/","logo":"https://www.theprivilegedcompany.com/assets/logo/sharelogo.png","email":"contactus@theprivilegedcompany.com","sameAs":["https://www.facebook.com/profile.php?id=61594741023963","https://www.facebook.com/profile.php?id=61594916066192"]},{"@type":"WebSite","@id":"https://www.theprivilegedcompany.com/#website","url":"https://www.theprivilegedcompany.com/","name":"The Privileged Company","publisher":{"@id":"https://www.theprivilegedcompany.com/#organization"},"inLanguage":["en","bg"]},{"@type":"ContactPage","@id":"https://www.theprivilegedcompany.com/bg/contact/#page","url":"https://www.theprivilegedcompany.com/bg/contact/","name":"Контакти и запитване за оферта","description":"Изпратете запитване за сайт, приложение, SEO или индивидуална ИТ консултация. Ще уточним обхвата, цената и сроковете с вас, преди да започнем.","inLanguage":"bg","isPartOf":{"@id":"https://www.theprivilegedcompany.com/#website"},"publisher":{"@id":"https://www.theprivilegedcompany.com/#organization"}}]}</script>
+    <!-- search:end -->
+    <meta property="og:image" content="https://www.theprivilegedcompany.com/assets/studio/gold-knot-share.jpg">
+    <meta property="og:image:secure_url" content="https://www.theprivilegedcompany.com/assets/studio/gold-knot-share.jpg">
+    <meta property="og:image:type" content="image/jpeg">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:image" content="https://www.theprivilegedcompany.com/assets/studio/gold-knot-share.jpg">
+    <meta name="author" content="The Privileged Company">
+    <meta name="theme-color" content="#080908">
+    <meta name="color-scheme" content="dark">
+    <meta name="referrer" content="strict-origin-when-cross-origin">
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png?v=2">
+    <link rel="icon" type="image/svg+xml" href="/assets/logo/LOGO_TPC/Logo_TPC_MARK_LOGO.svg">
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=2">
+
+    <!-- Typography -->
+    <link rel="stylesheet" href="/assets/fonts/site.css">
+
+    <link rel="stylesheet" href="styles.css?v=site2">
+    <link rel="modulepreload" href="site-seo.js?v=seo1">
+    <link rel="modulepreload" href="service-pages.js?v=seo1">
+</head>
+<body data-route="contact">
+    <a class="skip-link" href="#app-root">Към съдържанието</a>
+
+    <!-- Architectural Grid -->
+    <div class="grid-overlay"></div>
+
+    <!-- Atmospheric Physics -->
+    <canvas id="bg-canvas" aria-hidden="true"></canvas>
+
+    <!-- Transition Mask -->
+    <div id="transition-mask"></div>
+
+    <!-- Custom Cursor -->
+    <div id="cursor"></div>
+    <div id="cursor-follower"></div>
+
+    <div id="app-shell">
+        <header id="main-hud">
+            <div class="hud-logo">
+                <a href="/bg/" data-link data-magnetic aria-label="Начало на ThePrivilegedCompany" data-i18naria-label="ThePrivilegedCompany Home">
+                    <span class="logo-icon" aria-hidden="true">
+                        <img src="assets/logo/logo.png" alt="" width="800" height="800">
+                    </span>
+                    <span class="logo-copy">
+                        <span class="logo-full">THEPRIVILEGEDCOMPANY</span>
+                    </span>
+                </a>
+            </div>
+
+            <nav class="hud-nav">
+                <ul id="main-nav">
+                    <li><a href="/bg/manifest/" data-link><span class="nav-idx">01</span> Услуги</a></li>
+                    <li><a href="/bg/who-are-we/" data-link><span class="nav-idx">02</span> Кои сме ние</a></li>
+                    <li><a href="/bg/contact/" data-link class="btn-hud">Контакти</a></li>
+                    <li>
+                        <a href="/portal/?lang=bg" class="portal-link" aria-label="Клиентски портал" data-i18naria-label="Client Portal">
+                            <svg aria-hidden="true" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">
+                                <circle cx="12" cy="12" r="10"/><circle cx="12" cy="9" r="3.1"/><path d="M5 19c1-3.1 3.3-4.6 7-4.6s6 1.5 7 4.6"/>
+                            </svg>
+                            <span class="portal-full">Клиентски портал</span><span class="portal-short">Портал</span>
+                        </a>
+                    </li>
+                </ul>
+            </nav>
+
+            <div class="hud-actions">
+                <button type="button" id="theme-toggle" class="theme-toggle" data-i18n-ignore aria-label="Сменете темата" data-i18naria-label="Switch theme" title="Сменете темата" data-i18ntitle="Switch theme">
+                    <svg class="theme-icon theme-icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+                    <svg class="theme-icon theme-icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+                </button>
+                <label class="language-switcher" data-i18n-ignore>
+                    <svg class="language-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg>
+                    <select id="language-select" aria-label="Език" data-i18naria-label="Language">
+                        <option value="en" lang="en">English</option>
+                        <option value="bg" lang="bg" selected>Български</option>
+                    </select>
+                </label>
+                <!-- language:start -->
+                <noscript>
+                    <style>.hud-actions .language-switcher, .hud-actions #theme-toggle { display: none; }</style>
+                    <a class="btn-hud" lang="en" hreflang="en" href="/contact/">English</a>
+                </noscript>
+                <!-- language:end -->
+            </div>
+        </header>
+
+        <main id="app-root" tabindex="-1">
+            <div id="hub-view" class="view-container" style="display:none">
+                <section class="mesh-tour" id="mesh-tour" aria-label="Разгледайте студиото" data-i18naria-label="Explore the studio">
+                    <div class="mesh-stage">
+                        <div class="mesh-surface" aria-hidden="true"></div>
+                        <div class="mesh-scenes">
+                            <section class="mesh-scene mesh-opening">
+                                <h1><span>От идея</span> <span>до софтуер.</span></h1>
+                                <div class="mesh-intro-copy">
+                                    <p>Сайтове, приложения, SEO и автоматизация.<br>Учете се от сертифициран старши архитект на облачни решения.</p>
+                                    <div class="mesh-actions">
+                                        <a href="/bg/contact/?service=1%3A1%20Tech%20Consultations" data-link>Заявете консултация</a>
+                                        <a href="/bg/contact/" data-link>Обсъдете проект</a>
+                                    </div>
+                                </div>
+                            </section>
+                            <section class="mesh-scene mesh-beat">
+                                <span class="scene-label">Сайтове и приложения</span>
+                                <h2>След работа.</h2>
+                                <p>В 22 ч. клиент отваря сайта ви, избира услуга и запазва час за утре.</p>
+                                <a href="/bg/contact/?service=Website%20Building%20%26%20Management" data-link>Обсъдете уебсайт</a>
+                            </section>
+                            <section class="mesh-scene mesh-beat">
+                                <span class="scene-label">Автоматизация</span>
+                                <h2>Часът е запазен.</h2>
+                                <p>Часът се добавя автоматично в календара ви. Клиентът получава потвърждение, а екипът ви — напомняне.</p>
+                                <a href="/bg/contact/?service=Custom%20Daily%20Tools" data-link>Обсъдете автоматизация</a>
+                            </section>
+                            <section class="mesh-scene mesh-beat">
+                                <span class="scene-label">Индивидуални консултации</span>
+                                <h2>Ваш ред е.</h2>
+                                <p>Какво искате да създадете? Планирайте първата версия заедно със сертифициран старши архитект на облачни решения.</p>
+                                <a href="/bg/contact/?service=1%3A1%20Tech%20Consultations" data-link>Заявете консултация</a>
+                            </section>
+                        </div>
+                        <div class="mesh-controls" hidden>
+                            <div class="mesh-index" role="group" aria-label="Разгледайте студиото" data-i18naria-label="Explore the studio">
+                                <button type="button"><span class="chapter-number">01</span><span class="chapter-name">Студио</span></button>
+                                <button type="button"><span class="chapter-number">02</span><span class="chapter-name chapter-long">Сайтове и приложения</span><span class="chapter-name chapter-short">Уеб</span></button>
+                                <button type="button"><span class="chapter-number">03</span><span class="chapter-name">Автоматизация</span></button>
+                                <button type="button"><span class="chapter-number">04</span><span class="chapter-name">1:1</span></button>
+                            </div>
+                            <button type="button" class="mesh-audio" aria-pressed="false">
+                                <svg aria-hidden="true" width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M3 8h3l4-4v12l-4-4H3z"/>
+                                    <path class="sound-muted" d="m13.5 8 4 4m0-4-4 4"/>
+                                    <path class="sound-playing" d="M13 7a4 4 0 0 1 0 6m2-8a7 7 0 0 1 0 10"/>
+                                </svg>
+                                <span>Звук</span>
+                            </button>
+                        </div>
+                    </div>
+                </section>
+                <section class="session-planner" id="session-planner" tabindex="-1">
+                    <div class="hero-content">
+                        <h2 class="session-heading">Какво искате да обсъдим?</h2>
+                        <fieldset class="hero-intents" id="hero-intents" hidden>
+                            <legend>Изберете тема за консултацията</legend>
+                            <div class="hero-intent-options">
+                                <label><input type="radio" name="hero-intent" value="learn" aria-controls="hero-intent-description"><span>Работа с AI</span></label>
+                                <label><input type="radio" name="hero-intent" value="build" aria-controls="hero-intent-description" checked><span>Да създам нещо</span></label>
+                                <label><input type="radio" name="hero-intent" value="solve" aria-controls="hero-intent-description"><span>Да реша проблем</span></label>
+                            </div>
+                        </fieldset>
+                        <p class="hero-intent-description" id="hero-intent-description" data-i18n-source="Bring an idea for a website, app or tool. Map out a practical first version together." aria-live="polite" aria-atomic="true">Имате идея за сайт, приложение или инструмент? Заедно ще планираме първата работеща версия.</p>
+                        <div class="hero-footer reveal-mask">
+                            <div class="hero-actions">
+                                <a href="/bg/contact/?service=1%3A1%20Tech%20Consultations&amp;topic=build" id="hero-intent-link" data-link class="hero-action hero-action-primary">Заявете консултация</a>
+                            </div>
+                        </div>
+                        <p class="hero-reassurance">За частни лица и фирми. Уточняваме обхвата и цената, преди да запазите час.</p>
+                    </div>
+                    <figure class="hero-sculpture" id="hero-sculpture" data-form="0" aria-label="Интерактивна скулптура от светлина" data-i18naria-label="An interactive sculpture of light">
+                        <div class="sculpture-stage">
+                            <canvas id="sculpture-canvas" aria-hidden="true"></canvas>
+                        <svg class="sculpture-fallback" aria-hidden="true" viewBox="0 0 520 520" fill="none">
+                            <defs><radialGradient id="orbit-glow"><stop stop-color="currentColor" stop-opacity=".15"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></radialGradient></defs>
+                            <circle cx="260" cy="260" r="260" fill="url(#orbit-glow)" stroke="none"/>
+                            <g class="orbit-frame">
+                                <circle cx="260" cy="260" r="222" stroke-dasharray="1 13"/>
+                                <circle cx="260" cy="260" r="190"/>
+                                <ellipse cx="260" cy="260" rx="190" ry="70" transform="rotate(-35 260 260)"/>
+                                <ellipse cx="260" cy="260" rx="190" ry="70" transform="rotate(35 260 260)"/>
+                                <ellipse cx="260" cy="260" rx="70" ry="190"/>
+                                <path d="M22 260h88m300 0h88M260 22v88m0 300v88"/>
+                            </g>
+                            <g class="orbit-satellite"><circle cx="260" cy="70" r="5" fill="currentColor"/><circle cx="260" cy="70" r="13" opacity=".3"/></g>
+                            <circle cx="260" cy="260" r="60" fill="var(--c-bg)"/>
+                            <circle cx="260" cy="260" r="8" stroke="none" fill="currentColor"/>
+                        </svg>
+                        </div>
+                    </figure>
+                </section>
+                <section class="home-services" aria-labelledby="home-services-title">
+                    <header class="home-section-heading">
+                        <h2 id="home-services-title">Услуги на студиото</h2>
+                        <a href="/bg/manifest/" data-link class="home-text-link">Вижте всички услуги</a>
+                    </header>
+                    <div class="home-service-grid">
+                        <article>
+                            <svg class="service-art" viewBox="0 0 120 96" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <g transform="rotate(-22 60 48)">
+                                <circle cx="60" cy="48" r="37"/>
+                                <g class="trace">
+                                    <ellipse cx="60" cy="48" rx="14" ry="37"/>
+                                    <ellipse cx="60" cy="48" rx="27" ry="37"/>
+                                    <path d="M23 48h74M26 34Q60 45 94 34M34 22Q60 30 86 22M26 62Q60 72 94 62M34 74Q60 81 86 74"/>
+                                </g>
+                                <path d="M24 39C-28 79 141 70 96 39" stroke-width="1.5"/>
+                                <circle class="beacon" cx="87" cy="62" r="3"/>
+                            </g>
+                        </svg>
+                        <h3>Уебсайтове</h3>
+                            <p>Покажете какво предлагате. Нека клиентите ви лесно да запазят час, да поръчат или да поискат оферта.</p>
+                            <a class="btn-hud" href="/bg/contact/?service=Website%20Building%20%26%20Management" data-link>Обсъдете уебсайт</a>
+                        </article>
+                        <article>
+                            <svg class="service-art" viewBox="0 0 120 96" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path class="trace" d="M13 57 60 82 107 57M13 50 60 75 107 50M13 43 60 68 107 43M13 36 60 61 107 36"/>
+                            <g class="lift">
+                                <path d="M13 35 60 10 107 35 60 60Z"/>
+                                <path class="trace" d="M24 29 71 54M46 40 77 23M37 43 67 27M50 48 69 38"/>
+                                <circle class="beacon" cx="60" cy="35" r="3"/>
+                            </g>
+                        </svg>
+                        <h3>Приложения</h3>
+                            <p>Дайте на клиентите си възможност да управляват резервациите си, да проследяват поръчки или да отварят файловете си.</p>
+                            <a class="btn-hud" href="/bg/contact/?service=Mobile%20%26%20Web%20Applications" data-link>Обсъдете приложение</a>
+                        </article>
+                        <article>
+                            <svg class="service-art" viewBox="0 0 120 96" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <g class="trace">
+                                <path d="M10 48H30C51 48 48 18 70 18H103M10 54H31C54 54 51 24 72 24H107M10 60H33C57 60 53 30 74 30H103"/>
+                                <path d="M10 36H33C57 36 53 66 74 66H103M10 42H31C54 42 51 72 72 72H107M10 48H30C51 48 48 78 70 78H103"/>
+                            </g>
+                            <path d="M10 48H30C51 48 48 18 70 18H103M10 42H31C54 42 51 72 72 72H107"/>
+                            <circle class="beacon" cx="26" cy="48" r="3"/><circle class="beacon" cx="81" cy="18" r="3"/><circle class="beacon" cx="81" cy="72" r="3"/>
+                        </svg>
+                        <h3>Автоматизация</h3>
+                            <p>Свържете инструментите, които вече използвате, за да спестите на екипа си ръчното прехвърляне на данни.</p>
+                            <a class="btn-hud" href="/bg/contact/?service=Custom%20Daily%20Tools" data-link>Обсъдете автоматизация</a>
+                        </article>
+                        <article>
+                            <svg class="service-art" viewBox="0 0 120 96" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <g class="trace">
+                                <circle cx="42" cy="48" r="31"/><circle cx="42" cy="48" r="26"/><circle cx="42" cy="48" r="21"/>
+                                <circle cx="78" cy="48" r="31"/><circle cx="78" cy="48" r="26"/><circle cx="78" cy="48" r="21"/>
+                            </g>
+                            <path d="M60 23a31 31 0 0 1 0 50 31 31 0 0 1 0-50ZM28 48H92" />
+                            <circle class="beacon" cx="60" cy="48" r="3.5"/>
+                        </svg>
+                        <h3>Консултации 1:1</h3>
+                            <p>Работете по конкретна задача заедно със сертифициран старши архитект на облачни решения.</p>
+                            <a class="btn-hud" href="/bg/contact/?service=1%3A1%20Tech%20Consultations" data-link>Заявете консултация</a>
+                        </article>
+                    </div>
+                    <!-- services:start -->
+                    <nav class="service-paths" aria-label="Подробности за услугите" data-i18naria-label="Service details">
+                            <a href="/bg/website-development/" data-link>Изработка на сайтове</a>
+                            <a href="/bg/app-development/" data-link>Приложения по поръчка</a>
+                            <a href="/bg/seo/" data-link>SEO услуги</a>
+                        </nav>
+                    <!-- services:end -->
+                </section>
+
+            </div>
+
+            <div id="dynamic-view" class="view-container" data-prerendered="contact">
+<section class="monolith-view contact-view">
+    <header class="view-header reveal-mask">
+        <span class="label">Свържете се с нас</span>
+        <h1 class="display-huge">Изпратете запитване</h1>
+        <p class="view-lead">Достатъчни са едно-две изречения. Ще уточним обхвата, цената и сроковете, преди да поемете ангажимент.</p>
+    </header>
+    <div class="contact-layout">
+        <div class="contact-shell reveal-mask">
+        <noscript>
+            <style>#contact-form { display: none; }</style>
+            <p>Send your enquiry by email. <span lang="bg">Изпратете запитването си по имейл.</span></p>
+            <a class="contact-email" href="mailto:contactus@theprivilegedcompany.com">contactus@theprivilegedcompany.com</a>
+        </noscript>
+        <form class="contact-form" id="contact-form" method="post">
+            <fieldset id="enquiry-fields" aria-label="Данни за запитването" data-i18naria-label="Enquiry details">
+            <input type="text" name="_honey" class="contact-honey" tabindex="-1" autocomplete="off" aria-hidden="true">
+            <div class="contact-service-context" id="contact-service-context" hidden>
+                <button id="change-service" type="button" aria-controls="request-choice" aria-expanded="false">Променете услугата</button>
+                <span>Избрана услуга</span>
+                <strong id="contact-service-value"></strong>
+                <p class="contact-topic-context" id="contact-topic-context" hidden><span>Тема:</span> <b id="contact-topic-value"></b></p>
+                <input type="hidden" name="serviceName" id="contact-service-name">
+            </div>
+
+            <label id="request-choice">
+                <span>Какво ви е необходимо? <small>Задължително</small></span>
+                <select id="request-type" name="requestType" required>
+                    <option value="">Изберете опция</option>
+                    <option value="1:1 consultation">Индивидуална консултация</option>
+                    <option value="Company data or market intelligence">Фирмени данни или пазарни анализи</option>
+                    <option value="Systems / process audit">Одит на системи и процеси</option>
+                    <option value="Consulting or advisory">Експертна консултация</option>
+                    <option value="Website or app build">Изработка на уебсайт или приложение</option>
+                    <option value="Business automation or custom tools">Автоматизация или инструменти по поръчка</option>
+                    <option value="SEO and performance">SEO и скорост на сайта</option>
+                    <option value="Marketing or social media">Маркетинг или социални мрежи</option>
+                    <option value="Training / academy">Индивидуално менторство по AI и IT</option>
+                    <option value="Career consulting">Кариерна консултация</option>
+                    <option value="Scam or fraud awareness">Обучение за разпознаване на измами</option>
+                    <option value="Something unusual">Нещо нестандартно</option>
+                </select>
+            </label>
+
+            <label>
+                <span>Подробности <small>Задължително</small></span>
+                <textarea name="details" maxlength="20000" required rows="3" placeholder="Какво искате да научите или създадете? Какъв проблем искате да решите?" data-i18nplaceholder="What would you like to learn, solve or build?"></textarea>
+            </label>
+
+            <div class="field-grid">
+                <label>
+                    <span>Име <small>Задължително</small></span>
+                    <input name="name" type="text" maxlength="120" autocomplete="name" required placeholder="Вашето име" data-i18nplaceholder="Your name">
+                </label>
+                <label>
+                    <span>Имейл <small>Задължително</small></span>
+                    <input name="email" type="email" maxlength="254" autocomplete="email" required placeholder="you@example.com" data-i18nplaceholder="you@example.com">
+                </label>
+            </div>
+            <label>
+                <span>Телефонен номер <small>По желание</small></span>
+                <input name="phone" type="tel" maxlength="80" autocomplete="tel">
+            </label>
+
+            <details class="contact-options">
+                <summary>Добавете подробности за проекта <small>По желание</small></summary>
+                <div class="field-grid">
+                <label>
+                    <span>Бюджет <small>По желание</small></span>
+                    <select name="budget">
+                        <option value="">Още не знам</option>
+                        <option value="Under €1,000">Под €1 000</option>
+                        <option value="€1,000–€5,000">€1 000–€5 000</option>
+                        <option value="€5,000–€15,000">€5 000–€15 000</option>
+                        <option value="€15,000+">€15 000+</option>
+                        <option value="Need guidance">Нуждая се от консултация</option>
+                    </select>
+                </label>
+
+                <label>
+                    <span>Срок <small>По желание</small></span>
+                    <select name="timeline">
+                        <option value="">Още не знам</option>
+                        <option value="ASAP">Възможно най-скоро</option>
+                        <option value="This week">Тази седмица</option>
+                        <option value="This month">Този месец</option>
+                        <option value="1-3 months">1–3 месеца</option>
+                        <option value="Exploring options">Проучвам варианти</option>
+                    </select>
+                </label>
+                </div>
+            </details>
+
+            <div class="contact-actions">
+                <button class="btn-hud contact-submit" type="submit" disabled>Изпратете запитването</button>
+                <button class="btn-hud" id="prepare-email" type="submit" disabled>Изпратете по имейл</button>
+            </div>
+            <p class="contact-secondary">Ще ви отговорим по имейл. Ако желаете да ви се обадим, добавете телефонен номер.</p>
+            </fieldset>
+            <p class="contact-form-status" id="contact-form-status" role="status" aria-live="polite" aria-atomic="true" tabindex="-1"></p>
+            <div id="contact-draft-tools" hidden>
+                <label>
+                    <span>Подготвено запитване</span>
+                    <textarea id="contact-draft-text" rows="6" readonly></textarea>
+                </label>
+                <div class="contact-actions">
+                    <a id="contact-email-draft" class="btn-hud contact-submit" href="mailto:contactus@theprivilegedcompany.com">Отворете имейл приложението</a>
+                    <button id="contact-copy" class="btn-hud" type="button">Копирайте запитването</button>
+                </div>
+                <p class="contact-draft-help">Ако не се отвори имейл приложение, копирайте адреса и текста на запитването. Изпратете съобщението от обичайната си поща.</p>
+            </div>
+        </form>
+        </div>
+        <div class="contact-intro">
+            <aside class="contact-person" aria-label="Вашият първи контакт" data-i18naria-label="Your first point of contact">
+                <img src="/assets/soroya-contact.webp" alt="Сороя на бюрото си" data-i18nalt="Soroya at her desk" width="336" height="420" loading="lazy" decoding="async">
+                <div>
+                    <h2>Сороя</h2>
+                    <p class="company-role">Ръководител „Човешки ресурси и операции“</p>
+                    <p>Сороя е виртуален образ, създаден с изкуствен интелект. На запитванията ви отговаря лично нашият екип.</p>
+                    <a href="/dev/soroya/index-bg.html" data-soroya-link>За Сороя</a>
+                </div>
+            </aside>
+
+            <ul class="contact-assurances reveal-mask" aria-label="Какво да очаквате" data-i18naria-label="What to expect">
+                <li>Старши инженер ще прегледа запитването ви.</li>
+                <li>Ще уточним обхвата, цената и удобния за вас час, преди да потвърдите.</li>
+                <li>Запитването не ви обвързва. Използваме данните ви само за отговор.</li>
+            </ul>
+            <div class="contact-direct">
+                <a class="contact-email" href="mailto:contactus@theprivilegedcompany.com">contactus@theprivilegedcompany.com</a>
+                <button id="contact-copy-address" class="btn-hud" type="button" disabled>Копирайте имейл адреса</button>
+                <input id="contact-address-value" type="text" value="contactus@theprivilegedcompany.com" aria-label="Имейл адрес" data-i18naria-label="Email address" readonly hidden>
+                <p id="contact-address-status" aria-live="polite"></p>
+            </div>
+        </div>
+
+    </div>
+</section>
+
+<style>
+    .contact-layout { display: grid; grid-template-columns: minmax(0, 1.22fr) minmax(260px, 0.78fr); gap: clamp(2rem, 5vw, 5rem); align-items: start; text-align: left; }
+    .contact-intro { position: sticky; top: 9rem; }
+    #dynamic-view .contact-view .view-header { margin: 0 0 2.25rem; max-width: 850px; text-align: left; }
+    #dynamic-view .contact-view .display-huge { font-size: clamp(2.35rem, 4vw, 3.65rem); }
+    #dynamic-view .contact-view .view-lead { margin: 1.5rem 0 0; font-size: clamp(1.05rem, 1.6vw, 1.25rem); line-height: 1.65; }
+    .contact-assurances { margin: 0; padding: 0; list-style: none; display: grid; gap: 0.9rem; text-align: left; }
+    .contact-assurances li { position: relative; padding-left: 1.7rem; color: var(--c-muted); font-size: 0.95rem; font-weight: 400; line-height: 1.6; }
+    .contact-assurances li::before { content: "\2713"; position: absolute; left: 0; top: 0; color: var(--c-accent); font-weight: 800; }
+    .contact-shell { margin: 0; padding: clamp(1.35rem, 2.5vw, 2rem); border: 1px solid rgba(var(--c-accent-rgb), 0.24); border-radius: var(--radius-surface); background: var(--c-surface); box-shadow: 0 24px 70px rgba(0, 0, 0, 0.2); }
+    .contact-shell.reveal-mask { overflow: visible; }
+    .contact-form, #enquiry-fields { display: grid; gap: 1.25rem; text-align: left; }
+    #enquiry-fields { min-width:0; margin:0; padding:0; border:0; }
+    .contact-honey { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+    .field-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem; }
+    .contact-options { border-top: 1px solid var(--border-soft); padding-top: 1rem; }
+    .contact-options summary { cursor: pointer; color: var(--c-muted); padding-block: .4rem; line-height: 1.6; }
+    .contact-options summary small { margin-left: .5rem; }
+    .contact-options[open] .field-grid { margin-top: 1rem; }
+    .contact-options summary:focus-visible { outline: 2px solid var(--c-accent); outline-offset: 4px; }
+    .contact-service-context { border-bottom: 1px solid var(--border-soft); padding-bottom: .8rem; }
+    #change-service { float:right; min-height:44px; margin-left:.6rem; padding:0; border:0; background:none; color:var(--c-accent-strong); font:650 .83rem/1.4 var(--f-logic); text-decoration:underline; text-underline-offset:.32em; text-transform:none; letter-spacing:0; }
+    .contact-form label[hidden], .contact-form-status:empty { display:none; }
+    .field-grid label, .contact-form :is(input,textarea,select) { min-width:0; }
+    .contact-form select { min-height:3.2rem; }
+    .contact-form .contact-actions button { min-height:48px; font-size:.92rem; font-weight:700; letter-spacing:normal; text-transform:none; }
+    #prepare-email { background:none; color:var(--c-accent-strong); border:0; text-decoration:underline; text-underline-offset:.3rem; }
+    #prepare-email:hover { color:var(--c-fg); }
+    .contact-form-status.is-visible { padding:1rem; background:var(--c-accent-soft); border-left:3px solid var(--c-accent); }
+    .contact-form-status:focus-visible { outline:2px solid currentColor; outline-offset:3px; }
+    .contact-service-context span { display: block; color: var(--c-accent); font-size: 0.62rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; margin-bottom: 0.35rem; }
+    .contact-service-context strong { color: var(--c-fg); font-family: var(--f-display); font-size: 1.15rem; line-height: 1.4; }
+    .contact-topic-context { margin-top: .5rem; color: var(--c-muted); font-size: .9rem; }
+    .contact-topic-context span { display: inline; margin: 0; color: inherit; font: inherit; letter-spacing: normal; text-transform: none; }
+    .contact-topic-context b { color: var(--c-fg); font-weight: 500; }
+    .contact-form label { min-width:0; display: grid; grid-template-columns:minmax(0,1fr); gap:.45rem; }
+    .contact-form label span { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; color: var(--c-accent); font-size: .95rem; font-weight: 650; }
+    .contact-form label small { flex-shrink: 0; color: var(--c-muted); font-size: .8rem; font-weight: 500; }
+    .contact-form input,
+    .contact-form select,
+    .contact-form textarea { width: 100%; border: 1px solid rgba(var(--c-accent-rgb), 0.28); border-radius: var(--radius-control); background: rgba(var(--c-bg-rgb), 0.76); color: var(--c-fg); font: inherit; font-size: 0.96rem; padding: 0.95rem 1rem; outline: 2px solid transparent; transition: border-color 0.25s, box-shadow 0.25s, background 0.25s; }
+    .contact-form textarea { resize: vertical; min-height: 7.5rem; line-height: 1.65; }
+    .contact-form input::placeholder,
+    .contact-form textarea::placeholder { color: var(--c-muted); opacity: 1; }
+    .contact-form select option { background: var(--c-surface); color: var(--c-fg); }
+    .contact-form input:focus,
+    .contact-form select:focus,
+    .contact-form textarea:focus { border-color: var(--c-accent); background: var(--c-surface); box-shadow: 0 0 0 3px rgba(var(--c-accent-rgb), 0.12); }
+    .contact-form :is(input, select, textarea):focus-visible { outline-color: var(--c-accent); outline-offset: 2px; }
+    .contact-actions { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; margin-top: 0.75rem; }
+    .contact-form button { cursor: pointer; font: inherit; text-transform: uppercase; letter-spacing: 0.08em; }
+    .contact-submit { min-width: 10rem; border-color: var(--c-accent); background: var(--c-accent); color: var(--c-on-accent); font-weight: 800 !important; }
+    .contact-submit:not(:disabled):hover { background: var(--c-accent-strong); border-color: var(--c-accent-strong); }
+    .contact-secondary { display: grid; gap: 0.3rem; color: var(--c-muted); font-size: .95rem; line-height: 1.5; text-align: left; }
+    .contact-email { color: var(--c-muted); font-size: 0.9rem; text-decoration: none; }
+    .contact-email:hover { color: var(--c-accent); }
+    .contact-direct { display: grid; justify-items: start; gap: .8rem; margin-top: 2rem; }
+    .contact-direct .contact-email { overflow-wrap: anywhere; color: var(--c-accent-strong); }
+    .contact-direct input { box-sizing: border-box; width: 100%; padding: .8rem; font: inherit; color: var(--c-fg); background: var(--c-surface); border: 1px solid var(--border-soft); border-radius: var(--radius-control); }
+    .contact-direct p, .contact-draft-help { color: var(--c-muted); font-size: .85rem; line-height: 1.6; }
+    .contact-direct p:empty { display: none; }
+    .contact-draft-help { margin-top: 1rem; }
+    .contact-email-fallback:not([hidden]) { display: flex; justify-content: center; margin-top: 0.75rem; }
+    .contact-email-fallback[hidden] { display: none; }
+    .contact-form-status { min-height: 1.5rem; color: var(--c-accent-strong); font-size: 1rem; line-height: 1.5; text-align: left; opacity: 0; transition: opacity 0.25s; }
+    .contact-form-status.is-visible { opacity: 1; }
+
+    @media (max-width: 900px) {
+        .contact-layout { grid-template-columns: 1fr; gap: 2.5rem; }
+        .contact-intro { position: static; }
+        #dynamic-view .contact-view .view-header { margin-bottom: 1.75rem; text-align: center; }
+        .contact-assurances { width: min(620px, 100%); margin-inline: auto; }
+    }
+
+    @media (max-width: 720px) {
+        .contact-layout { gap: 1.5rem; }
+        #dynamic-view .contact-view .display-huge { font-size: clamp(1.75rem, 8.3vw, 2.8rem); }
+        #dynamic-view .contact-view .view-lead { margin-top: 1.1rem; font-size: 1rem; }
+        .contact-assurances { gap: 0.5rem; }
+        .contact-assurances li { font-size: 0.9rem; line-height: 1.5; }
+        .contact-shell { padding: 1rem; }
+        .field-grid { grid-template-columns: 1fr; }
+        .contact-form, #enquiry-fields { gap: 1rem; }
+        .contact-form label span { gap: 0.5rem; }
+        .contact-form input,
+        .contact-form select,
+        .contact-form textarea { min-height: 3.1rem; padding: 0.85rem 0.9rem; font-size: 1rem; }
+        .contact-form textarea { min-height: 7.5rem; }
+        .contact-actions { align-items: stretch; flex-direction: column; gap:.3rem; }
+        .contact-form .contact-service-context strong { font-size:1.04rem; }
+        .contact-form label { gap:.4rem; }
+        .contact-form label small { font-size:.78rem; }
+        .contact-view .view-header .label { display:none; }
+        .contact-actions .btn-hud { width: 100%; }
+        .contact-secondary { text-align: center; }
+        .contact-email { text-align: center; }
+    }
+</style>
+</div>
+        </main>
+
+        <footer id="main-footer">
+            <div class="footer-left">
+                <p>&copy; 2026 The Privileged Company</p>
+            </div>
+            <div class="footer-right">
+                <a href="mailto:contactus@theprivilegedcompany.com" data-magnetic>Пишете ни</a>
+                <a href="https://www.facebook.com/profile.php?id=61594916066192" target="_blank" rel="noopener noreferrer" data-facebook-link data-magnetic>Facebook</a>
+                <a href="/bg/privacy/" data-link data-magnetic>Поверителност</a>
+                <a href="/bg/terms/" data-link data-magnetic>Проект на условия</a>
+                <a href="/bg/faq/" data-link data-magnetic>Въпроси и отговори</a>
+                <a href="/dev/index.html?lang=bg" data-magnetic>Проекти и експерименти</a>
+            </div>
+        </footer>
+    </div>
+
+    <script type="module" src="script.js?v=site2"></script>
+</body>
+</html>

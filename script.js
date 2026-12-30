@@ -1,73 +1,15 @@
-/**
- * ThePrivilegedCompany Monolith Engine [Final Boss Tier]
- * Senior Engineering Standard.
- */
-import { languageMeta, translations } from './translations.js?v=phone1';
+// Shared navigation, language, contact and visual behaviour for the public site.
+import { languageMeta, translations } from './translations.js?v=site2';
+import { getSeo, pageMeta, routePath, serviceText, siteOrigin } from './site-seo.js?v=seo1';
 
-const routes = {
-    '': {
-        title: 'IT Solutions, App & Website Development',
-        // Root renders the hub view baked into index.html; no fragment is fetched.
-        isStatic: true,
-        description: 'Websites, apps, automation, and 1:1 tech consultations for individuals and businesses. Practical AI and IT mentoring with a certified senior cloud architect.'
-    },
-    'manifest': {
-        title: 'Services',
-        view: 'manifest.html',
-        description: 'Websites, apps, automation, and 1:1 AI/IT mentoring with a certified senior cloud architect. Services for individuals and businesses.'
-    },
-    'who-are-we': {
-        title: 'Who we are',
-        view: 'who-are-we.html',
-        description: 'Meet ThePrivilegedCompany: a lead architect working with AI-assisted tools on software, cloud systems, and practical technical challenges.'
-    },
-    'data-engine': {
-        title: 'Data & Intelligence',
-        view: 'data-engine.html',
-        description: 'Performance data, load testing, and production experience to guide decisions about your software and infrastructure.'
-    },
-    'b2b': {
-        title: 'Business Engineering',
-        view: 'b2b.html',
-        description: 'Enterprise engineering for scalable cloud systems, resilient web platforms, technical SEO, automation, and full-stack product delivery.'
-    },
-    'personal-it': {
-        title: 'Private IT Advisory',
-        view: 'personal-it.html',
-        description: 'Private technical advisory for individuals who need clear help with apps, websites, privacy, digital systems, and difficult technology problems.'
-    },
-    'architecture': {
-        title: 'Architecture',
-        view: 'architecture.html',
-        description: 'Interactive architecture planning for edge, compute, data, and security systems designed for reliable modern digital operations.'
-    },
-    'privacy': {
-        title: 'Privacy',
-        view: 'privacy.html',
-        description: 'How ThePrivilegedCompany handles email enquiries and information shared during an engagement.'
-    },
-    'terms': {
-        title: 'Terms',
-        view: 'terms.html',
-        description: 'Plain-language terms of engagement for working with ThePrivilegedCompany on IT and engineering projects.'
-    },
-    'faq': {
-        title: 'FAQ',
-        view: 'faq.html',
-        description: 'Answers to common questions about ThePrivilegedCompany services, engagement style, technical delivery, and advisory work.'
-    },
-    'contact': {
-        title: 'Contact',
-        view: 'contact.html',
-        description: 'Ask about a project, a 1:1 consultation, or AI/IT mentoring with a certified senior cloud architect. Practical help for you or your business.'
-    }
-};
+Object.assign(translations.bg.text, serviceText);
+const routes = Object.fromEntries(Object.keys(pageMeta).map(key => [key, key ? { view: key + '.html' } : { isStatic: true }]));
 
 const notFoundKey = '__not_found__';
 const notFoundRoute = {
-    title: '404',
+    title: 'Page not found.',
     view: 'not-found.html',
-    description: 'This page did not make it through the portal. Return to ThePrivilegedCompany home, services, or website diagnostics.'
+    description: 'The link may be outdated or the address may be incorrect. Return home or explore our services to continue.'
 };
 
 const hubView = document.getElementById('hub-view');
@@ -75,8 +17,7 @@ const dynamicView = document.getElementById('dynamic-view');
 const transitionMask = document.getElementById('transition-mask');
 const cursor = document.getElementById('cursor');
 const follower = document.getElementById('cursor-follower');
-const siteOrigin = 'https://www.theprivilegedcompany.com';
-const assetVersion = 'phone1';
+const assetVersion = 'site2';
 
 const getCampaignAttribution = search => {
     const params = new URLSearchParams(search);
@@ -120,6 +61,7 @@ const supportedLanguages = Object.keys(languageMeta);
 let currentLanguage = (() => {
     const requested = new URLSearchParams(window.location.search).get('lang');
     if (supportedLanguages.includes(requested)) return requested;
+    if (/^\/bg(?:\/|$)/.test(window.location.pathname)) return 'bg';
     try {
         const stored = localStorage.getItem('tpc-language');
         return supportedLanguages.includes(stored) ? stored : 'en';
@@ -132,7 +74,7 @@ const normalizeI18nKey = value => String(value || '').replace(/\s+/g, ' ').trim(
 
 // Reverse map: any translated value -> its English source. Lets us recover the
 // original key even when a node's text was already translated the first time we
-// see it (e.g. after the scramble effect replaces the hero text node), so
+// see it (e.g. after restoring an enquiry draft), so
 // language switching round-trips correctly without a page reload.
 const reverseI18n = new Map();
 Object.values(translations).forEach(pack => {
@@ -172,9 +114,9 @@ const getSelectedServiceName = () => {
 };
 
 const consultationTopics = {
-    learn: { label: 'Learn AI', form: 2, description: 'Bring a task you repeat. Explore how AI could help, and learn to check its answers.' },
-    build: { label: 'Build something', form: 0, description: 'Bring an idea for a website, app or tool. Map out a practical first version together.' },
-    solve: { label: 'Solve a problem', form: 1, description: 'Bring a bug, a slow system or a technical decision. Work through the next step together.' }
+    learn: { prompt: 'Which task would you like to try with AI?', label: 'Learn AI', form: 2, description: 'Bring a task you repeat. Explore how AI could help, and learn to check its answers.' },
+    build: { prompt: 'What would you like to build, and who would use it?', label: 'Build something', form: 0, description: 'Bring an idea for a website, app or tool. Map out a practical first version together.' },
+    solve: { prompt: 'What went wrong? What have you tried so far?', label: 'Solve a problem', form: 1, description: 'Bring a bug, a slow system or a technical decision. Work through the next step together.' }
 };
 const getConsultationTopic = search => {
     const params = new URLSearchParams(search);
@@ -195,7 +137,7 @@ const initHomeIntent = () => {
         const topic = consultationTopics[key];
         description.dataset.i18nSource = topic.description;
         description.textContent = t(topic.description);
-        link.href = `/contact?service=1%3A1%20Tech%20Consultations&topic=${key}`;
+        link.href = `${routePath('contact', currentLanguage)}?service=1%3A1%20Tech%20Consultations&topic=${key}`;
         sculpture?.setForm(topic.form);
     };
     choices.addEventListener('change', update);
@@ -219,20 +161,31 @@ const setMeta = (selector, attribute, value) => {
 };
 
 const updateSeo = (routeKey, route) => {
-    const path = routeKey === notFoundKey ? window.location.pathname : (routeKey ? `/${routeKey}` : '/');
-    const canonical = `${siteOrigin}${path}`;
-    const title = `ThePrivilegedCompany | ${t(route.title)}`;
-    const description = t(route.description);
+    const missing = routeKey === notFoundKey;
+    const meta = getSeo(missing ? '' : routeKey, currentLanguage);
+    const title = missing ? `404 · ${t(route.title)} | The Privileged Company` : meta.title;
+    const description = missing ? t(route.description) : meta.description;
+    const canonical = missing ? siteOrigin + window.location.pathname : meta.url;
 
     document.title = title;
     setMeta('meta[name="description"]', 'content', description);
-    setMeta('meta[name="robots"]', 'content', routeKey === notFoundKey ? 'noindex, follow' : 'index, follow, max-image-preview:large');
+    setMeta('meta[name="robots"]', 'content', missing ? 'noindex, follow' : meta.robots);
     setMeta('link[rel="canonical"]', 'href', canonical);
+    for (const [lang, href] of Object.entries(meta.alternates)) {
+        const link = document.head.querySelector(`link[hreflang="${lang}"]`);
+        if (missing) link.removeAttribute('href');
+        else link.href = href;
+    }
     setMeta('meta[property="og:title"]', 'content', title);
     setMeta('meta[property="og:description"]', 'content', description);
     setMeta('meta[property="og:url"]', 'content', canonical);
+    setMeta('meta[property="og:locale"]', 'content', meta.locale);
+    setMeta('meta[property="og:locale:alternate"]', 'content', meta.otherLocale);
+    setMeta('meta[property="og:image:alt"]', 'content', meta.imageAlt);
     setMeta('meta[name="twitter:title"]', 'content', title);
     setMeta('meta[name="twitter:description"]', 'content', description);
+    setMeta('meta[name="twitter:image:alt"]', 'content', meta.imageAlt);
+    document.getElementById('site-schema').textContent = JSON.stringify(missing ? {} : meta.schema);
 };
 
 const applyTranslations = (root = document) => {
@@ -242,13 +195,22 @@ const applyTranslations = (root = document) => {
     if (select) {
         select.value = currentLanguage;
     }
+    document.querySelectorAll('a[data-link]').forEach(link => {
+        const url = new URL(link.href);
+        if (url.origin !== window.location.origin) return;
+        const key = url.pathname.replace(/^\/(?:bg\/)?/, '').replace(/\/$/, '');
+        if (!Object.hasOwn(routes, key)) return;
+        link.href = routePath(key, currentLanguage) + url.search + url.hash;
+    });
     document.querySelectorAll('[data-facebook-link]').forEach(link => {
         link.href = currentLanguage === 'bg'
             ? 'https://www.facebook.com/profile.php?id=61594916066192'
             : 'https://www.facebook.com/profile.php?id=61594741023963';
     });
-    document.querySelectorAll('a[href^="/portal/"]').forEach(link => {
-        link.href = '/portal/?lang=' + currentLanguage;
+    document.querySelectorAll('a[href^="/portal/"], a[href^="/dev/index.html"]').forEach(link => {
+        const url = new URL(link.href);
+        url.searchParams.set('lang', currentLanguage);
+        link.href = url.pathname + url.search + url.hash;
     });
     document.querySelectorAll('[data-soroya-link]').forEach(link => {
         link.href = `/dev/soroya/${currentLanguage === 'bg' ? 'index-bg.html' : 'index.html'}`;
@@ -269,7 +231,7 @@ const applyTranslations = (root = document) => {
         acceptNode(node) {
             const parent = node.parentElement;
             if (!parent || !normalizeI18nKey(node.nodeValue)) return NodeFilter.FILTER_REJECT;
-            if (parent.closest('script, style, svg, canvas, [data-i18n-ignore], [data-i18n-source]')) return NodeFilter.FILTER_REJECT;
+            if (parent.closest('head, script, style, svg, canvas, noscript, [data-i18n-ignore], [data-i18n-source]')) return NodeFilter.FILTER_REJECT;
             return NodeFilter.FILTER_ACCEPT;
         }
     });
@@ -308,14 +270,20 @@ const applyTranslations = (root = document) => {
     });
 };
 
+// Accept previously shared ?lang= URLs. Keep enquiry fields, attribution and fragments.
+const syncLanguagePath = () => {
+    const key = getRouteKey();
+    if (key === notFoundKey) return;
+    const pageUrl = new URL(window.location.href);
+    pageUrl.pathname = routePath(key, currentLanguage);
+    if (pageUrl.searchParams.has('lang')) pageUrl.searchParams.delete('lang');
+    if (pageUrl.href !== window.location.href) history.replaceState(history.state, '', pageUrl);
+};
+
 const setLanguage = lang => {
     if (!supportedLanguages.includes(lang)) return;
     currentLanguage = lang;
-    const pageUrl = new URL(window.location.href);
-    if (pageUrl.searchParams.has('lang')) {
-        pageUrl.searchParams.set('lang', lang);
-        history.replaceState(null, '', pageUrl);
-    }
+    syncLanguagePath();
     try {
         localStorage.setItem('tpc-language', lang);
     } catch {
@@ -334,6 +302,7 @@ const initLanguageSwitcher = () => {
     if (!select || select.dataset.bound) return;
     select.dataset.bound = 'true';
     select.addEventListener('change', event => setLanguage(event.target.value));
+    syncLanguagePath();
     applyTranslations();
 };
 
@@ -367,7 +336,7 @@ const initThemeSwitcher = () => {
  * Normalizes the path to match route keys
  */
 const getRouteKey = () => {
-    const path = window.location.pathname.replace(/\/index\.html$/, '/');
+    const path = window.location.pathname.replace(/\/index\.html$/, '/').replace(/^\/bg(?=\/|$)/, '');
     const key = path.replace(/^\//, '').replace(/\/$/, '');
     return Object.hasOwn(routes, key) ? key : notFoundKey;
 };
@@ -376,22 +345,29 @@ const getRouteKey = () => {
  * SPA Router with Cinematic Transitions
  */
 let navigationId = 0;
+// Keep one contact form, including its submission state, in this document's memory.
+// Browser history holds only an opaque entry ID, never the visitor's details.
+let enquiryView;
+let studioStarted = false;
 const router = async () => {
     const navigation = ++navigationId;
     const { key, route } = getCurrentRoute();
+    const initialView = navigation === 1 && key && dynamicView.dataset?.prerendered === key;
+    const entry = window.history?.state;
+    const restoreEnquiry = key === 'contact' && enquiryView && entry?.enquiry === enquiryView.id;
     document.body.dataset.route = key || 'home';
     
     // Start Transition Mask. Skip the wait entirely for reduced-motion users, and
-    // otherwise wait only long enough for the mask to cover (CSS clip-path is 0.35s).
+    // otherwise wait only long enough for the mask to cover (CSS clip-path is 0.22s).
     const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const needsTransition = navigation > 1 || key !== '';
+    const needsTransition = navigation > 1 || (key !== '' && !initialView);
     if (needsTransition) transitionMask.classList.add('is-active');
-    await new Promise(r => setTimeout(r, prefersReducedMotion || !needsTransition ? 0 : 360));
+    if (needsTransition && !prefersReducedMotion) await new Promise(r => setTimeout(r, 230));
     if (navigation !== navigationId) return;
 
     // Update active state in nav
     document.querySelectorAll('#main-nav a').forEach(link => {
-        const active = new URL(link.href, window.location.origin).pathname === (key ? `/${key}` : '/');
+        const active = new URL(link.href, window.location.origin).pathname.replace(/^\/bg(?=\/)/, '').replace(/\/$/, '') === (key ? `/${key}` : '');
         link.classList.toggle('active', active);
         if (active) link.setAttribute('aria-current', 'page');
         else link.removeAttribute('aria-current');
@@ -399,17 +375,28 @@ const router = async () => {
 
     if (key === '') {
         dynamicView.style.display = 'none';
+        dynamicView.replaceChildren();
         hubView.style.display = 'block';
+        if (!studioStarted) {
+            studioStarted = true;
+            import('./scroll-studio.js?v=studio4')
+                .then(({ initScrollStudio }) => initScrollStudio())
+                .catch(() => { /* The static scene and links remain available. */ });
+        }
     } else {
         hubView.style.display = 'none';
         dynamicView.style.display = 'block';
         
         try {
-            const response = await fetch(`views/${route.view}?v=${assetVersion}`, { cache: 'no-store', signal: AbortSignal.timeout(15000) });
-            if (!response.ok) throw new Error(`Status ${response.status}`);
-            const html = await response.text();
-            if (navigation !== navigationId) return;
-            dynamicView.innerHTML = html;
+            if (restoreEnquiry) {
+                dynamicView.replaceChildren(...enquiryView.nodes);
+            } else if (!initialView) {
+                const response = await fetch(`views/${route.view}?v=${assetVersion}`, { signal: AbortSignal.timeout(15000) });
+                if (!response.ok) throw new Error(`Status ${response.status}`);
+                const html = await response.text();
+                if (navigation !== navigationId) return;
+                dynamicView.innerHTML = html;
+            }
             if (key === 'who-are-we' && dynamicView.querySelector?.('processor-scene')) {
                 import('./processor-scene.js').catch(() => { /* The still image works independently. */ });
             }
@@ -422,24 +409,38 @@ const router = async () => {
     }
 
     updateSeo(key, route);
-    window.scrollTo(0, 0);
     applyTranslations();
 
     // End Transition Mask
     transitionMask.classList.remove('is-active');
-    document.body.classList.remove('is-loading');
     
     // Re-init view specific logic
     initMagnetic();
-    new ScrambleText('[data-scramble]');
-    new AnagramText('[data-anagram]');
     initArchitectureCanvas();
     initTabs();
     initServiceCards();
-    initContactForm();
+    if (key === 'contact' && !restoreEnquiry) {
+        initContactForm();
+        if (document.getElementById('contact-form') && crypto.randomUUID) {
+            const id = crypto.randomUUID();
+            history.replaceState({ ...entry, enquiry: id }, '');
+            enquiryView = { id, nodes: [...dynamicView.childNodes] };
+        }
+    }
+    if (key === 'manifest' && entry?.audience === 'b2c') document.getElementById('tab-trigger-b2c')?.click();
+    if (navigation > 1) window.scrollTo(0, entry?.scrollY || 0);
     // Announce SPA navigation and keep the next Tab press in the new content.
     if (navigation > 1) {
-        const heading = (key === '' ? hubView : dynamicView).querySelector?.('h1');
+        if (key === '') document.getElementById('mesh-tour')?.dispatchEvent(new Event('tourrestore'));
+        // The home DOM survives navigation. Restore focus to the original action
+        // on Back, since the opening heading can be inert several chapters down.
+        const origin = key === '' && Number.isInteger(entry?.homeAction)
+            ? hubView.querySelectorAll('a[data-link]')[entry.homeAction] : null;
+        if (origin && !origin.closest('[inert]')) {
+            origin.focus({ preventScroll: true });
+            return;
+        }
+        const heading = key === '' ? hubView.querySelector?.('.mesh-scene:not([inert]) :is(h1,h2)') : dynamicView.querySelector?.('h1');
         if (heading) {
             heading.setAttribute('tabindex', '-1');
             heading.focus({ preventScroll: true });
@@ -494,13 +495,14 @@ const initServiceCards = () => {
             cta.className = 'service-card-cta';
             card.append(cta);
         }
-        cta.href = `/contact?service=${encodeURIComponent(serviceName)}`;
+        cta.href = `${routePath('contact', currentLanguage)}?service=${encodeURIComponent(serviceName)}`;
         cta.toggleAttribute('data-link', true);
-        cta.dataset.i18nSource = 'Request a quote';
+        cta.dataset.i18nSource = serviceName === '1:1 Tech Consultations' ? 'Request a 1:1' : 'Request a quote';
         cta.textContent = t(cta.dataset.i18nSource);
-        cta.setAttribute('aria-label', currentLanguage === 'bg'
-            ? `Оферта за: ${t(serviceName)}`
-            : `Request a quote for: ${serviceName}`);
+        const title = card.querySelector('h3').textContent.trim();
+        cta.setAttribute('aria-label', serviceName === '1:1 Tech Consultations'
+            ? cta.textContent
+            : `${cta.textContent} ${currentLanguage === 'bg' ? 'за' : 'for'} ${title}`);
     });
 };
 
@@ -509,6 +511,8 @@ const initContactForm = () => {
     const status = document.getElementById('contact-form-status');
     const serviceContext = document.getElementById('contact-service-context');
     const serviceValue = document.getElementById('contact-service-value');
+    const changeService = document.getElementById('change-service');
+    const requestChoice = document.getElementById('request-choice');
     const serviceInput = document.getElementById('contact-service-name');
     const topicContext = document.getElementById('contact-topic-context');
     const topicValue = document.getElementById('contact-topic-value');
@@ -532,20 +536,43 @@ const initContactForm = () => {
         status.classList.add('is-visible');
     };
     const selectedService = getSelectedServiceName();
+    const detailsField = form.elements.details;
+    const generalPrompt = detailsField.dataset.i18nplaceholder || detailsField.placeholder;
+    const setPrompt = prompt => {
+        detailsField.dataset.i18nplaceholder = prompt;
+        detailsField.placeholder = translateAttribute(prompt);
+    };
     let selectedTopic = selectedService === '1:1 Tech Consultations' ? getConsultationTopic(window.location.search) : null;
     if (selectedService && serviceContext && serviceValue && serviceInput) {
         serviceContext.hidden = false;
         serviceInput.value = selectedService;
-        serviceValue.dataset.i18nSource = selectedService;
-        serviceValue.textContent = t(selectedService);
+        serviceValue.dataset.i18nSource = selectedService === 'Tech Training' ? 'AI & IT Mentoring' : selectedService;
+        serviceValue.textContent = t(serviceValue.dataset.i18nSource);
 
         const requestType = serviceRequestTypes[selectedService];
         if (requestType && form.elements.requestType) form.elements.requestType.value = requestType;
+        // Keep the native select in the form so the submitted category stays intact.
+        if (requestChoice && changeService && form.elements.requestType.value) {
+            requestChoice.hidden = true;
+            changeService.addEventListener('click', () => {
+                requestChoice.hidden = !requestChoice.hidden;
+                changeService.setAttribute('aria-expanded', String(!requestChoice.hidden));
+                if (!requestChoice.hidden) form.elements.requestType.focus();
+            });
+        }
+        const prompts = {
+            '1:1 Tech Consultations': 'What would you like to cover in your session?',
+            'Website Building & Management': 'Who is the website for, and what should visitors be able to do?',
+            'Mobile & Web Applications': 'What should someone be able to do with your app?',
+            'Custom Daily Tools': 'Which repeated task takes up the most time?'
+        };
+        if (prompts[selectedService]) setPrompt(prompts[selectedService]);
     }
     if (selectedTopic && topicContext && topicValue) {
         topicContext.hidden = false;
         topicValue.dataset.i18nSource = selectedTopic.label;
         topicValue.textContent = t(selectedTopic.label);
+        setPrompt(selectedTopic.prompt);
     }
 
     form.addEventListener('change', event => {
@@ -554,8 +581,10 @@ const initContactForm = () => {
         // A visitor can change their mind after following a service-specific link.
         serviceInput.value = '';
         selectedTopic = null;
+        setPrompt(generalPrompt);
         if (topicContext) topicContext.hidden = true;
         serviceContext.hidden = true;
+        if (requestChoice) requestChoice.hidden = false;
         draftTools.hidden = true;
         status.textContent = '';
         status.classList.remove('is-visible');
@@ -728,663 +757,6 @@ const initArchitectureCanvas = () => {
             event.preventDefault();
             layer.click();
         });
-    });
-};
-
-/**
- * Scramble Text Engine
- */
-class ScrambleText {
-    constructor(selector) {
-        this.elements = document.querySelectorAll(selector);
-        this.chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
-        this.init();
-    }
-
-    init() {
-        this.elements.forEach(el => {
-            if (el.dataset.scrambled) return;
-            el.dataset.scrambled = "true";
-            el.addEventListener('mouseenter', () => this.scramble(el, el.textContent));
-        });
-    }
-
-    scramble(el, original) {
-        if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-        if (el.scrambling) return;
-        el.scrambling = true;
-        el.dataset.i18nSource ||= getSourceText(el);
-        const language = currentLanguage;
-
-        let iteration = 0;
-        const interval = setInterval(() => {
-            if (currentLanguage !== language) {
-                clearInterval(interval);
-                el.textContent = t(el.dataset.i18nSource);
-                el.scrambling = false;
-                return;
-            }
-            el.textContent = original.split('').map((char, index) => {
-                if (/\s/.test(char)) return char;
-                if (index < iteration) return original[index];
-                return this.chars[Math.floor(Math.random() * this.chars.length)];
-            }).join('');
-
-            if (iteration >= original.length) {
-                clearInterval(interval);
-                el.textContent = original;
-                el.scrambling = false;
-            }
-            iteration += 1 / 2;
-        }, 30);
-    }
-}
-
-/**
- * Anagram Pulse Engine
- */
-class AnagramText {
-    constructor(selector) {
-        this.elements = document.querySelectorAll(selector);
-        this.chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
-        this.pairs = [
-            ['TRACE', 'REACT'],
-            ['ALERT', 'ALTER'],
-            ['ROUTE', 'OUTER'],
-            ['RAM', 'ARM'],
-            ['ROM', 'ORM'],
-            ['TLS', 'STL'],
-            ['RAID', 'ARIA'],
-            ['SSO', 'OSS'],
-            ['OCR', 'ROC']
-        ].map(([primary, alternate]) => ({ primary, alternate }));
-        this.nextPairIndex = this.elements.length;
-        this.reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        this.init();
-    }
-
-    init() {
-        this.elements.forEach((el, index) => {
-            if (el.dataset.anagramBound) return;
-
-            const initialPrimary = normalizeI18nKey(el.textContent).toUpperCase();
-            const initialAlternate = normalizeI18nKey(el.dataset.anagram).toUpperCase();
-            const initialPair = this.pairs.find(pair => pair.primary === initialPrimary && pair.alternate === initialAlternate)
-                || this.pairs[index % this.pairs.length];
-
-            el.dataset.anagramBound = 'true';
-            el.dataset.anagramPhase = 'primary';
-            this.applyPair(el, initialPair);
-            el.textContent = initialPair.primary;
-
-            if (this.reducedMotion) return;
-
-            const run = () => {
-                if (!el.isConnected) {
-                    clearTimeout(el.anagramTimer);
-                    return;
-                }
-
-                if (el.dataset.anagramPhase === 'primary') {
-                    this.scramble(el, el.dataset.anagramAlternate, 'alternate');
-                    return;
-                }
-
-                const nextPair = this.getNextPair(el);
-                this.applyPair(el, nextPair);
-                this.scramble(el, nextPair.primary, 'primary');
-            };
-
-            const delay = 1800 + index * 420;
-            el.anagramTimer = setTimeout(() => {
-                run();
-                el.anagramTimer = setInterval(run, 4800 + index * 340);
-            }, delay);
-
-            el.addEventListener('mouseenter', run);
-        });
-    }
-
-    applyPair(el, pair) {
-        el.dataset.anagramPrimary = pair.primary;
-        el.dataset.anagramAlternate = pair.alternate;
-        el.dataset.anagram = pair.alternate;
-        el.style.setProperty('--anagram-width', `${Math.max(pair.primary.length, pair.alternate.length)}ch`);
-        el.setAttribute('aria-label', `${pair.primary} / ${pair.alternate}`);
-    }
-
-    getNextPair(el) {
-        const activePrimaries = new Set([...this.elements]
-            .filter(other => other !== el)
-            .map(other => other.dataset.anagramPrimary)
-            .filter(Boolean)
-        );
-
-        for (let i = 0; i < this.pairs.length; i += 1) {
-            const pair = this.pairs[this.nextPairIndex % this.pairs.length];
-            this.nextPairIndex += 1;
-            if (!activePrimaries.has(pair.primary)) return pair;
-        }
-
-        return this.pairs[this.nextPairIndex++ % this.pairs.length];
-    }
-
-    scramble(el, target, phase) {
-        if (el.anagramAnimating) return;
-        el.anagramAnimating = true;
-        el.classList.add('is-twitching');
-
-        const source = normalizeI18nKey(el.textContent).toUpperCase();
-        const maxLength = Math.max(source.length, target.length);
-        let iteration = 0;
-
-        const interval = setInterval(() => {
-            el.textContent = Array.from({ length: maxLength }, (_, index) => {
-                if (index < iteration && target[index]) return target[index];
-                if (!target[index]) return '';
-                return this.chars[Math.floor(Math.random() * this.chars.length)];
-            }).join('');
-
-            if (iteration >= maxLength) {
-                clearInterval(interval);
-                el.textContent = target;
-                el.dataset.anagramCurrent = target;
-                el.dataset.anagramPhase = phase;
-                el.anagramAnimating = false;
-                el.classList.remove('is-twitching');
-            }
-
-            iteration += 1;
-        }, 34);
-    }
-}
-
-/**
- * System Health Diagnostics
- */
-const initHealthCheck = () => {
-    const dashboard = document.getElementById('health-dashboard');
-    const toggleBtn = document.getElementById('health-header-toggle');
-    const commandEl = document.getElementById('diagnostic-command');
-    const outputEl = document.getElementById('diagnostic-output');
-    const logEl = document.getElementById('diagnostic-log');
-    const copyBtn = document.getElementById('copy-probe-script');
-    const copyStatus = document.getElementById('copy-probe-status');
-    const scriptTemplate = document.getElementById('probe-script-template');
-    if (!dashboard || !toggleBtn || !commandEl || !outputEl || !logEl || !copyBtn || !copyStatus || !scriptTemplate) return;
-
-    const statusMap = {
-        http: 'status-http',
-        traffic: 'status-traffic',
-        seo: 'status-seo',
-        shield: 'status-shield',
-        assets: 'status-assets',
-        latency: 'status-latency',
-        cache: 'status-cache',
-        errors: 'status-errors'
-    };
-
-    const targetOrigin = window.location.origin;
-    const targetPath = path => new URL(path, targetOrigin).href;
-    const routeEntries = Object.entries(routes).filter(([key]) => key !== '');
-    const probeScript = scriptTemplate.textContent.trim();
-
-    const formatMs = ms => `${Math.max(1, Math.round(ms))}ms`;
-    const copyFromHiddenTextarea = value => {
-        const fallback = document.createElement('textarea');
-        fallback.value = value;
-        fallback.setAttribute('readonly', '');
-        fallback.style.position = 'fixed';
-        fallback.style.top = '0';
-        fallback.style.left = '0';
-        fallback.style.width = '2rem';
-        fallback.style.height = '2rem';
-        fallback.style.opacity = '0';
-        fallback.style.pointerEvents = 'none';
-        document.body.append(fallback);
-        fallback.focus({ preventScroll: true });
-        fallback.select();
-        fallback.setSelectionRange(0, value.length);
-        const copied = document.execCommand('copy');
-        fallback.remove();
-        return copied;
-    };
-
-    const copyFromHiddenSelection = value => {
-        const fallback = document.createElement('pre');
-        fallback.textContent = value;
-        fallback.setAttribute('contenteditable', 'true');
-        fallback.style.position = 'fixed';
-        fallback.style.top = '0';
-        fallback.style.left = '0';
-        fallback.style.width = '2rem';
-        fallback.style.height = '2rem';
-        fallback.style.opacity = '0';
-        fallback.style.pointerEvents = 'none';
-        fallback.style.whiteSpace = 'pre';
-        document.body.append(fallback);
-
-        const range = document.createRange();
-        range.selectNodeContents(fallback);
-        const selection = window.getSelection();
-        selection.removeAllRanges();
-        selection.addRange(range);
-        fallback.focus({ preventScroll: true });
-
-        const copied = document.execCommand('copy');
-        selection.removeAllRanges();
-        fallback.remove();
-        return copied;
-    };
-
-    const compact = (value, max = 180) => {
-        const clean = String(value || '').replace(/\s+/g, ' ').trim();
-        return clean.length > max ? `${clean.slice(0, max)}...` : clean;
-    };
-
-    const getHeader = (response, name, fallback = 'n/a') => response.headers.get(name) || fallback;
-
-    const byteSize = value => {
-        const bytes = Number(value) || 0;
-        if (!bytes) return 'size n/a';
-        if (bytes < 1024) return `${bytes}B`;
-        return `${Math.round((bytes / 1024) * 10) / 10}KB`;
-    };
-
-    const hasHeader = (response, name) => Boolean(response.headers.get(name));
-
-    const hasSqlErrorLeak = text => (
-        /SQL syntax|SQLSTATE|mysql_|mysqli_|PostgreSQL|pg_query|SQLite|ORA-\d|ODBC|JDBC|PDOException|unclosed quotation|unterminated quoted|string literal/i
-    ).test(text);
-
-    const stripEmbeddedProbe = text => text.replace(
-        /<script type="text\/plain" id="probe-script-template">[\s\S]*?<\/script>/i,
-        ''
-    );
-
-    const collectBrowserSmokeSignals = () => {
-        const forms = [...document.forms];
-        const postForms = forms.filter(form => (form.getAttribute('method') || 'get').toLowerCase() === 'post');
-        const passwordForms = forms.filter(form => [...form.elements].some(element => element.type === 'password'));
-        const fileInputs = [...document.querySelectorAll('input[type="file" i]')];
-        const postMissingCsrf = postForms.filter(form => ![...form.elements].some(element =>
-            /csrf|xsrf|authenticity|nonce|token/i.test(`${element.name || ''} ${element.id || ''} ${element.className || ''}`)
-        ));
-        const crossOriginForms = forms.filter(form => {
-            try {
-                const action = new URL(form.getAttribute('action') || window.location.href, window.location.href);
-                return action.origin !== window.location.origin;
-            } catch {
-                return false;
-            }
-        });
-        const riskyBlankLinks = [...document.querySelectorAll('a[target="_blank"]')].filter(link => {
-            const rel = (link.getAttribute('rel') || '').toLowerCase();
-            return !rel.includes('noopener') && !rel.includes('noreferrer');
-        });
-        const javascriptUrls = [...document.querySelectorAll('a[href], form[action]')].filter(node => {
-            const attr = node.tagName.toLowerCase() === 'form' ? 'action' : 'href';
-            return /^javascript:/i.test(node.getAttribute(attr) || '');
-        });
-        const inlineHandlers = [...document.querySelectorAll('*')].reduce((count, node) => (
-            count + [...node.attributes || []].filter(attr => /^on/i.test(attr.name)).length
-        ), 0);
-        const inlineScriptText = [...document.scripts]
-            .filter(script => !script.src && script.type !== 'text/plain')
-            .map(script => script.textContent || '')
-            .join('\n');
-        const sinkHits = [
-            /\beval\s*\(/gi,
-            /\bdocument\.write\s*\(/gi,
-            /\.innerHTML\s*=/gi,
-            /insertAdjacentHTML\s*\(/gi
-        ].reduce((count, pattern) => count + (inlineScriptText.match(pattern) || []).length, 0);
-        const thirdPartyScripts = [...document.scripts].filter(script => {
-            if (!script.src) return false;
-            try {
-                return new URL(script.src, window.location.href).origin !== window.location.origin;
-            } catch {
-                return false;
-            }
-        });
-        const scriptsWithoutIntegrity = thirdPartyScripts.filter(script => !script.integrity);
-        const sensitiveLinks = [...document.querySelectorAll('a[href]')].filter(link =>
-            /(?:\/admin\b|\/administrator\b|\/swagger\b|\/openapi\b|\/api\/docs\b|\/actuator\b|\/debug\b|\/phpinfo\.php\b)/i.test(link.getAttribute('href') || '')
-        );
-        const pageHtml = stripEmbeddedProbe(document.documentElement.outerHTML || '');
-        const clientSecretHits = [
-            /AIza[0-9A-Za-z-_]{35}/g,
-            /eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/g,
-            /AKIA[0-9A-Z]{16}/g,
-            /-----BEGIN [A-Z ]*PRIVATE KEY-----/g
-        ].reduce((count, pattern) => count + (pageHtml.match(pattern) || []).length, 0);
-        const debugHits = [
-            /SQL syntax.*MySQL/i,
-            /ORA-\d{4,5}/i,
-            /Traceback \(most recent call last\)/i,
-            /Unhandled(?:\s+\w+)?Exception/i,
-            /Stack trace/i,
-            /Exception in thread/i,
-            /\bTypeError:\b/i,
-            /\bReferenceError:\b/i
-        ].filter(pattern => pattern.test(pageHtml)).length;
-        const clientIssues = riskyBlankLinks.length + javascriptUrls.length + inlineHandlers + sinkHits + scriptsWithoutIntegrity.length + clientSecretHits + debugHits;
-
-        return {
-            formCount: forms.length,
-            postForms: postForms.length,
-            passwordForms: passwordForms.length,
-            fileInputs: fileInputs.length,
-            postMissingCsrf: postMissingCsrf.length,
-            crossOriginForms: crossOriginForms.length,
-            riskyBlankLinks: riskyBlankLinks.length,
-            javascriptUrls: javascriptUrls.length,
-            inlineHandlers,
-            sinkHits,
-            thirdPartyScripts: thirdPartyScripts.length,
-            scriptsWithoutIntegrity: scriptsWithoutIntegrity.length,
-            sensitiveLinks: sensitiveLinks.length,
-            clientSecretHits,
-            debugHits,
-            clientIssues
-        };
-    };
-
-    const request = async (path, options = {}) => {
-        const started = performance.now();
-        try {
-            const response = await fetch(targetPath(path), {
-                cache: 'no-store',
-                ...options
-            });
-            const elapsed = performance.now() - started;
-            const text = options.method === 'HEAD' ? '' : await response.text();
-
-            return {
-                elapsed,
-                response,
-                text
-            };
-        } catch {
-            return {
-                elapsed: performance.now() - started,
-                response: {
-                    ok: false,
-                    status: 0,
-                    headers: { get: () => null }
-                },
-                text: ''
-            };
-        }
-    };
-
-    let diagnosticsRunning = false;
-    let diagnosticsHasRun = false;
-
-    const updateStatus = (key, value) => {
-        const target = document.getElementById(statusMap[key]);
-        if (!target) return;
-
-        const dot = document.createElement('span');
-        dot.className = 'status-dot pulse';
-        target.replaceChildren(dot, document.createTextNode(` ${t(value)}`));
-
-        setTimeout(() => {
-            dot.classList.remove('pulse');
-        }, 900);
-    };
-
-    const appendSummary = ({ label, summary }) => {
-        const entry = document.createElement('div');
-        entry.className = 'diagnostic-log-entry';
-
-        const command = document.createElement('div');
-        command.className = 'diagnostic-log-command';
-        command.textContent = label;
-
-        const output = document.createElement('div');
-        output.className = 'diagnostic-log-output';
-        output.textContent = summary;
-
-        entry.append(command, output);
-        logEl.append(entry);
-        applyTranslations(entry);
-    };
-
-    const buildProbeSummary = async () => {
-        try {
-            const sensitivePaths = ['/.env', '/.git/config', '/wp-config.php', '/config.php', '/backup.zip', '/db.sql'];
-            const [home, robots, sitemap, fragments, directRoutes, sqlSmoke, sensitiveFiles] = await Promise.all([
-                request('/', { method: 'HEAD' }),
-                request('/robots.txt'),
-                request('/sitemap.xml'),
-                Promise.all(routeEntries.map(async ([, route]) => request(`/views/${route.view}`, { method: 'HEAD' }))),
-                Promise.all(routeEntries.map(async ([key]) => ({ key, result: await request(`/${key}`, { method: 'HEAD' }) }))),
-                request('/?tpc_probe=%27%22%29%3B--'),
-                Promise.all(sensitivePaths.map(async path => ({ path, result: await request(path, { method: 'HEAD' }) })))
-            ]);
-
-            const sitemapUrls = [...sitemap.text.matchAll(/<loc>(.*?)<\/loc>/g)].map(match => match[1]);
-            const missingFragments = fragments.filter(({ response }) => !response.ok).length;
-            const isReachable = response => response.status >= 200 && response.status < 400;
-            const directRouteIssues = directRoutes.filter(({ result }) => !isReachable(result.response)).length;
-            const shouldReportDirectRouteIssues = window.location.protocol === 'https:';
-            const exposedFiles = sensitiveFiles.filter(({ result }) => result.response.status >= 200 && result.response.status < 300);
-            const metaDescription = document.querySelector('meta[name="description"]')?.getAttribute('content') || '';
-            const resources = performance.getEntriesByType('resource');
-            const nav = performance.getEntriesByType('navigation')[0];
-            const transferKb = Math.round((resources.reduce((sum, resource) => sum + (resource.transferSize || 0), 0) / 1024) * 10) / 10;
-            const mixedContent = [...document.querySelectorAll('[src], [href]')]
-                .map(el => el.getAttribute('src') || el.getAttribute('href'))
-                .filter(value => value && value.startsWith('http://'));
-            const hardeningHeaders = [
-                ['HSTS', 'strict-transport-security'],
-                ['CSP', 'content-security-policy'],
-                ['Frame guard', 'x-frame-options'],
-                ['No sniff', 'x-content-type-options'],
-                ['Referrer policy', 'referrer-policy']
-            ];
-            const missingHardeningHeaders = hardeningHeaders
-                .filter(([, header]) => !hasHeader(home.response, header))
-                .map(([label]) => label);
-            const htmlPolicies = [
-                document.querySelector('meta[http-equiv="Content-Security-Policy" i]') ? 'meta CSP' : null,
-                document.querySelector('meta[name="referrer" i]') ? 'meta referrer' : null
-            ].filter(Boolean);
-            const serverHeader = getHeader(home.response, 'server', '');
-            const githubPagesHeaderNote = /github/i.test(serverHeader) && missingHardeningHeaders.length
-                ? (currentLanguage === 'bg'
-                    ? 'GitHub Pages не прилага персонализирани HTTP заглавки; необходим е CDN или прокси сървър.'
-                    : 'GitHub Pages does not apply custom response headers; use a CDN/proxy layer.')
-                : '';
-            const sqlLeak = hasSqlErrorLeak(stripEmbeddedProbe(sqlSmoke.text));
-            const browserSmoke = collectBrowserSmokeSignals();
-
-            return [
-                {
-                    label: 'Response',
-                    summary: currentLanguage === 'bg'
-                        ? `${home.response.status} ${home.response.ok ? 'ОК' : 'провери'} - ${getHeader(home.response, 'content-type')} - ${byteSize(getHeader(home.response, 'content-length', '0'))} - ${formatMs(home.elapsed)}`
-                        : `${home.response.status} ${home.response.ok ? 'OK' : 'check'} - ${getHeader(home.response, 'content-type')} - ${byteSize(getHeader(home.response, 'content-length', '0'))} - ${formatMs(home.elapsed)}`,
-                    attention: !home.response.ok,
-                    updates: { http: `${home.response.status} ${home.response.ok ? 'OK' : 'CHECK'}` }
-                },
-                {
-                    label: 'Crawl Files',
-                    summary: currentLanguage === 'bg'
-                        ? `robots ${robots.response.status}; sitemap ${sitemap.response.status} с ${sitemapUrls.length} URL адрес${sitemapUrls.length === 1 ? '' : 'а'}.`
-                        : `robots ${robots.response.status}; sitemap ${sitemap.response.status} with ${sitemapUrls.length} URL${sitemapUrls.length === 1 ? '' : 's'}.`,
-                    attention: !robots.response.ok || !sitemap.response.ok || !sitemapUrls.length,
-                    updates: {
-                        traffic: `${sitemapUrls.length} URLS`,
-                        seo: robots.response.ok ? 'ROBOTS OK' : 'ROBOTS?'
-                    }
-                },
-                {
-                    label: 'Routes',
-                    summary: currentLanguage === 'bg'
-                        ? `${routeEntries.length - missingFragments}/${routeEntries.length} фрагмента на страници са достъпни; ${shouldReportDirectRouteIssues ? `${directRouteIssues} директни адреса изискват резервно пренасочване.` : 'файловете за директно зареждане на страниците са генерирани.'}`
-                        : `${routeEntries.length - missingFragments}/${routeEntries.length} view fragments reachable; ${shouldReportDirectRouteIssues ? `${directRouteIssues} direct route${directRouteIssues === 1 ? '' : 's'} need fallback.` : 'direct route shells generated.'}`,
-                    attention: Boolean(missingFragments || (shouldReportDirectRouteIssues && directRouteIssues)),
-                    updates: {
-                        cache: `${routeEntries.length - missingFragments}/${routeEntries.length}`,
-                        errors: shouldReportDirectRouteIssues && directRouteIssues ? 'FALLBACK' : 'CLEAR'
-                    }
-                },
-                {
-                    label: 'Metadata',
-                    summary: currentLanguage === 'bg'
-                        ? `Заглавието е налично; описание ${metaDescription ? `${metaDescription.length} символа` : 'липсва'}.`
-                        : `Title present; description ${metaDescription ? `${metaDescription.length} chars` : 'missing'}.`,
-                    attention: !metaDescription,
-                    updates: { seo: metaDescription ? 'META OK' : 'META?' }
-                },
-                {
-                    label: 'Speed',
-                    summary: currentLanguage === 'bg'
-                        ? `Зареждане ${Math.round(nav?.duration || performance.now())}ms; ${resources.length} ресурса; ${transferKb}KB трансфер.`
-                        : `Load ${Math.round(nav?.duration || performance.now())}ms; ${resources.length} ресурса; ${transferKb}KB transferred.`,
-                    attention: false,
-                    updates: {
-                        assets: `${resources.length} ASSETS`,
-                        latency: `${Math.round((nav?.domainLookupEnd || 0) - (nav?.domainLookupStart || 0))}/${nav?.secureConnectionStart ? Math.round((nav.connectEnd || 0) - nav.secureConnectionStart) : 0}MS`
-                    }
-                },
-                {
-                    label: 'Security',
-                    summary: currentLanguage === 'bg'
-                        ? `${window.isSecureContext ? 'Сигурен контекст' : 'Локален/несигурен контекст'}; ${mixedContent.length} адреса със смесено HTTP/HTTPS съдържание; HTTP заглавки ${missingHardeningHeaders.length ? `${missingHardeningHeaders.length} липсват` : 'налични'}; HTML политики ${htmlPolicies.length ? htmlPolicies.join(', ') : 'няма'}.${githubPagesHeaderNote ? ` ${githubPagesHeaderNote}` : ''}`
-                        : `${window.isSecureContext ? 'Secure context' : 'Local/non-secure context'}; ${mixedContent.length} mixed-content URL${mixedContent.length === 1 ? '' : 's'}; response headers ${missingHardeningHeaders.length ? `${missingHardeningHeaders.length} missing` : 'present'}; HTML policies ${htmlPolicies.length ? htmlPolicies.join(', ') : 'none'}.${githubPagesHeaderNote ? ` ${githubPagesHeaderNote}` : ''}`,
-                    attention: Boolean(mixedContent.length || (missingHardeningHeaders.length && !htmlPolicies.length)),
-                    updates: {
-                        shield: missingHardeningHeaders.length ? (htmlPolicies.length ? 'HTML POLICY' : 'CHECK') : 'SECURE'
-                    }
-                },
-                {
-                    label: 'Browser Smoke',
-                    summary: currentLanguage === 'bg'
-                        ? `формуляри ${browserSmoke.formCount}; POST без видим CSRF маркер ${browserSmoke.postMissingCsrf}; формуляри към друг домейн ${browserSmoke.crossOriginForms}; рискове в клиентския код ${browserSmoke.clientIssues}; външни скриптове ${browserSmoke.thirdPartyScripts}, без SRI ${browserSmoke.scriptsWithoutIntegrity}; възможни тайни ${browserSmoke.clientSecretHits}; данни за отстраняване на грешки ${browserSmoke.debugHits}.`
-                        : `forms ${browserSmoke.formCount}; POST missing CSRF signal ${browserSmoke.postMissingCsrf}; cross-origin forms ${browserSmoke.crossOriginForms}; client risks ${browserSmoke.clientIssues}; third-party scripts ${browserSmoke.thirdPartyScripts}, missing SRI ${browserSmoke.scriptsWithoutIntegrity}; secrets ${browserSmoke.clientSecretHits}; debug ${browserSmoke.debugHits}.`,
-                    attention: Boolean(
-                        browserSmoke.postMissingCsrf ||
-                        browserSmoke.crossOriginForms ||
-                        browserSmoke.clientIssues ||
-                        browserSmoke.sensitiveLinks
-                    ),
-                    updates: {
-                        shield: browserSmoke.clientSecretHits || browserSmoke.debugHits ? 'CHECK' : 'BROWSER OK',
-                        errors: browserSmoke.clientSecretHits || browserSmoke.debugHits ? 'CHECK' : (shouldReportDirectRouteIssues && directRouteIssues ? 'FALLBACK' : 'CLEAR')
-                    }
-                },
-                {
-                    label: 'Vuln Smoke',
-                    summary: currentLanguage === 'bg'
-                        ? `Разкриване на SQL грешки ${sqlLeak ? 'възможно' : 'не е открито'}; ${exposedFiles.length} публично достъпни чувствителни файла; HTTP заглавки ${missingHardeningHeaders.length ? `липсват: ${missingHardeningHeaders.join(', ')}` : 'налични'}; Резервни HTML политики ${htmlPolicies.length ? htmlPolicies.join(', ') : 'няма'}.`
-                        : `SQL error leak ${sqlLeak ? 'possible' : 'clear'}; ${exposedFiles.length} exposed sensitive file${exposedFiles.length === 1 ? '' : 's'}; response headers ${missingHardeningHeaders.length ? `missing: ${missingHardeningHeaders.join(', ')}` : 'present'}; HTML fallback ${htmlPolicies.length ? htmlPolicies.join(', ') : 'none'}.`,
-                    attention: Boolean(sqlLeak || exposedFiles.length),
-                    updates: {
-                        errors: sqlLeak || exposedFiles.length ? 'CHECK' : (shouldReportDirectRouteIssues && directRouteIssues ? 'FALLBACK' : 'CLEAR')
-                    }
-                },
-                {
-                    label: 'External Probe',
-                    summary: currentLanguage === 'bg'
-                        ? 'Копираният скрипт добавя проверки на DNS, TLS, домейна, CORS, бисквитките и структурата на страницата. Проверява за разкрити тайни, диагностични данни и основни проблеми с пренасочвания и SQL; по избор използва nmap само за уеб портове.'
-                        : 'Copied single-file script adds DNS, TLS, domain info, CORS, cookies, browser-style DOM checks, secret/debug scan, redirect/reflection/SQL smoke, and optional nmap web-port checks.',
-                    attention: false,
-                    updates: {
-                        latency: 'DNS/TLS'
-                    }
-                }
-            ];
-        } catch (error) {
-            return [{
-                label: 'Probe Failed',
-                summary: error instanceof Error ? error.message : String(error),
-                attention: true,
-                updates: { errors: 'FAILED' }
-            }];
-        }
-    };
-
-    const startDiagnostics = async () => {
-        if (diagnosticsRunning || diagnosticsHasRun) return;
-
-        diagnosticsRunning = true;
-        logEl.replaceChildren();
-        commandEl.textContent = 'copy website-probe.sh';
-        outputEl.textContent = t('Copy one .sh browser-style probe. From Terminal, WSL, or Git Bash it checks setup, site health, and safe pentest smoke signals.');
-
-        const summaries = await buildProbeSummary();
-        summaries.forEach(summary => {
-            Object.entries(summary.updates).forEach(([key, value]) => updateStatus(key, value));
-        });
-        summaries.forEach(appendSummary);
-
-        commandEl.textContent = `example target: ${targetOrigin}`;
-        outputEl.textContent = summaries.some(summary => summary.attention)
-            ? t('Useful checks are listed below. Copy the script for the full single-file browser-style probe.')
-            : t('Local checks are clear. Copy the script for the full single-file browser-style probe.');
-        diagnosticsRunning = false;
-        diagnosticsHasRun = true;
-    };
-
-    let lastCopyAttempt = 0;
-
-    const copyProbeScript = async event => {
-        event?.preventDefault();
-
-        const now = Date.now();
-        if (now - lastCopyAttempt < 350) return;
-        lastCopyAttempt = now;
-
-        let copied = false;
-        if (window.isSecureContext && navigator.clipboard?.writeText) {
-            try {
-                await navigator.clipboard.writeText(probeScript);
-                copied = true;
-            } catch {
-                copied = false;
-            }
-        }
-
-        if (!copied) {
-            copied = copyFromHiddenTextarea(probeScript);
-        }
-
-        if (!copied) {
-            copied = copyFromHiddenSelection(probeScript);
-        }
-
-        if (copied) {
-            copyStatus.textContent = t('Copied');
-            copyBtn.classList.add('copied');
-            setTimeout(() => {
-                copyStatus.textContent = '';
-                copyBtn.classList.remove('copied');
-            }, 1600);
-            return;
-        }
-
-        copyStatus.textContent = t('Copy blocked');
-        setTimeout(() => {
-            copyStatus.textContent = '';
-        }, 1800);
-    };
-
-    const syncExpandedState = () => {
-        const isExpanded = !dashboard.classList.contains('minimized');
-        toggleBtn.setAttribute('aria-expanded', String(isExpanded));
-        toggleBtn.setAttribute('aria-label', t(isExpanded ? 'Close website diagnostics' : 'Open website diagnostics'));
-        if (isExpanded) startDiagnostics();
-    };
-
-    syncExpandedState();
-
-    copyBtn.addEventListener('click', copyProbeScript);
-    toggleBtn.addEventListener('click', () => {
-        dashboard.classList.toggle('minimized');
-        syncExpandedState();
     });
 };
 
@@ -1812,7 +1184,20 @@ document.addEventListener('click', e => {
         const url = new URL(link.href);
         if (url.origin === window.location.origin && !url.hash) {
             e.preventDefault();
-            history.pushState(null, null, link.href);
+            const current = new URL(window.location.href);
+            if (document.getElementById('contact-form') && /^\/(?:bg\/)?contact\/?$/.test(current.pathname)
+                && url.pathname === current.pathname && !url.searchParams.has('service')) {
+                const form = document.getElementById('contact-form');
+                form.scrollIntoView({ block: 'start' });
+                const firstField = document.getElementById('request-choice').hidden ? form.elements.details : form.elements.requestType;
+                firstField.focus({ preventScroll: true });
+                return;
+            }
+            const audience = document.querySelector('.tab-trigger[aria-selected="true"]')?.dataset.tab;
+            const hub = document.getElementById('hub-view');
+            const homeAction = hub?.contains(link) ? [...hub.querySelectorAll('a[data-link]')].indexOf(link) : undefined;
+            history.replaceState({ ...history.state, scrollY: window.scrollY, audience, homeAction }, '');
+            history.pushState(null, '', url);
             router();
         }
     }
@@ -1834,7 +1219,12 @@ document.addEventListener('click', e => {
     }
 });
 
-window.addEventListener('popstate', router);
+window.addEventListener('popstate', () => {
+    const lang = new URLSearchParams(location.search).get('lang');
+    currentLanguage = supportedLanguages.includes(lang) ? lang : (/^\/bg(?:\/|$)/.test(location.pathname) ? 'bg' : 'en');
+    syncLanguagePath();
+    router();
+});
 
 document.addEventListener('DOMContentLoaded', () => {
     // The shared <base> makes bare hashes point home; skip content locally instead.
@@ -1860,13 +1250,9 @@ document.addEventListener('DOMContentLoaded', () => {
         }, { rootMargin: '400px 0px' });
         observer.observe(sculpture);
     }
-    import('./scroll-studio.js?v=tour-controls1')
-        .then(({ initScrollStudio }) => initScrollStudio())
-        .catch(() => { /* The static rings and all content remain available. */ });
     initCursor();
     initThemeSwitcher();
     initLanguageSwitcher();
     initMagnetic();
-    initHealthCheck();
     router();
 });

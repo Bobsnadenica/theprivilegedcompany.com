@@ -2,51 +2,53 @@
 
 The company website presents app and website development, automation, technical SEO, AI tools, cloud engineering, training, and private IT advisory. Its main call to action is “Request a 1:1,” with services available as a second route. This repository also contains a client budget and file portal, AWS infrastructure, and independent tools and experiments.
 
-## Consultation journey (2026-10-07)
+## Public site and enquiry flow
 
-The English/Bulgarian homepage leads with individual guidance from a certified
-senior cloud architect, then explains the enquiry, agreement and session steps.
-The primary action opens Contact with the consultation selected. The form appears
-before supporting contact information on mobile; optional project fields stay in
-a native expandable section. Changing the request type clears an incompatible
-selected service, and changing language hides a stale draft without losing inputs.
-The FAQ leads with how to request and confirm a session.
+Edit the homepage in `index.html`, individual routes in `views/`, and Bulgarian
+copy in `translations.js`. Run `node scripts/sync-route-pages.mjs` to embed the
+route fragments in the static GitHub Pages entries and refresh CSP hashes.
+Direct visits use this HTML immediately. In-site navigation fetches the same
+fragments with `script.js`. Bump the relevant asset version when editing shared
+CSS, JavaScript, or the fragments. Run `node scripts/check-public-site.mjs`
+after generation.
 
-Requests still use the visitor's prepared email. Sending an enquiry does not book
-a session: scope, price and time must be agreed by email. No booking service,
-payment integration, analytics, new dependency or paid tool was added.
+The opening scene offers a 1:1 or a project enquiry. The consultation planner
+also lets visitors choose a learning, building or troubleshooting topic. The
+topic sets a prompt on Contact. A browser history entry can recover the most
+recent enquiry form while the document remains open. Its fields stay in memory.
+Only an opaque ID and navigation state are written to browser history.
 
-## Homepage light sculpture (2026-10-07)
+**Send enquiry** uses `contact-inbox.js` to deliver the submitted details to the
+private team inbox. **Use email instead** prepares a draft for the visitor to
+copy or send in their mail app. The team agrees scope, price and timing before
+booking. Test delivery with the mock in the public site checks.
 
-The hero contains an original Canvas sculpture with three forms: Weave, Orbit and
-Bloom. Reshape morphs between them; pointer movement gently changes the viewing
-angle. It retains the existing particle background and page transitions. The
-caption and controls follow the English/Bulgarian language selection and both
-themes. Mobile places the first enquiry action before the sculpture.
+## Visuals and assets
 
-`hero-sculpture.js` loads independently of essential navigation and forms. It
-uses bounded geometry and canvas resolution, pauses offscreen and in hidden tabs,
-and offers a pause control. Reduced-motion preferences show static forms. An SVG
-fallback remains when Canvas or the module is unavailable. No library or external
-asset service is required. The reusable `tpc-visual-direction` skill guides future
-visual work around the same identity and enquiry flow.
+The homepage loads `scroll-studio.js` for the landscape and lazy-loads the
+interactive golden sculpture near the planner. Short windows and reduced motion
+use the static scene. Validate with `node scripts/check-scroll-studio.mjs`,
+`node scripts/check-hero-sculpture.mjs`, and `node scripts/check-starfield.mjs`.
 
-The homepage motion includes a brief particle-to-sculpture arrival,
-a Spark button that opens and reforms the light, travelling highlights, and a
-pointer-following glow on service cards. Bursts share the existing animation loop,
-ignore repeated taps while active and cancel for reduced motion or pause. These
-effects do not gate the consultation action or take control of page scrolling.
+The chapter buttons follow the current scene. Motion uses a single WebGL
+landscape and three particle forms. With WebGL unavailable, `scroll-studio.js`
+interpolates frames from local WebP sheets. After camera or geometry changes,
+use `node scripts/render-studio-sheets.mjs` with local Chrome and Playwright
+to regenerate both orientations. Bump the sheet cache version, then run
+`node scripts/check-scroll-studio.mjs`. No browser automation library is shipped.
 
-Validate with `node scripts/check-hero-sculpture.mjs` and
-`node scripts/check-public-site.mjs`. After shared shell changes, run
-`node scripts/sync-route-pages.mjs` before checking generated pages.
-
-This guide was updated on **2026-10-01**. See [memory.md](memory.md) for durable project context, review findings, and things to verify before future changes.
+The main site, portal sign-in and Tech Tools index use local Google Fonts WOFF2
+subsets in `assets/fonts/` (Fraunces v40 and Manrope, with OFL notices).
+The portal build is served under `/portal/` from the site root. Rebuild changes
+in `portal/src/` with `npm run build` inside `portal/` and run `npm test` there.
+The 336 × 420 contact thumbnail `assets/soroya-contact.webp` is a responsive
+copy of `dev/soroya/assets/soroya-company-desk-2026-09-27.png` made with
+`cwebp -q 85 -resize 336 0`. Keep the original and its provenance together.
 
 ## Nest & Quest budgeting RPG (2026-10-01)
 
-[Nest & Quest](dev/nest-quest/) is a new English/Bulgarian game in the Dev hub’s
-Games & Fun section. Its landing page explains local play and optional existing
+[Nest & Quest](dev/nest-quest/) is an English/Bulgarian game in the project
+catalogue. Its landing page explains local play and optional existing
 company-account saving. Monthly budget opens first with income, spending, and
 category graphs. Savings & net worth combines cash, manually valued stocks and
 crypto, optional debts, an interactive 3D village, and the original fox-dragon
@@ -88,8 +90,8 @@ Soroya is the owner-appointed Head of HR & Operations persona, company face, and
 first point of contact. Her main-site presence is confined to Contacts, with one
 concise disclosure. Home, About and the project hub do not repeat a Soroya feature.
 The actual team reads and answers enquiries and makes commitments.
-The existing prepared-email flow remains the contact destination. No hiring
-automation, applicant form, new inbox, or personal employment history was added.
+The existing company contact route handles enquiries. No separate applicant
+form or hiring automation is used.
 
 The standalone introduction at `dev/soroya/` has English and Bulgarian pages,
 native language links, a shared portrait presenting her business and model roles with provenance, and
@@ -215,9 +217,9 @@ site also has hashed inline-script CSP, safer form defaults, guarded and bounded
 contact submission, exact route matching, native modified-link behavior,
 keyboard service tabs, and corrected animation lifecycle handling.
 
-Run `node scripts/sync-route-pages.mjs` after editing inline scripts as well as
-shared shell markup: the generator refreshes CSP hashes on the root, 404 page,
-and ten route shells. Then run `node scripts/check-public-site.mjs`.
+Run `node scripts/sync-route-pages.mjs` after editing copy, templates or inline scripts.
+It refreshes the static pages, sitemap and CSP hashes. Then run
+`node scripts/check-public-site.mjs` and `node scripts/check-bilingual-seo.mjs`.
 
 The follow-up passed 88 browser layout checks across both languages and themes,
 and regression checks for navigation, form failures, CSP, motion, and 20 core
@@ -260,7 +262,7 @@ Local validation: 88 route/layout checks covered all 11 public routes in both
 languages, using light mode at 320/820 pixels and dark mode at 390/1440 pixels.
 No horizontal document overflow or duplicate visible page headings remained.
 Browser checks covered tabs, keyboard showcase navigation, service context,
-required fields, invalid email, Back/Forward, diagnostics, and the skip link.
+required fields, invalid email, Back/Forward, the portal link and the skip link.
 Screenshots were inspected during browser review. Reduced-motion rules were
 reviewed in source; OS-level motion emulation and live delivery were not tested.
 Core HTML/CSS/JS/translation assets grew by approximately 2.5 KB gzipped; this is
@@ -290,12 +292,14 @@ The basic Python server serves existing route directories but does not reproduce
 
 | Location | Responsibility |
 | --- | --- |
-| `index.html` | Shared shell, inline home content, navigation/footer, SEO metadata, diagnostics UI and embedded probe script |
-| `script.js` | SPA routing, translations, theme controls, contact delivery, service selection, diagnostics, animations and architecture interactions |
+| `index.html` | Shared shell, inline home content, navigation/footer and SEO metadata |
+| `script.js` | SPA routing, translations, theme controls, contact delivery, service selection, animations and architecture interactions |
 | `styles.css` | Shared design tokens, layout, responsiveness, motion and accessibility styles |
 | `translations.js` | English/Bulgarian language metadata and Bulgarian text/attribute translations |
-| `views/` | Ten route fragments plus the not-found fragment; home is embedded in `index.html` |
-| `scripts/sync-route-pages.mjs` | Generates ten static route shells from `index.html` with route-specific head metadata |
+| `site-seo.js` | Shared route metadata, canonical URLs, language pairs and structured data |
+| `service-pages.js` | English and Bulgarian service copy and matching enquiry keys |
+| `views/` | Route fragments for navigation. The three dedicated service fragments are generated from `service-pages.js`. |
+| `scripts/sync-route-pages.mjs` | Generates English and Bulgarian HTML, translated metadata and `sitemap.xml` |
 | `manifest/`, `contact/`, other route folders | Generated `index.html` files for direct static-host requests |
 | `portal/` | Separate Vite app and committed browser build for Cognito login, budget tracking, private TimeTo countdowns, personal files and the admin inbox |
 | `backend/` | Terraform for the portal, public contact inbox and private S3-backed kids audio library |
@@ -307,27 +311,30 @@ The basic Python server serves existing route directories but does not reproduce
 
 ## Public website architecture
 
-The main site uses vanilla JavaScript ES modules, CSS and the History API. Links marked `data-link` navigate within the SPA. The home view is already in the shell; other pages are fetched from `views/` and inserted into `#dynamic-view`. The router then updates metadata, applies translations, and initializes page interactions.
+The main site uses vanilla JavaScript ES modules, CSS and the History API. The initial HTML contains the requested view in the selected language. After the first load, links marked `data-link` navigate within the SPA. The router loads fragments from `views/` and updates links, text, search metadata and page interactions.
 
-| Route | Content |
-| --- | --- |
-| `/` | Home: “Build Anything” |
-| `/manifest` | Services (not a PWA manifest) |
-| `/who-are-we` | Company introduction |
-| `/data-engine` | Data and intelligence |
-| `/b2b` | Business engineering |
-| `/personal-it` | Private IT advisory |
-| `/architecture` | Interactive architecture planning |
-| `/privacy` | Privacy information |
-| `/terms` | Engagement terms |
-| `/faq` | Frequently asked questions |
-| `/contact` | Project brief form |
+| English | Bulgarian | Content |
+| --- | --- | --- |
+| `/` | `/bg/` | Home |
+| `/manifest/` | `/bg/manifest/` | IT services and consultation options |
+| `/website-development/` | `/bg/website-development/` | Website design and development |
+| `/app-development/` | `/bg/app-development/` | Web and mobile apps |
+| `/seo/` | `/bg/seo/` | Search engine optimisation and technical audits |
+| `/who-are-we/` | `/bg/who-are-we/` | Company introduction |
+| `/data-engine/` | `/bg/data-engine/` | Performance analysis |
+| `/b2b/` | `/bg/b2b/` | Business software |
+| `/personal-it/` | `/bg/personal-it/` | Private IT advisory |
+| `/architecture/` | `/bg/architecture/` | Interactive architecture planning |
+| `/privacy/` | `/bg/privacy/` | Privacy information |
+| `/terms/` | `/bg/terms/` | Draft terms, excluded from search until finalised |
+| `/faq/` | `/bg/faq/` | Frequently asked questions |
+| `/contact/` | `/bg/contact/` | Project brief form |
 
-Unknown paths use `views/not-found.html`. On GitHub Pages, `404.html` redirects through `/?/…`, and the shell restores the requested URL before routing. The generated route pages contain the shared home shell, not prerendered route content; JavaScript still loads the relevant fragment.
+Unknown paths use `views/not-found.html`. GitHub Pages routes them through `404.html` and the router marks them `noindex`. The separate `/dev/bg/` project keeps its original address.
 
-The default design uses near-black backgrounds and orange accents; light mode uses amber paper and burnt orange. Fraunces is the display font and Manrope the body font, loaded from Google Fonts. Theme and language preferences use `tpc-theme` and `tpc-language` in localStorage. English is the language default; Bulgarian translations are keyed by normalized English copy, so copy edits may require translation updates.
+Theme and language preferences use `tpc-theme` and `tpc-language` in localStorage. Legacy `?lang=bg` and `?lang=en` links select the requested language and retain other parameters and fragments. Check `translations.js` when editing English text because the language switcher uses normalised English strings as lookup keys.
 
-Features include a canvas background, animated text/cursor interactions, a services-to-contact selection flow, architecture layer selection, and website diagnostics. Styles include keyboard focus indicators, a skip link, and reduced-motion handling. These are implementation features, not a claim of audited accessibility or performance.
+The public pages include a canvas background, animated text and cursor interactions, a service enquiry flow, and selectable architecture layers. They support keyboard focus, a skip link and reduced motion.
 
 ## Contact briefs and client portal
 
@@ -362,29 +369,33 @@ Vite uses `portal/src/` as its root and emits `portal/index.html` and `portal/as
 
 The repository publishes through GitHub Pages at `www.theprivilegedcompany.com`, with `CNAME` and `.nojekyll`. On 2026-09-20 the Pages API confirmed legacy branch publishing from `main` at `/`. `_headers` and `_redirects` are configurations for compatible alternative hosts; they do not configure GitHub Pages response headers. After a release push, wait for the Pages workflow for that commit, then compare changed live assets with the tested local files and inspect the published UI.
 
-After changing the shared shell or generator metadata:
+After changing the shell, copy, service data or search metadata, run the following from the repository root.
 
 ```sh
 node scripts/sync-route-pages.mjs
+node scripts/check-bilingual-seo.mjs
+node scripts/check-public-site.mjs
+node dev/scripts/check-local-references.mjs
+node dev/scripts/check-repo-guardrails.mjs
+node --test dev/scripts/test-*.mjs
 ```
 
-Commit the regenerated route pages alongside their source changes. Edit `index.html` rather than individual generated shells. When adding a route, update the router, its fragment, the generator's route metadata, navigation as appropriate, and `sitemap.xml`. Metadata is duplicated between the router and generator, so check both. Shared asset version strings occur in `index.html` and `script.js`; keep references aligned when changing them and regenerate the shells.
+Edit the shared `index.html` and source fragments outside the marked generated blocks. Add a route in `site-seo.js` with copy in both languages and link it from an existing page. For a dedicated service, edit `service-pages.js` and check the matching service key in `script.js`. Keep asset versions in sync across the shell, module imports and preload tags. Commit regenerated pages and the sitemap with their sources.
 
 For public-site changes, check direct route loading, navigation and Back/Forward, both languages, both themes, mobile layout, keyboard access, and reduced-motion behavior. There is no root package/test runner. Run each subproject's own checks when working in it.
 
-`robots.txt` disallows `/dev/` except `/dev/bg/`. The root `sw.js` and `service-worker.js` unregister themselves and reload controlled windows; they are legacy service-worker retirement scripts, not an offline-cache implementation.
+The local reference check reads static HTML pages across the site. It uses exact Git filenames to catch broken links on case-sensitive hosts, checks IDs and anchors, and skips source templates and application-specific hash queries. Review new untracked files before publishing. The check includes them so it also works during development.
 
-## Public-site polish (September 2026)
-
-The current structure, service catalog, showcase links, fonts, themes, canvas, cursor, and diagnostics are retained. English and Bulgarian copy now uses clearer descriptions of the work, and Privacy/FAQ copy matches the S3 inbox implementation. All public route titles, descriptions, and the Terms draft have Bulgarian translations. Translation does not resolve the draft's missing legal details.
-
-Visual refinements cover type scale, line lengths, muted-text contrast, shared surface/control tokens, service cards, focus states, form labels, and mobile spacing. Architecture cards support Enter/Space and expose their selection with `aria-pressed`. Text scrambling respects reduced-motion preferences.
-
-Earlier local browser checks and before/after screenshots are recorded in the ignored `output/playwright/` directory. The project memory records validation and outstanding content questions.
+`robots.txt` limits crawling under `/dev/` to explicitly listed projects. The sitemap uses the public sharing links for the games and spending register. The root `sw.js` and `service-worker.js` retire older workers. Keep both paths available to returning visitors. The separate `dev/service-worker.js` caches only the project catalogue.
 
 ## Independent projects
 
-This is an orientation list, not a full review of every app:
+The [project catalogue](dev/index.html) groups games, tools, projects and demos. Append
+`?lang=bg&category=tools` to share a filtered view. The other category values are
+`games`, `projects` and `demos`. The search runs locally in both languages and keeps
+typed text out of the URL. Without JavaScript all links remain visible.
+
+Selected maintenance guides follow.
 
 | Project | Purpose / setup reference |
 | --- | --- |

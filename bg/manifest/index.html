@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+<html lang="bg">
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-irGoY1c0IU9ICVxf0ib0bW9lPvdyx0wTjV/c8XX++Ko=' 'sha256-ZUJhLLxqmeCLmq4xv2cJgd2VLEZEOVAI8uZG+dYK/6o=' 'sha256-cLBvrX8cQH7e/jGrI/adk9i8+dulllX0Qq1g/vLzAPo='; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://cognito-identity.eu-west-1.amazonaws.com https://theprivilegedcompany-bucket.s3.eu-west-1.amazonaws.com; base-uri 'self'; form-action 'self' mailto:; object-src 'none'; upgrade-insecure-requests">
+    <base href="/">
+    <script>
+        // SPA fallback restore: 404.html redirects unknown paths to /?/orig-path
+        // so GitHub Pages deep-linking works. Restore the original URL before the router runs.
+        (function (l) {
+            if (l.search.charAt(1) === '/') {
+                var decoded = l.search.slice(1).split('&').map(function (part) {
+                    return part.replace(/~and~/g, '&');
+                }).join('?');
+                window.history.replaceState(null, null, l.pathname.slice(0, -1) + decoded + l.hash);
+            }
+        }(window.location));
+    </script>
+    <script>
+        // Apply the saved theme before first paint to avoid a flash of the wrong theme.
+        (function () {
+            try {
+                var t = localStorage.getItem('tpc-theme');
+                if (t === 'light' || t === 'dark') {
+                    document.documentElement.setAttribute('data-theme', t);
+                }
+            } catch (e) { /* storage blocked */ }
+        })();
+    </script>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <!-- search:start -->
+    <meta name="robots" content="index, follow, max-image-preview:large">
+    <title>ИТ услуги и консултации | The Privileged Company</title>
+    <meta name="description" content="Разгледайте услугите ни за фирми и частни лица. Разработваме сайтове и приложения, правим SEO одити и предлагаме автоматизация и обучения по AI.">
+    <link rel="canonical" href="https://www.theprivilegedcompany.com/bg/manifest/">
+    <link rel="alternate" hreflang="en" href="https://www.theprivilegedcompany.com/manifest/">
+    <link rel="alternate" hreflang="bg" href="https://www.theprivilegedcompany.com/bg/manifest/">
+    <link rel="alternate" hreflang="x-default" href="https://www.theprivilegedcompany.com/manifest/">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="The Privileged Company">
+    <meta property="og:locale" content="bg_BG">
+    <meta property="og:locale:alternate" content="en_GB">
+    <meta property="og:title" content="ИТ услуги и консултации | The Privileged Company">
+    <meta property="og:description" content="Разгледайте услугите ни за фирми и частни лица. Разработваме сайтове и приложения, правим SEO одити и предлагаме автоматизация и обучения по AI.">
+    <meta property="og:url" content="https://www.theprivilegedcompany.com/bg/manifest/">
+    <meta property="og:image:alt" content="The Privileged Company — преплетени златни нишки">
+    <meta name="twitter:title" content="ИТ услуги и консултации | The Privileged Company">
+    <meta name="twitter:description" content="Разгледайте услугите ни за фирми и частни лица. Разработваме сайтове и приложения, правим SEO одити и предлагаме автоматизация и обучения по AI.">
+    <meta name="twitter:image:alt" content="The Privileged Company — преплетени златни нишки">
+    <script type="application/ld+json" id="site-schema">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://www.theprivilegedcompany.com/#organization","name":"The Privileged Company","url":"https://www.theprivilegedcompany.com/","logo":"https://www.theprivilegedcompany.com/assets/logo/sharelogo.png","email":"contactus@theprivilegedcompany.com","sameAs":["https://www.facebook.com/profile.php?id=61594741023963","https://www.facebook.com/profile.php?id=61594916066192"]},{"@type":"WebSite","@id":"https://www.theprivilegedcompany.com/#website","url":"https://www.theprivilegedcompany.com/","name":"The Privileged Company","publisher":{"@id":"https://www.theprivilegedcompany.com/#organization"},"inLanguage":["en","bg"]},{"@type":"CollectionPage","@id":"https://www.theprivilegedcompany.com/bg/manifest/#page","url":"https://www.theprivilegedcompany.com/bg/manifest/","name":"ИТ услуги и консултации","description":"Разгледайте услугите ни за фирми и частни лица. Разработваме сайтове и приложения, правим SEO одити и предлагаме автоматизация и обучения по AI.","inLanguage":"bg","isPartOf":{"@id":"https://www.theprivilegedcompany.com/#website"},"publisher":{"@id":"https://www.theprivilegedcompany.com/#organization"},"mainEntity":{"@type":"OfferCatalog","name":"ИТ услуги и консултации","itemListElement":[{"@type":"Offer","itemOffered":{"@type":"Service","@id":"https://www.theprivilegedcompany.com/bg/website-development/#service","name":"Изработка на сайтове","url":"https://www.theprivilegedcompany.com/bg/website-development/","provider":{"@id":"https://www.theprivilegedcompany.com/#organization"}}},{"@type":"Offer","itemOffered":{"@type":"Service","@id":"https://www.theprivilegedcompany.com/bg/app-development/#service","name":"Уеб и мобилни приложения","url":"https://www.theprivilegedcompany.com/bg/app-development/","provider":{"@id":"https://www.theprivilegedcompany.com/#organization"}}},{"@type":"Offer","itemOffered":{"@type":"Service","@id":"https://www.theprivilegedcompany.com/bg/seo/#service","name":"SEO услуги","url":"https://www.theprivilegedcompany.com/bg/seo/","provider":{"@id":"https://www.theprivilegedcompany.com/#organization"}}}]}}]}</script>
+    <!-- search:end -->
+    <meta property="og:image" content="https://www.theprivilegedcompany.com/assets/studio/gold-knot-share.jpg">
+    <meta property="og:image:secure_url" content="https://www.theprivilegedcompany.com/assets/studio/gold-knot-share.jpg">
+    <meta property="og:image:type" content="image/jpeg">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:image" content="https://www.theprivilegedcompany.com/assets/studio/gold-knot-share.jpg">
+    <meta name="author" content="The Privileged Company">
+    <meta name="theme-color" content="#080908">
+    <meta name="color-scheme" content="dark">
+    <meta name="referrer" content="strict-origin-when-cross-origin">
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png?v=2">
+    <link rel="icon" type="image/svg+xml" href="/assets/logo/LOGO_TPC/Logo_TPC_MARK_LOGO.svg">
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=2">
+
+    <!-- Typography -->
+    <link rel="stylesheet" href="/assets/fonts/site.css">
+
+    <link rel="stylesheet" href="styles.css?v=site2">
+    <link rel="modulepreload" href="site-seo.js?v=seo1">
+    <link rel="modulepreload" href="service-pages.js?v=seo1">
+</head>
+<body data-route="manifest">
+    <a class="skip-link" href="#app-root">Към съдържанието</a>
+
+    <!-- Architectural Grid -->
+    <div class="grid-overlay"></div>
+
+    <!-- Atmospheric Physics -->
+    <canvas id="bg-canvas" aria-hidden="true"></canvas>
+
+    <!-- Transition Mask -->
+    <div id="transition-mask"></div>
+
+    <!-- Custom Cursor -->
+    <div id="cursor"></div>
+    <div id="cursor-follower"></div>
+
+    <div id="app-shell">
+        <header id="main-hud">
+            <div class="hud-logo">
+                <a href="/bg/" data-link data-magnetic aria-label="Начало на ThePrivilegedCompany" data-i18naria-label="ThePrivilegedCompany Home">
+                    <span class="logo-icon" aria-hidden="true">
+                        <img src="assets/logo/logo.png" alt="" width="800" height="800">
+                    </span>
+                    <span class="logo-copy">
+                        <span class="logo-full">THEPRIVILEGEDCOMPANY</span>
+                    </span>
+                </a>
+            </div>
+
+            <nav class="hud-nav">
+                <ul id="main-nav">
+                    <li><a href="/bg/manifest/" data-link><span class="nav-idx">01</span> Услуги</a></li>
+                    <li><a href="/bg/who-are-we/" data-link><span class="nav-idx">02</span> Кои сме ние</a></li>
+                    <li><a href="/bg/contact/" data-link class="btn-hud">Контакти</a></li>
+                    <li>
+                        <a href="/portal/?lang=bg" class="portal-link" aria-label="Клиентски портал" data-i18naria-label="Client Portal">
+                            <svg aria-hidden="true" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">
+                                <circle cx="12" cy="12" r="10"/><circle cx="12" cy="9" r="3.1"/><path d="M5 19c1-3.1 3.3-4.6 7-4.6s6 1.5 7 4.6"/>
+                            </svg>
+                            <span class="portal-full">Клиентски портал</span><span class="portal-short">Портал</span>
+                        </a>
+                    </li>
+                </ul>
+            </nav>
+
+            <div class="hud-actions">
+                <button type="button" id="theme-toggle" class="theme-toggle" data-i18n-ignore aria-label="Сменете темата" data-i18naria-label="Switch theme" title="Сменете темата" data-i18ntitle="Switch theme">
+                    <svg class="theme-icon theme-icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+                    <svg class="theme-icon theme-icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+                </button>
+                <label class="language-switcher" data-i18n-ignore>
+                    <svg class="language-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg>
+                    <select id="language-select" aria-label="Език" data-i18naria-label="Language">
+                        <option value="en" lang="en">English</option>
+                        <option value="bg" lang="bg" selected>Български</option>
+                    </select>
+                </label>
+                <!-- language:start -->
+                <noscript>
+                    <style>.hud-actions .language-switcher, .hud-actions #theme-toggle { display: none; }</style>
+                    <a class="btn-hud" lang="en" hreflang="en" href="/manifest/">English</a>
+                </noscript>
+                <!-- language:end -->
+            </div>
+        </header>
+
+        <main id="app-root" tabindex="-1">
+            <div id="hub-view" class="view-container" style="display:none">
+                <section class="mesh-tour" id="mesh-tour" aria-label="Разгледайте студиото" data-i18naria-label="Explore the studio">
+                    <div class="mesh-stage">
+                        <div class="mesh-surface" aria-hidden="true"></div>
+                        <div class="mesh-scenes">
+                            <section class="mesh-scene mesh-opening">
+                                <h1><span>От идея</span> <span>до софтуер.</span></h1>
+                                <div class="mesh-intro-copy">
+                                    <p>Сайтове, приложения, SEO и автоматизация.<br>Учете се от сертифициран старши архитект на облачни решения.</p>
+                                    <div class="mesh-actions">
+                                        <a href="/bg/contact/?service=1%3A1%20Tech%20Consultations" data-link>Заявете консултация</a>
+                                        <a href="/bg/contact/" data-link>Обсъдете проект</a>
+                                    </div>
+                                </div>
+                            </section>
+                            <section class="mesh-scene mesh-beat">
+                                <span class="scene-label">Сайтове и приложения</span>
+                                <h2>След работа.</h2>
+                                <p>В 22 ч. клиент отваря сайта ви, избира услуга и запазва час за утре.</p>
+                                <a href="/bg/contact/?service=Website%20Building%20%26%20Management" data-link>Обсъдете уебсайт</a>
+                            </section>
+                            <section class="mesh-scene mesh-beat">
+                                <span class="scene-label">Автоматизация</span>
+                                <h2>Часът е запазен.</h2>
+                                <p>Часът се добавя автоматично в календара ви. Клиентът получава потвърждение, а екипът ви — напомняне.</p>
+                                <a href="/bg/contact/?service=Custom%20Daily%20Tools" data-link>Обсъдете автоматизация</a>
+                            </section>
+                            <section class="mesh-scene mesh-beat">
+                                <span class="scene-label">Индивидуални консултации</span>
+                                <h2>Ваш ред е.</h2>
+                                <p>Какво искате да създадете? Планирайте първата версия заедно със сертифициран старши архитект на облачни решения.</p>
+                                <a href="/bg/contact/?service=1%3A1%20Tech%20Consultations" data-link>Заявете консултация</a>
+                            </section>
+                        </div>
+                        <div class="mesh-controls" hidden>
+                            <div class="mesh-index" role="group" aria-label="Разгледайте студиото" data-i18naria-label="Explore the studio">
+                                <button type="button"><span class="chapter-number">01</span><span class="chapter-name">Студио</span></button>
+                                <button type="button"><span class="chapter-number">02</span><span class="chapter-name chapter-long">Сайтове и приложения</span><span class="chapter-name chapter-short">Уеб</span></button>
+                                <button type="button"><span class="chapter-number">03</span><span class="chapter-name">Автоматизация</span></button>
+                                <button type="button"><span class="chapter-number">04</span><span class="chapter-name">1:1</span></button>
+                            </div>
+                            <button type="button" class="mesh-audio" aria-pressed="false">
+                                <svg aria-hidden="true" width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M3 8h3l4-4v12l-4-4H3z"/>
+                                    <path class="sound-muted" d="m13.5 8 4 4m0-4-4 4"/>
+                                    <path class="sound-playing" d="M13 7a4 4 0 0 1 0 6m2-8a7 7 0 0 1 0 10"/>
+                                </svg>
+                                <span>Звук</span>
+                            </button>
+                        </div>
+                    </div>
+                </section>
+                <section class="session-planner" id="session-planner" tabindex="-1">
+                    <div class="hero-content">
+                        <h2 class="session-heading">Какво искате да обсъдим?</h2>
+                        <fieldset class="hero-intents" id="hero-intents" hidden>
+                            <legend>Изберете тема за консултацията</legend>
+                            <div class="hero-intent-options">
+                                <label><input type="radio" name="hero-intent" value="learn" aria-controls="hero-intent-description"><span>Работа с AI</span></label>
+                                <label><input type="radio" name="hero-intent" value="build" aria-controls="hero-intent-description" checked><span>Да създам нещо</span></label>
+                                <label><input type="radio" name="hero-intent" value="solve" aria-controls="hero-intent-description"><span>Да реша проблем</span></label>
+                            </div>
+                        </fieldset>
+                        <p class="hero-intent-description" id="hero-intent-description" data-i18n-source="Bring an idea for a website, app or tool. Map out a practical first version together." aria-live="polite" aria-atomic="true">Имате идея за сайт, приложение или инструмент? Заедно ще планираме първата работеща версия.</p>
+                        <div class="hero-footer reveal-mask">
+                            <div class="hero-actions">
+                                <a href="/bg/contact/?service=1%3A1%20Tech%20Consultations&amp;topic=build" id="hero-intent-link" data-link class="hero-action hero-action-primary">Заявете консултация</a>
+                            </div>
+                        </div>
+                        <p class="hero-reassurance">За частни лица и фирми. Уточняваме обхвата и цената, преди да запазите час.</p>
+                    </div>
+                    <figure class="hero-sculpture" id="hero-sculpture" data-form="0" aria-label="Интерактивна скулптура от светлина" data-i18naria-label="An interactive sculpture of light">
+                        <div class="sculpture-stage">
+                            <canvas id="sculpture-canvas" aria-hidden="true"></canvas>
+                        <svg class="sculpture-fallback" aria-hidden="true" viewBox="0 0 520 520" fill="none">
+                            <defs><radialGradient id="orbit-glow"><stop stop-color="currentColor" stop-opacity=".15"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></radialGradient></defs>
+                            <circle cx="260" cy="260" r="260" fill="url(#orbit-glow)" stroke="none"/>
+                            <g class="orbit-frame">
+                                <circle cx="260" cy="260" r="222" stroke-dasharray="1 13"/>
+                                <circle cx="260" cy="260" r="190"/>
+                                <ellipse cx="260" cy="260" rx="190" ry="70" transform="rotate(-35 260 260)"/>
+                                <ellipse cx="260" cy="260" rx="190" ry="70" transform="rotate(35 260 260)"/>
+                                <ellipse cx="260" cy="260" rx="70" ry="190"/>
+                                <path d="M22 260h88m300 0h88M260 22v88m0 300v88"/>
+                            </g>
+                            <g class="orbit-satellite"><circle cx="260" cy="70" r="5" fill="currentColor"/><circle cx="260" cy="70" r="13" opacity=".3"/></g>
+                            <circle cx="260" cy="260" r="60" fill="var(--c-bg)"/>
+                            <circle cx="260" cy="260" r="8" stroke="none" fill="currentColor"/>
+                        </svg>
+                        </div>
+                    </figure>
+                </section>
+                <section class="home-services" aria-labelledby="home-services-title">
+                    <header class="home-section-heading">
+                        <h2 id="home-services-title">Услуги на студиото</h2>
+                        <a href="/bg/manifest/" data-link class="home-text-link">Вижте всички услуги</a>
+                    </header>
+                    <div class="home-service-grid">
+                        <article>
+                            <svg class="service-art" viewBox="0 0 120 96" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <g transform="rotate(-22 60 48)">
+                                <circle cx="60" cy="48" r="37"/>
+                                <g class="trace">
+                                    <ellipse cx="60" cy="48" rx="14" ry="37"/>
+                                    <ellipse cx="60" cy="48" rx="27" ry="37"/>
+                                    <path d="M23 48h74M26 34Q60 45 94 34M34 22Q60 30 86 22M26 62Q60 72 94 62M34 74Q60 81 86 74"/>
+                                </g>
+                                <path d="M24 39C-28 79 141 70 96 39" stroke-width="1.5"/>
+                                <circle class="beacon" cx="87" cy="62" r="3"/>
+                            </g>
+                        </svg>
+                        <h3>Уебсайтове</h3>
+                            <p>Покажете какво предлагате. Нека клиентите ви лесно да запазят час, да поръчат или да поискат оферта.</p>
+                            <a class="btn-hud" href="/bg/contact/?service=Website%20Building%20%26%20Management" data-link>Обсъдете уебсайт</a>
+                        </article>
+                        <article>
+                            <svg class="service-art" viewBox="0 0 120 96" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path class="trace" d="M13 57 60 82 107 57M13 50 60 75 107 50M13 43 60 68 107 43M13 36 60 61 107 36"/>
+                            <g class="lift">
+                                <path d="M13 35 60 10 107 35 60 60Z"/>
+                                <path class="trace" d="M24 29 71 54M46 40 77 23M37 43 67 27M50 48 69 38"/>
+                                <circle class="beacon" cx="60" cy="35" r="3"/>
+                            </g>
+                        </svg>
+                        <h3>Приложения</h3>
+                            <p>Дайте на клиентите си възможност да управляват резервациите си, да проследяват поръчки или да отварят файловете си.</p>
+                            <a class="btn-hud" href="/bg/contact/?service=Mobile%20%26%20Web%20Applications" data-link>Обсъдете приложение</a>
+                        </article>
+                        <article>
+                            <svg class="service-art" viewBox="0 0 120 96" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <g class="trace">
+                                <path d="M10 48H30C51 48 48 18 70 18H103M10 54H31C54 54 51 24 72 24H107M10 60H33C57 60 53 30 74 30H103"/>
+                                <path d="M10 36H33C57 36 53 66 74 66H103M10 42H31C54 42 51 72 72 72H107M10 48H30C51 48 48 78 70 78H103"/>
+                            </g>
+                            <path d="M10 48H30C51 48 48 18 70 18H103M10 42H31C54 42 51 72 72 72H107"/>
+                            <circle class="beacon" cx="26" cy="48" r="3"/><circle class="beacon" cx="81" cy="18" r="3"/><circle class="beacon" cx="81" cy="72" r="3"/>
+                        </svg>
+                        <h3>Автоматизация</h3>
+                            <p>Свържете инструментите, които вече използвате, за да спестите на екипа си ръчното прехвърляне на данни.</p>
+                            <a class="btn-hud" href="/bg/contact/?service=Custom%20Daily%20Tools" data-link>Обсъдете автоматизация</a>
+                        </article>
+                        <article>
+                            <svg class="service-art" viewBox="0 0 120 96" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <g class="trace">
+                                <circle cx="42" cy="48" r="31"/><circle cx="42" cy="48" r="26"/><circle cx="42" cy="48" r="21"/>
+                                <circle cx="78" cy="48" r="31"/><circle cx="78" cy="48" r="26"/><circle cx="78" cy="48" r="21"/>
+                            </g>
+                            <path d="M60 23a31 31 0 0 1 0 50 31 31 0 0 1 0-50ZM28 48H92" />
+                            <circle class="beacon" cx="60" cy="48" r="3.5"/>
+                        </svg>
+                        <h3>Консултации 1:1</h3>
+                            <p>Работете по конкретна задача заедно със сертифициран старши архитект на облачни решения.</p>
+                            <a class="btn-hud" href="/bg/contact/?service=1%3A1%20Tech%20Consultations" data-link>Заявете консултация</a>
+                        </article>
+                    </div>
+                    <!-- services:start -->
+                    <nav class="service-paths" aria-label="Подробности за услугите" data-i18naria-label="Service details">
+                            <a href="/bg/website-development/" data-link>Изработка на сайтове</a>
+                            <a href="/bg/app-development/" data-link>Приложения по поръчка</a>
+                            <a href="/bg/seo/" data-link>SEO услуги</a>
+                        </nav>
+                    <!-- services:end -->
+                </section>
+
+            </div>
+
+            <div id="dynamic-view" class="view-container" data-prerendered="manifest">
+<section class="monolith-view services-view">
+    <header class="view-header reveal-mask">
+        <span class="label">Какво правим</span>
+        <h1 class="display-huge">Услуги</h1>
+        <p class="view-lead">Изработваме сайтове и приложения, оптимизираме за търсачки и автоматизираме задачи. Предлагаме и индивидуални консултации със сертифициран старши архитект на облачни решения.</p>
+    </header>
+
+    <!-- services:start -->
+    <nav class="service-paths" aria-label="Подробности за услугите" data-i18naria-label="Service details">
+            <a href="/bg/website-development/" data-link>Изработка на сайтове</a>
+            <a href="/bg/app-development/" data-link>Приложения по поръчка</a>
+            <a href="/bg/seo/" data-link>SEO услуги</a>
+        </nav>
+    <!-- services:end -->
+
+    <aside class="pricing-note" aria-labelledby="pricing-title">
+        <h2 id="pricing-title">Цени</h2>
+        <div>
+            <a href="/bg/contact/" data-link>Свържете се с нас за оферта.</a>
+            <p>Уточняваме цената предварително. При запитване можем да покажем сходни проекти.</p>
+        </div>
+    </aside>
+
+    <div class="tabs-container">
+        <div class="service-navigation">
+            <div class="tab-triggers" role="tablist" aria-label="Услуги за бизнеса и за вас" data-i18naria-label="Service audience">
+                <button class="tab-trigger active" id="tab-trigger-b2b" type="button" role="tab" aria-selected="true" aria-controls="tab-b2b" data-tab="b2b">За бизнеса</button>
+                <button class="tab-trigger" id="tab-trigger-b2c" type="button" role="tab" aria-selected="false" aria-controls="tab-b2c" data-tab="b2c">За вас</button>
+            </div>
+        </div>
+
+        <div class="tab-content active" id="tab-b2b" role="tabpanel" aria-labelledby="tab-trigger-b2b">
+            <div class="manifest-list">
+                <section class="service-section reveal-mask">
+                    <div class="section-intro">
+                        <span class="idx">01</span>
+                        <div>
+                            <h2>Сайтове, приложения и автоматизация</h2>
+                            <p>Предложете нова услуга, привлечете клиенти или спестете време при ежедневните задачи.</p>
+                        </div>
+                    </div>
+
+                    <div class="service-grid">
+                        <article class="service-card">
+                            <span>Уеб</span>
+                            <h3>Изработка и поддръжка на уебсайтове</h3>
+                            <p>Изработваме нови сайтове и подобряваме съществуващи. Можем да поемем актуализациите, да поддържаме съдържанието и да оптимизираме скоростта на сайта.</p>
+                        </article>
+                        <article class="service-card">
+                            <span>Продукти</span>
+                            <h3>Мобилни и уеб приложения</h3>
+                            <p>Клиентите ви могат да запазят час, да управляват профила си или да проследят поръчка от телефон или компютър.</p>
+                        </article>
+                        <article class="service-card">
+                            <span>Автоматизация</span>
+                            <h3>Инструменти по поръчка за ежедневни задачи</h3>
+                            <p>Превърнете данните от формуляри и таблици в автоматични отчети, напомняния и известия за екипа.</p>
+                        </article>
+                        <article class="service-card">
+                            <span>Видимост</span>
+                            <h3>Оптимизация за търсачки (SEO)</h3>
+                            <p>Подобряваме структурата на страниците, скоростта на зареждане и метаданните. Предлагаме насоки за съдържанието и оптимизираме сайта за местни търсения.</p>
+                        </article>
+                        <article class="service-card">
+                            <span>Растеж</span>
+                            <h3>Маркетингова подкрепа</h3>
+                            <p>Планираме рекламни кампании, подготвяме съдържание и страници с оферти и настройваме измерването на резултатите. Улесняваме всяка стъпка от първото посещение до запитване или покупка.</p>
+                        </article>
+                        <article class="service-card">
+                            <span>Обучение</span>
+                            <h3>Обучение на екипа</h3>
+                            <p>Обучаваме екипа ви да работи с изкуствен интелект, системи за управление на съдържание и други инструменти, които използва всеки ден. Разглеждаме и основните правила за сигурност.</p>
+                        </article>
+                    </div>
+                </section>
+
+                <section class="service-section reveal-mask">
+                    <div class="section-intro">
+                        <span class="idx">02</span>
+                        <div>
+                            <h2>Системи и технически консултации</h2>
+                            <p>За организации, които се нуждаят от надеждни данни, по-добри системи и опитна техническа подкрепа.</p>
+                        </div>
+                    </div>
+
+                    <div class="service-grid">
+                        <article class="service-card">
+                            <span>Продукти с данни</span>
+                            <h3>Лицензирани пазарни данни и анализи</h3>
+                            <p>Набори от данни и проучвания за анализ на пазара, откриване на възможности и обосновани бизнес решения.</p>
+                        </article>
+                        <article class="service-card">
+                            <span>Системи</span>
+                            <h3>Технически одити</h3>
+                            <p>Преглеждаме архитектурата, сигурността, разходите за облачни услуги и работните процеси. Подреждаме препоръките си по приоритет.</p>
+                        </article>
+                        <article class="service-card">
+                            <span>Операции</span>
+                            <h3>Одити на екипи и процеси</h3>
+                            <p>Проследяваме как екипът разпределя и предава задачите, какви инструменти използва и кой има достъп до тях. Така откриваме къде възникват забавяния и какво обучение би помогнало.</p>
+                        </article>
+                        <article class="service-card">
+                            <span>Консултиране</span>
+                            <h3>Консултации и експертна подкрепа за екипа</h3>
+                            <p>Помагаме на екипа ви да планира, да избере доставчици, да навакса забавяния по проекти и да взема обосновани технически решения.</p>
+                        </article>
+                        <article class="service-card">
+                            <span>Вътрешни инструменти</span>
+                            <h3>Инструменти за ежедневна работа</h3>
+                            <p>Разработваме по поръчка табла за управление, скриптове, портали и инструменти за отчети. Автоматизираме повтарящи се задачи, включително с помощта на изкуствен интелект.</p>
+                        </article>
+                    </div>
+                </section>
+            </div>
+        </div>
+
+        <div class="tab-content" id="tab-b2c" role="tabpanel" aria-labelledby="tab-trigger-b2c" hidden>
+            <div class="manifest-list">
+                <section class="service-section reveal-mask">
+                    <div class="section-intro">
+                        <span class="idx">01</span>
+                        <div>
+                            <h2>Индивидуална помощ</h2>
+                            <p>Споделете идея за проект, умение, което искате да усвоите, или проблем, който да решим заедно.</p>
+                        </div>
+                    </div>
+
+                    <div class="service-grid">
+                        <article class="service-card">
+                            <span>Лични насоки</span>
+                            <h3>Индивидуални IT консултации</h3>
+                            <p>Обсъдете личен проект, избор на софтуер, работа с AI или технически проблем със сертифициран старши архитект на облачни решения. По време на индивидуалната консултация ще уточните как да продължите.</p>
+                        </article>
+                        <article class="service-card" data-service-name="Tech Training">
+                            <span>Индивидуални сесии</span>
+                            <h3>Менторство по AI и IT</h3>
+                            <p>Индивидуални сесии със сертифициран старши архитект на облачни решения. Научете се да използвате AI по-уверено или задълбочете знанията си в избрана IT област чрез практически упражнения.</p>
+                            <p>Включва урок на живо, план за обучение, практически задачи и домашна работа.</p>
+                        </article>
+                        <article class="service-card">
+                            <span>Практическо обучение</span>
+                            <h3>Обучение по избрана IT тема</h3>
+                            <p>Изучавайте облачни технологии, мрежи или друга IT тема чрез практически упражнения със сертифициран старши архитект на облачни решения.</p>
+                        </article>
+                        <article class="service-card">
+                            <span>Кариера</span>
+                            <h3>Кариерно консултиране</h3>
+                            <p>Помагаме ви да изберете подходяща IT позиция, да подготвите автобиография и портфолио и да се представите уверено на интервю с примери от реални проекти.</p>
+                        </article>
+                        <article class="service-card">
+                            <span>Старт</span>
+                            <h3>Изработка на личен сайт</h3>
+                            <p>Лични сайтове, портфолиа, целеви страници и блогове, които представят работата ви ясно и улесняват връзката с вас.</p>
+                        </article>
+                        <article class="service-card">
+                            <span>Приложения</span>
+                            <h3>Разработка на приложения</h3>
+                            <p>Малки приложения, прототипи, първи версии на продукти, учебни проекти и лични инструменти — от първоначалната идея до работещо решение.</p>
+                        </article>
+                        <article class="service-card">
+                            <span>Присъствие</span>
+                            <h3>Управление на социални мрежи</h3>
+                            <p>Създаване на профили, стратегия за съдържание, график за публикуване, последователно представяне на бранда и планиране на кампании за развитие на аудиторията.</p>
+                        </article>
+                        <article class="service-card">
+                            <span>Реклами</span>
+                            <h3>Подкрепа за рекламни кампании</h3>
+                            <p>Помагаме със стратегията, целевите страници и настройките на рекламните кампании. Измерваме резултатите, за да знаете какво постигате с бюджета си.</p>
+                        </article>
+                        <article class="service-card">
+                            <span>Защита</span>
+                            <h3>Разпознаване на онлайн измами</h3>
+                            <p>Ще научите как да разпознавате онлайн капани, схеми за многостепенен маркетинг, подвеждащи търговски практики, неизгодни оферти и съмнителни обещания.</p>
+                        </article>
+                        <article class="service-card service-card--sensitive">
+                            <span>Дискретно / 18+</span>
+                            <h3>Развлечение за възрастни</h3>
+                            <p>Онлайн присъствие за брандове в сферата на развлеченията за възрастни, представяне на проекти и уебсайтове с надеждна техническа реализация.</p>
+                        </article>
+                    </div>
+                </section>
+            </div>
+        </div>
+    </div>
+
+    <nav class="service-paths" aria-label="Области на ИТ експертиза" data-i18naria-label="IT expertise">
+        <a href="/bg/b2b/" data-link>Бизнес софтуер</a>
+        <a href="/bg/architecture/" data-link>Облачна архитектура</a>
+        <a href="/bg/data-engine/" data-link>Тестове за производителност</a>
+        <a href="/bg/personal-it/" data-link>ИТ помощ за частни лица</a>
+    </nav>
+
+    <div class="manifest-footer reveal-mask">
+        <p>Имате идея за проект?</p>
+        <a href="/bg/contact/" class="hero-action hero-action-primary" data-link>Поискайте оферта</a>
+    </div>
+</section>
+
+<style>
+    .pricing-note { text-align: left; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.6rem 2rem; margin: 0 0 2rem; padding: 1.25rem 0; border-block: 1px solid var(--border-soft); }
+    .pricing-note h2 { margin: 0; color: var(--c-muted); font: 800 0.72rem/1.8 var(--f-logic); letter-spacing: 0.1em; text-transform: uppercase; }
+    .pricing-note a { color: var(--c-accent-strong); font-weight: 700; text-underline-offset: 0.25em; }
+    .pricing-note a:focus-visible { outline: 2px solid var(--c-accent); outline-offset: 4px; }
+    .pricing-note p { margin: 0.5rem 0 0; color: var(--c-muted); font-size: 0.9rem; line-height: 1.6; }
+    .tabs-container { margin-top: 1.5rem; }
+    .tab-triggers { display: inline-flex; justify-content: center; gap: 0.35rem; margin-bottom: 1.25rem; padding: 0.35rem; border: 1px solid rgba(var(--c-accent-rgb), 0.28); border-radius: 999px; background: rgba(var(--c-accent-rgb), 0.055); }
+    .tab-trigger { min-width: 9rem; min-height: 2.8rem; padding: 0.7rem 1.2rem; border: 1px solid transparent; border-radius: 999px; background: transparent; color: var(--c-muted); cursor: pointer; font-family: var(--f-logic); font-size: 0.76rem; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; transition: color 0.25s, background 0.25s, border-color 0.25s, box-shadow 0.25s; }
+    .tab-trigger:hover { color: var(--c-accent-strong); }
+    .tab-trigger.active { border-color: var(--c-accent); background: var(--c-accent); color: var(--c-on-accent); box-shadow: 0 8px 24px rgba(var(--c-accent-rgb), 0.2); }
+    .idx { font-family: var(--f-display); font-size: 1.5rem; color: var(--c-dim); font-weight: 700; }
+    .manifest-list { display: grid; gap: clamp(4rem, 8vw, 6rem); }
+    .service-section { border-top: 1px solid var(--c-dim); padding-top: 2rem; }
+    .section-intro { display: grid; grid-template-columns: auto minmax(0, 760px); justify-content: start; gap: 2rem; margin-bottom: 2rem; text-align: left; }
+    .section-intro h2 { font-family: var(--f-display); font-size: clamp(2rem, 3.5vw, 2.8rem); line-height: 1.15; margin-bottom: 1rem; color: var(--c-accent-strong); }
+    .section-intro p { color: var(--c-muted); font-size: 1.08rem; font-weight: 400; line-height: 1.7; }
+    .service-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem; }
+    .service-grid > :last-child:nth-child(odd) { grid-column:1 / -1; }
+    .service-card { border: 1px solid rgba(var(--c-accent-rgb), 0.2); border-radius: var(--radius-surface); background: rgba(var(--c-surface-rgb), 0.97); padding: clamp(1.35rem, 2.5vw, 2rem); text-align: left; }
+    .service-card:has(.service-card-cta) { cursor: pointer; position: relative; transition: border-color 0.25s, background 0.25s, transform 0.25s, box-shadow 0.25s; }
+    .service-card:has(.service-card-cta):hover,
+    .service-card:focus-within { border-color: rgba(var(--c-accent-strong-rgb), 0.72); background: var(--c-surface); box-shadow: 0 12px 30px rgba(0, 0, 0, 0.1); transform: translateY(-3px); outline: 2px solid transparent; }
+    .service-card:focus-within,
+    .tab-trigger:focus-visible { outline: 2px solid var(--c-accent); outline-offset: 3px; }
+    .service-card span { display: inline-flex; margin-bottom: 1rem; color: var(--c-accent); font-size: 0.72rem; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; }
+    .service-card h3 { color: var(--c-fg); font-family: var(--f-display); font-size: clamp(1.35rem, 3vw, 1.85rem); line-height: 1.25; margin-bottom: 0.75rem; }
+    .service-card p { color: var(--c-muted); font-size: 0.98rem; font-weight: 400; line-height: 1.65; }
+    .service-card p + p { margin-top: 0.75rem; }
+    .service-card-cta { text-decoration: none; display: inline-flex; align-items: center; gap: 0.45rem; margin-top: 1.35rem; color: var(--c-accent-strong); font-size: 0.72rem; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; }
+    .service-card-cta::before { content: ""; position: absolute; inset: 0; border-radius: inherit; }
+    .service-card-cta::after { transition: transform 0.2s; content: "→"; font-size: 0.9rem; line-height: 1; }
+    .service-card:hover .service-card-cta::after { transform: translateX(4px); }
+    .service-card--sensitive { border-color: rgba(var(--c-accent-rgb), 0.12); background: rgba(var(--c-accent-rgb), 0.02); }
+    .service-card--sensitive span { color: var(--c-muted); }
+    .service-navigation, .manifest-footer { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:1rem; }
+    .service-navigation { margin: 0 0 1.5rem; }
+    #dynamic-view .service-navigation .tab-triggers { margin:0; }
+    .service-card { display:flex; flex-direction:column; align-items:flex-start; }
+    .service-card p:last-of-type { margin-bottom:1.15rem; }
+    .service-card .service-card-cta { margin-top:auto; }
+    .manifest-footer { padding:2.5rem 0 0; margin-top:3rem; border-top:1px solid var(--border-soft); }
+    .manifest-footer p { font:500 clamp(1.7rem,3vw,2.65rem)/1.15 var(--f-display); letter-spacing:-.03em; }
+
+    @media (max-width: 760px) {
+        .pricing-note { grid-template-columns: 1fr; margin-bottom:1.25rem; padding:1rem 0; }
+        .pricing-note h2 { display:none; }
+        .service-navigation { display:grid; grid-template-columns:minmax(0,1fr); gap:.25rem; }
+        .service-navigation { margin-bottom:.35rem; }
+        .services-view .label { display:none; }
+        #dynamic-view .services-view .view-header { margin-bottom:1.25rem; }
+        #dynamic-view .services-view .view-lead { margin-top:.8rem; font-size:1rem; }
+        .tabs-container { margin-top: 0; }
+        .tab-triggers { display: flex; gap: 0.3rem; width: 100%; margin-bottom: 0; padding: 0.3rem; }
+        #dynamic-view .tab-triggers { gap: 0.3rem; flex-wrap: nowrap; }
+        #dynamic-view .tab-trigger { font-size: 0.72rem; letter-spacing: 0.04em; }
+        .tab-trigger { flex: 1; min-width: 0; min-height: var(--control-height); padding: 0.65rem 0.55rem; font-size: 0.68rem; }
+        .manifest-list { gap: 3rem; }
+        .service-section { padding-top: 1.5rem; }
+        .section-intro { grid-template-columns: 1fr; margin-bottom: 1.2rem; }
+        .section-intro .idx { display:none; }
+        .section-intro h2 { font-size: clamp(1.65rem, 7vw, 2.3rem); margin-bottom:.5rem; }
+        .section-intro p { font-size: 1rem; line-height: 1.62; }
+        .service-grid { grid-template-columns: 1fr; gap: 0.85rem; }
+        .service-card { padding: 1.2rem; }
+        .service-card h3 { font-size: clamp(1.35rem, 8vw, 1.7rem); }
+        .service-card p { font-size: 1rem; line-height: 1.7; }
+        .service-card-cta { margin-top: 1rem; }
+        .manifest-footer { justify-content:center; padding-top:2rem; }
+    }
+</style>
+</div>
+        </main>
+
+        <footer id="main-footer">
+            <div class="footer-left">
+                <p>&copy; 2026 The Privileged Company</p>
+            </div>
+            <div class="footer-right">
+                <a href="mailto:contactus@theprivilegedcompany.com" data-magnetic>Пишете ни</a>
+                <a href="https://www.facebook.com/profile.php?id=61594916066192" target="_blank" rel="noopener noreferrer" data-facebook-link data-magnetic>Facebook</a>
+                <a href="/bg/privacy/" data-link data-magnetic>Поверителност</a>
+                <a href="/bg/terms/" data-link data-magnetic>Проект на условия</a>
+                <a href="/bg/faq/" data-link data-magnetic>Въпроси и отговори</a>
+                <a href="/dev/index.html?lang=bg" data-magnetic>Проекти и експерименти</a>
+            </div>
+        </footer>
+    </div>
+
+    <script type="module" src="script.js?v=site2"></script>
+</body>
+</html>

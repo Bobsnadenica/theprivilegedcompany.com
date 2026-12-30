@@ -1,30 +1,32 @@
 <section class="monolith-view services-view">
     <header class="view-header reveal-mask">
         <span class="label">What we do</span>
-        <h1 class="display-huge" data-scramble>Services.</h1>
-        <p class="view-lead">Websites, apps, and automation. 1:1 consultations and mentoring with a certified senior cloud architect — for individuals and businesses.</p>
+        <h1 class="display-huge">Services</h1>
+        <p class="view-lead">Ask us to build a website or app, improve your SEO or automate a task. You can also work one-to-one with a certified senior cloud architect.</p>
     </header>
+
+    <!-- services:start -->
+    <nav class="service-paths" aria-label="Service details">
+            <a href="/website-development/" data-link>Website development</a>
+            <a href="/app-development/" data-link>App development</a>
+            <a href="/seo/" data-link>SEO services</a>
+        </nav>
+    <!-- services:end -->
 
     <aside class="pricing-note" aria-labelledby="pricing-title">
         <h2 id="pricing-title">Pricing</h2>
         <div>
-            <a href="/contact" data-link>Contact us for a quote.</a>
-            <p>We agree the scope and price before we start. Relevant work examples are shared on request.</p>
+            <a href="/contact/" data-link>Contact us for a quote.</a>
+            <p>We agree on a price before work begins. Ask us for examples of similar work.</p>
         </div>
     </aside>
 
     <div class="tabs-container">
-        <div class="tab-triggers" role="tablist" aria-label="Service audience">
-            <button class="tab-trigger active" id="tab-trigger-b2b" type="button" role="tab" aria-selected="true" aria-controls="tab-b2b" data-tab="b2b">Companies</button>
-            <button class="tab-trigger" id="tab-trigger-b2c" type="button" role="tab" aria-selected="false" aria-controls="tab-b2c" data-tab="b2c">Individuals</button>
-        </div>
-
-        <div class="hosting-banner">
-            <span class="label">Client Access</span>
-            <a class="hosting-cta" href="/portal/">
-                <span>Client Portal</span>
-                <span class="hosting-cta__arrow" aria-hidden="true">&rarr;</span>
-            </a>
+        <div class="service-navigation">
+            <div class="tab-triggers" role="tablist" aria-label="Service audience">
+                <button class="tab-trigger active" id="tab-trigger-b2b" type="button" role="tab" aria-selected="true" aria-controls="tab-b2b" data-tab="b2b">Companies</button>
+                <button class="tab-trigger" id="tab-trigger-b2c" type="button" role="tab" aria-selected="false" aria-controls="tab-b2c" data-tab="b2c">Individuals</button>
+            </div>
         </div>
 
         <div class="tab-content active" id="tab-b2b" role="tabpanel" aria-labelledby="tab-trigger-b2b">
@@ -33,13 +35,56 @@
                     <div class="section-intro">
                         <span class="idx">01</span>
                         <div>
-                            <h2>Enterprise Programs</h2>
+                            <h2>Websites, apps and automation</h2>
+                            <p>Launch a service, reach customers or cut down on manual work.</p>
+                        </div>
+                    </div>
+
+                    <div class="service-grid">
+                        <article class="service-card">
+                            <span>Web</span>
+                            <h3>Website Building & Management</h3>
+                            <p>Launch a new website or improve an existing one. We can also look after updates, content and performance.</p>
+                        </article>
+                        <article class="service-card">
+                            <span>Products</span>
+                            <h3>Mobile & Web Applications</h3>
+                            <p>Let customers book a visit, manage an account or check an order from their phone or computer.</p>
+                        </article>
+                        <article class="service-card">
+                            <span>Automation</span>
+                            <h3>Custom Daily Tools</h3>
+                            <p>Turn forms and spreadsheets into automatic reports, reminders and updates for your team.</p>
+                        </article>
+                        <article class="service-card">
+                            <span>Visibility</span>
+                            <h3>SEO Optimization</h3>
+                            <p>Technical SEO, page structure, content direction, speed, metadata, local discovery, and search-friendly site foundations.</p>
+                        </article>
+                        <article class="service-card">
+                            <span>Growth</span>
+                            <h3>Marketing Support</h3>
+                            <p>Campaign structure, offer pages, tracking setup, content support, simple funnels, ad readiness, and better conversion paths.</p>
+                        </article>
+                        <article class="service-card">
+                            <span>Training</span>
+                            <h3>Staff Enablement</h3>
+                            <p>Training for tools, workflows, AI usage, security basics, content systems, and the everyday tech your team depends on.</p>
+                        </article>
+                    </div>
+                </section>
+
+                <section class="service-section reveal-mask">
+                    <div class="section-intro">
+                        <span class="idx">02</span>
+                        <div>
+                            <h2>Systems and technical advice</h2>
                             <p>For organizations that need reliable data, better systems, and experienced technical support.</p>
                         </div>
                     </div>
 
                     <div class="service-grid">
-                        <article class="service-card service-card--featured">
+                        <article class="service-card">
                             <span>Data Products</span>
                             <h3>Licensed Market Intelligence</h3>
                             <p>Datasets and research to support market analysis, identify opportunities, and inform business decisions.</p>
@@ -66,49 +111,6 @@
                         </article>
                     </div>
                 </section>
-
-                <section class="service-section reveal-mask">
-                    <div class="section-intro">
-                        <span class="idx">02</span>
-                        <div>
-                            <h2>Small Company Growth</h2>
-                            <p>For small businesses that need a stronger online presence, useful tools, and ongoing technical support.</p>
-                        </div>
-                    </div>
-
-                    <div class="service-grid">
-                        <article class="service-card">
-                            <span>Visibility</span>
-                            <h3>SEO Optimization</h3>
-                            <p>Technical SEO, page structure, content direction, speed, metadata, local discovery, and search-friendly site foundations.</p>
-                        </article>
-                        <article class="service-card">
-                            <span>Web</span>
-                            <h3>Website Building & Management</h3>
-                            <p>Modern websites, landing pages, maintenance, content updates, performance care, analytics, and ongoing site management.</p>
-                        </article>
-                        <article class="service-card">
-                            <span>Products</span>
-                            <h3>Mobile & Web Applications</h3>
-                            <p>Customer portals, booking flows, internal systems, MVPs, mobile apps, and web apps built around the business process.</p>
-                        </article>
-                        <article class="service-card">
-                            <span>Growth</span>
-                            <h3>Marketing Support</h3>
-                            <p>Campaign structure, offer pages, tracking setup, content support, simple funnels, ad readiness, and better conversion paths.</p>
-                        </article>
-                        <article class="service-card">
-                            <span>Training</span>
-                            <h3>Staff Enablement</h3>
-                            <p>Training for tools, workflows, AI usage, security basics, content systems, and the everyday tech your team depends on.</p>
-                        </article>
-                        <article class="service-card">
-                            <span>Automation</span>
-                            <h3>Custom Daily Tools</h3>
-                            <p>Small but valuable automations, spreadsheets, forms, scripts, dashboards, and AI helpers that remove repetitive work.</p>
-                        </article>
-                    </div>
-                </section>
             </div>
         </div>
 
@@ -118,8 +120,8 @@
                     <div class="section-intro">
                         <span class="idx">01</span>
                         <div>
-                            <h2>Build, Learn, Grow</h2>
-                            <p>For individuals building a project, learning new skills, improving their online presence, or navigating digital risks.</p>
+                            <h2>One-to-one help</h2>
+                            <p>Bring your own project, a skill you want to learn or a problem you need to solve.</p>
                         </div>
                     </div>
 
@@ -128,21 +130,6 @@
                             <span>Personal advice</span>
                             <h3>1:1 Tech Consultations</h3>
                             <p>Get clear advice on AI tools, a personal project, software choices, or a technical problem. One-to-one with a certified senior cloud architect, focused on your next step.</p>
-                        </article>
-                        <article class="service-card">
-                            <span>Launch</span>
-                            <h3>Website Building</h3>
-                            <p>Personal websites, portfolios, landing pages, and blogs that present your work clearly and make it easy to get in touch.</p>
-                        </article>
-                        <article class="service-card">
-                            <span>Apps</span>
-                            <h3>App Building</h3>
-                            <p>Small apps, prototypes, MVPs, learning projects, personal tools, and digital products taken from rough idea to usable build.</p>
-                        </article>
-                        <article class="service-card">
-                            <span>Career</span>
-                            <h3>Career Consulting</h3>
-                            <p>Career direction, portfolio shaping, interview preparation, CV positioning, tech role guidance, and project-based credibility.</p>
                         </article>
                         <article class="service-card" data-service-name="Tech Training">
                             <span>One-to-one</span>
@@ -154,6 +141,21 @@
                             <span>Practical learning</span>
                             <h3>Learn Any Tech Topic</h3>
                             <p>Explore cloud, networking, or another IT topic through practical exercises with a certified senior cloud architect.</p>
+                        </article>
+                        <article class="service-card">
+                            <span>Career</span>
+                            <h3>Career Consulting</h3>
+                            <p>Career direction, portfolio shaping, interview preparation, CV positioning, tech role guidance, and project-based credibility.</p>
+                        </article>
+                        <article class="service-card">
+                            <span>Launch</span>
+                            <h3>Website Building</h3>
+                            <p>Personal websites, portfolios, landing pages, and blogs that present your work clearly and make it easy to get in touch.</p>
+                        </article>
+                        <article class="service-card">
+                            <span>Apps</span>
+                            <h3>App Building</h3>
+                            <p>Small apps, prototypes, MVPs, learning projects, personal tools, and digital products taken from rough idea to usable build.</p>
                         </article>
                         <article class="service-card">
                             <span>Presence</span>
@@ -181,12 +183,16 @@
         </div>
     </div>
 
+    <nav class="service-paths" aria-label="IT expertise">
+        <a href="/b2b/" data-link>Business software</a>
+        <a href="/architecture/" data-link>Cloud architecture</a>
+        <a href="/data-engine/" data-link>Performance testing</a>
+        <a href="/personal-it/" data-link>Personal IT support</a>
+    </nav>
+
     <div class="manifest-footer reveal-mask">
         <p>Have a project in mind?</p>
-        <a href="/contact" class="magnetic-btn" data-link data-magnetic>
-            <span class="btn-text">Request a quote</span>
-            <svg viewBox="0 0 100 100" class="btn-circle"><circle cx="50" cy="50" r="48" /></svg>
-        </a>
+        <a href="/contact/" class="hero-action hero-action-primary" data-link>Request a quote</a>
     </div>
 </section>
 
@@ -208,6 +214,7 @@
     .section-intro h2 { font-family: var(--f-display); font-size: clamp(2rem, 3.5vw, 2.8rem); line-height: 1.15; margin-bottom: 1rem; color: var(--c-accent-strong); }
     .section-intro p { color: var(--c-muted); font-size: 1.08rem; font-weight: 400; line-height: 1.7; }
     .service-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem; }
+    .service-grid > :last-child:nth-child(odd) { grid-column:1 / -1; }
     .service-card { border: 1px solid rgba(var(--c-accent-rgb), 0.2); border-radius: var(--radius-surface); background: rgba(var(--c-surface-rgb), 0.97); padding: clamp(1.35rem, 2.5vw, 2rem); text-align: left; }
     .service-card:has(.service-card-cta) { cursor: pointer; position: relative; transition: border-color 0.25s, background 0.25s, transform 0.25s, box-shadow 0.25s; }
     .service-card:has(.service-card-cta):hover,
@@ -222,29 +229,41 @@
     .service-card-cta::before { content: ""; position: absolute; inset: 0; border-radius: inherit; }
     .service-card-cta::after { transition: transform 0.2s; content: "→"; font-size: 0.9rem; line-height: 1; }
     .service-card:hover .service-card-cta::after { transform: translateX(4px); }
-    .service-card--featured { grid-column: 1 / -1; }
-    .service-card--sensitive { grid-column: 1 / -1; margin-top: 1.75rem; border-color: rgba(var(--c-accent-rgb), 0.12); background: rgba(var(--c-accent-rgb), 0.02); }
+    .service-card--sensitive { border-color: rgba(var(--c-accent-rgb), 0.12); background: rgba(var(--c-accent-rgb), 0.02); }
     .service-card--sensitive span { color: var(--c-muted); }
-    .manifest-footer { padding: 10rem 0; text-align: center; border-top: 1px solid var(--c-dim); }
+    .service-navigation, .manifest-footer { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:1rem; }
+    .service-navigation { margin: 0 0 1.5rem; }
+    #dynamic-view .service-navigation .tab-triggers { margin:0; }
+    .service-card { display:flex; flex-direction:column; align-items:flex-start; }
+    .service-card p:last-of-type { margin-bottom:1.15rem; }
+    .service-card .service-card-cta { margin-top:auto; }
+    .manifest-footer { padding:2.5rem 0 0; margin-top:3rem; border-top:1px solid var(--border-soft); }
+    .manifest-footer p { font:500 clamp(1.7rem,3vw,2.65rem)/1.15 var(--f-display); letter-spacing:-.03em; }
 
     @media (max-width: 760px) {
-        .pricing-note { grid-template-columns: 1fr; }
-        .tabs-container { margin-top: 2.5rem; }
-        .tab-triggers { display: flex; gap: 0.3rem; width: 100%; margin-bottom: 2.75rem; padding: 0.3rem; }
+        .pricing-note { grid-template-columns: 1fr; margin-bottom:1.25rem; padding:1rem 0; }
+        .pricing-note h2 { display:none; }
+        .service-navigation { display:grid; grid-template-columns:minmax(0,1fr); gap:.25rem; }
+        .service-navigation { margin-bottom:.35rem; }
+        .services-view .label { display:none; }
+        #dynamic-view .services-view .view-header { margin-bottom:1.25rem; }
+        #dynamic-view .services-view .view-lead { margin-top:.8rem; font-size:1rem; }
+        .tabs-container { margin-top: 0; }
+        .tab-triggers { display: flex; gap: 0.3rem; width: 100%; margin-bottom: 0; padding: 0.3rem; }
         #dynamic-view .tab-triggers { gap: 0.3rem; flex-wrap: nowrap; }
         #dynamic-view .tab-trigger { font-size: 0.72rem; letter-spacing: 0.04em; }
         .tab-trigger { flex: 1; min-width: 0; min-height: var(--control-height); padding: 0.65rem 0.55rem; font-size: 0.68rem; }
         .manifest-list { gap: 3rem; }
-        .service-section { padding-top: 2.75rem; }
-        .section-intro { grid-template-columns: 1fr; gap: 1rem; margin-bottom: 1.4rem; text-align: center; }
-        .idx { font-size: 1.15rem; }
-        .section-intro h2 { font-size: clamp(2rem, 10vw, 2.7rem); }
+        .service-section { padding-top: 1.5rem; }
+        .section-intro { grid-template-columns: 1fr; margin-bottom: 1.2rem; }
+        .section-intro .idx { display:none; }
+        .section-intro h2 { font-size: clamp(1.65rem, 7vw, 2.3rem); margin-bottom:.5rem; }
         .section-intro p { font-size: 1rem; line-height: 1.62; }
         .service-grid { grid-template-columns: 1fr; gap: 0.85rem; }
         .service-card { padding: 1.2rem; }
         .service-card h3 { font-size: clamp(1.35rem, 8vw, 1.7rem); }
         .service-card p { font-size: 1rem; line-height: 1.7; }
         .service-card-cta { margin-top: 1rem; }
-        .manifest-footer { padding: 5rem 0 6rem; }
+        .manifest-footer { justify-content:center; padding-top:2rem; }
     }
 </style>

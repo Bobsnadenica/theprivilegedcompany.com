@@ -2,39 +2,29 @@
     <header class="view-header reveal-mask">
         <span class="label">Get in touch</span>
         <h1 class="display-huge">Send an enquiry</h1>
-        <p class="view-lead">Request a 1:1 or tell us about your project. We agree the scope, price and a suitable time by email.</p>
+        <p class="view-lead">A sentence or two is enough. We’ll agree on the scope, price and timing before you commit.</p>
     </header>
     <div class="contact-layout">
         <div class="contact-shell reveal-mask">
-        <p class="contact-form-kicker">A few details are enough to start.</p>
+        <noscript>
+            <style>#contact-form { display: none; }</style>
+            <p>Send your enquiry by email. <span lang="bg">Изпратете запитването си по имейл.</span></p>
+            <a class="contact-email" href="mailto:contactus@theprivilegedcompany.com">contactus@theprivilegedcompany.com</a>
+        </noscript>
         <form class="contact-form" id="contact-form" method="post">
             <fieldset id="enquiry-fields" aria-label="Enquiry details">
             <input type="text" name="_honey" class="contact-honey" tabindex="-1" autocomplete="off" aria-hidden="true">
             <div class="contact-service-context" id="contact-service-context" hidden>
+                <button id="change-service" type="button" aria-controls="request-choice" aria-expanded="false">Change service</button>
                 <span>Selected service</span>
                 <strong id="contact-service-value"></strong>
                 <p class="contact-topic-context" id="contact-topic-context" hidden><span>Focus:</span> <b id="contact-topic-value"></b></p>
                 <input type="hidden" name="serviceName" id="contact-service-name">
             </div>
 
-            <label>
-                <span>Name <small>Required</small></span>
-                <input name="name" type="text" maxlength="120" autocomplete="name" required placeholder="Your name">
-            </label>
-            <div class="field-grid">
-                <label>
-                    <span>Email <small>Required</small></span>
-                    <input name="email" type="email" maxlength="254" autocomplete="email" required placeholder="you@example.com">
-                </label>
-                <label>
-                    <span>Phone Number <small>Optional</small></span>
-                    <input name="phone" type="tel" maxlength="80" autocomplete="tel">
-                </label>
-            </div>
-
-            <label>
+            <label id="request-choice">
                 <span>How can we help? <small>Required</small></span>
-                <select name="requestType" required>
+                <select id="request-type" name="requestType" required>
                     <option value="">Select one</option>
                     <option value="1:1 consultation">1:1 consultation</option>
                     <option value="Company data or market intelligence">Company data or market intelligence</option>
@@ -53,7 +43,22 @@
 
             <label>
                 <span>Details <small>Required</small></span>
-                <textarea name="details" maxlength="20000" required rows="4" placeholder="What would you like to learn, solve or build?"></textarea>
+                <textarea name="details" maxlength="20000" required rows="3" placeholder="What would you like to learn, solve or build?"></textarea>
+            </label>
+
+            <div class="field-grid">
+                <label>
+                    <span>Name <small>Required</small></span>
+                    <input name="name" type="text" maxlength="120" autocomplete="name" required placeholder="Your name">
+                </label>
+                <label>
+                    <span>Email <small>Required</small></span>
+                    <input name="email" type="email" maxlength="254" autocomplete="email" required placeholder="you@example.com">
+                </label>
+            </div>
+            <label>
+                <span>Phone Number <small>Optional</small></span>
+                <input name="phone" type="tel" maxlength="80" autocomplete="tel">
             </label>
 
             <details class="contact-options">
@@ -107,7 +112,7 @@
         </div>
         <div class="contact-intro">
             <aside class="contact-person" aria-label="Your first point of contact">
-                <img src="/dev/soroya/assets/soroya-company-desk-2026-09-27.png" alt="Soroya at her desk" width="1122" height="1402" loading="lazy" decoding="async">
+                <img src="/assets/soroya-contact.webp" alt="Soroya at her desk" width="336" height="420" loading="lazy" decoding="async">
                 <div>
                     <h2>Soroya</h2>
                     <p class="company-role">Head of HR &amp; Operations</p>
@@ -141,9 +146,8 @@
     .contact-assurances { margin: 0; padding: 0; list-style: none; display: grid; gap: 0.9rem; text-align: left; }
     .contact-assurances li { position: relative; padding-left: 1.7rem; color: var(--c-muted); font-size: 0.95rem; font-weight: 400; line-height: 1.6; }
     .contact-assurances li::before { content: "\2713"; position: absolute; left: 0; top: 0; color: var(--c-accent); font-weight: 800; }
-    .contact-shell { margin: 0; padding: clamp(1.35rem, 3vw, 2.25rem); border: 1px solid rgba(var(--c-accent-rgb), 0.24); border-radius: var(--radius-surface); background: var(--c-surface); box-shadow: 0 24px 70px rgba(0, 0, 0, 0.2); }
+    .contact-shell { margin: 0; padding: clamp(1.35rem, 2.5vw, 2rem); border: 1px solid rgba(var(--c-accent-rgb), 0.24); border-radius: var(--radius-surface); background: var(--c-surface); box-shadow: 0 24px 70px rgba(0, 0, 0, 0.2); }
     .contact-shell.reveal-mask { overflow: visible; }
-    .contact-form-kicker { margin-bottom: 1.35rem; color: var(--c-fg); font-family: var(--f-display); font-size: clamp(1.35rem, 2.5vw, 1.75rem); font-weight: 700; }
     .contact-form, #enquiry-fields { display: grid; gap: 1.25rem; text-align: left; }
     #enquiry-fields { min-width:0; margin:0; padding:0; border:0; }
     .contact-honey { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
@@ -153,19 +157,28 @@
     .contact-options summary small { margin-left: .5rem; }
     .contact-options[open] .field-grid { margin-top: 1rem; }
     .contact-options summary:focus-visible { outline: 2px solid var(--c-accent); outline-offset: 4px; }
-    .contact-service-context { border-bottom: 1px solid var(--border-soft); padding-bottom: .85rem; }
+    .contact-service-context { border-bottom: 1px solid var(--border-soft); padding-bottom: .8rem; }
+    #change-service { float:right; min-height:44px; margin-left:.6rem; padding:0; border:0; background:none; color:var(--c-accent-strong); font:650 .83rem/1.4 var(--f-logic); text-decoration:underline; text-underline-offset:.32em; text-transform:none; letter-spacing:0; }
+    .contact-form label[hidden], .contact-form-status:empty { display:none; }
+    .field-grid label, .contact-form :is(input,textarea,select) { min-width:0; }
+    .contact-form select { min-height:3.2rem; }
+    .contact-form .contact-actions button { min-height:48px; font-size:.92rem; font-weight:700; letter-spacing:normal; text-transform:none; }
+    #prepare-email { background:none; color:var(--c-accent-strong); border:0; text-decoration:underline; text-underline-offset:.3rem; }
+    #prepare-email:hover { color:var(--c-fg); }
+    .contact-form-status.is-visible { padding:1rem; background:var(--c-accent-soft); border-left:3px solid var(--c-accent); }
+    .contact-form-status:focus-visible { outline:2px solid currentColor; outline-offset:3px; }
     .contact-service-context span { display: block; color: var(--c-accent); font-size: 0.62rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; margin-bottom: 0.35rem; }
     .contact-service-context strong { color: var(--c-fg); font-family: var(--f-display); font-size: 1.15rem; line-height: 1.4; }
     .contact-topic-context { margin-top: .5rem; color: var(--c-muted); font-size: .9rem; }
     .contact-topic-context span { display: inline; margin: 0; color: inherit; font: inherit; letter-spacing: normal; text-transform: none; }
     .contact-topic-context b { color: var(--c-fg); font-weight: 500; }
-    .contact-form label { display: grid; gap: 0.6rem; }
+    .contact-form label { min-width:0; display: grid; grid-template-columns:minmax(0,1fr); gap:.45rem; }
     .contact-form label span { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; color: var(--c-accent); font-size: .95rem; font-weight: 650; }
     .contact-form label small { flex-shrink: 0; color: var(--c-muted); font-size: .8rem; font-weight: 500; }
     .contact-form input,
     .contact-form select,
     .contact-form textarea { width: 100%; border: 1px solid rgba(var(--c-accent-rgb), 0.28); border-radius: var(--radius-control); background: rgba(var(--c-bg-rgb), 0.76); color: var(--c-fg); font: inherit; font-size: 0.96rem; padding: 0.95rem 1rem; outline: 2px solid transparent; transition: border-color 0.25s, box-shadow 0.25s, background 0.25s; }
-    .contact-form textarea { resize: vertical; min-height: 150px; line-height: 1.65; }
+    .contact-form textarea { resize: vertical; min-height: 7.5rem; line-height: 1.65; }
     .contact-form input::placeholder,
     .contact-form textarea::placeholder { color: var(--c-muted); opacity: 1; }
     .contact-form select option { background: var(--c-surface); color: var(--c-fg); }
@@ -200,19 +213,23 @@
 
     @media (max-width: 720px) {
         .contact-layout { gap: 1.5rem; }
-        .contact-view .display-huge { font-size: clamp(2.2rem, 10vw, 3.2rem); }
+        #dynamic-view .contact-view .display-huge { font-size: clamp(1.75rem, 8.3vw, 2.8rem); }
         #dynamic-view .contact-view .view-lead { margin-top: 1.1rem; font-size: 1rem; }
         .contact-assurances { gap: 0.5rem; }
         .contact-assurances li { font-size: 0.9rem; line-height: 1.5; }
         .contact-shell { padding: 1rem; }
         .field-grid { grid-template-columns: 1fr; }
-        .contact-form { gap: 1rem; }
+        .contact-form, #enquiry-fields { gap: 1rem; }
         .contact-form label span { gap: 0.5rem; }
         .contact-form input,
         .contact-form select,
         .contact-form textarea { min-height: 3.1rem; padding: 0.85rem 0.9rem; font-size: 1rem; }
-        .contact-form textarea { min-height: 150px; }
-        .contact-actions { align-items: stretch; flex-direction: column; }
+        .contact-form textarea { min-height: 7.5rem; }
+        .contact-actions { align-items: stretch; flex-direction: column; gap:.3rem; }
+        .contact-form .contact-service-context strong { font-size:1.04rem; }
+        .contact-form label { gap:.4rem; }
+        .contact-form label small { font-size:.78rem; }
+        .contact-view .view-header .label { display:none; }
         .contact-actions .btn-hud { width: 100%; }
         .contact-secondary { text-align: center; }
         .contact-email { text-align: center; }
