@@ -210,6 +210,30 @@ test('mapped buildings retain their IDs while the renderer uses surveyed section
  assert.throws(()=>cityData(data,features,null,shops,{...detail,timestamp:0}),/Mismatched/)
 })
 
+test('Vladigerov 51 has a clear overview and keeps each real storefront at its own door',()=>{
+ const {visit,block}=city.data.corner,find=makeIndex(city)
+ assert.equal(city.data.facts[block].style,'vladigerov-51')
+ assert.equal(city.data.facts[block].levels,10)
+ assert.ok(!features.facts[block]?.style)
+ const [,surfaces]=architecture(city.data)
+ for(const name of ['vladigerov-51','filipovsko-40']){
+  assert.equal(Object.values(surfaces).filter(f=>f.style===name).length,1)
+ }
+ assert.ok(find('Панчо Владигеров 51').some(p=>p.shop===visit))
+ const office=find('Еконт Щастие')[0].shop
+ assert.equal(office.id,'n11964287569')
+ assert.equal(office.block,block)
+ assert.deepEqual(office.door,detail.businesses.find(s=>s.id===office.id).door)
+ assert.equal(city.data.businesses.filter(s=>s.block===block&&s.front).length,3)
+ const road=city.street(visit.x,visit.z)
+ assert.ok(road.d>road.w/2+.9&&!city.blocks(visit.x,visit.z,1)&&!city.obstacle(visit.x,visit.z,.8))
+ const g=new Game(city)
+ g.visit(visit)
+ assert.ok(dist(g.player,visit)<.1&&dist(g.player,office)>25)
+ g.visit(office)
+ assert.ok(dist(g.player,office)<.1)
+})
+
 test('school fence matches the map, with three usable entrances and a clear surface above the bunker',()=>{
  const school=city.data.school
  assert.equal(school.gates.length,3)

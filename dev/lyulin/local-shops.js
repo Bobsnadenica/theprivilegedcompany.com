@@ -414,10 +414,66 @@ function batch(a){
   return {quad,face,box,label,build,orient}
 }
 
+const cornerSigns=['ЕКОНТ','Premium New Home','ВХ. А','ВХ. Б']
+function cornerShop(g,a,entry,low){
+  const {face,box,label}=g
+  const {site,name,type,color}=entry
+  const courier=site.id==='n11964287569'
+  const trim=0x293039,w=site.width-.08
+  // The colonnade is proud of the shop doors, below the continuous
+  // upper band of office glazing. The stripe follows the real fascia.
+  box(0,.01,.139,w,3.54,.15,trim,metal)
+  face(0,.071,.151,w-.16,2.52,courier?0xe0e7e8:0xaab8c5,glass,a.panes.get(type))
+  face(0,.071,.176,1.12,2.28,0x98abb2,glass,a.panes.get('entrance'))
+  for(const s of [-1,1]){
+    for(const k of [.59,1.66])box(s*k,.04,.206,.067,2.49,.082,trim,metal)
+    box(s*(w/2-.16),0,.42,.328,3.62,.45,trim,metal)
+  }
+  box(0,2.304,.219,w,.051,.081,trim,metal)
+  box(.426,.849,.245,.031,.529,.061,silver,metal)
+  box(0,2.53,.39,w-.54,1.028,.168,courier?white:color,sign)
+  label(courier?cornerSigns[0]:name,0,3.042,.403,w-1.11,1.035,courier?0x224688:white,false)
+  // The long glass frontage shares the boulevard shop's orientation.
+  // Show window displays without assigning any additional tenants.
+  if(site.id==='n13328921206'){
+    const panes=['home','office','home','office','shelves']
+    for(let i=0;i<5;i++){
+      const u=-30.6+i*6.08
+      face(u,.07,.092,6.06,2.7,i%2?0xa9bbc0:0xc2cacc,glass,a.panes.get(panes[i]))
+      face(u,2.77,.092,6.06,.77,0x35404b,metal)
+      face(u,.07,.121,1.49,2.54,0x9caeb8,glass,a.panes.get('entrance'))
+      for(const s of [-1,1]){
+        box(u+s*.8,.02,.16,.075,2.77,.093,trim,metal)
+        if(!low)box(u+s*.138,.82,.19,.037,.62,.06,silver,metal)
+        face(u+s*1.94,.09,.13,.062,2.69,trim,metal)
+      }
+      box(u-3.04,0,.25,.226,3.56,.277,trim,metal)
+      box(u,2.72,.216,6.08,.105,.148,trim,metal)
+    }
+  }
+  if(courier){
+    box(0,3.55,.65,w+.03,.128,.541,trim,metal)
+    label(cornerSigns[1],-2.28,5.64,.15,7.88,.92,0xb49a5e,false)
+    for(const s of [-1,1]){
+      box(s*2.186,.02,.816,.513,.456,.479,trim,metal)
+      if(!low)for(let i=0;i<5;i++){
+        const size=.41-.066*i
+        box(s*2.186,.48+i*.16,.607+size/2,size,.188,size,i%2?0x476637:0x53744b)
+      }
+    }
+    for(const [j,x] of [3.84,5.63].entries()){
+      face(x,.048,.125,1.7,2.49,0x80939c,glass,a.panes.get('entrance'))
+      face(x,2.54,.123,1.7,.76,trim)
+      label(cornerSigns[2+j],x,2.933,.133,1.29,.418,white,false)
+    }
+  }
+}
+
 function draw(g,a,entry,city,low){
   const {site,name,type,color,face:paint,letters,classic,seed}=entry
   const {face,quad,box,label}=g
   g.orient(site)
+  if(site.block===city.data.corner?.block)return cornerShop(g,a,entry,low)
   const [kind,floors]=city.data.blocks[site.block]||[]
   const facts=city.data.facts?.[site.block]
   const fh=Number(facts?.height)/Math.max(1,Number(facts?.levels)||floors)||[3.05,3.05,3.5,2.85,4][kind]||3
@@ -530,7 +586,7 @@ export function localShops(scene,city,low){
     .filter(s=>s.front&&!s.pinOnly&&!s.indoor&&!s.canopy&&s.category!=='fuel'&&s.door&&s.outside)
     .map(storefront).filter(e=>e.name)
   if(!entries.length)return ()=>{}
-  const art=atlas(entries,low)
+  const art=atlas(city.data.corner?entries.concat(cornerSigns.map(name=>({name,classic:false}))):entries,low)
   const cells=new Map(),active=new Set(),size=64,range=low?122:187
   const key=(x,z)=>x*10000+z
   for(const entry of entries){

@@ -60,6 +60,7 @@ export const categories={
  park:['Park','Западен парк'],
  block:['Apartment blocks','Жилищни блокове'],
  school:['Schools','Училища'],
+ architecture:['Architecture','Архитектура'],
  groceries:['Groceries','Хранителни магазини'],
  dining:['Food & drink','Заведения'],
  care:['Health & beauty','Здраве и красота'],
@@ -78,6 +79,7 @@ const words={
  veterinary:'ветеринар',tenant:'мол',chemist:'дрогерия',shoes:'обувки'
 }
 export function categoryOf(s){
+ if(s.category==='architecture')return 'architecture'
  if(s.category==='school')return 'school'
  if(s.category==='park')return 'park'
  if(s.category==='block')return 'block'
@@ -169,6 +171,7 @@ export function makeIndex(city){
  }else for(const t of city.stops)add(t.platform,'Tram 8 · '+t.name,'Трамвай 8 · '+t.name)
  const places=[...(data.shops||[]),...(data.businesses||[]),...(data.park?.visits||[])]
  if(data.school)places.push(data.school.visit)
+ if(data.corner)places.push(data.corner.visit)
  for(const s of places)entries.push({point:{x:s.x,z:s.z},en:s.en,bg:s.bg,terms:shopTerms(s),shop:s})
  return query=>{
   const words=normalize(query).split(' ').filter(Boolean)

@@ -4,6 +4,7 @@ import {paving} from './paving.js'
 import {sidewalkPlan,stampWalks,crossingEdges,tileIndex} from './sidewalks.js'
 import {pavementDetails} from './pavement-details.js'
 import {paintYard} from './school56.js'
+import {paintForecourt} from './vladigerov.js'
 
 import {streetLife} from './street-life.js'
 import {gardenSites,gardens} from './gardens.js'
@@ -167,6 +168,7 @@ function terrain(scene,city,low,points,reflection){
   const points=[[-w,-.4],[w,-.4],[w,depth],[-w,depth]]
   shape(points.flatMap(([u,d])=>[x+nz*u+nx*d,z-nx*u+nz*d]),'#c6c1b6')
  }
+ if(city.data.corner)paintForecourt(shape)
  for(const i of city.data.canopies||[]){
   shape(blocks[i].slice(3),'#979b9d','#a8aba9',4)
  }
@@ -539,8 +541,8 @@ export function streets(scene,city,low,reflection,clearView){
  const trunk=batch(branches(),low?300:545,true,new T.MeshLambertMaterial({vertexColors:true}))
  // Fade foreground foliage only where it masks the third-person camera.
  // Keep the original shadow and collision geometry.
- for(const i of [canopy,conifer,trunk]){
-  const mat=batches[i].material,setup=mat.onBeforeCompile
+ function soften(mat,key){
+  const setup=mat.onBeforeCompile
   mat.onBeforeCompile=function(shader,renderer){
    setup.call(this,shader,renderer)
    shader.uniforms.clearView=clearView
@@ -553,8 +555,9 @@ export function streets(scene,city,low,reflection,clearView){
      if(mask>fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584)))))discard;
     }`)
   }
-  mat.customProgramCacheKey=()=>i===trunk?'trunk-view':'foliage-view'
+  mat.customProgramCacheKey=()=>key
  }
+ for(const i of [canopy,conifer,trunk])soften(batches[i].material,i===trunk?'trunk-view':'foliage-view')
  const shade=batch(new T.PlaneGeometry(1,1).rotateX(-Math.PI/2),low?480:920,false,new T.MeshBasicMaterial({map:shadeMap(),transparent:true,depthWrite:false}))
  const poles=batch(new T.CylinderGeometry(.41,.5,1,8),low?620:990)
  const sign=batch(new T.PlaneGeometry(),180,false,new T.MeshLambertMaterial({map:crossingSign()}))
@@ -946,7 +949,7 @@ export function streets(scene,city,low,reflection,clearView){
   add(poles,0x45535d,u.x,1.48,u.z,.096,2.96,.096)
  }
  // Share the street grid and its update cadence with the garden layer.
- const plant=gardens(batch,low,batches,tuft)
+ const plant=gardens(batch,low,batches,tuft,soften)
  gardenSites(city.data.gardens||[],low,parts)
  if(city.data.school)gardenSites(city.data.school.beds,low,parts)
  // Bucket by location. Moving ten metres only refreshes nearby instances.

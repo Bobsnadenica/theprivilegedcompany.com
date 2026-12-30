@@ -88,6 +88,12 @@ Original procedural scenery, characters, vehicles and synthesized sound effects.
 
 The play equipment at mapped playgrounds is illustrative. Regenerate its candidate locations with `python3 dev/lyulin/tools/parks.py /path/to/Sofia.osm.pbf`. The loader also checks clearance against game objects.
 
+### Pancho Vladigerov 51
+
+[Look across the boulevard](https://www.theprivilegedcompany.com/share/lyulin/?place=vladigerov-51) or [walk up to Econt](https://www.theprivilegedcompany.com/share/lyulin/?place=n11964287569). On foot, drag upwards to look at the upper storeys. Both views keep the existing map, entrances and funding links.
+
+The individual models use the [corner footprint](https://www.openstreetmap.org/way/914158154) and [neighbouring footprint](https://www.openstreetmap.org/way/628075145). The stepped volumes, shopfronts and balconies were drawn by hand using the [boulevard view](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=42.72417,23.25922&heading=126&pitch=21&fov=86) seen in June 2025 imagery and [entrance photos](https://www.oink.bg/biz/ekont_ofis_sofiya112619) for reference. Heights, glazing, setbacks and rear elevations are estimates. No panorama assets are included. Check the footprint guards in `vladigerov.js` after a map update. Other compact apartment buildings use illustrative finishes and balcony layouts.
+
 ### School 56
 
 Visit [56. СУ „Проф. Константин Иречек“](https://www.theprivilegedcompany.com/share/lyulin/?place=school-56) or search for „56-то училище“ under „Места“. The [financial records](https://www.theprivilegedcompany.com/share/lyulin/?site=w17340575) retain their original location and evidence.

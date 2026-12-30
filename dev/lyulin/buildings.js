@@ -1,4 +1,5 @@
 import * as T from '../wreckshift/vendor/three.module.min.js'
+import {drawCorner,drawNeighbour} from './vladigerov.js'
 
 // One procedurally painted atlas for the entire district. One set of repeating
 // windows serves many shapes, but blinds, repairs and balcony glazing vary.
@@ -608,16 +609,18 @@ function batch() {
     face(u,y-.67,v,y-.53,d+.799,color,[x,t+85,w,43])
     face(u,y-.55,v,y-.52,d+.814,0x64645b)
   }
-  function roof(points,y,color) {
+  function roof(points,y,color,underside=false) {
     const c=palette(color),start=pos.length/3
     for (const pt of points) {
       pos.push(pt.x,y,pt.y)
-      normal.push(0,127,0)
+      normal.push(0,underside?-127:127,0)
       uv.push(.4941,.1)
       tint.push(c.r*255,c.g*255,c.b*255,255)
     }
-    for (const [a,b,d] of T.ShapeUtils.triangulateShape(points,[]))
-      index.push(start+d,start+b,start+a)
+    for (const [a,b,d] of T.ShapeUtils.triangulateShape(points,[])){
+      if(underside)index.push(start+a,start+b,start+d)
+      else index.push(start+d,start+b,start+a)
+    }
   }
   function pitch(points,main,y,rise,paint,shape,roofColor){
     // Rectangle in clockwise view from above, two hips or gable ends.
@@ -734,8 +737,10 @@ function profile(block,fact,shops){
   const garage=use==='garage'||use==='garages'
   const serviceBox=!cottage&&!retail&&!residential&&!industrial&&!canopy&&!garage&&(kind===3||use==='service')
   const home=residential&&!office&&!cottage
+  // Height alone is a poor proxy for prefab construction, particularly
+  // for compact, unnumbered apartment houses along the boulevards.
   const panel=home&&floors<10&&(fact.style==='panel'||(!fact.style&&floors>=4&&floors<=9&&area>160&&
-    fact.material!=='brick'&&(!fact.roof||fact.roof==='flat')&&(floors>=7||fact.ref||fact.material==='concrete')))
+    fact.material!=='brick'&&(!fact.roof||fact.roof==='flat')&&(fact.ref||fact.material==='concrete'||(floors>=7&&area>700))))
   const tower=home&&floors>=10
   // Edges describe the actual outline, including recesses, returns and steps.
   const sides=points.map((a,i)=>{
@@ -759,6 +764,7 @@ function profile(block,fact,shops){
   const colorway=mix(seed+49)
   const renewed=(panel||tower)&&!fact.colour&&colorway%9===0
   const fresh=!panel&&home&&(!tower||fact.material==='brick')&&(!fact.ref||fact.material==='brick')
+  const compact=fresh&&floors>=4&&floors<=9&&area<=700&&!pitch&&!fact.style&&!fact.ref
   const roof=facadeTint(fact.roofColour,pitch?[0xffffff,0xdfb297,0xbb9480][seed%3]:industrial?0x9ca5a6:roofs[seed%roofs.length])
   const paint=facadeTint(fact.colour,fact.material==='brick'?0xd5a387:
     cottage?limewash[colorway%limewash.length]:renewed?0xfff5dc:
@@ -766,9 +772,10 @@ function profile(block,fact,shops){
   // A continuous elevation uses a consistent finish. Small repairs and
   // different glazing remain local to each apartment in the atlas.
   const accent=facadeTint(fact.colour,education?(use==='kindergarten'?0xe2a44a:0xaa6954):
+    compact?[0xb39784,0x9a8072,0xb19a84,0xa6a7a4,0x778292][colorway%5]:
     renewed||tower||panel||fresh?renewals[(colorway>>>3)%renewals.length]:accents[seed%accents.length])
   return {fact,seed,floors,area,points,sides,main,longest,top,roof,rise,paint,accent,cottage,
-    home,panel,tower,office,retail,education,industrial,canopy,garage,serviceBox,fresh,renewed}
+    home,panel,tower,office,retail,education,industrial,canopy,garage,serviceBox,fresh,compact,renewed}
 }
 
 const along=(s,x,z)=>(x-s.a.x)*s.dx+(z-s.a.y)*s.dz
@@ -933,6 +940,25 @@ function entrance(g,s,u,v,h,fine){
 }
 function loggia(g,s,e,u,v,y,fh,floors,fine){
   const high=y+fh*floors,w=v-u
+  if(s.compact&&!e.projected&&w>2&&fh>2.2){
+    // Keep the windows set back behind open balconies on short elevations.
+    const depth=.94
+    if(!fine)g.face(u,y,v,high,0,s.accent)
+    for(let i=0;i<floors;i++){
+      const b=y+i*fh
+      if(!fine){
+        g.face(u+.19,b+.1,v-.19,b+fh*.84,.034,WHITE,[officeGlass[0],officeGlass[1],192,96])
+        g.ledge(u,v,b,b+.17,depth,s.paint)
+        g.face(u,b+.17,v,b+.98,depth-.037,0x758289)
+        g.side(u,b+.17,b+.98,0,depth,0x6a7479)
+        g.side(v,b+.17,b+.98,depth,0,0x6a7479)
+      }else{
+        g.face(u,b+.98,v,b+1.052,depth,0x353c44)
+        for(let x=u+.09;x<v;x+=1.13)g.face(x,b+.17,x+.046,b+1.04,depth,0x454947)
+      }
+    }
+    return
+  }
   const depth=e.projected?.095:s.panel?1.18:s.tower?.94:.75
   const tone=s.renewed||s.fresh?s.accent:s.tower?0xd4d8d6:0xd9d6c9
   if(!fine){
@@ -1045,8 +1071,8 @@ function apartments(g,s,e,l,r,base,fh,floors,fine){
         g.face(l+j*w,base+fh*f,l+(j+count)*w,base+(f+n)*fh,0,s.paint,
           [batch[0]+CELL*offset,batch[1]+CELL*row,CELL*count,CELL*n])
         if(s.renewed||s.fresh){
-          if((j+f+s.seed)%3!==1){
-            const first=(variation>>>4)%count, width=Math.min(s.fresh?2:1,count-first)
+          if(s.compact||(j+f+s.seed)%3!==1){
+            const first=s.compact?0:(variation>>>4)%count, width=Math.min(s.fresh&&!s.compact?2:1,count-first)
             g.face(l+(j+first)*w,base+fh*f,l+(j+first+width)*w,base+fh*(f+n),.032,s.accent,
               [batch[0]+CELL*(offset+first),batch[1]+CELL*row,CELL*width,CELL*n])
           }
@@ -1334,6 +1360,7 @@ function siteFrame(g,s,fine){
 }
 
 function building(g,s,fine){
+  if(s.fact.style==='vladigerov-51'){drawCorner(g,s,fine,officeGlass);return}
   if(s.fact.kind==='construction'){siteFrame(g,s,fine);return}
   if(fine&&s.longest>4){
     const edge=s.sides[s.main],x=s.longest*.36,y=s.top
@@ -1360,7 +1387,9 @@ function building(g,s,fine){
   for(const e of s.sides){
     if(e.len<.1)continue
     g.orient(e.a.x,e.a.y,e.dx,e.dz)
-    if(e.runs){
+    if(s.fact.style==='filipovsko-40'&&e.a.y===-687.5&&e.b.y===-682){
+      drawNeighbour(g,s,e,fine,officeGlass)
+    }else if(e.runs){
       for(const [l,r,hidden] of e.runs)faceRun(g,s,e,l,r,hidden,fine)
     }else faceRun(g,s,e,0,e.len,0,fine)
   }

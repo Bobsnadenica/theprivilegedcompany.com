@@ -70,8 +70,9 @@ export function gardenSites(runs,low,parts){
  }
 }
 
-export function gardens(batch,low,batches,tuft){
+export function gardens(batch,low,batches,tuft,soften){
  const a=sprays(false,low),b=sprays(true,low)
+ for(const spray of [a,b])soften(spray.mat,'garden-view')
  const green=batch(a.g,low?300:640,false,a.mat),bloom=batch(b.g,low?116:256,false,b.mat)
  const herbs=batch(tuft.g,low?340:720,false,tuft.mat)
  const stone=batch(new T.BoxGeometry(),low?184:448,false)

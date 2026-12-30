@@ -313,7 +313,10 @@ export function graphics(canvas,game,low,photo=null){
   zoom+=(Number(highView&&!trip&&!nearStairs)-zoom)*(reduced?1:1-Math.exp(-dt*9))
   const lift=zoom*(1-frame)+(reduced?0:fallen*fallen*(3-2*fallen)*.85)
   const distance=(passenger?18.9:tram?15.6:onFoot?3.72-1.10*frame-.36*duel+surround*1.52:7.15+speed*.039)+(portrait?(onFoot?.46:1.6):0)+lift*(tram?7:4)
-  const angle=clamp(tilt+(passenger?.267:tram?.33:onFoot?.333:.275)+.36*lift+.49*surround,.1,1.14)
+  // Keep the familiar walking camera, extending only the upward end of
+  // the drag. Lower the eye as the aim rises, with clearance above paving.
+  const up=onFoot&&!trip&&!highView?clamp(-tilt-.18,0,.49)*(1-frame)*(1-duel):0
+  const angle=clamp(tilt+(passenger?.267:tram?.33:onFoot?.333:.275)+.36*lift+.49*surround,up?-.075:.1,1.14)
   // Aim a little above and beside the player so the subject never covers a marker.
   const side=passenger?-1.08:tram?2.45:(onFoot&&!portrait ? .54*(1-frame)*(1-duel) : 0)
   const y=height+Math.sin(angle)*distance
@@ -331,8 +334,8 @@ export function graphics(canvas,game,low,photo=null){
   const rise=onFoot?Math.max(0,2.25-length)*.74:Math.max(0,(tram?9:5)-length)
   pos.set(eye.x,height+(y-height)*fraction+rise,eye.z)
   const aim=walk(focus,heading,onFoot?Math.max(0,2.35-length)*.62:0,onFoot?side*.87*fraction:0)
-  target.set(aim.x,height+(onFoot?.37*(1-frame):.35),aim.z)
-  fov+=Math.min(10,speed*.38)
+  target.set(aim.x,height+(onFoot?.37*(1-frame)+up*length*.77:.35),aim.z)
+  fov+=Math.min(10,speed*.38)+up*41
   if(trip)followStairs(trip,look,tilt,pos,target)
   if(!reduced){
    const bounce=(p.rattle||0)*Math.sin(time*53)*.048

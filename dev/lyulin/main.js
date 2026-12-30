@@ -430,6 +430,12 @@ function directory(html,gameOn){
    const distance=document.createElement('small')
    distance.textContent=Math.round(dist(s,game.player))+' м · '
    title.append(name,street,distance,source)
+   if(s.panorama){
+    const compare=document.createElement('a')
+    compare.href=s.panorama;compare.target='_blank';compare.rel='noopener noreferrer'
+    compare.textContent='Сравни със Street View ↗'
+    title.append(document.createElement('br'),compare)
+   }
    const kind=document.createElement('span')
    kind.className='representation'
    kind.textContent=s.category==='park'?(s.id==='west-park'?'Разходка и спринт':s.id==='park-lake'?'Има участък през тревата':'Разходка'):s.category==='block'?'Жилищен блок':s.pinOnly?'Само на картата':
@@ -795,6 +801,7 @@ function panel(which,page={}){
    <p><b>Магазини</b> · Върви към вратата или избери „Влез“ в „Места“ (B). В мола влез в магазин или смени етажа от „Магазини и етажи“. Интериорите са игрови.</p>
    <p>Реални улици и номера на блокове. Фасадите, движението и сигнализацията са игрова възстановка. Сравни с панорамата от картата. <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap · ODbL</a></p>
    <details><summary>Източници за пейзажа</summary>
+   <p><a href="?place=vladigerov-51">Бул. „Панчо Владигеров“ 51</a> · Контурът е от <a href="https://www.openstreetmap.org/way/914158154" target="_blank" rel="noopener">OpenStreetMap</a>. Виж панорамата в „Места“ → „Архитектура“ и <a href="https://www.oink.bg/biz/ekont_ofis_sofiya112619" target="_blank" rel="noopener">снимките при входа на Еконт</a>. Височините и фасадата към двора са приблизителни.</p>
    <p><a href="?place=school-56">56. СУ „Проф. Константин Иречек“</a> · Оградата и входовете са възстановени по <a href="https://spasisofia.org/wp-content/uploads/2025/05/5-uchilishta-patna-bezopasnost.pdf#page=28" target="_blank" rel="noopener">план на района</a> и <a href="https://commons.wikimedia.org/wiki/File:56-th_high_school,_Sofia,_BG_(1).JPG" target="_blank" rel="noopener">архивна снимка</a>. Размерите, спортното игрище и озеленяването са приблизителни.</p>
    <p>Метростанция „Люлин“ · За откритите стълби, парапетите и облицовката използвахме <a href="https://www.metropolitan.bg/shema/galeriya-virtualna-razxodka/galeriya/liniya-1-snimki/lyulin" target="_blank" rel="noopener">галерията на „Метрополитен“</a>. Малките карти при изходите показват околните улици и сгради по данни на OpenStreetMap.</p>
    <p>Между блоковете · Виж <a href="https://architexturez.net/file/block-69-2-jpg" target="_blank" rel="noopener">панелен блок в Люлин</a> и <a href="https://stolica.bg/raion-liulin/vhod-za-primer-v-stolichniya-kvartal-lyulin" target="_blank" rel="noopener">снимки на квартала</a>. Цветовете на отделните апартаменти, градинките пред входовете и част от дърветата са художествена възстановка.</p>
@@ -1025,7 +1032,7 @@ canvas.onpointermove=e=>{
   return
  }
  look-=(e.clientX-drag.x)*.006
- tilt=clamp(tilt+(e.clientY-drag.y)*.004,-.18,.74)
+ tilt=clamp(tilt+(e.clientY-drag.y)*.004,game.ride||game.passage?-.18:-.67,.74)
  drag.x=e.clientX;drag.y=e.clientY;orbit=1.1
 }
 canvas.onpointerup=e=>{
@@ -1357,6 +1364,7 @@ async function boot(){
  view=graphics(canvas,game,matchMedia('(pointer:coarse)').matches||innerWidth<750,photo)
  walks=[...game.city.data.shops,...game.city.data.businesses,...game.city.data.blockViews,...metroViews(game.city),...raw.park.visits]
  if(city.data.school)walks.push(city.data.school.visit)
+ if(city.data.corner)walks.push(city.data.corner.visit)
  if(quality!=='auto')view.qualityMode(quality)
  game.sites=locateSites(game,await finance)
  linkFunding(city.data,game.sites)
