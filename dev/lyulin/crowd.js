@@ -119,7 +119,8 @@ export function createCrowd(scene,city,low,encounter){
   const parties=[],actors=[],count=low?10:19
   const stores=(city.data.shops||[]).filter(s=>s.door&&s.outside),mapped=new Map()
   const maxDrivers=3,patrols=2,reserves=[]
-  const shade=shadows(count+maxDrivers+patrols+maxReserves),matrix=new T.Matrix4(),prone=new T.Vector3(1.05,1,1.96)
+  const neighbours=new Map()
+  const shade=shadows(count+maxDrivers+patrols+maxReserves+3),matrix=new T.Matrix4(),prone=new T.Vector3(1.05,1,1.96)
   scene.add(shade)
   for(let i=0;i<count+patrols;){
     const officer=i>=count
@@ -428,6 +429,36 @@ export function createCrowd(scene,city,low,encounter){
     a.model.rotation.y=p.yaw
     a.model.visible=true
   }
+  // Give each part a single reusable pedestrian. After a scene, residents
+  // walk back out along their approach and rejoin the regular simulation.
+  function cast(story){
+    for(const g of neighbours.values()){
+      if(g.story===story)continue
+      g.part=null;g.story=null
+    }
+    if(!story)return
+    for(const part of story.cast){
+      if(part.actor)continue
+      let g=neighbours.get(part.role)
+      if(!g){
+        const seed={grandpa:31,owner:36,witness:44}[part.role]
+        const model=createPerson(seed,part.role==='witness',false,part.role)
+        const a={model,lateral:0,noise:seed,resident:part.role}
+        scene.add(model);actors.push(a)
+        g={members:[a],neighbour:true}
+        neighbours.set(part.role,g);parties.push(g)
+      }
+      const a=g.members[0]
+      if(a.hit||a.dead||a.fight)continue
+      const {start,end,length}=part
+      const dx=(start.x-end.x)/length,dz=(start.z-end.z)/length
+      const lane={x:end.x-dx,z:end.z-dz,dx,dz,len:length+2}
+      Object.assign(g,{part,story,active:true,lane,s:1,pace:1.55,dir:1,wait:0,until:7,reverse:false})
+      Object.assign(a,{x:start.x,z:start.z,health:100,cooldown:0,alert:0,nextPose:0})
+      a.model.visible=true
+      part.actor=a
+    }
+  }
   return (dt,time,player,traffic=[],driverExit=null)=>{
     if((player.x-lastX)**2+(player.z-lastZ)**2>21**2){
       choices=nearby(player)
@@ -454,9 +485,10 @@ export function createCrowd(scene,city,low,encounter){
       if(driverExit)leaveCar(driverExit)
       else for(const g of drivers){g.active=false;recycle(g.members[0])}
     }
+    cast(encounter?.game?.stories?.active)
     for(const g of parties){
       if(!g.active){
-        if(g.driver||g.reserve)continue
+        if(g.driver||g.reserve||g.neighbour)continue
         if(time<g.retry)continue
         if(!place(g,player,traffic)){g.retry=time+.52+random();continue}
       }
@@ -472,7 +504,7 @@ export function createCrowd(scene,city,low,encounter){
       if(g.members.some(a=>a.hit||a.fight))g.wait=Math.max(.56,g.wait)
       const {len}=g.lane
       g.wait=Math.max(0,g.wait-dt)
-      if(!g.wait){
+      if(!g.wait&&!g.part){
         g.reacting=false
         if(g.reverse){g.dir*=-1;g.reverse=false}
         const next=g.s+g.dir*g.pace*dt
@@ -518,6 +550,15 @@ export function createCrowd(scene,city,low,encounter){
           model.userData.tick(time,encounter?.arrest?0:fight.speed,false,false,0,fight.down,fight)
           matrix.makeRotationY(a.yaw).setPosition(a.x,.025,a.z)
           if(fight.down)matrix.scale(prone)
+          shade.setMatrixAt(shade.count++,matrix)
+          continue
+        }
+        if(g.part){
+          const part=g.part
+          a.x=part.x;a.z=part.z;a.model.rotation.y=part.yaw
+          a.model.position.set(a.x,0,a.z)
+          a.model.userData.tick(time,part.speed,false,part.talk,0,null,null,part)
+          matrix.makeRotationY(part.yaw).setPosition(a.x,.025,a.z)
           shade.setMatrixAt(shade.count++,matrix)
           continue
         }

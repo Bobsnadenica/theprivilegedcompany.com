@@ -1,6 +1,36 @@
 // All effects are synthesised locally. A muted game allocates no audio context.
 export function createSound(){
  let ctx,noise,master,ambient,sleepTimer,enabled=false
+ let speaking=null,lastLine=null
+ // Resolve Bulgarian speech on the device. Only scripted subtitles are
+ // spoken. Do not fall back to reading Cyrillic in an unrelated language.
+ function dialogue(line){
+  if(!enabled)line=null
+  if(line===lastLine)return
+  lastLine=line
+  try{
+   const synth=globalThis.speechSynthesis
+   if(!synth||!globalThis.SpeechSynthesisUtterance)return
+   if(!line){
+    if(speaking)synth.cancel()
+    speaking=null
+    return
+   }
+   const [,name,words]=line
+   const voices=synth.getVoices().filter(v=>/^bg([_-]|$)/i.test(v.lang)&&v.localService)
+   if(!voices.length)return
+   const older=name==='Дядо Гошо',woman=name==='Съседката'
+   const speech=new SpeechSynthesisUtterance(words.toLowerCase())
+   speech.lang='bg-BG'
+   speech.voice=voices[(woman?0:older?2:1)%voices.length]
+   speech.pitch=older?.66:woman?1.13:.79
+   speech.rate=older?1:woman?1.08:1.16
+   speech.volume=.86
+   speech.onend=speech.onerror=()=>{if(speaking===speech)speaking=null}
+   speaking=speech
+   synth.speak(speech)
+  }catch{ /* Printed dialogue and local effects remain available. */ }
+ }
  let lastFoot,step=0,left=false,nextUpdate=0,nextDrop=0
  const cooldown=new Map()
  const clamp=x=>Math.max(0,Math.min(1,x||0))
@@ -41,6 +71,7 @@ export function createSound(){
   if(!!on===enabled)return enabled
   if(!on){
    enabled=false
+   dialogue(null)
    const now=ctx.currentTime
    master.gain.cancelScheduledValues(now)
    master.gain.setTargetAtTime(0,now,.008)
@@ -52,6 +83,7 @@ export function createSound(){
   }
   try{
    if(!ctx&&!initialize())return false
+   try{globalThis.speechSynthesis?.getVoices()}catch{ /* Optional voice warm-up. */ }
    clearTimeout(sleepTimer)
    ctx.resume().catch(()=>{})
    master=ctx.createGain()
@@ -98,6 +130,33 @@ export function createSound(){
   const delay={horn:.33,bell:.36,bump:.28,scrape:.32,crash:.35,thud:.34,wood:.3,rail:.086,pet:.65,finish:1.2}[event]||.12
   cooldown.set(event,now+delay)
   switch(event){
+   case 'tap':
+    hit('noise',650,280,.32,.11)
+    hit('triangle',181,87,.2,.17)
+    break
+   case 'alarm':
+    for(const t of [.09,.29]){
+     hit('triangle',902,1245,.12,.17,t)
+     hit('sine',1804,2490,.063,.17,t)
+    }
+    break
+   case 'shutter':
+    hit('noise',4300,1070,.39,.09,0,.002,.68)
+    hit('noise',1250,3350,.24,.093,.083,.002,.88)
+    hit('triangle',960,450,.13,.051)
+    break
+   case 'punt':
+    knock(0,.35)
+    hit('noise',1500,4400,.15,.13)
+    hit('sine',730,1830,.11,.44,.03,.046)
+    hit('sine',1830,325,.12,.51,.43,.041)
+    break
+   case 'clack':
+    for(const [t,v] of [[0,.285],[.41,.148],[.54,.063]]){
+     hit('noise',2450,724,v,.096,t,.001)
+     hit('triangle',1140,360,v*.58,.078,t,.002)
+    }
+    break
    case 'enter':case 'exit':
     hit('noise',1650,630,.19,.12)
     hit('triangle',362,270,.048,.15)
@@ -236,5 +295,5 @@ export function createSound(){
    hit('noise',pitch,pitch*.45,.022+.019*Math.random(),.064+Math.random()*.054,0,.002,1.56)
   }
  }
- return {enable,play,update}
+ return {enable,play,update,dialogue}
 }

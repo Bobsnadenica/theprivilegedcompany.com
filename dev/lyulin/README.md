@@ -55,6 +55,12 @@ The 588 enterable listings include 28 branch records, 442 local fronts, 116 shar
 
 ## Street life and collisions
 
+Choose **Разходка** and look to the left of the first metro entrance. The crooked red car and the characters are invented. The rows of parked cars use ground and kerb geometry. Some sit entirely on the pavement where there is room for a pedestrian strip.
+
+- Walk into a parked private car, or approach its door and use **Пипни колата** / **E**. The first owner objects. Later reactions vary and the same car has a cooldown. Only press cars and the van are available to drive.
+- On foot, press **K** or tap **Направи снимка**. The first photo beside the car at the metro introduces two neighbours. Step back to dodge the kick. The photo survives either way. A thumbnail downloads the last shot as a JPEG. Only the current game frame is captured, held locally until replaced or the page closes. No camera, microphone, location access or image upload is used.
+- Subtitles are available without sound. With sound enabled the browser can read scripted dialogue using a local Bulgarian voice. Availability, pronunciation and pitch controls depend on the device. Pause and mute cancel the line. Street scenes are disabled during financial assignments, races, rides, underground travel and pursuits. They never add a record to the register.
+
 The investigator walks at up to 1.88 m/s and sprints at up to 6.5 m/s outdoors or 4.8 m/s in the passage. Foot placement, weight shifts and footstep sounds share a distance-driven cycle. The rig rolls from heel to toe, leans into turns and absorbs landings. Reduce Motion disables the shift in camera angle during a fight. Parked cars include simulated bays in mapped parking areas. Up to 950 additional cars appear in simulated rows along residential kerbs. Neighbourhood layouts use a fixed seed and collision, lane, crossing, transit and pedestrian clearance checks. Parking positions and access restrictions in the game have no bearing on real parking rights. Residents and shoppers walk, try to avoid traffic and can fall and recover after minor impacts. A sweeping vehicle contact accounts for speed and how far off centre the hit was. A fatal fall lasts until the group leaves the district or the city is reset. An impact gives no reward.
 
 Steering response depends on speed and wheelbase. The front tyres turn at their own hubs. The handbrake introduces lateral slip, with grip restored after release. Collision checks subdivide motion into steps of approximately 32 cm or less. Vehicles use overlapping rounded footprints and mass, inertia, contact speed and impact angle to estimate momentum transfer, skids and rotation. The game deforms the struck parts of vehicle meshes and adds material-specific sounds and brief camera movement. Rails embedded in the road give an axle jolt. Building cores, tree trunks, lamp posts, school boundaries and metro railings remain solid. The game uses a simplified planar simulation. The tram stays on its track. Resetting the city restores the vehicles. Reduced motion suppresses camera jolts and impact particles.
@@ -172,6 +178,7 @@ node dev/lyulin/tools/walk.cjs
 node dev/lyulin/tools/interiors.cjs
 node dev/lyulin/tools/crossing.cjs
 node dev/lyulin/tools/encounter.cjs
+node dev/lyulin/tools/neighbours.cjs
 node dev/lyulin/tools/statement.cjs
 ```
 

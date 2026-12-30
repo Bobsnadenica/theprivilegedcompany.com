@@ -8,6 +8,7 @@ import {playparks} from './playparks.js'
 import {beacons} from './beacons.js'
 import {fieldRadius} from './fieldwork.js'
 import {fieldPhoto} from './dispatch.js'
+import {handset,streetPhoto} from './handset.js'
 import {stationCars} from './yoanna.js'
 import {parked,curbPose,curbRows} from './parking.js'
 import {barriers} from './barriers.js'
@@ -219,6 +220,7 @@ export function graphics(canvas,game,low,photo=null){
  const rider=createPerson(128,true)
  const customer={},showRider=add(customer,rider,1.35,1.25)
  const hero=createPerson(),showHero=add(game.person,hero,1.8,1.45)
+ const phone=handset(scene,hero)
  const dogs=game.dogs.map((d,i)=>{
   const mesh=createDog(i+1),set=add(d,mesh,1.28,1.8)
   return (time,p)=>{
@@ -263,7 +265,7 @@ export function graphics(canvas,game,low,photo=null){
   fx.resize()
  }
  resize()
- let lastShadow=-1,frames=0,total=0,zoom=0,duel=0,surround=0,lens=0
+ let lastShadow=-1,frames=0,total=0,zoom=0,duel=0,surround=0,lens=0,orbit=0
  const target=new T.Vector3(),pos=new T.Vector3()
  function frame(time,dt,look,tilt,mode,braking,snap=false,highView=false,shutter=false){
   if(mode==='menu')return
@@ -294,7 +296,9 @@ export function graphics(canvas,game,low,photo=null){
   showRider(!!pickup)
   for(const dog of dogs)dog(time,p)
   showHero(onFoot,floor+game.jumped,floor)
-  hero.userData.tick(time,game.person.speed,game.jumped>.015,game.petTime>0,p.bank||0,incline,game.person,game.encounter.hero)
+  const story=onFoot&&!trip?game.stories.active:null
+  hero.userData.tick(time,game.person.speed,game.jumped>.015,game.petTime>0,p.bank||0,incline,game.person,game.encounter.hero,story)
+  phone(story)
   post(!trip&&!tram&&!game.nav?.site&&!game.nav?.scanned?game.target:null,time)
   const speed=Math.abs(p.speed)
   let fov=portrait?68:59
@@ -303,7 +307,8 @@ export function graphics(canvas,game,low,photo=null){
   const frame=pet*pet*(3-2*pet)
   // Ease the reporter towards a third of the frame while taking the shot.
   // Retain player aim, clearance checks and the selected camera distance.
-  const exposure=onFoot&&!trip&&!highView&&!reduced&&game.nav?.field&&!game.nav.photo?game.nav.progress:0
+  const exposure=onFoot&&!trip&&!highView&&!reduced?
+   (game.nav?.field&&!game.nav.photo?game.nav.progress:story?.kind==='photo'&&story.age<.72?story.hold:0):0
   lens+=(exposure*exposure*(3-2*exposure)-lens)*(snap?1:1-Math.exp(-dt*10))
   // Ease sideways so a close opponent stays visible past the player's
   // shoulder. Preserve free look and immediately stop steering on a run.
@@ -317,21 +322,28 @@ export function graphics(canvas,game,low,photo=null){
   const surrounded=onFoot&&!trip&&!highView&&game.encounter.level>0&&
     (game.encounter.arrest||game.encounter.pursuers>=2)&&game.encounter.range<9
   surround+=(Number(surrounded&&!reduced)-surround)*(snap?1:1-Math.exp(-dt*4.8))
-  const focus=frame||duel>.001?walk(p,p.yaw,.58*frame+.42*duel):p
+  // Hold the original composition for the snapshot, then frame both
+  // neighbours from the side. The player can leave at any time.
+  const cut=!reduced&&!highView&&story?.focus||0
+  orbit+=(cut-orbit)*(snap?1:1-Math.exp(-dt*11))
+  const partner=story?.kind==='car'&&story.cast.find(a=>a.role==='owner')?.end
+  const focus=partner?{x:p.x+(partner.x-p.x)*orbit*.48,z:p.z+(partner.z-p.z)*orbit*.48}:
+   orbit>.001?walk(p,story?.yaw??look,.65*orbit):
+   frame||duel>.001?walk(p,p.yaw,.58*frame+.42*duel):p
   const passenger=p.type==='bus'
-  const heading=look+duel*.94+(passenger?-.204:0)+frame*turn(look,p.yaw+(turn(p.yaw,look)>0?1.15:-1.15))
+  const heading=look+duel*.94+(passenger?-.204:0)+frame*turn(look,p.yaw+(turn(p.yaw,look)>0?1.15:-1.15))+orbit*1.03
   const fallen=fight.down?clamp(fight.down.age/1.5,0,1):0
   const height=passenger?1.63:tram?2.55:onFoot?.92+step+game.jumped*.5-.31*frame-.57*fallen:1.34
   const nearStairs=highView&&onFoot&&city.metroViews.some(d=>dist(p,d)<5)
   zoom+=(Number(highView&&!trip&&!nearStairs)-zoom)*(reduced?1:1-Math.exp(-dt*9))
   const lift=zoom*(1-frame)+(reduced?0:fallen*fallen*(3-2*fallen)*.85)
-  const distance=(passenger?18.9:tram?15.6:onFoot?3.72-1.10*frame-.36*duel+surround*1.52+.78*lens:7.15+speed*.039)+(portrait?(onFoot?.46:1.6):0)+lift*(tram?7:4)
+  const distance=(passenger?18.9:tram?15.6:onFoot?3.72-1.10*frame-.36*duel+surround*1.52+.78*lens-orbit*(portrait?.42:.81):7.15+speed*.039)+(portrait?(onFoot?.46:1.6):0)+lift*(tram?7:4)
   // Keep the familiar walking camera, extending only the upward end of
   // the drag. Lower the eye as the aim rises, with clearance above paving.
   const up=onFoot&&!trip&&!highView?clamp(-tilt-.18,0,.49)*(1-frame)*(1-duel):0
   const angle=clamp(tilt+(passenger?.267:tram?.33:onFoot?.333:.275)+.36*lift+.49*surround,up?-.075:.1,1.14)
   // Aim a little above and beside the player so the subject never covers a marker.
-  const side=passenger?-1.08:tram?2.45:onFoot?(portrait?.48*lens:.54*(1-frame)*(1-duel)+.72*lens):0
+  const side=passenger?-1.08:tram?2.45:onFoot?(portrait?.48*lens:.54*(1-frame)*(1-duel)*(1-orbit)+.72*lens):0
   const y=height+Math.sin(angle)*distance
   let length=Math.cos(angle)*distance
   // Glass doors and their frames project beyond the mapped wall. Keep the
@@ -347,7 +359,7 @@ export function graphics(canvas,game,low,photo=null){
   const rise=onFoot?Math.max(0,2.25-length)*.74:Math.max(0,(tram?9:5)-length)
   pos.set(eye.x,height+(y-height)*fraction+rise,eye.z)
   const aim=walk(focus,heading,onFoot?Math.max(0,2.35-length)*.62:0,onFoot?side*.87*fraction:0)
-  target.set(aim.x,height+(onFoot?.37*(1-frame)+up*length*.77+lens*.39:.35),aim.z)
+  target.set(aim.x,height+(onFoot?.37*(1-frame)+up*length*.77+lens*.39-orbit*(.20+.21*(story?.scoop||0)):.35),aim.z)
   fov+=Math.min(10,speed*.38)+up*41
   if(trip)followStairs(trip,look,tilt,pos,target)
   if(!reduced){
@@ -372,6 +384,11 @@ export function graphics(canvas,game,low,photo=null){
   funding.draw(visibleSites,p,time)
   lights(visibleSites,p,camera,time,game.nav?.field&&game.nav)
   fx.draw(sun,time,snap,floor<-.52)
+  if(story?.capture){
+   story.capture=false
+   try{game.stories.photo=streetPhoto(canvas)}
+   catch{game.notify('noPicture')}
+  }
   if(shutter&&game.nav?.field){
    try{game.nav.photo=fieldPhoto(canvas)}catch{ /* Continue with the record on low-memory devices. */ }
   }

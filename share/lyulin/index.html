@@ -36,6 +36,7 @@
 <link rel="stylesheet" href="/dev/public-money/vendor/leaflet.css">
 <link rel="stylesheet" href="/dev/public-money/pulse.css">
 <link rel="stylesheet" href="./records.css">
+<link rel="stylesheet" href="./street-camera.css">
 </head>
 <body data-mode="menu">
 <canvas id="city" aria-label="Люлин в 3D"></canvas>
@@ -91,10 +92,19 @@
  </section>
  <div class="right">
   <button id="mute" class="round" aria-label="Звук"></button>
-  <button id="camera" class="round" aria-label="Висока камера (V)"><svg viewBox="0 0 24 24"><path d="M3 6h4l2-3h6l2 3h4q1 0 1 1v12q0 1-1 1H3q-1 0-1-1V7q0-1 1-1z"/><circle cx="12" cy="13" r="4"/></svg></button>
+  <button id="camera" class="round" aria-label="Висока камера (V)"><svg viewBox="0 0 24 24"><path d="m2 8 10-5 10 5-10 5zM2 12l10 5 10-5M2 16l10 5 10-5"/></svg></button>
   <button id="atlas" class="round" aria-label="Карта"><svg viewBox="0 0 24 24"><path d="m3 5 6-2 6 3 6-2v15l-6 2-6-3-6 2zM9 3v15m6-12v15"/></svg></button>
   <button id="pause" class="round" aria-label="Пауза"><svg viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke-width="4"/></svg></button>
  </div>
+ <button class="glass" id="snap" aria-keyshortcuts="K" aria-label="Направи снимка" title="Направи снимка (K)" hidden>
+  <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 6h3l2-3h6l2 3h3q2 0 2 2v10q0 2-2 2H4q-2 0-2-2V8q0-2 2-2z"/><circle cx="12" cy="13" r="4.25"/></svg>
+  <span>Направи снимка</span><kbd>K</kbd>
+ </button>
+ <button id="lastShot" aria-label="Свали снимката от играта" title="Свали снимката от играта" hidden>
+  <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>
+ </button>
+ <div id="shutter" hidden aria-hidden="true"></div>
+ <div id="dialogue" role="status" aria-atomic="true" hidden><span></span><strong></strong></div>
  <button id="inspect" hidden></button>
  <button id="radar"><canvas width="410" height="410"></canvas><span>С</span>
   <b id="health" hidden>

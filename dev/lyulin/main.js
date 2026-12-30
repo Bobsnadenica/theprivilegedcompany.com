@@ -57,6 +57,7 @@ const labels={
  here:'Пристигна на мястото',impact:'Сблъсък · Огледай се',
  driveTram:'W / S за движение · H за звънец',
  keys:'Колегата ти предаде ключовете',handover:'Смени колегата зад волана',
+ tapCar:'Пипни колата',noPicture:'Снимката не се запази. Пробвай отново.',
  blockedExit:'Няма място за слизане',
  station:'Спирка',ready:'Готово'
 }
@@ -105,6 +106,7 @@ function enterShop(door,place=door.place,floor){
  if(pursuitBlocksTravel())return
  if(mode==='menu')enterCity()
  game.resetWalk()
+ streetHUD()
  streetDoor=door
  showRoom(place,floor)
 }
@@ -177,6 +179,7 @@ function enterStation(door,key){
   hall.look=hall.yaw-Math.atan2(key.steer,key.go)
  }
  game.resetWalk()
+ streetHUD()
  document.body.removeAttribute('data-passage')
  document.body.removeAttribute('data-metro-door')
  drawMetro??=underground(view.renderer,reduced)
@@ -805,6 +808,8 @@ function panel(which,page={}){
   html.innerHTML=`<p>Докато вървиш, виждаш най-близкия обект и сумите по документи. Избери знак € за всички записи. Докосни светеща фасада за договора или финансирането на обекта. При училища и градини контурът обозначава сградите в двора. Жълто означава плащане, оранжево — договор или план, червено — данни за проверка. Търси белите коли с надпис „ПРЕСА“. Качи се в паркирана кола или смени колега, когато спре. От картата можеш и да повикаш репортерския бус.</p>
    ${controls.join('')}${row('Висок или близък изглед от трето лице',touch.matches?'Камера':'V')}<p>Кликни върху картата за телепорт или избери „Маршрут“. Качи се на трамвай 8, погали куче или разгледай магазините и блоковете. Отвори запис за сумите, участниците и източниците.</p>
    ${row('Мисии „На терен“',touch.matches?'Карта → Мисии':'N')}
+   ${row('Направи снимка в „Разходка“',touch.matches?'Бутонът с фотоапарат':'K')}
+   <p>До метрото се огледай за кола върху тротоара. Приближи се до вратата и избери „Пипни колата“. За снимка натисни фотоапарата и изчакай. Ако някой се засили към телефона, можеш да отстъпиш. Докосни миниатюрата, за да свалиш последната снимка. Сценките са измислени. За репликите се използва българският глас на устройството, ако има такъв.</p>
    <p><b>Репортер</b> · Влез пеша в синия кръг. Когато спреш, играта заснема изгледа пред теб. Провери договора и отчета, отговори на въпроса и свали репортажа с кадъра. Можеш да повториш снимката. Камерата на телефона не се използва.</p>
    ${row('Строежи и сделки',touch.matches?'Карта → Строежи и сделки':'J')}
    <p>Докосни името на мисията горе вляво, за да я отвориш отново.</p>
@@ -940,6 +945,8 @@ function currentAction(shop=streetEntrance()){
  if(!game.ride&&destination?.plan&&dist(destination,game.person)<16)return {key:destination.plan.parcel?'plan':'works',item:destination.plan}
  if(shop)return {key:'shop',item:shop.door}
  if(canSprint(game))return {key:'sprint'}
+ const parked=game.stories.touchable
+ if(parked)return {key:'tapCar',item:parked}
  const act=game.action
  if(!game.ride){
   const door=nearEntrance(stations,game.person)
@@ -957,6 +964,7 @@ function currentAction(shop=streetEntrance()){
 function interact(){
  if(indoor){useGate(nearGate(indoor));return}
  if(game.encounter.locked)return
+ if(game.stories.active&&document.body.hasAttribute('data-story')&&!hall)return
  if(hall){
   if(hall.ride)return
   const step=metroAction()
@@ -965,6 +973,7 @@ function interact(){
   return
  }
  const act=currentAction()
+ if(act?.key==='tapCar'){game.stories.touch(act.item,true);return}
  if(act?.key==='sprint'){startSprint(game);return}
  if(act?.key==='shop'){enterShop(act.item);return}
  if(act?.key==='metro'){enterStation(act.item);return}
@@ -981,6 +990,15 @@ function interact(){
 }
 $('action').onclick=interact
 $('taxi').onclick=()=>taxiToggle(game)
+$('snap').onclick=()=>press('KeyK')
+$('lastShot').onclick=()=>{
+ const image=game.stories.photo
+ if(!image)return
+ const a=document.createElement('a')
+ a.download='lyulin-'+Date.now()+'.jpg'
+ a.href=image.toDataURL('image/jpeg',.92)
+ a.click()
+}
 function press(code){
  if(game.encounter.over)return
  if(code==='KeyE'){interact();return}
@@ -998,6 +1016,7 @@ function press(code){
  if(code==='KeyI')panel('spending')
  if(code==='KeyN')panel('records',{missions:true})
  if(code==='KeyJ')panel('records')
+ if(code==='KeyK')game.stories.picture(look)
  if(code==='KeyF'&&!game.passage){
   if(game.nav?.field)panel('records',{task:game.nav.field})
   else openSite(nearest)
@@ -1085,7 +1104,7 @@ function input(){
 let lastMap=-1,previousAction='',prevType=''
 function fightHUD(){
  const f=game.encounter
- const target=game.nav?.field&&!f.wanted?null:f.target()
+ const target=(game.nav?.field||game.stories.active)&&!f.wanted?null:f.target()
  const cue=$('targetCue')
  $('punch').classList.toggle('ready',!!target&&!f.locked)
  const hp=Math.ceil(f.health)
@@ -1166,7 +1185,30 @@ function doorCue(p,act){
   cue.style.left=point.x+'px';cue.style.top=point.y+'px'
  }
 }
+let subtitle
+function streetHUD(){
+ const {active,line,photo,available}=game.stories
+ const scene=!!active?.lines.length&&dist(game.person,active.origin)<1.9
+ if(document.body.hasAttribute('data-story')!==scene)document.body.toggleAttribute('data-story',scene)
+ $('snap').hidden=!available||!!active
+ const show=active?.kind==='photo'&&active.age<.79
+ $('shutter').hidden=!show
+ $('shutter').classList.toggle('exposed',!!show&&active.shot)
+ const latest=$('lastShot')
+ latest.hidden=!photo||!available
+ if(photo&&latest.firstElementChild!==photo)latest.replaceChildren(photo,latest.querySelector('svg'))
+ sound.dialogue(line)
+ if(line===subtitle)return
+ subtitle=line
+ const caption=$('dialogue')
+ caption.hidden=!line
+ if(!line)return
+ caption.firstElementChild.textContent=line[1]
+ caption.lastElementChild.textContent=line[2]
+ if(!reduced)caption.animate([{opacity:.3,translate:'0 5px'},{opacity:1,translate:'0 0'}],{duration:115})
+}
 function hud(shop){
+ streetHUD()
  fightHUD()
  const {player:p}=game,ride=game.ride,rail=p===game.tram
  const riding=p.type==='bus'
@@ -1180,6 +1222,7 @@ function hud(shop){
  if(label!==previousAction||dirty){
   document.body.toggleAttribute('data-metro-door',act==='metro'&&!trip)
   $('action').classList.toggle('sprint',act==='sprint')
+  $('action').classList.toggle('tap-car',act==='tapCar')
   previousAction=label
   $('action').hidden=!act
   if(act){

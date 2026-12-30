@@ -1,0 +1,89 @@
+import * as T from '../wreckshift/vendor/three.module.min.js'
+import {impactAt,ease} from './street-stories.js'
+
+// One prop for the whole walk. Take the launch point from the animated palm.
+// A short rebound and a smaller skip follow the first free flight.
+export function flight(t,height){
+ const gravity=9.81,initial=3.12
+ const speed=Math.sqrt(initial**2+2*gravity*height)
+ const first=(initial+speed)/gravity
+ if(t<=first)return height+initial*t-gravity*t*t/2
+ t-=first
+ for(const rebound of [speed*.34,speed*.105]){
+  const duration=2*rebound/gravity
+  if(t<duration)return rebound*t-gravity*t*t/2
+  t-=duration
+ }
+ return 0
+}
+
+export function handset(scene,hero){
+ let prop,flightScene
+ const palm=new T.Vector3(),release=new T.Vector3(),hand=new T.Quaternion()
+ const grip=hero.userData.grip,vertical=new T.Quaternion().setFromAxisAngle(new T.Vector3(1,0,0),Math.PI/2)
+ function make(){
+  const shell=new T.Group()
+  const box=new T.BoxGeometry()
+  const block=(x,y,z,w,h,d,color)=>{
+   const m=new T.Mesh(box,new T.MeshBasicMaterial({color}))
+   m.scale.set(w,h,d);m.position.set(x,y,z);shell.add(m)
+  }
+  block(0,0,0,.098,.192,.017,0x151d27)
+  block(0,0,.009,.094,.186,.004,0xf5a523)
+  block(0,.005,-.009,.086,.165,.003,0x74d9f9)
+  block(0,-.061,-.012,.077,.029,.002,0x14223c)
+  block(-.02,.054,.013,.046,.069,.012,0x1f2737)
+  for(const y of [.039,.068])block(-.02,y,.02,.021,.021,.005,0x526d93)
+  scene.add(shell)
+  return shell
+ }
+ return story=>{
+  const active=story?.kind==='photo'&&(story.hold>.02||story.kicked&&story.age<impactAt+2.28)
+  if(!active){
+   if(prop)prop.visible=false
+   flightScene=null
+   return
+  }
+  if(!prop)prop=make()
+  prop.visible=true
+  grip.localToWorld(palm.set(-.018,-.073,.049))
+  grip.getWorldQuaternion(hand).multiply(vertical)
+  if(!story.kicked){
+   prop.scale.setScalar(1)
+   prop.position.copy(palm);prop.quaternion.copy(hand)
+   release.copy(palm);flightScene=story
+   return
+  }
+  if(flightScene!==story){release.copy(palm);flightScene=story}
+  const t=story.age-impactAt,frac=1-Math.max(0,1-t/1.53)**2
+  const yaw=story.yaw,sn=Math.sin(yaw),cs=Math.cos(yaw)
+  const h=flight(t,Math.max(0,release.y-.024))
+  const catchUp=ease((t-1.6)/.33)*story.scoop
+  prop.position.set(release.x+frac*(.27*cs-.36*sn),h+.024,release.z-frac*(.27*sn+.36*cs))
+  prop.position.lerp(palm,catchUp)
+  prop.rotation.set(Math.PI*(5*frac-.5),yaw+frac*2*Math.PI,frac*3*Math.PI,'YXZ')
+  prop.quaternion.slerp(hand,catchUp)
+  prop.scale.setScalar((1+.23*ease(t/.18))*(1-ease((t-1.89)/.34)))
+ }
+}
+
+// Screenshots contain the rendered city only. Never read a device camera
+// or a real-world location. Keep a single photo in memory until replaced.
+export function streetPhoto(canvas){
+ const shot=document.createElement('canvas'),scale=Math.min(1,1600/Math.max(canvas.width,canvas.height))
+ shot.width=Math.round(canvas.width*scale);shot.height=Math.round(canvas.height*scale)
+ const c=shot.getContext('2d',{alpha:false}),w=shot.width,h=shot.height
+ c.drawImage(canvas,0,0,w,h)
+ const size=Math.max(11,Math.min(w/27,h/23))
+ const shade=c.createLinearGradient(0,h-4*size,0,h)
+ shade.addColorStop(0,'#06142400');shade.addColorStop(1,'#061424ea')
+ c.fillStyle=shade;c.fillRect(0,h-size*4,w,size*4)
+ c.font='900 '+size+'px Arial, sans-serif';c.fillStyle='#ffcb4b'
+ c.fillText('ЛЮЛИН ЕКСПРЕС',size,h-size*1.72,w*.41)
+ c.font='600 '+size*.71+'px Arial, sans-serif';c.textAlign='right';c.fillStyle='#fff9e2'
+ c.fillText('КАДЪР ОТ ИГРАТА',w-size,h-size*1.72,w*.41)
+ c.font='500 '+Math.max(10,size*.6)+'px Arial, sans-serif'
+ c.textAlign='left'
+ c.fillText('© Сътрудници на OpenStreetMap · openstreetmap.org/copyright',size,h-size*.56,w-size*2)
+ return shot
+}

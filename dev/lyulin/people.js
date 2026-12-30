@@ -239,7 +239,7 @@ function stumble(hit,model,root,chest,head,legs,scale){
 
 // Neighbours share the player's skin builder, but have adult proportions,
 // individually tailored clothes and a weight-bearing, distance-driven gait.
-function resident(seed,shopping,officer){
+function resident(seed,shopping,officer,role){
   const {bone,form,oval,band,line,finish}=rig()
   let s=(seed*1247+723)>>>0
   function pick(...options){
@@ -248,17 +248,20 @@ function resident(seed,shopping,officer){
   }
   const shade=(c,k)=>new T.Color(c).multiplyScalar(k)
   const skin=pick(0xffc19b,0xf1ad79,0xc17a52,0xa45d3f,0xebaa81)
-  const hair=pick(0x51332a,0x29232a,0x763825,0x302320,0xc58b45,0x403436,0xb7b2ac)
+  const grandpa=role==='grandpa'
+  const hair=grandpa?0xd4d0c3:pick(0x51332a,0x29232a,0x763825,0x302320,0xc58b45,0x403436,0xb7b2ac)
   let coat=pick(0x326e6c,0xcc8b38,0x475573,0xbd4542,0xdfc79c,0x754764,0x30546c,0xab553d,0x647552)
   if(shopping)coat=[0xc48736,0x336d73,0x834354][Math.floor(seed/6)%3]
   if(officer)coat=0x203758
+  if(grandpa)coat=0xb76131
+  if(role==='owner')coat=0x385b88
   const denim=officer?0x182940:pick(0x42617a,0x343546,0x443738,0x243144,0x4e5153,0x786952)
   const trim=officer?0x152744:pick(0xefe9dd,0x8c3641,0x213748,0xd3a255)
   const leather=pick(0x663b28,0x303743,0x463030)
-  const cut=officer?5:seed%7,style=officer?1:seed%5
+  const cut=officer?5:seed%7,style=officer||grandpa?1:seed%5
   const slight=cut===2||cut===4||cut===6
   const width=slight ? .915 : pick(.98,1.05,1.09)
-  const scale=slight?pick(.905,.93,.97,.99):pick(.959,.99,1.015,1.05)
+  const scale=grandpa?.986:slight?pick(.905,.93,.97,.99):pick(.959,.99,1.015,1.05)
   const shoulder=.196*width, hipWidth=slight ? .089 : .093
   const shoes=officer?ink:style===0?leather:pick(white,ink,cream,leather)
   const root=bone(null,0,.903,0),chest=bone(root,0,.035),head=bone(chest,0,.551,.015)
@@ -325,7 +328,16 @@ function resident(seed,shopping,officer){
   form(head,hair,0,0,0,[[cut===4?-.024:.05,.071,.045,-.066],[.152,.099,.079,-.04],
     [.192,.101,.114,-.004],[.235,.088,.102,-.012],[.262,.042,.063,-.016]],10)
   for(const k of [-1,1])oval(head,hair,k*.085,.15,.027,.014,.045,.032)
-  if(cut===5){
+  if(grandpa){
+    // Wool flat cap, reading glasses, silver moustache and a zipped cardigan.
+    oval(head,0x483e35,0,.228,.003,.121,.064,.148,12,5)
+    band(head,0x332d28,0,.197,.082,.107,.008,.089,.75,12)
+    for(const k of [-1,1]){
+      oval(head,hair,k*.022,.075,.106,.024,.012,.008)
+      line(head,0xe7d2ab,.004,[[0,.121,.114],[k*.042,.14,.116],[k*.07,.122,.103],[k*.094,.117,-.01]])
+    }
+    line(chest,0xffe6bc,.006,[[0,.046,.151],[0,.24,.143],[0,.42,.13]])
+  }else if(cut===5){
     form(head,trim,0,0,0,[[.167,.106,.12],[.222,.106,.119],[.26,.084,.093],[.279,.049,.062]],10)
     band(head,trim,0,.18,.106,.094,.008,.073)
     if(officer){
@@ -387,9 +399,9 @@ function resident(seed,shopping,officer){
     band(chest,shade(leather,1.3),.14,.087,.119,.099,.044,.056)
     band(chest,0xe0ba69,.14,.045,.174,.017,.012,.007)
   }
-  const temperament=pick(.93,1,1.055),age=hair===0xb7b2ac
+  const temperament=pick(.93,1,1.055),age=grandpa||hair===0xb7b2ac
   let phase=seed*.531%1,last=0,walk=0,pace=0,look=0,talk=0
-  function tick(time,speed=0,air=false,chat=false,gaze=0,hit=null,fight=null){
+  function tick(time,speed=0,air=false,chat=false,gaze=0,hit=null,fight=null,part=null){
     const t=time+seed*3.2,dt=clip(time-last,0,.1)
     last=time
     const a=1-Math.exp(-dt*11)
@@ -431,14 +443,41 @@ function resident(seed,shopping,officer){
       if(!Number.isFinite(hit.rise))eyes.scale.y=1-smooth(hit.age/.37)
     }
     else if(fight)upperBody(chest,head,legs,fight)
+    else if(part){
+      const {kick,point=0}=part
+      const gesture=point*(.82+.18*sin(8*t))
+      const arm=legs[0]
+      arm.arm.rotation.x=mix(arm.arm.rotation.x,-1.62,gesture)
+      arm.arm.rotation.z-=.32*gesture
+      arm.elbow.rotation.x=mix(arm.elbow.rotation.x,-.74+.58*sin(t*9),gesture)
+      head.rotation.x+=.12*gesture*sin(t*11)
+      if(kick!=null&&kick>-.57&&kick<.64){
+        const lift=smooth((kick+.57)/.35)*(1-smooth((kick-.1)/.54))
+        const extend=smooth((kick+.19)/.19)*(1-smooth((kick-.04)/.28))
+        // Transfer weight over the planted shoe, lift a bent knee and
+        // straighten it at contact. Recover the knee before lowering the leg.
+        root.position.x+=.081*lift
+        chest.rotation.x-=.4*lift
+        chest.rotation.z-=.19*lift
+        head.rotation.x+=.27*lift
+        arm.hip.rotation.x-=1.6*lift+.55*extend
+        arm.knee.rotation.x=mix(arm.knee.rotation.x,1.34*lift-.124*extend,lift)-1.12*extend
+        arm.foot.rotation.x=.58*lift+.94*extend
+        arm.arm.rotation.x+=1.24*lift
+        for(const j of legs){
+          j.hip.rotation.z-=.093*lift
+          j.arm.rotation.z+=j.side*.88*lift
+        }
+      }
+    }
   }
   const model=finish(tick,officer?'Patrol':shopping?'Shopper':'Resident')
   model.scale.setScalar(scale)
   return model
 }
 
-export function createPerson(seed=0,shopping=false,officer=false){
-  if(seed!==0)return resident(seed,shopping,officer)
+export function createPerson(seed=0,shopping=false,officer=false,role=null){
+  if(seed!==0)return resident(seed,shopping,officer,role)
   const {bone,form,oval,band,line,finish}=rig()
   const skin=0xbc805f,ear=0x9d5a40,fade=0x49332b,hair=0x251d1c,stubble=0x594036
   const jersey=0x253136,panel=0x1c242c,rib=0x141b20,piping=0xe6e1d7,leather=0x724532,edge=0x3f291f
@@ -561,11 +600,12 @@ export function createPerson(seed=0,shopping=false,officer=false){
   }
   const motionState=motion(0)
   let last=0,phase=0
-  function animate(time,speed=0,air,act,bank=0,slope=0,body=null,fight=null){
+  function animate(time,speed=0,air,act,bank=0,slope=0,body=null,fight=null,story=null){
     const m=motionState,dt=clip(time-last,0,.1)
     last=time
     m.update(time,speed,air,act)
     const {action:pet,air:jump}=m
+    const {scoop=0,tap=0,hold=0,flinch=0}=story||{}
     const run=body?.run??m.run
     const walking=m.walk*(1-pet)*(1-jump)
     const stairs=clip(abs(slope)*4)
@@ -578,7 +618,7 @@ export function createPerson(seed=0,shopping=false,officer=false){
     // Pelvis over the support foot. In a sprint the low point follows
     // contact, with a higher flight point before the opposite heel lands.
     const bounce=mix(-.025*beat,-.042*cos(2*p-1.11),run)
-    root.position.y=.924+.003*sin(time*2.9)+walking*(-.038+bounce-.04*stairs)-pet*.196-jump*.087-.096*landing-.033*guard
+    root.position.y=.924+.003*sin(time*2.9)+walking*(-.038+bounce-.04*stairs)-pet*.196-jump*.087-.096*landing-.033*guard-.39*scoop
     root.position.x=.032*weight+.012*(1-walking)*sin(time*1.1)-bank*.032
     root.rotation.set(0,-.107*twist-pivot*.13,0)
     spine.rotation.set(.035+run*.205+pet*.75+jump*.2+walking*(.016*beat+slope*.4)+landing*.16-back*.18,
@@ -588,6 +628,9 @@ export function createPerson(seed=0,shopping=false,officer=false){
     head.rotation.set(-spine.rotation.x*.74+.017*sin(time*2.7)+pet*.85,
       -(spine.rotation.y+root.rotation.y)*.71+.16*sin(1.17*time)*(1-walking)+pivot*.34,-.02*sin(time*1.4))
     eyes.scale.y=1-.93*Math.max(0,1-abs((time%3.61)-1.44)/.07)
+    spine.rotation.x+=.94*scoop+.28*tap-.29*flinch
+    spine.rotation.y-=.14*tap+.086*hold
+    head.rotation.x+=.31*scoop+.12*hold-.17*flinch
     for(const {k,hip,knee,foot,arm,elbow,hand} of joints){
       const u=(phase+(k<0?.5:0))%1
       const contact=.52-.265*run,progress=clip((u-contact)/(1-contact))
@@ -611,7 +654,21 @@ export function createPerson(seed=0,shopping=false,officer=false){
       const drive=cos(p-.19)*k*walking
       arm.rotation.set(.124+drive*(.395+.37*run)+.032*sin(time*2+k)+jump*k*.8+.29*run,0,k*(.109+.04*walking+.26*jump+.1*landing))
       elbow.rotation.x=-.23-.13*walking-.91*run+.11*drive
-      hand.rotation.x=-.095-.1*run
+      hand.rotation.set(-.095-.1*run,0,0)
+      if(story){
+        const handUp=k>0
+        arm.rotation.x=mix(arm.rotation.x,handUp?-1.08:-.86,hold)
+        arm.rotation.z=mix(arm.rotation.z,handUp?.024:.26,hold)
+        elbow.rotation.x=mix(elbow.rotation.x,handUp?-.96:-1.22,hold)
+        hand.rotation.x=mix(hand.rotation.x,.43,hold)
+        arm.rotation.z+=k*.75*flinch
+        elbow.rotation.x-=flinch
+        if(handUp){
+          arm.rotation.x-=1.46*tap+1.23*scoop
+          elbow.rotation.x+=.16*(tap+scoop)
+          arm.rotation.z+=.17*scoop
+        }
+      }
       if(pet){
         arm.rotation.x=mix(arm.rotation.x,k<0?-1.49+.12*sin(8*time):-.71,pet)
         elbow.rotation.x=mix(elbow.rotation.x,k<0?-.45:-.59,pet)
@@ -623,6 +680,7 @@ export function createPerson(seed=0,shopping=false,officer=false){
     }else if(fight)upperBody(spine,head,joints,fight)
   }
   const model=finish(animate,'Investigator')
+  model.userData.grip=joints[1].hand
   return model
 }
 

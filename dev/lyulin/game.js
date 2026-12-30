@@ -1,4 +1,5 @@
 import {Encounter} from './encounter.js'
+import {StreetStories} from './street-stories.js'
 import {taxiStep} from './rides.js'
 import {raceStep} from './west-park.js'
 import {stride} from './gait.js'
@@ -32,6 +33,7 @@ export class Game{
   const rng=this.random=rand(344),track=city.track
   this.person=fixed('foot',spawn,start.yaw)
   this.encounter=new Encounter(this)
+  this.stories=new StreetStories(this)
   this.van=fixed('van',home,home.yaw)
   this.van.color=0xffac20
   this.cars=[this.van]
@@ -402,6 +404,7 @@ export class Game{
   }
  }
  resetWalk(){
+  this.stories.reset()
   this.passage=null;this.crossed=null;this.cameraTurn=0
   this.person.speed=this.person.pace=this.person.bank=0
   this.person.gait=this.person.landing=this.person.run=this.person.pivot=this.person.back=0
@@ -492,6 +495,7 @@ export class Game{
   }
   if(ok(next.x,next.z)){p.x=next.x;p.z=next.z;return}
   if(vehicle){
+   if(p===this.person&&vehicle.type==='car'&&!vehicle.press&&vehicle.initial)this.stories.touch(vehicle)
    const normal={}
    const depth=.3201-clearance(vehicle,next.x,next.z,normal)
    const x=next.x+normal.x*depth,z=next.z+normal.z*depth
@@ -591,6 +595,7 @@ export class Game{
   settle(this,dt)
   this.flow(dt)
   this.encounter.step(dt,key.punchHeld)
+  this.stories.step(dt)
   if(this.nav?.taxi)taxiStep(this)
   else if(this.nav?.course)raceStep(this)
   else if(!this.passage&&this.nav&&!this.nav.field&&dist(this.player,this.nav)<10){this.nav=null;this.notify('here')}

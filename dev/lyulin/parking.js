@@ -194,8 +194,18 @@ export function curbRows(city,existing){
      !clear(body,1.04)||!clear(walk(curb,yaw,d,2.06),.57)
    }))continue
    if(!clear(walk(p,angle,0,-1.85),.5))continue
-   rows.push({...p,row:true,yaw:angle,curb:{...curb,yaw}})
-   reserve(p,5.63)
+   // A few cars have driven straight up onto a wide pavement. Leave a
+   // continuous pedestrian strip on the building side, including at the
+   // bumpers. Reuse an existing slot so the fleet does not grow.
+   let spot=p
+   if(rows.length%4===2){
+    const high=walk(curb,yaw,0,1.02)
+    if(!forbidden.at(high.x,high.z).some(q=>dist(q,high)<q.r)&&!city.nearShop(high.x,high.z,5.1)&&
+      city.track.closest(high.x,high.z).d>=8&&[-2.58,-1.29,0,1.29,2.58].every(d=>
+       clear(walk(high,angle,d),1.08)&&clear(walk(curb,yaw,d,2.92),.78)))spot=high
+   }
+   rows.push({...spot,row:true,yaw:angle,curb:{...curb,yaw}})
+   reserve(spot,5.63)
   }
  }
  return rows

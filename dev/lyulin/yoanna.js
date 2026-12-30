@@ -43,6 +43,14 @@ export function stationCars(city,existing){
    if(!unsafe)result.push({...p,yaw,press:!result.length})
   }
  }
+ // One crooked car at the near kerb. Keep the centre of the tiled path
+ // open for the walk from the spawn point to the stairwell.
+ const curb=strip(3.65,-2.82),p=strip(3.65,-2.31)
+ if(![...existing,...result].some(q=>dist(q,p)<5.5)&&
+  [-2.26,0,2.26].every(d=>{
+   const q=walk(p,axis-.065,d)
+   return !city.obstacle(q.x,q.z,1.03)&&!city.blocks(q.x,q.z,1.03)
+  }))result.push({...p,yaw:axis-.065,curb:{...curb,yaw:axis},row:true,press:false})
  return result
 }
 
