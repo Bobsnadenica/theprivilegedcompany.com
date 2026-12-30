@@ -90,6 +90,12 @@ async function check(browser,touch){
   assert.equal(await page.evaluate(()=>localStorage.getItem('lyulin.fieldwork')),null)
   await pick(1)
   await page.waitForSelector('.field-success')
+  await page.waitForSelector('.field-photo canvas')
+  assert.match(await page.innerText('.field-success'),/13,55/)
+  assert.match(page.url(),/records=c104261/)
+  const file=page.waitForEvent('download')
+  await pick('download')
+  assert.equal((await file).suggestedFilename(),'lyulin-C104261.jpg')
   await pick('next');await pick('route')
   await page.waitForSelector('#counter:has-text("ДГ №64")')
   await tap('#job');await pick('stop')
@@ -105,7 +111,7 @@ async function check(browser,touch){
   await tap('[data-kind=permits]')
   await fits()
   assert.deepEqual(errors,[])
-  console.log(touch?'390 touch':'1216 keyboard','· register, sources, school walk, quiz, route, saved progress OK')
+  console.log(touch?'390 touch':'1216 keyboard','· register, sources, school walk, quiz, photo report, route, saved progress OK')
  }finally{await page.close()}
 }
 ;(async()=>{

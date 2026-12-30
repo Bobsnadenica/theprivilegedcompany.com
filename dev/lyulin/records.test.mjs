@@ -2,7 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {answers,catalogue,findRows} from './records.js'
-import {fieldTarget,fieldRadius,tours,progress,scan,onGround} from './fieldwork.js'
+import {assignment,fieldRadius,tours,progress,scan,onGround,atLocation} from './fieldwork.js'
+import {difference,findings} from './dispatch.js'
 import {loadFinance} from './finance.js'
 import {locateSites} from './sites.js'
 import {Game} from './game.js'
@@ -77,14 +78,18 @@ test('filters and cross references keep amounts, amended deadlines and conflicti
  assert.ok(!byId(252906).site)
 })
 
-test('all four markers can be reached from their start on foot and scored from the displayed figures',()=>{
+test('eight field assignments are reachable on foot and scored from the displayed figures',()=>{
+ assert.equal(new Set(tours.map(t=>t.id)).size,8)
  for(const t of tours){
   const r=byId(t.id),site=r.site
+  assert.equal(atLocation(site),t)
+  assert.equal(g.sites.filter(s=>atLocation(s)===t).length,1)
   const options=answers(t,index)
   assert.equal(new Set(options.map(a=>a.label)).size,3)
   assert.equal(options.filter(a=>a.correct).length,1)
-  g.visit(site.visit)
-  g.nav=fieldTarget(t,site)
+  const {start,goal}=assignment(t,site,city)
+  g.visit(start)
+  g.nav=goal
   assert.ok(dist(g.person,g.nav)>fieldRadius)
   const yaw=g.person.yaw
   for(let n=0;n<340&&dist(g.person,g.nav)>2;n++)g.step(1/60,{go:1,steer:0,run:true},yaw)
@@ -101,4 +106,21 @@ test('all four markers can be reached from their start on foot and scored from t
  }
  assert.deepEqual([...progress('6533,123,6533,nan')],[6533])
  assert.equal(progress(null).size,0)
+})
+test('evidence uses matched net figures, dates, amendments and the exact closing report',()=>{
+ assert.equal(difference(69617.81,69604.26),13.55)
+ assert.equal(difference(915356.97,785529.42),129827.55)
+ assert.match(findings(byId(104261)).result,/13,55.*по-малко/)
+ assert.match(findings(byId(104261)).evidence,/F-424816 · IV\.6/)
+ assert.match(findings(byId(96387)).paid,/^0,00/)
+ assert.equal(findings(byId(222662)).paid,'Няма данни')
+ assert.match(findings(byId(222662)).result,/03\.11\.2026.*03\.05\.2027/)
+ assert.match(findings(byId(189160)).result,/129.827,55/)
+ assert.match(findings(byId(49863)).status,/27\.10\.2022/)
+ for(const task of tours){
+  const r=byId(task.id)
+  assert.ok(task.lead&&r.agreed!=null)
+  assert.ok(r.report||r.paid==null,'unmatched transfers do not enter field reports')
+  assert.match(findings(r).evidence,new RegExp('C'+r.id+'\\b'))
+ }
 })

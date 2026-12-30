@@ -71,7 +71,7 @@ export const categories={
  metro:['Metro','Метро']
 }
 const words={
- school:'училище су соу 56-то 56то',block:'блок бл',pharmacy:'аптека аптеки',bank:'банка банки',fuel:'бензиностанция бензиностанции гориво',
+ school:'училище су соу',block:'блок бл',pharmacy:'аптека аптеки',bank:'банка банки',fuel:'бензиностанция бензиностанции гориво',
  cafe:'кафе кафене',restaurant:'ресторант ресторанти',bakery:'пекарна хляб',fast_food:'бързо хранене',
  hairdresser:'фризьор фризьорски салон',clothes:'дрехи мода',car_repair:'автосервиз',
  post_office:'поща куриер',supermarket:'супермаркет',florist:'цветя',insurance:'застраховки',
@@ -98,7 +98,8 @@ const letters='а б в г д е ж з и й к л м н о п р с т у ф х
 const latin='a b v g d e zh z i y k l m n o p r s t u f h ts ch sh sht a y yu ya'.split(' ')
 export function shopTerms(s){
  const category=categoryOf(s)
- const key=normalize([s.brand,s.bg,s.en,s.category||'',aliases[s.brand]?.join(' ')||'',words[s.category]||'',...categories[category]].join(' '))
+ const n=category==='school'?parseInt(s.bg):0
+ const key=normalize([s.brand,s.bg,s.en,s.category||'',n?n+'-то '+n+'то':'',aliases[s.brand]?.join(' ')||'',words[s.category]||'',...categories[category]].join(' '))
  return key+' '+key.replace(/[а-я]/g,c=>latin[letters.indexOf(c)]||c)
 }
 export function shopMatcher(query){
@@ -171,6 +172,7 @@ export function makeIndex(city){
  }else for(const t of city.stops)add(t.platform,'Tram 8 · '+t.name,'Трамвай 8 · '+t.name)
  const places=[...(data.shops||[]),...(data.businesses||[]),...(data.park?.visits||[])]
  if(data.school)places.push(data.school.visit)
+ if(data.pasteur)places.push(data.pasteur.visit)
  if(data.corner)places.push(data.corner.visit)
  for(const s of places)entries.push({point:{x:s.x,z:s.z},en:s.en,bg:s.bg,terms:shopTerms(s),shop:s})
  return query=>{

@@ -191,8 +191,9 @@ function plan(city,register){
  }
  // Use the same gaps as the map and gate leaves. Generic roadside breaks
  // would create extra entrances. Short runs keep the long sides in view.
- for(const g of data.school?.gates||[])keep.put(g.x,g.z,g.width/2+1.6)
- for(const [x,z,u,v] of data.school?.segments||[]){
+ const schools=[data.school,data.pasteur].filter(Boolean)
+ for(const g of schools.flatMap(s=>s.gates))keep.put(g.x,g.z,g.width/2+1.6)
+ for(const [x,z,u,v] of schools.flatMap(s=>s.segments)){
   const n=Math.max(1,Math.round(Math.hypot(u-x,v-z)/2.5)),dx=(u-x)/n,dz=(v-z)/n
   for(let i=0;i<n;i+=6){
    const j=Math.min(i+6,n)

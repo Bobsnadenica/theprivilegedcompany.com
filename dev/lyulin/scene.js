@@ -7,6 +7,8 @@ import {parkScene} from './park-scene.js'
 import {playparks} from './playparks.js'
 import {beacons} from './beacons.js'
 import {fieldRadius} from './fieldwork.js'
+import {fieldPhoto} from './dispatch.js'
+import {stationCars} from './yoanna.js'
 import {parked,curbPose,curbRows} from './parking.js'
 import {barriers} from './barriers.js'
 import {wreckage} from './wreckage.js'
@@ -156,6 +158,7 @@ export function graphics(canvas,game,low,photo=null){
  const drawPlans=blueprint(scene,city)
  game.park(parked(city,game.cars))
  game.park(curbRows(city,game.cars.concat(game.traffic)))
+ game.park(stationCars(city,game.cars.concat(game.traffic)))
  // A mapped traffic sign or tram shelter can occupy the viewing point.
  // Move the visitor one step, retaining the building's real entrance.
  for(const s of [...city.data.businesses,...city.data.blockViews]){
@@ -239,7 +242,7 @@ export function graphics(canvas,game,low,photo=null){
     position?.detach();model=current=null;cheap=false
    }
    if(!model){
-    model=createVehicle(bus&&v.route.mode==='ТБ'?'trolley':v.type,v.color,i+1,cheap)
+    model=createVehicle(bus&&v.route.mode==='ТБ'?'trolley':v.press?'press':v.type,v.color,i+1,cheap)
     if(bus)busDisplay(model,v.route)
     position=add(v,model,long?4.3:3.45,long?16:6.7)
    }
@@ -260,9 +263,9 @@ export function graphics(canvas,game,low,photo=null){
   fx.resize()
  }
  resize()
- let lastShadow=-1,frames=0,total=0,zoom=0,duel=0,surround=0
+ let lastShadow=-1,frames=0,total=0,zoom=0,duel=0,surround=0,lens=0
  const target=new T.Vector3(),pos=new T.Vector3()
- function frame(time,dt,look,tilt,mode,braking,snap=false,highView=false){
+ function frame(time,dt,look,tilt,mode,braking,snap=false,highView=false,shutter=false){
   if(mode==='menu')return
   const p=game.player,tram=p===game.tram||p.type==='bus',onFoot=!game.ride,portrait=camera.aspect<.95
   const trip=game.passage
@@ -292,12 +295,16 @@ export function graphics(canvas,game,low,photo=null){
   for(const dog of dogs)dog(time,p)
   showHero(onFoot,floor+game.jumped,floor)
   hero.userData.tick(time,game.person.speed,game.jumped>.015,game.petTime>0,p.bank||0,incline,game.person,game.encounter.hero)
-  post(!trip&&!tram&&!game.nav?.site?game.target:null,time)
+  post(!trip&&!tram&&!game.nav?.site&&!game.nav?.scanned?game.target:null,time)
   const speed=Math.abs(p.speed)
   let fov=portrait?68:59
   // Briefly frame the player and dog together, then restore the player’s heading.
   const pet=game.petTime>0?Math.min(1,game.petTime*2.7,(1.6-game.petTime)*2.7):0
   const frame=pet*pet*(3-2*pet)
+  // Ease the reporter towards a third of the frame while taking the shot.
+  // Retain player aim, clearance checks and the selected camera distance.
+  const exposure=onFoot&&!trip&&!highView&&!reduced&&game.nav?.field&&!game.nav.photo?game.nav.progress:0
+  lens+=(exposure*exposure*(3-2*exposure)-lens)*(snap?1:1-Math.exp(-dt*10))
   // Ease sideways so a close opponent stays visible past the player's
   // shoulder. Preserve free look and immediately stop steering on a run.
   const fight=game.encounter.hero
@@ -318,13 +325,13 @@ export function graphics(canvas,game,low,photo=null){
   const nearStairs=highView&&onFoot&&city.metroViews.some(d=>dist(p,d)<5)
   zoom+=(Number(highView&&!trip&&!nearStairs)-zoom)*(reduced?1:1-Math.exp(-dt*9))
   const lift=zoom*(1-frame)+(reduced?0:fallen*fallen*(3-2*fallen)*.85)
-  const distance=(passenger?18.9:tram?15.6:onFoot?3.72-1.10*frame-.36*duel+surround*1.52:7.15+speed*.039)+(portrait?(onFoot?.46:1.6):0)+lift*(tram?7:4)
+  const distance=(passenger?18.9:tram?15.6:onFoot?3.72-1.10*frame-.36*duel+surround*1.52+.78*lens:7.15+speed*.039)+(portrait?(onFoot?.46:1.6):0)+lift*(tram?7:4)
   // Keep the familiar walking camera, extending only the upward end of
   // the drag. Lower the eye as the aim rises, with clearance above paving.
   const up=onFoot&&!trip&&!highView?clamp(-tilt-.18,0,.49)*(1-frame)*(1-duel):0
   const angle=clamp(tilt+(passenger?.267:tram?.33:onFoot?.333:.275)+.36*lift+.49*surround,up?-.075:.1,1.14)
   // Aim a little above and beside the player so the subject never covers a marker.
-  const side=passenger?-1.08:tram?2.45:(onFoot&&!portrait ? .54*(1-frame)*(1-duel) : 0)
+  const side=passenger?-1.08:tram?2.45:onFoot?(portrait?.48*lens:.54*(1-frame)*(1-duel)+.72*lens):0
   const y=height+Math.sin(angle)*distance
   let length=Math.cos(angle)*distance
   // Glass doors and their frames project beyond the mapped wall. Keep the
@@ -340,7 +347,7 @@ export function graphics(canvas,game,low,photo=null){
   const rise=onFoot?Math.max(0,2.25-length)*.74:Math.max(0,(tram?9:5)-length)
   pos.set(eye.x,height+(y-height)*fraction+rise,eye.z)
   const aim=walk(focus,heading,onFoot?Math.max(0,2.35-length)*.62:0,onFoot?side*.87*fraction:0)
-  target.set(aim.x,height+(onFoot?.37*(1-frame)+up*length*.77:.35),aim.z)
+  target.set(aim.x,height+(onFoot?.37*(1-frame)+up*length*.77+lens*.39:.35),aim.z)
   fov+=Math.min(10,speed*.38)+up*41
   if(trip)followStairs(trip,look,tilt,pos,target)
   if(!reduced){
@@ -359,10 +366,15 @@ export function graphics(canvas,game,low,photo=null){
    sun.position.copy(sunPosition).multiplyScalar(118).add(sun.target.position)
    lastShadow=time;renderer.shadowMap.needsUpdate=true
   }
-  const visibleSites=trip?[]:game.sites||[]
+  // A building may have unrelated documents with different statuses. Keep
+  // their coloured highlights out of the selected contract's photograph.
+  const visibleSites=trip||game.nav?.field?[]:game.sites||[]
   funding.draw(visibleSites,p,time)
   lights(visibleSites,p,camera,time,game.nav?.field&&game.nav)
   fx.draw(sun,time,snap,floor<-.52)
+  if(shutter&&game.nav?.field){
+   try{game.nav.photo=fieldPhoto(canvas)}catch{ /* Continue with the record on low-memory devices. */ }
+  }
   if(dt>0){
    total+=dt;frames++
    if(frames===90){

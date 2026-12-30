@@ -1,3 +1,4 @@
+import {boulevardFace} from './yoanna.js'
 import * as T from '../wreckshift/vendor/three.module.min.js'
 import {drawCorner,drawNeighbour} from './vladigerov.js'
 
@@ -1176,7 +1177,17 @@ function elevation(g,s,e,left,right,base,fh,floors,fine){
     }else{
       const k=s.education?4:s.retail?6:5
       tile(g,left,base+start*fh,len,fh*(floors-start),rooms,floors-start,wall(k),4,finish)
-      if(s.fact.campus===56){
+      if(s.fact.campus===40){
+        for(let i=0;i<floors;i++){
+          const y=base+i*fh
+          g.face(left,y,right,y+.227*fh,.04,0xffc33d)
+          g.face(left,y+.858*fh,right,y+fh,.04,0xfff9e9)
+        }
+        for(let i=0;i<=rooms;i++){
+          const x=left+len*i/rooms
+          g.face(Math.max(left,x-.14),base,Math.min(right,x+.14),top,.061,0xfff8ec)
+        }
+      }else if(s.fact.campus===56){
         // Pale lintel, ochre aprons and warm mullions between classrooms.
         for(let i=0;i<floors;i++){
           const y=base+i*fh
@@ -1387,7 +1398,9 @@ function building(g,s,fine){
   for(const e of s.sides){
     if(e.len<.1)continue
     g.orient(e.a.x,e.a.y,e.dx,e.dz)
-    if(s.fact.style==='filipovsko-40'&&e.a.y===-687.5&&e.b.y===-682){
+    if(s.fact.style==='yoanna-65'||s.fact.style==='metro-tower'){
+      boulevardFace(g,s,e,fine,officeGlass,storefront)
+    }else if(s.fact.style==='filipovsko-40'&&e.a.y===-687.5&&e.b.y===-682){
       drawNeighbour(g,s,e,fine,officeGlass)
     }else if(e.runs){
       for(const [l,r,hidden] of e.runs)faceRun(g,s,e,l,r,hidden,fine)

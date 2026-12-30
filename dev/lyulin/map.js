@@ -35,8 +35,7 @@ export function navigator(game,mini){
    ctx.strokeStyle=['#a5a775','#e6dec1','#df9075'][k];ctx.stroke()
   }
  }
- const school=city.data.school
- if(school){
+ for(const school of [city.data.school,city.data.pasteur].filter(Boolean)){
   path(ctx,school.outline);ctx.fillStyle='#24554e';ctx.fill()
   ctx.lineWidth=1.6;ctx.strokeStyle='#dbb676'
   for(const xy of school.segments){path(ctx,xy);ctx.stroke()}
@@ -178,7 +177,7 @@ export function navigator(game,mini){
   if(!large)for(const bus of city.buses||[])if(bus!==p&&dist(bus,p)<137)spot(bus,bus.route.mode==='ТБ'?'#65d6ff':'#ffb850',11,bus.route.number)
   if(!tram)spot(game.tram,'#ff815e',14,'8')
   if(game.player!==game.van)spot(game.van,'#fff9e9',13,'Б')
-  if(!large&&!tram)for(const car of game.cars)if(car!==p&&car!==game.van&&Math.abs(car.x-p.x)<115&&Math.abs(car.z-p.z)<115)spot(car,'#c6eeff',6)
+  if(!large&&!tram)for(const car of game.cars)if(car.press&&car!==p&&Math.abs(car.x-p.x)<115&&Math.abs(car.z-p.z)<115)spot(car,'#92ffec',10,'Р')
   if(t&&!tram)spot(t,game.nav?'#5be6fc':'#ffdc45',14,'◆')
   for(const s of game.sites||[]){
    if(!s.outline||!large&&dist(s,p)>240)continue

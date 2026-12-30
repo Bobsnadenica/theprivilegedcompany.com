@@ -47,11 +47,12 @@
   <button id="numbers" class="pill" disabled>Пари и карти</button>
  </div>
  <div class="intro">
-  <div class="eyebrow"><svg viewBox="0 0 40 20" aria-hidden="true"><path fill="#fff" d="M0 0h40v7H0z"/><path fill="#00966e" d="M0 7h40v6H0z"/><path fill="#e84632" d="M0 13h40v7H0z"/></svg> <span>София  ·  Метростанция „Люлин“</span></div>
+  <div class="eyebrow"><svg viewBox="0 0 40 20" aria-hidden="true"><path fill="#fff" d="M0 0h40v7H0z"/><path fill="#00966e" d="M0 7h40v6H0z"/><path fill="#e84632" d="M0 13h40v7H0z"/></svg> <span id="headline">София · Район „Люлин“</span></div>
   <h1 aria-label="Люлин Експрес"><span>Люлин</span><strong>Експрес</strong></h1>
-  <p>Карай трамвай, погали някое куче, провери къде отиват парите на общината, отиди в мола. Добре дошъл в Люлин.</p>
+  <p id="lead">Влез в ролята на репортер. Отиди до обекта, заснеми го и провери обществената поръчка по документи.</p>
   <div class="actions">
-   <button id="play" class="primary" disabled>Зареждане…</button>
+   <button id="reportStart" class="primary" disabled>Зареждане…</button>
+   <button id="play" class="pill" disabled>Разходка</button>
    <button id="missions" class="pill" disabled><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 1v5m0 12v5M1 12h5m12 0h5"/></svg>Мисии</button>
    <button id="projectStart" class="pill" disabled>Обекти</button>
    <button id="shops" class="pill" disabled>Места</button>
@@ -61,6 +62,8 @@
  </div>
 </main>
 <section id="hud" hidden>
+ <div id="briefing" hidden><span id="byline"></span><strong id="leadQuestion"></strong><small id="instruction"></small></div>
+ <div id="finder" aria-hidden="true" hidden></div>
  <div id="beacons"></div>
  <button id="job" class="glass" aria-haspopup="dialog">
   <span id="stamp">€</span>

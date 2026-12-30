@@ -109,19 +109,25 @@ test('dogs are off the road and petting the same dog counts once',()=>{
  }
 })
 
-test('map transport uses current position when switching directly from a car',()=>{
+test('switches of transport preserve the reporting destination until the player goes home',()=>{
  const g=new Game(city)
- const car=g.cars.find(c=>dist(c,city.stops.at(-1))<170)
+ const end=city.stops.at(-1)
+ const car=g.cars.filter(c=>c.press).sort((a,b)=>dist(a,end)-dist(b,end))[0]
  assert.ok(car)
+ const story={x:1043,z:-9,field:{id:104261}}
+ g.nav=story
  g.enter(car)
  const s=city.track.closest(car.x,car.z).s
  g.travel('tram')
  const nearest=Math.min(...city.stops.map(stop=>Math.abs(stop.s-s)))
  assert.equal(Math.abs(g.player.s-s),nearest)
+ assert.equal(g.nav,story)
  g.travel('van')
  assert.equal(g.player.type,'van')
+ assert.equal(g.nav,story)
  g.travel('home')
  assert.ok(!g.ride)
+ assert.equal(g.nav,null)
  assert.equal(g.action.key,'van')
 })
 test('georeferencing and map links use in-game coordinates and compass headings',()=>{
@@ -233,6 +239,29 @@ test('Vladigerov 51 has a clear overview and keeps each real storefront at its o
  assert.ok(dist(g.player,visit)<.1&&dist(g.player,office)>25)
  g.visit(office)
  assert.ok(dist(g.player,office)<.1)
+})
+
+test('Louis Pasteur school has four wings, accessible gates and a mapped sports yard',()=>{
+ const yard=city.data.pasteur
+ const find=makeIndex(city)
+ assert.equal(find('40. СУ')[0].shop.id,yard.visit.id)
+ assert.ok(find('Луи Пастьор').some(p=>p.shop?.id===yard.visit.id))
+ assert.equal(Object.values(city.data.facts).filter(f=>f.campus===40).length,4)
+ assert.equal(yard.courts.length,9)
+ assert.equal(yard.gates.length,6)
+ for(const gate of yard.gates){
+  for(let i=-1;i<=1;i+=.25){
+   const q=walk(gate,gate.yaw,i)
+   assert.ok(!city.blocks(q.x,q.z,.42)&&!city.obstacle(q.x,q.z,.42),JSON.stringify(gate))
+  }
+ }
+})
+
+test('the two apartment buildings opposite the metro retain their individual profiles',()=>{
+ const {facts,yoanna}=city.data
+ assert.ok(yoanna)
+ assert.equal(facts[6198].levels,7)
+ assert.equal(facts[3090].levels,14)
 })
 
 test('school fence matches the map, with three usable entrances and a clear surface above the bunker',()=>{
@@ -457,13 +486,13 @@ test('a pedestrian impact slows the vehicle and records the collision',()=>{
  assert.equal(g.hits,1)
 })
 
-test('take a waiting traffic car, drive, exit and re-enter the same physical vehicle',()=>{
+test('take over a waiting press car, drive, exit and re-enter the same physical vehicle',()=>{
  const events=[],sounds=[]
  const g=new Game(city,key=>events.push(key),key=>sounds.push(key))
  assert.equal(g.action.key,'van')
  const yaw=g.player.yaw
  for(let i=0;i<90;i++)g.step(1/60,{go:-1,steer:0},yaw)
- assert.equal(g.action.key,'steal')
+ assert.equal(g.action.key,'handover')
  const car=g.action.item,origin={...car},count=g.cars.length+g.traffic.length
  assert.ok(g.traffic.includes(car))
  g.nav=shops[1]
@@ -472,7 +501,7 @@ test('take a waiting traffic car, drive, exit and re-enter the same physical veh
  assert.equal(g.target,shops[1])
  assert.equal(car.speed,0)
  assert.ok(car.taken&&g.cars.includes(car)&&!g.traffic.includes(car))
- assert.ok(events.includes('stolen')&&sounds.includes('horn'))
+ assert.ok(events.includes('keys')&&!sounds.includes('horn'))
  assert.ok(dist(car,g.driverExit)>1.4&&!city.obstacle(g.driverExit.x,g.driverExit.z,.36))
  g.drive(1/60,{go:-1,steer:0})
  for(let i=0;i<65;i++)g.step(1/60,{go:-1,steer:0},car.yaw)
@@ -490,7 +519,7 @@ test('take a waiting traffic car, drive, exit and re-enter the same physical veh
  assert.ok(dist(car,parked)<.01)
  g.interact()
  assert.equal(g.player,car)
- assert.equal(events.filter(k=>k==='stolen').length,1)
+ assert.equal(events.filter(k=>k==='keys').length,1)
  g.restart()
  assert.equal(g.taken.size,0)
  assert.equal(g.driverExit,null)
@@ -499,18 +528,24 @@ test('take a waiting traffic car, drive, exit and re-enter the same physical veh
  assert.equal(new Set([...g.cars,...g.traffic]).size,count)
 })
 
-test('a fast or obstructed car is unavailable and abandoned traffic only returns off-screen',()=>{
+test('private, fast and obstructed cars are unavailable and the press car returns off-screen',()=>{
  const g=new Game(city)
  const car=g.traffic[0],count=g.traffic.length
  Object.assign(g.person,walk(car,car.yaw,0,1.9))
  car.speed=9
- assert.notEqual(g.action?.key,'steal')
+ assert.notEqual(g.action?.key,'handover')
  car.speed=0
+ assert.equal(car.press,true)
+ car.press=false
+ assert.notEqual(g.action?.key,'handover')
+ g.enter(car)
+ assert.equal(g.ride,null)
+ car.press=true
  const obstacle=city.obstacle
  g.city={...city,obstacle:(x,z,r)=>dist({x,z},car)<1.3?{kind:'metal'}:obstacle(x,z,r)}
- assert.notEqual(g.action?.key,'steal')
+ assert.notEqual(g.action?.key,'handover')
  g.city=city
- assert.equal(g.action.key,'steal')
+ assert.equal(g.action.key,'handover')
  g.interact()
  g.visit(shops.find(s=>dist(s,car)>400))
  g.step(1/60,idle,0)
@@ -519,7 +554,7 @@ test('a fast or obstructed car is unavailable and abandoned traffic only returns
  assert.ok(!car.taken&&!g.taken.has(car))
 })
 
-test('a displaced driver appears at the door, reacts, then walks to the pavement',()=>{
+test('a colleague appears at the door, reacts, then walks to the pavement',()=>{
  const g=new Game(city),scene=new Scene(),crowd=createCrowd(scene,city,true)
  const car=g.traffic[0]
  Object.assign(g.person,walk(car,car.yaw,0,1.9))

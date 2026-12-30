@@ -4,6 +4,8 @@ import {paving} from './paving.js'
 import {sidewalkPlan,stampWalks,crossingEdges,tileIndex} from './sidewalks.js'
 import {pavementDetails} from './pavement-details.js'
 import {paintYard} from './school56.js'
+import {paintPasteur} from './pasteur.js'
+import {paintParking} from './yoanna.js'
 import {paintForecourt} from './vladigerov.js'
 
 import {streetLife} from './street-life.js'
@@ -154,6 +156,8 @@ function terrain(scene,city,low,points,reflection){
  const palette=['','#6ba5af','#879452','#687943','#be785a','#6a9c60','#d7a367','#818585','#b5b1a7','#a8aba0']
  for(const k of [9,8,2,3,7,5,4,6,1])for(const [kind,...xy] of ground)if(k===kind)shape(xy,palette[k])
  if(city.data.school)paintYard(city.data.school,shape)
+ if(city.data.pasteur)paintPasteur(city.data.pasteur,shape)
+ if(city.data.yoanna)paintParking(shape)
  const park=city.data.park
  if(park){
   for(const xy of park.woods)shape(xy,'#637845')
@@ -861,6 +865,7 @@ export function streets(scene,city,low,reflection,clearView){
  for(const [x,z] of city.data.trees)tree(x,z)
  for(const [x,z] of city.data.courtyards||[])tree(x,z,true)
  for(const [x,z] of city.data.school?.trees||[])tree(x,z,true)
+ for(const [x,z] of city.data.pasteur?.trees||[])tree(x,z,true)
  if(park){
   // Keep the entire woodland as points. Reuse the neighbourhood's existing
   // instance buffers and build transforms only within the visible cells.

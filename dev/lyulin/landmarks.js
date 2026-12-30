@@ -2,6 +2,8 @@ import {stairAxes} from './passage.js'
 import * as T from '../wreckshift/vendor/three.module.min.js'
 import {dist,walk,start} from './world.js'
 import {stairApron} from './sidewalks.js'
+import {pasteurProps} from './pasteur.js'
+import {stairCover} from './yoanna.js'
 
 // Keep the mapped Cyrillic name. Use mapped Latin names where available.
 const letters={а:'a',б:'b',в:'v',г:'g',д:'d',е:'e',ж:'zh',з:'z',и:'i',й:'y',к:'k',л:'l',м:'m',н:'n',о:'o',п:'p',р:'r',с:'s',т:'t',у:'u',ф:'f',х:'h',ц:'ts',ч:'ch',ш:'sh',щ:'sht',ъ:'a',ь:'y',ю:'yu',я:'ya'}
@@ -51,9 +53,12 @@ function labels(scene,low,city){
     rect('#163954',0,0,400,100)
     p.lineWidth=2;p.strokeStyle='#e7c787';p.strokeRect(10,9,380,82)
     rect('#e7c787',104,18,2,64)
-    write('56',56,72,65,78,'#f5d490')
+    write(ref||'56',56,72,65,78,'#f5d490')
     write('СРЕДНО УЧИЛИЩЕ',247,41,23,248,'#f6dfb1')
     write(name,247,72,25,262)
+   }else if(kind==='boutique'){
+    rect('#252c30',0,0,400,100)
+    write(name,200,74,68,335,'#fce5b5',500)
    }else if(kind==='street'){
     rect('#113e86',0,0,400,100)
     p.lineWidth=2.6;p.strokeStyle='#e7f2ff';p.strokeRect(10,9,380,82)
@@ -278,6 +283,7 @@ function metro(city,sign,low,site,board){
   const h=3.24
   if(open){
    openStair(p,yaw,depth,box,board,station.name,en,ref)
+   if(ref==='1'&&city.data.yoanna)stairCover(box,depth)
   }else{
    // Steel base, protective parapet and translucent upper screens.
    for(const sign of [-1,1]){
@@ -524,6 +530,11 @@ export function landmarks(scene,city,low){
  }
  metro(city,sign,low,site,board)
  schoolDetails(city,site,board,low)
+ pasteurProps(city,site,board,low)
+ if(city.data.yoanna){
+  const yaw=-Math.atan2(15,20.5)
+  board(walk({x:250.75,z:-6.5},yaw,-.25),3.16,yaw,4.35,.72,'boutique','М О Д А')
+ }
  // Space nameplates along real named carriageways. Exclude junctions,
  // carriageways and private buildings from the chosen curb positions.
  function street(p,first=false){

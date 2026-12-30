@@ -10,7 +10,7 @@ const art = {
  riders:[1088,8,384,200], mark:[16,236,1088,320], compass:[1112,236,320,320],
  board:[8,566,560,112], eight:[576,566,112,112], grille:[704,566,600,108],
  plate:[8,694,288,64], stop:[1312,566,256,108], light:[1576,566,256,108],
- cabin:[1840,686,200,170], cargo:[1480,8,296,200], label:[1784,8,256,160], wear:[1440,236,600,320]
+ cabin:[1840,686,200,170], cargo:[1480,8,296,200], label:[1784,8,256,160], wear:[1440,236,600,320],press:[1842,566,196,86]
 }
 function atlas() {
  const canvas=document.createElement('canvas')
@@ -157,6 +157,11 @@ function atlas() {
   label('Е К С П Р Е С',697,267,'#bb3e1a','italic 1000 80px Arial')
  })
  panel(art.compass,(w,h)=>{rect(0,0,w,h,'#fff0cc');compass(160,160,1)})
+ panel(art.press,(w,h)=>{
+  rect(0,0,w,h,'#102b3e')
+  rect(0,h-12,w,12,'#ffc035')
+  label('ПРЕСА',w*.5,55,'#fff9e7','bold 46px Arial')
+ })
  for(const name of ['board','eight'])panel(art[name],(w,h)=>{
   rect(0,0,w,h,'#171c26')
   label('8',56,91,'#ffd265','bold 96px monospace')
@@ -643,7 +648,7 @@ export function createVehicle(type,color,number=1,cheap=false){
  if(type==='car')type=variant(number)
  if(type==='taxi')color=0xffc620
  const root=new T.Group(),base=template(type,cheap)
- fitBody(root,type)
+ fitBody(root,type==='press'?'estate':type)
  function add(g){
   const mesh=new T.Mesh(g,body)
   mesh.castShadow=!cheap;mesh.receiveShadow=true
@@ -651,7 +656,7 @@ export function createVehicle(type,color,number=1,cheap=false){
   return mesh
  }
  const n=Math.abs(number|0)%24
- const tint=color??(type==='van'?0xffad29:0xcb483a)
+ const tint=type==='press'?0xf4eee1:color??(type==='van'?0xffad29:0xcb483a)
  function chassis(occupied){
   const key=[type,cheap,type==='tram'?0:tint,type==='tram'?0:n,occupied].join(':')
   if(!finishes.has(key))finishes.set(key,finish(base,tint,n,occupied))

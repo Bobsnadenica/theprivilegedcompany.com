@@ -1,4 +1,6 @@
 import {school56} from './school56.js'
+import {pasteur} from './pasteur.js'
+import {yoanna} from './yoanna.js'
 import {cornerBuilding} from './vladigerov.js'
 
 // OSM outlines continue to identify locations, searches and destinations.
@@ -21,7 +23,7 @@ export function cityData(district,features,relief,shops,detail){
  const canopies=new Set(businesses.filter(s=>s.canopy).map(s=>s.block))
  const school=school56(district,facts),corner=cornerBuilding(district,facts,businesses)
  return {...district,...features,relief,shops,facts,businesses,blockViews,fronts,canopies,school,corner,
-  sections:detail.sections,gardens:detail.gardens||[],courtyards:detail.courtyards||[]}
+  pasteur:pasteur(district,facts),yoanna:yoanna(district,facts),sections:detail.sections,gardens:detail.gardens||[],courtyards:detail.courtyards||[]}
 }
 
 // Frame large exteriors from a clear spot on the car park or plaza.

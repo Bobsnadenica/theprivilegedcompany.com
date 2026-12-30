@@ -24,7 +24,7 @@ import {createSound} from './sound.js'
 import {connect,board} from './service.js'
 import {plans,approachPlan,planCard,nearbyPlan} from './planning.js'
 import {journeys} from './journeys.js'
-import {fieldTarget,fieldRadius,scan,onGround,tours} from './fieldwork.js'
+import {assignment,fieldRadius,scan,onGround,tours,progress,atLocation} from './fieldwork.js'
 
 // Keep old bookmarks playable and make copying the address use the public preview.
 // The document's <base> keeps assets under /dev/lyulin/ without a second load.
@@ -51,12 +51,12 @@ const labels={
  metro:'Към перона',blockedDoor:'Изходът е зает. Избери друг вход.',
  plan:'Виж документа',works:'Виж източника',services:'Градски транспорт',request:'Слизам на следващата',requested:'Заявено слизане',
  dog:'Кучето се радва',
- foot:'Пеша',van:'Карай буса',car:'Карай колата',tram:'Карай трамвая',pet:'Погали кучето',leave:'Слез',board:'Качи се на трамвай 8',
+ foot:'Пеша',van:'Карай буса',car:'Карай служебната кола',tram:'Карай трамвая',pet:'Погали кучето',leave:'Слез',board:'Качи се на трамвай 8',
  jump:'Скок',brake:'Спри, преди да слезеш',turn:'Крайна спирка · Обратен курс',
  pedestrian:'Ударен пешеходец · Намали скоростта',
  here:'Пристигна на мястото',impact:'Сблъсък · Огледай се',
  driveTram:'W / S за движение · H за звънец',
- stolen:'Качваш се в чужда кола',steal:'Открадни кола',
+ keys:'Колегата ти предаде ключовете',handover:'Смени колегата зад волана',
  blockedExit:'Няма място за слизане',
  station:'Спирка',ready:'Готово'
 }
@@ -295,7 +295,11 @@ function notify(key,value){
 }
 function controls(){
  $('job').ariaLabel='Разгледай публичните финанси (I)'
- text('play',view?'Играй  →':'Зареждане…')
+ const done=progress(store.get('fieldwork'))
+ const next=tours.find(t=>!done.has(t.id))
+ text('headline',next?'Репортер · '+next.name+'  /  '+next.topic:'София · Район „Люлин“')
+ text('lead',next?next.lead+' Спри в синия кръг за снимка и провери обществената поръчка по документи.':'Всички проверки са готови! Избери нов маршрут от картата или повтори любимия си репортаж.')
+ text('reportStart',view?(next?done.size?'Продължи проверките  →':'Започни проверка  →':'Всички проверки  →'):'Зареждане…')
  for(const [id,title] of Object.entries({how:'Как се играе',pause:'Пауза',atlas:'Карта',camera:'Висока камера (V)',radar:'Отвори картата',close:'Затвори',gas:'Газ',reverse:'Назад',honk:'Клаксон'})){
   $(id).ariaLabel=title;$(id).title=title
  }
@@ -540,8 +544,9 @@ function files(html,page){
    begin(task,site,jump){
     if(jump&&pursuitBlocksTravel())return
     active=site;destination=null;preferredRecord=null
-    if(jump){game.visit(site.visit);align();tilt=-.11}
-    game.nav=fieldTarget(task,site)
+    const {start,goal}=assignment(task,site,game.city)
+    if(jump){game.visit(start);align();tilt=start.tilt??-.11}
+    game.nav=goal
     markProject(null,'missions='+task.id)
     navigate()
    },
@@ -635,6 +640,16 @@ function panel(which,page={}){
     history.textContent='Договори на района за този обект  ›'
     history.onclick=()=>panel('records',{site:page.site})
     html.prepend(history)
+    const task=atLocation(page.site)
+    if(task){
+     const lead=document.createElement('button')
+     lead.className='field-lead'
+     lead.textContent='На терен · '+task.topic+'  ›'
+     lead.onclick=()=>panel('records',{task})
+     const transfers=html.querySelector('.statement-list')
+     if(transfers)transfers.after(lead)
+     else history.after(lead)
+    }
    }
   }
  }else if(which==='shops'){
@@ -787,11 +802,12 @@ function panel(which,page={}){
   const controls=touch.matches?
    [row('Ходене и бягане','Ляв стик'),row('Завой с кола','← / →'),row('Огледай се','Плъзни по екрана'),row('Газ и заден ход','▲ / ▼')]:
    [row('Движение и шофиране','W A S D · ↑ ← ↓ →'),row('Огледай се','Плъзни или Q / C'),row('Поглед назад при шофиране','Задръж X или огледалото'),row('Такси · започни или откажи курс','T в лека кола'),row('Качи се, слез или погали','E'),row('Бягай · Скок или спирачка','Shift · Space'),row('Карта · Клаксон · Повикай буса','M · H · R'),row('Финанси · Близък обект','I · F'),row('Магазини и блокове','B'),row('Пауза','Esc')]
-  html.innerHTML=`<p>Докато вървиш, виждаш най-близкия обект и сумите по документи. Избери знак € за всички записи. Докосни светеща фасада за договора или финансирането на обекта. При училища и градини контурът обозначава сградите в двора. Жълто означава плащане, оранжево — договор или план, червено — данни за проверка. Можеш да вземеш паркирана или бавно движеща се кола.</p>
+  html.innerHTML=`<p>Докато вървиш, виждаш най-близкия обект и сумите по документи. Избери знак € за всички записи. Докосни светеща фасада за договора или финансирането на обекта. При училища и градини контурът обозначава сградите в двора. Жълто означава плащане, оранжево — договор или план, червено — данни за проверка. Търси белите коли с надпис „ПРЕСА“. Качи се в паркирана кола или смени колега, когато спре. От картата можеш и да повикаш репортерския бус.</p>
    ${controls.join('')}${row('Висок или близък изглед от трето лице',touch.matches?'Камера':'V')}<p>Кликни върху картата за телепорт или избери „Маршрут“. Качи се на трамвай 8, погали куче или разгледай магазините и блоковете. Отвори запис за сумите, участниците и източниците.</p>
    ${row('Мисии „На терен“',touch.matches?'Карта → Мисии':'N')}
+   <p><b>Репортер</b> · Влез пеша в синия кръг. Когато спреш, играта заснема изгледа пред теб. Провери договора и отчета, отговори на въпроса и свали репортажа с кадъра. Можеш да повториш снимката. Камерата на телефона не се използва.</p>
    ${row('Строежи и сделки',touch.matches?'Карта → Строежи и сделки':'J')}
-   <p>Спри пеша в синия кръг. След сканирането провери документа и избери отговор. Докосни името на мисията горе вляво, за да я отвориш отново.</p>
+   <p>Докосни името на мисията горе вляво, за да я отвориш отново.</p>
    ${row('Удар с юмрук',touch.matches?'Бутон „Удар“':'G')}
    <p>Обърни се към минувач и го приближи. Натисни за един удар или задръж за серия срещу същия противник. Серията спира при пропуск или падане. Патрулите са отбелязани с „П“ на малката карта. Ако полицай наблизо види удара, ще те подгони.</p>
    <p><b>Здраве</b> · Сърцето до картата показва твоето здраве. Над противника виждаш неговото. Минувачите и полицаите могат да отвърнат на удар. Отдръпни се при замах. При нула здраве героят загива. Връщаш се при метро „Люлин“ с пълно здраве. Извън бой и преследване здравето ти започва да се възстановява след 10 секунди.</p>
@@ -804,6 +820,7 @@ function panel(which,page={}){
    <p>Реални улици и номера на блокове. Фасадите, движението и сигнализацията са игрова възстановка. Сравни с панорамата от картата. <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap · ODbL</a></p>
    <details><summary>Източници за пейзажа</summary>
    <p><a href="?place=vladigerov-51">Бул. „Панчо Владигеров“ 51</a> · Контурът е от <a href="https://www.openstreetmap.org/way/914158154" target="_blank" rel="noopener">OpenStreetMap</a>. Виж панорамата в „Места“ → „Архитектура“ и <a href="https://www.oink.bg/biz/ekont_ofis_sofiya112619" target="_blank" rel="noopener">снимките при входа на Еконт</a>. Височините и фасадата към двора са приблизителни.</p>
+   <p><a href="?place=school-40">40. СУ „Луи Пастьор“</a> · Дворът следва <a href="https://www.openstreetmap.org/way/17340273" target="_blank" rel="noopener">картата</a> и <a href="https://40-su.com/" target="_blank" rel="noopener">снимките на училището</a>. Кадрите са илюстрации. Договорът се отнася до училището, без да посочваме конкретно игрище.</p>
    <p><a href="?place=school-56">56. СУ „Проф. Константин Иречек“</a> · Оградата и входовете са възстановени по <a href="https://spasisofia.org/wp-content/uploads/2025/05/5-uchilishta-patna-bezopasnost.pdf#page=28" target="_blank" rel="noopener">план на района</a> и <a href="https://commons.wikimedia.org/wiki/File:56-th_high_school,_Sofia,_BG_(1).JPG" target="_blank" rel="noopener">архивна снимка</a>. Размерите, спортното игрище и озеленяването са приблизителни.</p>
    <p>Метростанция „Люлин“ · За откритите стълби, парапетите и облицовката използвахме <a href="https://www.metropolitan.bg/shema/galeriya-virtualna-razxodka/galeriya/liniya-1-snimki/lyulin" target="_blank" rel="noopener">галерията на „Метрополитен“</a>. Малките карти при изходите показват околните улици и сгради по данни на OpenStreetMap.</p>
    <p>Между блоковете · Виж <a href="https://architexturez.net/file/block-69-2-jpg" target="_blank" rel="noopener">панелен блок в Люлин</a> и <a href="https://stolica.bg/raion-liulin/vhod-za-primer-v-stolichniya-kvartal-lyulin" target="_blank" rel="noopener">снимки на квартала</a>. Цветовете на отделните апартаменти, градинките пред входовете и част от дърветата са художествена възстановка.</p>
@@ -889,6 +906,7 @@ $('shops').onclick=()=>panel('shops')
 $('numbers').onclick=()=>{startAtMetro();panel('spending')}
 $('records').onclick=()=>{startAtMetro();panel('records')}
 $('missions').onclick=()=>{startAtMetro();panel('records',{missions:true})}
+$('reportStart').onclick=()=>{startAtMetro();panel('records',{quick:true})}
 $('job').onclick=()=>game.nav?.field?panel('records',{task:game.nav.field}):panel('spending')
 $('inspect').onclick=()=>openSite(nearest)
 $('pause').onclick=()=>panel('pause')
@@ -980,9 +998,12 @@ function press(code){
  if(code==='KeyI')panel('spending')
  if(code==='KeyN')panel('records',{missions:true})
  if(code==='KeyJ')panel('records')
- if(code==='KeyF'&&!game.passage)openSite(nearest)
+ if(code==='KeyF'&&!game.passage){
+  if(game.nav?.field)panel('records',{task:game.nav.field})
+  else openSite(nearest)
+ }
  if(code==='Space')game.jump()
- if(code==='KeyG')game.encounter.punch()
+ if(code==='KeyG'&&(!game.nav?.field||game.encounter.wanted))game.encounter.punch()
  if(code==='KeyH')game.horn()
  if(code==='KeyT')taxiToggle(game)
  if(code==='KeyV')switchView()
@@ -994,7 +1015,7 @@ function press(code){
 window.addEventListener('keydown',e=>{
  if(e.altKey||e.ctrlKey||e.metaKey)return
  if(closed){if(e.target.tagName!=='INPUT'&&e.code==='KeyM'&&$('panel').classList.contains('map'))resume();return}
- if(mode==='menu'){if(e.code==='Enter'&&document.activeElement===document.body)$('play').click();return}
+ if(mode==='menu'){if(e.code==='Enter'&&document.activeElement===document.body)$(view?'reportStart':'play').click();return}
  if((e.code==='Enter'||e.code==='Space')&&e.target.matches('button:focus-visible'))return
  if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault()
  keys.add(e.code)
@@ -1056,7 +1077,7 @@ function input(){
  const touchDrive=game.ride&&game.ride!==game.tram
  return {steer:clamp(down('KeyA','ArrowLeft')-down('KeyD','ArrowRight')-stick.x,-1,1),
  go:clamp(down('KeyW','ArrowUp')-down('KeyS','ArrowDown')-(touchDrive?0:stick.y),-1,1),
- punchHeld:!!down('KeyG'),
+ punchHeld:!!down('KeyG')&&(!game.nav?.field||!!game.encounter.wanted),
  brake:!!down('Space'),run:down('ShiftLeft','ShiftRight')||Math.hypot(stick.x,stick.y)>.82}
 }
 
@@ -1064,7 +1085,7 @@ function input(){
 let lastMap=-1,previousAction='',prevType=''
 function fightHUD(){
  const f=game.encounter
- const target=f.target()
+ const target=game.nav?.field&&!f.wanted?null:f.target()
  const cue=$('targetCue')
  $('punch').classList.toggle('ready',!!target&&!f.locked)
  const hp=Math.ceil(f.health)
@@ -1173,7 +1194,7 @@ function hud(shop){
   $('camera').setAttribute('aria-pressed',String(highView))
   text('jump',ride?'Спри':say('jump'))
   text('honk',rail?'🔔':'Сигнал')
-  $('hint').innerHTML=riding?'E　Слизане на спирка　　 M　Карта':rail?'W / S  Газ или назад　 Space  Спри　 H  Звънец':ride?'← →  Завой　↑ ↓  Газ / назад　Space  Ръчна　X  Назад　H  Сигнал　M  Карта':'WASD  Движение　 Shift  Бягай　 Space  Скок　 G  Удар　 Плъзни за оглед'
+  $('hint').textContent=riding?'E　Слизане на спирка　　 M　Карта':rail?'W / S  Газ или назад　 Space  Спри　 H  Звънец':ride?'← →  Завой　↑ ↓  Газ / назад　Space  Ръчна　X  Назад　H  Сигнал　M  Карта':'WASD  Движение　 Shift  Бягай　 Плъзни за оглед　 N  Проверки'
  }
  const speed=Math.abs(p.speed)
  text('speed',ride?Math.round(speed*3.6)+' км/ч':'')
@@ -1185,6 +1206,14 @@ function hud(shop){
  if($('taxi').title!==title)$('taxi').title=title
  const race=game.nav?.course
  const mission=game.nav?.field
+ const framing=mission&&!game.nav.scanned&&game.nav.progress>0
+ $('finder').hidden=!framing
+ $('briefing').hidden=!mission||!!trip||!!game.encounter.wanted||!!ride
+ if(!$('briefing').hidden){
+  text('byline',mission.name+'  /  '+mission.topic)
+  text('leadQuestion',mission.lead)
+  text('instruction',game.nav.scanned?'Отвори задачата горе вляво':framing?'Снимам…':dist(p,game.nav)>40?'Следвай маршрута до обекта':'Спри в синия кръг за снимка')
+ }
  if(document.body.hasAttribute('data-mission')!==!!mission){
   document.body.toggleAttribute('data-mission',!!mission)
   $('job').ariaLabel=mission?'Виж мисията':'Разгледай публичните финанси (I)'
@@ -1214,7 +1243,7 @@ function hud(shop){
  }
  tags(mission?[]:game.sites,view,bg,ride?null:nearest)
  const inspect=$('inspect')
- inspect.hidden=!ride||!nearest||dist(p,nearest.pin)>48||nearest.shown&&Array.from($('beacons').children).some(b=>b.site===nearest&&!b.hidden)
+ inspect.hidden=!!mission||!ride||!nearest||dist(p,nearest.pin)>48||nearest.shown&&Array.from($('beacons').children).some(b=>b.site===nearest&&!b.hidden)
  if(!inspect.hidden){
   text('inspect','€  Провери · '+nearest.place)
   inspect.style.setProperty('--pin',colors[nearest.level])
@@ -1265,7 +1294,7 @@ function hud(shop){
   caption='Мисия '+(tours.indexOf(mission)+1)+'/'+tours.length+' · '+mission.name+'  ›'
   name=goal.scanned?'Отвори въпроса  ›':distance>fieldRadius?'До кръга · '+Math.ceil(distance)+' м':
    ride?'Слез и спри в кръга':game.encounter.wanted?'Изчакай края на гонитбата':
-    goal.progress?'Сканиране · '+Math.floor(100*goal.progress)+'%':'Спри в кръга'
+    goal.progress?'Снимка · '+Math.floor(100*goal.progress)+'%':'Спри в кръга'
   hint='Докосни тук за задачата'
   progress=goal.progress
  }
@@ -1346,7 +1375,7 @@ function animate(now){
  sound.update(dt,p.type,Math.abs(p.speed),Math.abs(key.go),0,rainy&&!game.passage,game.person.gait)
  const rear=down('KeyX')&&(p.type==='car'||p.type==='van')
  const inspected=scan(game,dt)
- view.frame(tick,dt,look+(rear?Math.PI:0),tilt,mode,key.brake||key.go*game.player.speed<0,dirty,highView)
+ view.frame(tick,dt,look+(rear?Math.PI:0),tilt,mode,key.brake||key.go*game.player.speed<0,dirty,highView,inspected)
  hud(shop||null)
  dirty=false
  if(inspected)panel('records',{task:game.nav.field})
@@ -1373,6 +1402,7 @@ async function boot(){
  view=graphics(canvas,game,matchMedia('(pointer:coarse)').matches||innerWidth<750,photo)
  walks=[...game.city.data.shops,...game.city.data.businesses,...game.city.data.blockViews,...metroViews(game.city),...raw.park.visits]
  if(city.data.school)walks.push(city.data.school.visit)
+ if(city.data.pasteur)walks.push(city.data.pasteur.visit)
  if(city.data.corner)walks.push(city.data.corner.visit)
  if(quality!=='auto')view.qualityMode(quality)
  game.sites=locateSites(game,await finance)
@@ -1385,7 +1415,7 @@ async function boot(){
  if(dusk)view.lighting(true)
  align()
  animate(performance.now())
- $('numbers').disabled=$('shops').disabled=$('play').disabled=false
+ $('numbers').disabled=$('shops').disabled=$('reportStart').disabled=$('play').disabled=false
  controls()
  const params=new URLSearchParams(location.search)
  const requested=walks.find(s=>s.id===params.get('place'))
@@ -1448,5 +1478,6 @@ boot().catch(err=>{
  fallback.href=atlasURL
  fallback.textContent='Отвори публичния регистър ↗'
  $('error').append(fallback)
+ $('reportStart').hidden=true
  $('play').disabled=false;text('play','Презареди');$('play').onclick=()=>location.reload()
 })

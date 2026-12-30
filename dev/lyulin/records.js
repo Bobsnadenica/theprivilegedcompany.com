@@ -1,5 +1,6 @@
 import {date,esc,link,money} from '../public-money/model.js'
 import {tours,progress,grounds} from './fieldwork.js'
+import {difference,findings,printReport} from './dispatch.js'
 
 const titles={deal:'Договори',permits:'Разрешения',act16:'В експлоатация'}
 const labels={deal:'Договор',permits:'Разрешение за строеж',act16:'Удостоверение за въвеждане в експлоатация'}
@@ -101,14 +102,19 @@ function preview(r){
 export function answers(task,deals){
  const val=(id,key)=>deals.find(r=>r.id===id)[key]
  const own=key=>val(task.id,key)
- const a=own(task.key)
+ const a=task.key==='increase'?difference(own('amended'),own('agreed')):
+  task.key==='balance'?difference(own('agreed'),own('paid')):own(task.key)
  const options={
   paid:[own('agreed'),a,val(6533,'paid')],
   amended:[a,val(222662,'agreed'),own('agreed')],
   until:[own('date'),own('previous'),a],
-  company:[val(222662,'company'),a,val(4701,'company')]
+  company:[val(222662,'company'),a,val(4701,'company')],
+  agreed:[val(104261,'agreed'),val(202323,'agreed'),a],
+  increase:[own('agreed'),a,own('amended')],
+  closed:[a,own('date'),own('until')],
+  balance:[0,own('agreed'),a]
  }[task.key]
- const show=n=>typeof n==='number'?money(n):task.key==='until'?date(n):n
+ const show=n=>typeof n==='number'?money(n):['until','closed'].includes(task.key)?date(n):n
  return options.map(n=>({label:show(n),correct:n===a}))
 }
 
@@ -134,6 +140,7 @@ export function mountFiles(root,data,game,page,api){
  }
  function detail(r){
   const id=r.id||r.contract
+  const task=tours.find(t=>t.id===id)
   const issue=id===109563||r.key==='act16-1299-10112023'
   const related=id?all.filter(d=>d!==r&&(d.id===id||d.contract===id)).sort((a,b)=>a.date.localeCompare(b.date)):[]
   open(r.kind==='deal'?'Договор':'Строителни документи',
@@ -142,13 +149,15 @@ export function mountFiles(root,data,game,page,api){
     ${issue?`<div class="file-check"><b>За проверка · бл. 030</b><br>Едно описание, два имота. В ${link(source(get(109563)),'C109563')} и ${link(recordURL(all.find(d=>d.contract===109563)),'разрешение №43')} е посочен 68134.4356.90. В ${link(recordURL(all.find(d=>d.key==='act16-1299-10112023')),'удостоверение №1299')} е 68134.4358.90. Кой номер е верен? Двата записа са отделни.</div>`:''}
     ${related.length?`<div class="file-related"><b>Още за обекта</b>${related.map((d,i)=>btn('doc'+i,(d.id?'Договор C'+d.id:(d.plan||d.kind==='permits'?'Разрешение':'Удостоверение')+' №'+d.number)+' · '+date(d.date)+'　›')).join('')}</div>`:''}
     <div class="actions">
-     ${r.located?btn('visit','Виж на място',true):''}
+     ${task?btn('investigate','Провери на терен',true):''}
+     ${r.located?btn('visit','Виж на място',!task):''}
      ${r.site?.visit?btn('route','Маршрут'):''}
      ${r.plan?btn('plan','Контур и източници'):''}
      ${r.site?btn('site','Всички разходи на мястото'):''}
      ${btn('missions','Мисии')}
     </div>`)
   api.address('records',r.key)
+  action('investigate',()=>brief(task))
   action('visit',()=>r.plan?api.plan(r.plan):api.visit(r.site,streetFile(r)))
   action('route',()=>api.route(r.site,streetFile(r)))
   action('plan',()=>api.openPlan(r.plan))
@@ -201,12 +210,12 @@ export function mountFiles(root,data,game,page,api){
   api.address('missions','1')
   const complete=done.size===tours.length
   const active=game.nav?.field
-  open('На терен',`<div class="file-toolbar"><span class="file-type">${complete?'✓ Градски изследовател':'Провери разходите'} · ${done.size}/${tours.length}</span>${btn('list','Строежи и сделки')}</div>
-   <p>${complete?'Провери и четирите обекта. Можеш да повториш всяка мисия.':'Стигни до светещия кръг, спри в него пеша и прочети документа. Отговори на въпроса, за да получиш печат.'}</p>
+  open('На терен',`<div class="file-toolbar"><span class="file-type">${complete?'✓ Градски репортер':'Обществени поръчки'} · ${done.size}/${tours.length}</span>${btn('list','Строежи и сделки')}</div>
+   <p>${complete?'Провери всички обекти. Можеш да повториш всяка мисия.':'Избери обект. Влез пеша в кръга и спри за снимка. Сравни сумите и датите в документите, за да завършиш репортажа.'}</p>
    <div class="field-stops">${tours.map((q,i)=>`<button data-case="${q.id}" class="${done.has(q.id)?'solved':''}">
-   <span>${done.has(q.id)?'✓':'0'+(i+1)}</span><div><b>${q.name}</b><small>${q.topic}</small></div><b>›</b></button>`).join('')}</div>
+   <span>${done.has(q.id)?'✓':'0'+(i+1)}</span><div><b>${q.name} · ${q.topic}</b><small>${q.lead}</small></div><b>›</b></button>`).join('')}</div>
    ${active?`<div class="actions">${btn('stop','Спри мисията') }${btn('resume','Продължи',true)}</div>`:''}
-   <div class="file-note">Печатите се пазят само в този браузър.</div>`)
+   <div class="file-note">Напредъкът се пази в този браузър. Кадрите са от играта и можеш да ги свалиш след проверката.</div>`)
   for(const b of root.querySelectorAll('[data-case]'))b.onclick=()=>brief(tours.find(t=>t.id===Number(b.dataset.case)))
   action('stop',api.stop);action('resume',api.resume);action('list',list)
  }
@@ -217,7 +226,8 @@ export function mountFiles(root,data,game,page,api){
   open(task.name,`<button class="file-back" data-field="missions">‹ Всички мисии</button>
    <div class="file-type">На терен · 0${tours.indexOf(task)+1}</div><h3>${task.topic}</h3>
    <p>${task.prompt}</p>
-   ${r?.site?.visit?`<p>${active?'Следвай синята стрелка. ':''}Влез пеша в кръга и спри за секунда, за да сканираш обекта.</p>
+   <div class="file-note">Договор C${r.id} · ${date(r.date)} · ${link(source(r),'ЦАИС ЕОП')}</div>
+   ${r?.site?.visit?`<p>${active?'Следвай синята стрелка. ':''}Влез пеша в кръга и спри за секунда. Играта ще запази кадър за репортажа.</p>
     <div class="actions">${btn('start',active?'До началото на отсечката':'Старт до обекта',true)}${btn('route',active?'Продължи':'Покажи маршрут')}${active?btn('stop','Спри мисията'):''}</div>`:'<p>Мястото не се зареди. Можеш да видиш договора в „Строежи и сделки“.</p>'}`)
   action('missions',missions);action('stop',api.stop)
   action('start',()=>api.begin(task,r.site,true))
@@ -225,11 +235,13 @@ export function mountFiles(root,data,game,page,api){
  }
  function quiz(task,r){
   const options=answers(task,all)
-  open(task.name,`<div class="file-type">✓ Обектът е сканиран</div>
+  const frame=game.nav.photo
+  open(task.name,`<div class="file-toolbar"><span class="file-type">Проверка · Обществена поръчка</span>${btn('retake','Нов кадър')}</div>
    <h3>${task.prompt}</h3><div class="field-proof">${dealSummary(r)}</div>
    <div class="field-choices">${options.map((q,i)=>btn(i,esc(q.label))).join('')}</div>
    <div role="status"></div><button class="file-back" data-field="missions">‹ Мисии</button>`)
   action('missions',missions)
+  action('retake',()=>api.begin(task,r.site,true))
   options.forEach((option,i)=>action(i,()=>{
    if(!option.correct){
     dom('[data-field="'+i+'"]').classList.add('retry')
@@ -239,15 +251,40 @@ export function mountFiles(root,data,game,page,api){
    done.add(task.id);api.store.set('fieldwork',[...done].join(','))
    game.nav=null
    const next=tours.find(t=>!done.has(t.id))
-   open(next?'Проверката е готова':'Градски изследовател',`<div class="field-success">
-   <div class="field-badge">✓</div><div class="file-type">${done.size} от ${tours.length} печата · ${task.name}</div>
-   <h3>${esc(option.label)}</h3>
-   <p>${task.prompt}</p></div>
-   <div class="actions">${next?btn('next','Следващ обект · '+next.name,true):btn('resume','Разгледай града',true)}${btn('deal','Виж договора')}${btn('missions','Мисии')}</div>`)
+   const f=findings(r)
+   open(next?'Репортаж от '+task.name:'Градски репортер',`<div class="field-success">
+    ${frame?'<div class="field-photo"><span>Кадър от играта</span></div>':''}
+    <div class="file-type">✓ Проверки ${done.size}/${tours.length} · C${r.id} от ${date(r.date)}</div>
+    <h3>${esc(r.title)}</h3>${totals(r)}
+    <div class="file-note">Суми без ДДС</div>
+    <strong>${esc(f.result)}</strong>
+    <dl class="file-facts">${line(r.company.includes(' · ')?'Фирми по договора':'Изпълнител',r.company)}${line('Изпълнение',f.status)}</dl>
+    <div class="file-sources">${link(source(r),'ЦАИС ЕОП · '+r.tender)} <small>${r.report?'Отчет F-'+r.report+' · IV.6':'Обявление F-'+r.notice}</small></div>
+   </div>
+   <div class="actions">${next?btn('next','Следващ обект · '+next.name,true):btn('resume','Разгледай града',true)}${frame?btn('download','Свали репортажа'):''}${btn('copy','Копирай линк към договора')}${btn('deal','Виж договора')}${btn('missions','Мисии')}</div>
+   <div role="status" class="file-note"></div>`)
+   api.address('records',r.key)
+   if(frame){
+    frame.setAttribute('aria-label','Изглед от играта при '+task.name)
+    dom('.field-photo').prepend(frame)
+    action('download',()=>printReport(task,r,frame))
+   }
+   action('copy',async()=>{
+    const url=new URL('/share/lyulin/?records='+r.key,location.origin).href
+    const status=dom('[role=status]')
+    try{await navigator.clipboard.writeText(url);status.textContent='Линкът към досието е копиран.'}
+    catch{status.textContent=url}
+   })
    action('next',()=>brief(next));action('resume',api.stop);action('deal',()=>detail(r));action('missions',missions)
   }))
  }
- if(page.missions)missions()
+ if(page.quick){
+  const task=tours.find(t=>!done.has(t.id))
+  const site=task&&get(task.id)?.site
+  if(site?.visit)api.begin(task,site,true)
+  else missions()
+ }
+ else if(page.missions)missions()
  else if(page.task)brief(page.task)
  else if(page.key&&all.some(r=>r.key===page.key))detail(all.find(r=>r.key===page.key))
  else list()

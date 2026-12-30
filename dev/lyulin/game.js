@@ -59,7 +59,7 @@ export class Game{
    if(!city.inside(p,12)||!this.space(p,e.yaw)||this.cars.some(a=>dist(a,p)<14)||city.nearShop(p.x,p.z,3.8))continue
    this.cars.push({...fixed('car',p,e.yaw),color:palette[this.cars.length%palette.length]})
   }
-  this.cars.forEach((v,i)=>{v.id=i;v.initial={x:v.x,z:v.z,yaw:v.yaw}})
+  this.cars.forEach((v,i)=>{v.id=i;v.press=i%5===1;v.initial={x:v.x,z:v.z,yaw:v.yaw}})
   this.roads=new Map()
   for(const e of city.edges)if(e.len>10&&city.inside(e.from,4)){
    const id=Math.floor(e.from.x/100)*10000+Math.floor(e.from.z/100)
@@ -68,6 +68,7 @@ export class Game{
   }
   for(let i=0;i<22;i++){
    const car=fixed('car',{},0);car.color=palette[(i+2)%palette.length];car.limit=7+rng()*6
+   car.press=i%6===0
    this.traffic.push(car);this.relocate(car,true)
   }
   this.queueAtVan()
@@ -75,7 +76,7 @@ export class Game{
  park(poses){
   for(const p of poses){
    const id=this.cars.length
-   this.cars.push({...fixed('car',p,p.yaw),id,color:palette[id%palette.length],initial:{...p}})
+   this.cars.push({...fixed('car',p,p.yaw),id,press:p.press??(id%10===1),color:palette[id%palette.length],initial:{...p}})
   }
  }
  get player(){return this.ride||this.person}
@@ -102,16 +103,15 @@ export class Game{
    const d=dist(this.person,item.platform||item)
    if(d>=max||d>=score)return
    if((key==='van'||key==='car'||key==='pet')&&!this.clearPath(this.person,item))return
-   if(key==='steal'){
-    // A red light or yielding driver creates a short opportunity. Don't
-    // reach through railings or walls.
-    if(this.jumped>.05||this.loose.has(item)||Math.abs(item.speed)>1.8)return
+   if(key==='handover'){
+    // Only a stopped colleague in a marked pool vehicle can hand over keys.
+    if(this.jumped>.05||this.loose.has(item)||Math.abs(item.speed)>.12||item.crashed!=null)return
     if(!this.clearPath(this.person,item))return
    }
    score=d;choice={item,key}
   }
-  for(const c of this.cars)if(Math.abs(c.x-this.person.x)<5)check(c,c.type,4.95)
-  for(const c of this.traffic)check(c,'steal',4.35)
+  for(const c of this.cars)if((c===this.van||c.press)&&Math.abs(c.x-this.person.x)<5)check(c,c.type,4.95)
+  for(const c of this.traffic)if(c.press)check(c,'handover',4.35)
   check(this.tram,'tram',7.4)
   for(const d of this.dogs)check(d,'pet',2.55)
   for(const stop of this.city.stops)check(stop,'board',6.3)
@@ -122,7 +122,9 @@ export class Game{
   return choice
  }
  enter(item){
+  if(item.type==='car'&&!item.press)return
   if(this.traffic.includes(item)){
+   if(this.action?.item!==item)return
    const exit=this.exitPoint(item,true)
    if(!exit){this.notify('blockedExit');return}
    // Transfer the same mesh and physical body. The traffic controller no
@@ -131,7 +133,7 @@ export class Game{
    item.taken=true;item.braking=false
    this.cars.push(item);this.taken.add(item)
    this.driverExit={...exit,yaw:Math.atan2(item.x-exit.x,item.z-exit.z)}
-   this.sound('horn');this.notify('stolen')
+   this.notify('keys')
   }
   this.resetWalk()
   this.ride=item;stop(item);this.loose.delete(item);this.petTime=0;this.jumped=this.vy=0
@@ -254,11 +256,12 @@ export class Game{
   for(const t of this.traffic)if(dist(p,t)<6)this.relocate(t)
  }
  travel(where){
+  const task=this.nav?.field&&['van','tram'].includes(where)?this.nav:null
   this.encounter.reset()
   this.resetWalk()
   const origin=this.player
   if(this.ride)stop(this.ride)
-  this.ride=null;this.nav=null
+  this.ride=null;this.nav=task
   this.petTime=this.jumped=this.vy=0
   if(where==='tram'){
    const p=this.city.track.closest(origin.x,origin.z)
@@ -270,7 +273,7 @@ export class Game{
    Object.assign(this.person,fixed('foot',spawn,start.yaw))
    // A visit across town moves the traffic pool. Restore the waiting car
    // only when the street is clear and a motorist is outside view.
-   const far=this.traffic.find(c=>dist(c,start)>215&&!this.loose.has(c))
+   const far=this.traffic.find(c=>c.press&&dist(c,start)>215&&!this.loose.has(c))
    if(far)this.queueAtVan(far)
   }else if(where==='van'){
    const r=this.city.street(origin.x,origin.z)
@@ -298,7 +301,7 @@ export class Game{
   for(const c of this.traffic)this.relocate(c,true)
   this.queueAtVan()
  }
- queueAtVan(car=this.traffic[0]){
+ queueAtVan(car=this.traffic.find(c=>c.press)){
   // A motorist waiting behind the van makes the interaction discoverable
   // on the opening street. They follow their lane once the van pulls out.
   const p=walk(start,start.yaw,-5.2,1.35)

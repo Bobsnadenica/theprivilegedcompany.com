@@ -3,6 +3,7 @@
 #missions svg{height:20px;fill:none;stroke:currentColor;stroke-width:1.9}
 #start #missions:hover,.field-link:hover,.field-history:hover{background:#1b525f}
 #panel .field-history,#panel [data-do=records]{margin:9px 0}
+.field-lead{display:block;width:100%;margin-bottom:13px;border-left:3px solid #80f5d6;padding:12px 14px;color:#90ffe4;text-align:left;background:#0e3346;font-size:15px;font-weight:800}
 #start #how{font-size:0;width:44px;height:44px;min-height:44px;flex-shrink:0;padding:0;gap:0}
 #start #how:after{content:"?";font-size:20px}
 body[data-mission] #job{border-color:#6bfdec;background:#0b283bef}
@@ -53,8 +54,8 @@ body[data-mission] #counter{letter-spacing:.03em;text-transform:none;font-size:1
 .file-check{padding:11px;background:#592637;border-left:3px solid #ff6570;color:#ffdfdf;font-size:14px;border-radius:5px}
 .field-stops{display:grid;gap:9px}
 .field-stops button{display:flex;gap:14px;align-items:center}
-.field-stops span,.field-badge{flex:none;display:grid;place-items:center;width:42px;height:42px;border-radius:50%;border:1px solid #94ffea7a;color:var(--mint);background:#0e2641;font-weight:850}
-.field-stops .solved span,.field-badge{background:var(--mint);color:var(--ink)}
+.field-stops span{flex:none;display:grid;place-items:center;width:42px;height:42px;border-radius:50%;border:1px solid #94ffea7a;color:var(--mint);background:#0e2641;font-weight:850}
+.field-stops .solved span{background:var(--mint);color:var(--ink)}
 .field-stops button>b{font-size:22px;margin-left:auto;color:var(--mint)}
 .field-stops b{margin:0 0 2px}
 .field-proof{border:1px solid var(--line);border-radius:15px;padding:14px;background:#122e49}
@@ -65,15 +66,51 @@ body[data-mission] #counter{letter-spacing:.03em;text-transform:none;font-size:1
 .field-choices button{flex:1 1 124px;padding:10px;font-size:15px;font-variant-numeric:tabular-nums}
 .field-choices .retry{background:#622940;border-color:#ff8597}
 .records [role=status]:not(:empty):not(small){color:#ffda8b;font-size:15px;padding:0 0 10px}
-.field-success{text-align:center;padding:20px 0 8px}
-.field-badge{font-size:37px;width:73px;height:73px;margin:0 auto 20px;box-shadow:0 0 0 8px #61fcd61a}
-.field-success h3{margin-top:18px;font-size:26px}
+.field-photo{position:relative;margin:0 0 14px}
+.field-photo canvas{display:block;width:100%;max-height:24dvh;border-radius:12px;object-fit:cover}
+.field-photo span{position:absolute;bottom:8px;left:8px;font-size:11px;color:white;background:#091b2ada;padding:5px 9px;border-radius:6px}
+.field-success>strong{display:block;color:var(--mint);margin:10px 0}
+.field-success small{color:var(--faint)}
+.records [role=status]{user-select:text;-webkit-user-select:text}
+#briefing{position:absolute;pointer-events:none;left:var(--edge);top:calc(var(--top) + 71px);padding:10px 16px;
+ border-left:3px solid #68f5e0;background:linear-gradient(100deg,#071a29f5,#061829db 85%,transparent);width:min(360px,100vw - 32px);line-height:1.35}
+#briefing span,#briefing small{display:block}
+#briefing span{text-transform:uppercase;letter-spacing:.08em;color:#95ffed;font-size:11px}
+#briefing strong{display:block;font-size:16px;margin:2px 0;color:#fffbef}
+#briefing small{font-size:13px;color:#d4e4ee}
+#finder{position:absolute;inset:23% 17%;pointer-events:none;--bracket:linear-gradient(#e1fffa,#e1fffa);
+ background:var(--bracket) left top,var(--bracket) right top,var(--bracket) left bottom,var(--bracket) right bottom,
+ var(--bracket) left top,var(--bracket) right top,var(--bracket) left bottom,var(--bracket) right bottom;
+ background-size:28px 3px,28px 3px,28px 3px,28px 3px,3px 28px,3px 28px,3px 28px,3px 28px;
+ background-repeat:no-repeat;filter:drop-shadow(0 1px 3px #03172780)}
+body[data-mission]:not([data-pursuit]) #hud .touch #punch{display:none}
+body:not([data-ride=foot]) #hud :is(#finder,#briefing){display:none}
+@media(max-width:980px){
+ #start .intro .actions button:not(#how){padding:11px;font-size:13px}
+ #briefing{top:calc(var(--top) + 64px);padding:7px 12px}
+ #briefing span{font-size:10px}
+ #briefing strong{font-size:14px}
+ #briefing small{font-size:12px}
+}
+@media(max-width:500px){
+ #start .intro .actions{display:grid;grid-template-columns:repeat(2,1fr) 44px}
+ #start .intro .actions #reportStart{grid-column:1/-1;font-size:16px;min-height:48px}
+ #start .intro .actions #how{grid-column:3;grid-row:2/4}
+ #start .intro .actions .pill:not(#how){min-height:42px}
+ #briefing{left:var(--edge);width:calc(100% - var(--edge)*2 - 46px)}
+ #finder{inset:30% 5%}
+}
+@media(max-height:500px) and (orientation:landscape){
+ #briefing{left:50%;top:auto;bottom:calc(var(--bottom) + 2px);transform:translateX(-50%);width:44vw;padding:4px 8px;text-align:center}
+ #briefing span,body[data-mission] #hint,body[data-mission]:has(#action:not([hidden])) #briefing{display:none}
+ #briefing strong,#briefing small{font-size:12px}
+}
 @media (hover:hover){
  .file-result:hover,.field-stops button:hover,.file-tabs button[aria-pressed=false]:hover{background:#225172}
 }
 @media(prefers-reduced-motion:no-preference){
- .field-badge{animation:mark-file .4s ease-out}
- @keyframes mark-file{0%{opacity:0;transform:scale(1.7) rotate(-25deg)}65%{transform:scale(.94)}}
+ .field-photo{animation:mark-file .35s ease-out}
+ @keyframes mark-file{from{opacity:0;transform:translateY(12px)}}
 }
 @media(max-width:650px){
  #start .top{gap:6px}
