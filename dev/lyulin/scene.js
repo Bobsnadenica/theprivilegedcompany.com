@@ -9,6 +9,9 @@ import {beacons} from './beacons.js'
 import {fieldRadius} from './fieldwork.js'
 import {fieldPhoto} from './dispatch.js'
 import {handset,streetPhoto} from './handset.js'
+import {ease} from './street-stories.js'
+import {carShot} from './car-shot.js'
+import {glassBurst} from './glass.js'
 import {stationCars} from './yoanna.js'
 import {parked,curbPose,curbRows,CarIndex} from './parking.js'
 import {parkedFleet} from './park-fleet.js'
@@ -213,20 +216,24 @@ export function graphics(canvas,game,low,photo=null){
   const blob=new T.Mesh(new T.PlaneGeometry(w,l),shadow)
   blob.rotation.x=-Math.PI/2
   scene.add(mesh,blob)
-  function position(visible,y=0,floor=0){
-   mesh.visible=blob.visible=visible
+  function position(visible,y=0,floor=0,shadowed=visible){
+   mesh.visible=visible;blob.visible=shadowed
    if(visible){
     mesh.position.set(obj.x,y,obj.z);mesh.rotation.order='YXZ';mesh.rotation.y=obj.yaw
     blob.position.set(obj.x,floor+.035,obj.z);blob.rotation.z=obj.yaw
    }
   }
-  position.detach=()=>scene.remove(mesh,blob)
+  position.detach=()=>{scene.remove(mesh,blob);blob.geometry.dispose()}
   return position
  }
  const marks=tyreMarks(scene,game,low)
  const rider=createPerson(128,true)
  const customer={},showRider=add(customer,rider,1.35,1.25)
  const hero=createPerson(),showHero=add(game.person,hero,1.8,1.45)
+ const shot=carShot(game)
+ const shards=glassBurst(scene,low,reduced)
+ const seated={kind:'steal',seat:1,slide:1,side:1}
+ let cabin
  const phone=handset(scene,hero)
  const dogs=game.dogs.map((d,i)=>{
   const mesh=createDog(i+1),set=add(d,mesh,1.28,1.8)
@@ -237,7 +244,7 @@ export function graphics(canvas,game,low,photo=null){
   }
  })
  function individual(v,i){
-  let model,position,current
+  let model,position,current,broken=0,raised=false
   const traffic=game.traffic.includes(v),bus=v.type==='bus',long=bus||v===game.tram
   let cheap=low&&traffic||v.type==='car'&&!traffic&&i>8
   function draw(dt,p,brake){
@@ -245,13 +252,15 @@ export function graphics(canvas,game,low,photo=null){
    const visible=(p.x-v.x)**2+(p.z-v.z)**2<range*range
    if(!visible){if(position)position(false);return}
    const occupied=bus||traffic&&!v.taken||game.ride===v
-   // Upgrade only the occupied vehicle on budget devices. Its wheel hubs
-   // turn independently, while the nearby parked cars stay single meshes.
-   if(cheap&&v===game.ride){
-    position?.detach();model=current=null;cheap=false
+   // Only the car being used needs a movable door, blades and wheel hubs.
+   const action=game.carAction?.car===v?game.carAction:null
+   if(cheap&&(v===game.ride||action||v.wipers||v.brokenWindow)||
+      broken!==(v.brokenWindow||0)||raised!==!!v.wipers){
+    draw.remove();model=current=null;cheap=false
+    broken=v.brokenWindow||0;raised=!!v.wipers
    }
    if(!model){
-    model=createVehicle(bus&&v.route.mode==='ТБ'?'trolley':v.type,v.color,i+1,cheap)
+    model=createVehicle(bus&&v.route.mode==='ТБ'?'trolley':v.type,v.color,i+1,cheap,broken,raised)
     if(bus)busDisplay(model,v.route)
     position=add(v,model,long?4.3:3.45,long?16:6.7)
    }
@@ -261,6 +270,14 @@ export function graphics(canvas,game,low,photo=null){
    model.rotation.z=(occupied?v.lean||0:0)+clamp((v.slide||0)*.009,-.092,.092)
    model.rotation.x=(v.pitch||0)+(v.rattle||0)*.027*Math.sin(game.time*57)
    if(v.curb)curbPose(v,model)
+   if(action||game.ride===v)cabin=model
+   if(broken)model.userData.door(action?action.door*action.angle:0)
+   if(raised){
+    const t=action?.kind==='wipers'?action.t:1
+    const first=ease((t-.32)/.28),second=ease((t-.51)/.28)
+    if(action?.side===-1)model.userData.wipers(first,second)
+    else model.userData.wipers(second,first)
+   }
    model.userData.tick(v.speed*dt,bus||traffic&&!v.taken?v.braking:brake&&v===p,v.wheelAngle||0)
   }
   draw.remove=()=>{model?.userData.damage(null);position?.detach()}
@@ -301,6 +318,7 @@ export function graphics(canvas,game,low,photo=null){
   const jolt=impactFX()
   fragments(p,game.time)
   for(const set of fleet)set(dt,p,braking)
+  shards(game.glass,game.time,cabin)
   marks(braking)
   const pickup=game.nav?.taxi==='pickup'&&dist(p,game.nav)<96
   if(pickup){
@@ -309,12 +327,32 @@ export function graphics(canvas,game,low,photo=null){
   }
   showRider(!!pickup)
   for(const dog of dogs)dog(time,p)
-  showHero(onFoot,floor+game.jumped,floor)
+  const action=game.carAction,driving=!!game.ride?.brokenWindow
+  showHero(onFoot||driving,floor+game.jumped,floor,onFoot)
   hero.userData.dress(game.life)
   const reach=clamp((elapsed-.56)/.86,0,1)
   const story=intro?{kind:'message',hold:reduced?1:reach*reach*(3-2*reach)}:
-   onFoot&&!trip?game.stories.active:null
+   driving?seated:action|| (onFoot&&!trip?game.stories.active:null)
   if(intro)hero.rotation.y=p.yaw+1.21
+  hero.rotation.x=hero.rotation.z=0
+  hero.scale.setScalar(1)
+  if(story?.kind==='steal'){
+   const {side,door=0,seat,slide}=story
+   // Step back with the moving door, lead with one knee and rotate the
+   // pelvis into the cabin. Continue drawing this skeleton at the wheel.
+   const seatX=side>0?.42:-.42+.84*ease((seat-.58)/.42)
+   const at=cabin.localToWorld(temp.set(seatX,0,-.055))
+   if(driving){
+    hero.position.copy(at)
+    hero.rotation.copy(cabin.rotation)
+   }else{
+    const outside=walk(p,cabin.rotation.y,-.55*door,-side*.08*door)
+    hero.position.set(outside.x,floor,outside.z).lerp(at,slide)
+    hero.rotation.y+=turn(hero.rotation.y,cabin.rotation.y)*seat
+    hero.rotation.x=cabin.rotation.x*seat;hero.rotation.z=cabin.rotation.z*seat
+   }
+   hero.scale.setScalar(1-.055*seat)
+  }
   hero.userData.tick(time,game.person.speed,game.jumped>.015,game.petTime>0,p.bank||0,incline,game.person,game.encounter.hero,story)
   phone(story)
   post(!trip&&!tram&&!game.nav?.site&&!game.nav?.scanned?game.target:null,time)
@@ -379,6 +417,7 @@ export function graphics(canvas,game,low,photo=null){
   const aim=walk(focus,heading,onFoot?Math.max(0,2.35-length)*.62:0,onFoot?side*.87*fraction:0)
   target.set(aim.x,height+(onFoot?.37*(1-frame)+up*length*.77+lens*.39-orbit*(.20+.21*(story?.scoop||0)):.35),aim.z)
   fov+=Math.min(10,speed*.38)+up*41
+  if(!intro&&!trip&&!highView&&!reduced)shot(pos,target,portrait)
   if(trip)followStairs(trip,look,tilt,pos,target)
   if(intro){
    const upright=camera.aspect<1

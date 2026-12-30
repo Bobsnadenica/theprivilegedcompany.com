@@ -161,6 +161,17 @@ export function createSound(){
      hit('noise',820,365,.055,.16,t,.017,1.8)
     }
     break
+   case 'wiper':
+    for(const t of [0,.19]){
+     hit('noise',1400,3800,.16,.13,t,.014,.96)
+     hit('triangle',420,186,.14,.08,t+.11)
+    }
+    break
+   case 'latch':
+    hit('noise',2800,640,.22,.07)
+    knock(.055,.18)
+    hit('triangle',260,164,.047,.19,.06)
+    break
    case 'tap':
     hit('noise',650,280,.32,.11)
     hit('triangle',181,87,.2,.17)

@@ -197,6 +197,49 @@ function upperBody(chest,head,limbs,state){
   }
 }
 
+// Both sides use the same skeleton. Lift the leading knee over the sill
+// before bringing the back foot in and straightening under the roof.
+function atCar(root,spine,head,joints,action){
+  const {side,reach=0,load=0,blow=0,pull=0,seat=0,slide=0,door=0}=action
+  const duck=sin(PI*seat)
+  root.position.y-=.10*load+.035*blow+.08*pull+.405*seat+.045*duck
+  spine.rotation.x+=.53*reach+.12*load+.22*blow+.48*pull+.88*duck+.045*seat
+  spine.rotation.y+=side*(.42*blow-.52*load+.11*reach-.17*pull)
+  spine.rotation.z+=side*(.28*duck-.09*pull)
+  head.rotation.x+=.24*reach+.16*load+.19*duck-.12*blow
+  head.rotation.y-=.61*spine.rotation.y
+  const bend=2*Math.acos(clip((root.position.y-.091)/.85))
+  for(const {k,hip,knee,foot,arm,elbow,hand,fingers,tips} of joints){
+    const near=k===-side
+    const step=near?smooth((seat-.32)/.64):smooth((seat+.12*door)/.6)
+    const folding=sin(PI*step)
+    const weight=clip(load+blow+pull+door+seat)
+    hip.rotation.x=mix(mix(hip.rotation.x,-bend*.5,weight),-1.62,step)-.35*folding
+    hip.rotation.z+=k*(.23*folding+.066*seat)
+    knee.rotation.x=mix(mix(knee.rotation.x,bend,weight),1.39,step)+.4*folding
+    foot.rotation.x=mix(mix(foot.rotation.x,-bend*.5,weight),.22,step)
+    const lift=reach*(near?.85:1)
+    if(lift)arm.rotation.x=mix(arm.rotation.x,-1.36-.4*smooth((action.t-.29)/.42),lift)
+    arm.rotation.z+=k*(.16*lift+.37*duck)
+    elbow.rotation.x-=.33*lift
+    if(near){
+      arm.rotation.x+=.48*load-1.68*blow-1.12*pull
+      arm.rotation.z+=k*(.72*load+.11*blow+.28*pull)
+      elbow.rotation.x+=-1.98*load-.09*blow-.13*pull
+      hand.rotation.x-=.21*(load+blow)
+      fingers.rotation.z=tips.rotation.z=-k*1.53*clip(load+blow)
+    }else{
+      arm.rotation.x-=.54*load+.39*pull+1.26*door
+      elbow.rotation.x-=1.56*load+.71*blow+.57*door
+      arm.rotation.z+=k*.36*door
+    }
+    arm.rotation.x=mix(arm.rotation.x,-.89,slide)
+    arm.rotation.z=mix(arm.rotation.z,-k*.078,slide)
+    elbow.rotation.x=mix(elbow.rotation.x,-1.18,slide)
+    hand.rotation.x=mix(hand.rotation.x,.16,slide)
+  }
+}
+
 // Pose the body around its pelvis. A handful of contact spheres at the
 // joints support the animated body on the ground, including bent knees,
 // elbows and the carried bag. Only a falling character pays this cost.
@@ -718,7 +761,8 @@ export function createPerson(seed=0,shopping=false,officer=false,role=null){
     if(fight?.down){
       stumble(fight.down,model,root,spine,head,joints,1)
       eyes.scale.y=1-smooth(fight.down.age/.37)
-    }else if(fight)upperBody(spine,head,joints,fight)
+    }else if(story?.kind==='steal'||story?.kind==='wipers')atCar(root,spine,head,joints,story)
+    else if(fight)upperBody(spine,head,joints,fight)
   }
   const model=finish(animate,'Investigator')
   let current

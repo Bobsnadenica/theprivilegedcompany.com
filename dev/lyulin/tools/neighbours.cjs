@@ -45,9 +45,9 @@ async function verify(browser,touch){
    assert.equal(await page.isVisible('#dialogue'),false)
   }else{
    await page.keyboard.down('w');await page.keyboard.down('a')
-   await page.waitForSelector('#action.tap-car:visible,body[data-story]')
+   await page.waitForSelector('#action.lift-wipers:visible,body[data-story]')
    await page.keyboard.up('w');await page.keyboard.up('a')
-   if(await page.isVisible('#action.tap-car'))await page.keyboard.press('e')
+   if(await page.isVisible('#action.lift-wipers'))await page.keyboard.press('e')
    await line('НЯМАШ ПРАВО ДА МИ ПИПАШ КОЛАТА УЕ')
    await line('ПОСЕГАТЕЛСТВО НАД ЛИЧНА СОБСТВЕНОСТ')
    await snap('owner')

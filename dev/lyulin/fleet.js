@@ -89,7 +89,6 @@ export function passengerCar(m,style,cheap,arches){
   side(s,.897,.652,-2.013,-1.841,lamp,0xb02c20)
   if(!cheap){
    for(const z of [b-.034,-1.374,.893])box(s*.925,.681,z,.012,.39,.016,carbon)
-   beam([s*.594,belt+.003,1.013],[s*.158,belt+.085,.935],.02,black)
    beam([s*.703,belt+.009,1.015],[s*.651,belt-.075,1.726],.014,steel)
    box(s*.587,.276,-2.057,.122,.089,.148,steel)
   }

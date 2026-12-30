@@ -91,10 +91,12 @@ export class StreetStories {
   }
   return best
  }
- get touchable(){
-  if(!this.available||this.active||this.game.time<this.nextCar)return
+ get liftable(){
+  // An owner who recently yelled won't repeat the joke, but the car can
+  // still be reached once the conversation ends.
+  if(!this.available||this.active)return
   const car=this.nearby(1.05)
-  if(car&&this.game.time>=(this.last.get(car)||0))return car
+  if(car&&!car.wipers&&!this.game.loose.has(car))return car
  }
  touch(car,manual=false){
   const g=this.game
@@ -109,8 +111,8 @@ export class StreetStories {
   const side=Math.sin(turn(along,face(p,car)))>0?-1:1
   const s=this.start('car',along)
   s.car=car;s.reach=face(p,car)
-  if(manual)p.yaw=s.reach
-  g.sound('tap')
+  s.lifted=manual
+  if(!manual)g.sound('tap')
   if(!react){s.end=.72;return}
   const index=this.firstCar?0:Math.floor(this.random()*complaints.length)
   this.firstCar=false
@@ -179,7 +181,7 @@ export class StreetStories {
    a.point=ease((t-a.arrive+.3)*3)*ease((s.end-t)*2)*(a.talk?1:.27)
    a.kick=a===s.kicker?elapsed:null
   }
-  s.tap=photo?0:Math.sin(Math.PI*clamp(t/.7,0,1))
+  s.tap=photo||s.lifted?0:Math.sin(Math.PI*clamp(t/.7,0,1))
   s.hold=photo?ease(t/.45)*(1-ease((t-(s.kicker?impactAt:.94))/.44)):0
   s.flinch=s.kicked?Math.sin(Math.PI*clamp(elapsed/.6,0,1)):0
   s.scoop=s.kicked&&d<.62?ease((elapsed-1.24)/.54)*(1-ease((elapsed-1.86)/.52)):0

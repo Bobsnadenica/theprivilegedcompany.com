@@ -1,4 +1,5 @@
 import {collisionShell} from './bodywork.js'
+import {doorway,blade} from './coachwork.js'
 import * as T from '../wreckshift/vendor/three.module.min.js'
 
 import {fitBody,cityBus,passengerCar,variant} from './fleet.js'
@@ -224,7 +225,7 @@ function plate(n){
 
 // Batch the body, glazing, trim and lamps into one geometry.
 function builder(){
- const pos=[],uv=[],rgb=[],ix=[],painted=[],plates=[],driver=[],panels=[],tone=new T.Color()
+ const pos=[],uv=[],rgb=[],ix=[],painted=[],plates=[],driver=[],panels=[],windshield={},tone=new T.Color()
  function quad(a,b,c,d,color,texture='plain'){
   if(texture==='plain'){
    if(color===chrome)texture='metal'
@@ -261,16 +262,22 @@ function builder(){
    quad(p(b,s,s),p(b,s,-s),p(a,s,-s),p(a,s,s),color)
   }
  }
- function shell(rows,color){
+ function shell(rows,color,opening){
   const rings=rows.map(([y,x,b,f,r])=>[[-x+r,y,f],[x-r,y,f],[x,y,f-r],[x,y,b+r],[x-r,y,b],[-x+r,y,b],[-x,y,b+r],[-x,y,f-r]])
   for(let j=1;j<rings.length;j++){
    const a=rings[j-1],b=rings[j]
-   for(let i=0;i<8;i++){const k=(i+1)%8;quad(a[i],a[k],b[k],b[i],color)}
+   for(let i=0;i<8;i++){
+    const k=(i+1)%8
+    if(opening&&i===(opening.side>0?2:6))opening.split(a[i],a[k],b[k],b[i],opening.upper)
+    else quad(a[i],a[k],b[k],b[i],color)
+   }
   }
+  if(opening&&!opening.upper)return
   const cap=rings.at(-1)
   for(let i=1;i<7;i+=2)quad(cap[0],cap[i],cap[i+1],cap[i+2],color)
  }
  function end(s,x,y,z,w,h,color,tex,dz=0,dw=0){
+  if(tex==='driver')Object.assign(windshield,{y,z})
   const p=(j,k)=>[x+s*j*(w+k*dw)/2,y+k*h,z+k*dz]
   quad(p(-1,0),p(1,0),p(1,1),p(-1,1),color,tex)
  }
@@ -286,7 +293,7 @@ function builder(){
   g.setIndex(ix);g.computeVertexNormals();g.computeBoundingSphere()
   return {g,painted,plates,driver,panels}
  }
- return {box,shell,side,end,beam,quad,finish}
+ return {box,shell,side,end,beam,quad,finish,windshield}
 }
 
 function wheels(model,x,y,z,r,cheap,rail=false,faces=sides){
@@ -392,7 +399,6 @@ function compact(m,cheap){
    box(s*.895,.327,-1.792,.148,.247,.043,tyre)
    box(s*.582,.473,-2.116,.147,.025,.02,0xc53428)
    m.beam([s*.605,.965,1.877],[s*.478,.968,.948],.012,chrome)
-   m.beam([s*.61,1.016,.9],[s*.11,1.068,.833],.024,tyre)
   }
   m.beam([-.407,1.542,-1.32],[-.407,1.813,-1.526],.012,tyre)
   end(-1,0,.543,-2.121,1.52,.038,trim,'wear')
@@ -579,18 +585,31 @@ export function busDisplay(model,route){
 }
 const templates=new Map(),finishes=new Map()
 let body,brake,parked
-function template(type,cheap){
- const key=type+cheap
+function template(type,cheap,broken,raised){
+ const key=[type,cheap,broken,raised].join(':')
  if(!templates.has(key)){
-  const m=builder()
+  const door=broken&&builder(),shell=builder()
+  const m=broken?doorway(shell,door,broken):shell
   const bus=type==='bus'||type==='trolley'
   const [radius,width,axles]=bus?[.47,1.29,[-3.35,3.09]]:type==='tram'?[.358,.654,[-4.37,-2.99,2.99,4.37]]:
    type==='van'?[.365,.958,[-1.461,1.461]]:[.33,.896,[-1.31,1.31]]
+  let pivots,arm
   if(bus)cityBus(m,type==='trolley')
   else if(type==='tram')tram(m,cheap)
   else if(type==='van')van(m,cheap)
-  else if(type==='hatch')compact(m,cheap)
-  else passengerCar(m,type,cheap,wheelArch)
+  else{
+   if(type==='hatch')compact(m,cheap)
+   else passengerCar(m,type,cheap,wheelArch)
+   if(!cheap){
+    const {y,z}=m.windshield
+    pivots=sides.map(s=>[s*.655,y+.024+(s>0?.038:0),z+.033])
+    if(raised){
+     const wiper=builder()
+     blade(wiper)
+     arm=wiper.finish().g
+    }else pivots.forEach((pivot,i)=>blade(m,sides[i],...pivot))
+   }
+  }
   let wheel,front
   if(cheap)for(const z of axles)wheels(m,width,radius,z,radius,true,type==='tram')
   else {
@@ -603,7 +622,9 @@ function template(type,cheap){
     return {shape:tyre.finish().g,x:side*(width-.31*radius)}
    })
   }
-  templates.set(key,{...m.finish(),radius,axles,wheel,front})
+  const flap=door&&door.finish()
+  if(flap)flap.g.translate(...m.hinge.map(n=>-n))
+  templates.set(key,{...m.finish(),radius,axles,wheel,front,flap,hinge:m.hinge,pane:m.pane,pivots,arm})
  }
  return templates.get(key)
 }
@@ -634,7 +655,7 @@ function finish(base,color,n,occupied){
  out.boundingSphere=g.boundingSphere
  return out
 }
-export function createVehicle(type,color,number=1,cheap=false){
+export function createVehicle(type,color,number=1,cheap=false,broken=0,raised=false){
  if(!body){
   const {brakeMap,...maps}=atlas()
   body=new T.MeshStandardMaterial({...maps,vertexColors:true,metalness:1,roughness:1,
@@ -644,7 +665,7 @@ export function createVehicle(type,color,number=1,cheap=false){
  }
  if(type==='car')type=variant(number)
  if(type==='taxi')color=0xffc620
- const root=new T.Group(),base=template(type,cheap)
+ const root=new T.Group(),base=template(type,cheap,broken,raised)
  fitBody(root,type)
  function add(g){
   const mesh=new T.Mesh(g,body)
@@ -655,11 +676,33 @@ export function createVehicle(type,color,number=1,cheap=false){
  const n=Math.abs(number|0)%24
  const tint=color??(type==='van'?0xffad29:0xcb483a)
  function chassis(occupied){
-  const key=[type,cheap,type==='tram'?0:tint,type==='tram'?0:n,occupied].join(':')
+  const key=[type,cheap,type==='tram'?0:tint,type==='tram'?0:n,occupied,broken,raised].join(':')
   if(!finishes.has(key))finishes.set(key,finish(base,tint,n,occupied))
   return finishes.get(key)
  }
  const frame=add(chassis(true))
+ if(base.flap){
+  const key=['door',type,tint,broken].join(':')
+  if(!finishes.has(key))finishes.set(key,finish(base.flap,tint,n,true))
+  const flap=add(finishes.get(key))
+  flap.position.set(...base.hinge)
+  root.userData.pane=base.pane
+  root.userData.door=angle=>{flap.rotation.y=-broken*angle}
+ }
+ if(base.arm){
+  const arms=base.pivots.map((p,i)=>{
+   const mesh=add(base.arm)
+   mesh.position.set(...p)
+   mesh.scale.x=sides[i]
+   return mesh
+  })
+  root.userData.wipers=(first,second)=>{
+   for(let i=0;i<arms.length;i++){
+    const lift=i?second:first
+    arms[i].rotation.set(.89*lift,0,-sides[i]*1.3*lift)
+   }
+  }
+ }
  // Deform only this vehicle's shell. The shared fleet template stays intact.
  const reshape=collisionShell(frame,base,type)
  let lastMarks

@@ -188,15 +188,19 @@ test('entering a car does not clear a pursuit, and an officer cannot arrest a mo
 })
 test('only a witnessed theft starts pursuit, never a later re-entry',()=>{
  for(const witness of ['seen','absent','far','down','hidden']){
-  const {g,f,add,events}=street()
+  const {g,f,add,events,advance}=street()
   g.park([{x:1.75,z:0,yaw:0}])
   const car=g.cars[0]
   if(witness!=='absent'){
    const cop=add(0,witness==='far'?42:10,true)
-   if(witness==='down')f.involve(cop).down={age:.01}
+   if(witness==='down')f.involve(cop).down={age:.01,rise:3.2}
    if(witness==='hidden')cop.model.visible=false
   }
   g.takeCar()
+  assert.ok(!car.brokenWindow&&!g.ride&&!f.stars)
+  advance(.8)
+  assert.ok(car.brokenWindow&&!g.ride)
+  advance(1.6)
   assert.equal(g.ride,car)
   assert.equal(f.stars,witness==='seen'?1:0)
   assert.ok(events.includes(witness==='seen'?'spotted':'keys'))
@@ -207,7 +211,71 @@ test('only a witnessed theft starts pursuit, never a later re-entry',()=>{
   assert.equal(g.ride,car)
   assert.equal(f.stars,0)
   assert.equal(events.filter(x=>x==='alarm').length,1)
+  assert.equal(events.filter(x=>x==='shatter').length,1)
  }
+})
+
+test('approach around a bumper, break only the facing pane, sit and close before driving',()=>{
+ for(const side of [-1,1]){
+  const {g,f,p,advance,events}=street()
+  g.park([{x:0,z:0,yaw:0}])
+  const car=g.cars[0]
+  Object.assign(p,{x:side*.5,z:-2.61})
+  g.takeCar()
+  assert.equal(g.carAction.side,side)
+  let open=false,seated=false
+  for(let i=0;i<300&&!g.ride;i++){
+   g.interact();g.takeCar();g.jump()
+   assert.ok(!f.punch())
+   advance(1/60,forward)
+   assert.equal(car.speed,0)
+   assert.ok(g.vehicleGap(car,p)>.24)
+   if(g.carAction?.door>.93){
+    assert.equal(car.brokenWindow,side)
+    open=true
+   }
+   if(g.carAction?.seat>.8)seated=true
+  }
+  assert.ok(open&&seated)
+  assert.equal(g.ride,car)
+  assert.deepEqual(events.filter(x=>['shatter','alarm','latch','enter'].includes(x)),['shatter','alarm','latch','enter'])
+  assert.ok(!f.wanted&&!car.wear&&!g.hits)
+  advance(.2,forward)
+  assert.ok(car.speed>0)
+ }
+})
+
+test('a narrow parking gap limits the angle without blocking the seat',()=>{
+ const {g,p,advance}=street()
+ g.park([{x:0,z:0,yaw:0},{x:2.72,z:0,yaw:0}])
+ Object.assign(p,{x:1.28,z:.1})
+ g.takeCar()
+ assert.ok(g.carAction.angle>0&&g.carAction.angle<1.12)
+ advance(3)
+ assert.equal(g.ride,g.cars[0])
+ assert.ok(!g.cars[1].brokenWindow)
+})
+
+test('travelling away before impact and interrupting an open door both cancel the action',()=>{
+ const {g,p,advance,events,f}=street()
+ g.park([{x:1.75,z:0,yaw:0}])
+ const car=g.cars[0]
+ g.takeCar()
+ advance(.22)
+ g.visit({x:4,z:0,door:[0,0]})
+ advance(3)
+ assert.ok(!g.ride&&!g.carAction&&!car.brokenWindow&&!events.includes('shatter'))
+ Object.assign(p,{x:0,z:0})
+ g.takeCar()
+ advance(1.34)
+ assert.ok(car.brokenWindow&&g.carAction.door>.8)
+ f.hero.recoil=.4
+ advance(1)
+ assert.ok(!g.ride&&!g.carAction&&!car.claimed)
+ g.takeCar()
+ advance(3)
+ assert.equal(g.ride,car)
+ assert.equal(events.filter(x=>x==='shatter').length,1)
 })
 
 test('a pursuing officer turns and takes a clear path around parked cars',()=>{

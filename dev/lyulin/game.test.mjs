@@ -497,6 +497,8 @@ test('steal a waiting traffic car, drive, exit and re-enter the same physical ve
  assert.ok(g.traffic.includes(car))
  g.nav=shops[1]
  g.interact()
+ assert.equal(g.carAction?.car,car)
+ for(let i=0;i<360&&!g.ride;i++)g.step(1/60,idle,yaw)
  assert.equal(g.player,car)
  assert.equal(g.target,shops[1])
  assert.equal(car.speed,0)
@@ -544,12 +546,14 @@ test('fast and obstructed cars are out of reach, a stolen car rejoins traffic of
  g.city=city
  assert.equal(g.action.key,'steal')
  g.interact()
+ for(let i=0;i<220&&!g.ride;i++)g.step(1/60,idle,car.yaw)
+ assert.equal(g.ride,car)
  g.visit(shops.find(s=>dist(s,car)>400))
  g.step(1/60,idle,0)
  assert.equal(g.traffic.length,count)
  assert.ok(g.traffic.includes(car)&&!g.cars.includes(car))
  assert.ok(!car.taken&&!g.taken.has(car))
- assert.ok(!car.claimed)
+ assert.ok(!car.claimed&&!car.brokenWindow)
 })
 
 test('the previous driver appears at the door, reacts, then walks to the pavement',()=>{
@@ -557,6 +561,7 @@ test('the previous driver appears at the door, reacts, then walks to the pavemen
  const car=g.traffic[0]
  Object.assign(g.person,walk(car,car.yaw,0,1.9))
  g.interact()
+ for(let i=0;i<220&&!g.ride;i++)g.step(1/60,idle,car.yaw)
  const frame=t=>crowd(1/30,t,g.player,g.traffic,g.driverExit)
  const n=scene.children.length
  frame(0)

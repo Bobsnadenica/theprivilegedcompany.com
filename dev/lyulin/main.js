@@ -59,7 +59,8 @@ const labels={
  here:'Пристигна на мястото',impact:'Сблъсък · Огледай се',
  driveTram:'W / S за движение · H за звънец',
  keys:'Чужда кола. Твоя грижа.',steal:'Открадни колата',spotted:'Патрулът видя кражбата',
- tapCar:'Пипни колата',noPicture:'Снимката не се запази. Пробвай отново.',
+ wipers:'Вдигни чистачките',noPicture:'Снимката не се запази. Пробвай отново.',
+ blockedCar:'Няма място тук. Опитай от другата страна.',
  blockedExit:'Няма място за слизане',
  station:'Спирка',ready:'Готово'
 }
@@ -828,7 +829,8 @@ function panel(which,page={}){
    ${controls.join('')}${row('Висок или близък изглед от трето лице',touch.matches?'Камера':'V')}<p>Кликни върху картата за телепорт или избери „Маршрут“. Качи се на трамвай 8, погали куче или разгледай магазините и блоковете. Отвори запис за сумите, участниците и източниците.</p>
    ${row('Мисии „На терен“',touch.matches?'Карта → Мисии':'N')}
    ${row('Направи снимка в „Разходка“',touch.matches?'Бутонът с фотоапарат':'K')}
-   <p>До метрото се огледай за кола върху тротоара. Приближи се до вратата и избери „Пипни колата“. За снимка натисни фотоапарата и изчакай. Ако някой се засили към телефона, можеш да отстъпиш. Докосни миниатюрата, за да свалиш последната снимка. Сценките са измислени. За репликите се използва българският глас на устройството, ако има такъв.</p>
+   <p>До метрото се огледай за кола върху тротоара. Приближи се и избери „Вдигни чистачките“. Собственикът може да има мнение по въпроса. При кражба героят чупи страничното стъкло, отваря вратата и сяда зад волана.</p>
+   <p>За снимка натисни фотоапарата и изчакай. Ако някой се засили към телефона, можеш да отстъпиш. Докосни миниатюрата, за да свалиш последната снимка. Сценките са измислени. За репликите се използва българският глас на устройството, ако има такъв.</p>
    <p><b>Репортер</b> · Влез пеша в синия кръг. Когато спреш, играта заснема изгледа пред теб. Провери договора и отчета, отговори на въпроса и свали репортажа с кадъра. Можеш да повториш снимката. Камерата на телефона не се използва.</p>
    ${row('Строежи и сделки',touch.matches?'Карта → Строежи и сделки':'J')}
    <p>Докосни името на мисията горе вляво, за да я отвориш отново.</p>
@@ -973,7 +975,7 @@ function prologue(reason){
  fightHUD()
  document.body.removeAttribute('data-story')
  if(fresh){
-  for(const car of game.cars)car.claimed=false
+  for(const car of game.cars){car.claimed=car.wipers=false;car.brokenWindow=0}
   game.stories.newLife()
   $('lastShot').querySelector('canvas')?.remove()
  }
@@ -1015,8 +1017,8 @@ function currentAction(shop=streetEntrance()){
  if(!game.ride&&destination?.plan&&dist(destination,game.person)<16)return {key:destination.plan.parcel?'plan':'works',item:destination.plan}
  if(shop)return {key:'shop',item:shop.door}
  if(canSprint(game))return {key:'sprint'}
- const parked=game.stories.touchable
- if(parked)return {key:'tapCar',item:parked}
+ const parked=game.stories.liftable
+ if(parked)return {key:'wipers',item:parked}
  const act=game.action
  if(!game.ride){
   const door=nearEntrance(stations,game.person)
@@ -1043,7 +1045,7 @@ function interact(carOnly=false){
   return
  }
  const act=carOnly?null:currentAction()
- if(act?.key==='tapCar'){game.stories.touch(act.item,true);return}
+ if(act?.key==='wipers'){game.liftWipers();return}
  if(act?.key==='sprint'){startSprint(game);return}
  if(act?.key==='shop'){enterShop(act.item);return}
  if(act?.key==='metro'){enterStation(act.item);return}
@@ -1053,6 +1055,7 @@ function interact(carOnly=false){
  const was=game.ride
  if(carOnly)game.takeCar()
  else game.interact()
+ if(game.carAction){clear();return}
  if(was!==game.ride){
   if(stick.id!==null||document.querySelector('.touch .held'))clear()
   if(was?.type==='bus')markProject(null)
@@ -1267,6 +1270,11 @@ function doorCue(p,act){
 }
 let subtitle
 function streetHUD(){
+ const kind=game.carAction?.kind
+ if(kind!==document.body.dataset.carAction){
+  if(kind)document.body.dataset.carAction=kind
+  else document.body.removeAttribute('data-car-action')
+ }
  const {active,line,photo,available}=game.stories
  const scene=!!active?.lines.length&&dist(game.person,active.origin)<1.9
  if(document.body.hasAttribute('data-story')!==scene)document.body.toggleAttribute('data-story',scene)
@@ -1311,7 +1319,7 @@ function hud(shop){
  if(label!==previousAction||dirty){
   document.body.toggleAttribute('data-metro-door',act==='metro'&&!trip)
   $('action').classList.toggle('sprint',act==='sprint')
-  $('action').classList.toggle('tap-car',act==='tapCar')
+  $('action').classList.toggle('lift-wipers',act==='wipers')
   previousAction=label
   $('action').hidden=!act
   if(act){
@@ -1487,7 +1495,7 @@ function animate(now){
  const rotate=down('KeyQ')-down('KeyC')
  if(rotate){look+=dt*rotate*2.35;orbit=1.1}
  orbit-=dt
- const passenger=game.ride?.type==='bus'
+ const passenger=game.ride?.type==='bus',gettingIn=game.carAction?.kind==='steal'
  const steps=Math.ceil(dt*60)
  for(let i=0;i<steps;i++){
   game.step(dt/steps,key,look)
@@ -1515,6 +1523,7 @@ function animate(now){
  const shop=streetEntrance()
  if(walkingIn(shop,key,look)){enterShop(shop.door);return}
  const p=game.player
+ if(gettingIn&&game.ride){clear();align()}
  if(passenger&&!game.ride){align();markProject(null)}
  if(game.ride&&!drag&&orbit<=0){
   look+=turn(look,p.yaw)*(1-Math.exp(-dt*5.7))

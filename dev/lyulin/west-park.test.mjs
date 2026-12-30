@@ -102,6 +102,7 @@ test('residential parking is clustered, keeps doors and pavement clear and respo
  assert.ok(model.rotation.z<0&&model.position.y>0)
  g.visit({...g.exitPoint(v),door:[v.x,v.z]})
  g.interact()
+ for(let i=0;i<200&&!g.ride;i++)g.step(1/60,{go:0,steer:0},v.yaw)
  assert.equal(g.ride,v)
  g.step(.045,{go:1,steer:0},v.yaw)
  assert.ok(v.speed>0)

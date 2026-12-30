@@ -61,9 +61,9 @@ export class Encounter{
  get over(){return !!(this.arrest||this.death)}
  get free(){
   const g=this.game
-  return !g.ride&&!g.passage&&!g.jumped&&!g.vy&&g.petTime<=0&&!this.over
+  return !g.ride&&!g.carAction&&!g.passage&&!g.jumped&&!g.vy&&g.petTime<=0&&!this.over
  }
- get locked(){return !!(this.over||this.hero.swing||this.hero.recoil>.19)}
+ get locked(){return !!(this.over||this.game.carAction||this.hero.swing||this.hero.recoil>.19)}
  get response(){return responses[this.level]}
  get stars(){return this.wanted&&!this.death?this.level+1:0}
  get progress(){return this.pin/arrestTime}

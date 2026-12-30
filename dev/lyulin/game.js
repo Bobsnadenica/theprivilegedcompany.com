@@ -1,6 +1,7 @@
 import {Encounter} from './encounter.js'
 import {crumple} from './bodywork.js'
 import {StreetStories} from './street-stories.js'
+import {approachCar,advanceCarAction} from './car-actions.js'
 import {taxiStep} from './rides.js'
 import {raceStep} from './west-park.js'
 import {stride} from './gait.js'
@@ -46,6 +47,7 @@ export class Game{
   this.traffic=[];this.ride=null
   this.distanceWalked=0;this.time=0;this.trafficTime=0;this.jumped=0;this.vy=0;this.petTime=0;this.hits=0
   this.driverExit=null;this.station=null;this.taken=new Set()
+  this.carAction=null;this.glass=null
   this.loose=new Set();this.shock=null
   this.nav=null;this.lastImpact=-10;this.toot=0
   const dog=(p,yaw)=>this.dogs.push({...city.clear(p,1),yaw,index:this.dogs.length,met:false})
@@ -118,7 +120,7 @@ export class Game{
   return best
  }
  get action(){
-  if(this.passage||this.encounter.over)return
+  if(this.passage||this.encounter.over||this.carAction)return
   if(this.ride?.type==='bus')return {key:this.ride.dwell?'leave':this.ride.exit?'requested':'request',item:this.ride}
   if(this.ride)return {key:'leave',item:this.ride}
   let choice=null,score=Infinity
@@ -140,19 +142,21 @@ export class Game{
   }
   return choice
  }
+ releaseDriver(item,exit){
+  // Keep the same physical body. The traffic controller must stop moving it.
+  this.traffic.splice(this.traffic.indexOf(item),1)
+  item.taken=true;item.braking=false
+  this.cars.push(item);this.taken.add(item)
+  this.carIndex?.update(item)
+  this.driverExit={...exit,yaw:Math.atan2(item.x-exit.x,item.z-exit.z)}
+  item.crashed=null
+ }
  enter(item){
   if(this.traffic.includes(item)){
    if(this.nearbyCar!==item)return
    const exit=this.exitPoint(item,true)
    if(!exit){this.notify('blockedExit');return}
-   // Transfer the same mesh and physical body. The traffic controller no
-   // longer has authority to move this car or respawn it behind the player.
-   this.traffic.splice(this.traffic.indexOf(item),1)
-   item.taken=true;item.braking=false
-   this.cars.push(item);this.taken.add(item)
-   this.carIndex?.update(item)
-   this.driverExit={...exit,yaw:Math.atan2(item.x-exit.x,item.z-exit.z)}
-   item.crashed=null
+   this.releaseDriver(item,exit)
   }
   this.resetWalk()
   this.ride=item;stop(item);this.loose.delete(item);this.petTime=0;this.jumped=this.vy=0
@@ -162,11 +166,12 @@ export class Game{
  takeCar(){
   const car=this.nearbyCar
   if(!car)return
-  this.enter(car)
-  if(this.ride!==car||car.claimed)return
-  car.claimed=true
-  this.sound('alarm')
-  this.notify(this.encounter.theft()?'spotted':'keys')
+  if(car.claimed){this.enter(car);return}
+  if(!approachCar(this,car))this.notify('blockedCar')
+ }
+ liftWipers(){
+  const car=this.stories.liftable
+  if(car&&!approachCar(this,car,true))this.notify('blockedCar')
  }
  clearPath(from,to){
   const steps=Math.ceil(dist(from,to)/.35)
@@ -176,11 +181,11 @@ export class Game{
   }
   return true
  }
- exitPoint(v,driver=false){
+ exitPoint(v,driver=false,entrySide=-1){
   const tram=v===this.tram
   // Step out by this door. In a tight lot a 2 m dismount can put you
   // closer to the next driver's door and silently target the wrong car.
-  const sides=tram?[-2.45,2.45]:driver?[-1.85,1.85,-1.36,1.36]:
+  const sides=tram?[-2.45,2.45]:driver?[1.85,-1.85,1.36,-1.36].map(n=>n*entrySide):
    v.type==='car'?[1.36,-1.36,2.1,-2.1]:[2.1,-2.1]
   const clear=(q,c)=>{
    if(c===v)return true
@@ -324,10 +329,10 @@ export class Game{
   this.encounter.reset(true)
   for(const a of this.encounter.actors){a.health=100;a.dead=a.hit=null}
   this.hits=0;this.station=null;this.driverExit=null
-  this.shock=null;this.loose.clear()
+  this.shock=this.glass=null;this.loose.clear()
   this.dogs.forEach(d=>{d.met=false})
   for(const c of this.taken)this.returnTraffic(c)
-  for(const c of this.cars){stop(c);c.damage=null;c.wear=0;c.crashed=null;c.claimed=false;Object.assign(c,c.initial);this.carIndex?.update(c)}
+  for(const c of this.cars){stop(c);c.damage=null;c.wear=0;c.crashed=null;c.claimed=c.wipers=false;c.brokenWindow=0;Object.assign(c,c.initial);this.carIndex?.update(c)}
   this.travel('home')
   stop(this.tram)
   this.placeTram(this.city.track.closest(start.x,start.z).s-12,1)
@@ -353,6 +358,7 @@ export class Game{
   this.traffic.push(c)
  }
  relocate(car,initial=false){
+  car.brokenWindow=0;car.wipers=car.claimed=false
   const p=this.player
   const i=Math.floor(p.x/100),j=Math.floor(p.z/100),id=i*10000+j
   if(this.zone!==id){
@@ -375,7 +381,7 @@ export class Game{
    car.x=car.z=-9999;car.retry=this.trafficTime+.8
    return
   }
-  stop(car);car.crashed=null;car.damage=null;car.wear=0;car.claimed=false;this.loose.delete(car)
+  stop(car);car.crashed=null;car.damage=null;car.wear=0;this.loose.delete(car)
   car.idle=car.retry=0;car.right=car.braking=false
   car.edge=e;car.offset=0;car.yaw=e.yaw
   Object.assign(car,walk(e.from,e.yaw,0,e.one?-1.35:1.55))
@@ -391,7 +397,7 @@ export class Game{
    this.relocate(car)
   }
   for(const t of this.traffic){
-   if(this.loose.has(t)||t.retry>this.trafficTime)continue
+   if(t===this.carAction?.car||this.loose.has(t)||t.retry>this.trafficTime)continue
    if(t.crashed!=null){
     if(dist(t,this.player)>64)this.relocate(t)
     continue
@@ -435,6 +441,7 @@ export class Game{
   }
  }
  resetWalk(){
+  this.carAction=null
   this.stories.reset()
   this.passage=null;this.crossed=null;this.cameraTurn=0
   this.person.speed=this.person.pace=this.person.bank=0
@@ -625,13 +632,15 @@ export class Game{
    this.encounter.step(dt)
    return
   }
-  if(this.ride===this.tram)this.rail(dt,key)
+  if(this.carAction)advanceCarAction(this,dt)
+  else if(this.ride===this.tram)this.rail(dt,key)
   else if(!this.ride)this.foot(dt,key,look)
   else if(this.ride.type!=='bus')this.drive(dt,key)
   servicesStep(this,dt)
   settle(this,dt)
   this.flow(dt)
   this.encounter.step(dt,key.punchHeld)
+  if(this.carAction&&this.encounter.over)this.resetWalk()
   this.stories.step(dt)
   if(this.nav?.taxi)taxiStep(this)
   else if(this.nav?.course)raceStep(this)

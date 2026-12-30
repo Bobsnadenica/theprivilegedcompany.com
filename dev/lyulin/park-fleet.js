@@ -42,7 +42,7 @@ export function parkedFleet(scene,game,low,shadow,individual){
   shadows.count=0
   for(const car of game.nearCars(p,radius)){
    if(!car.batch||(car.x-p.x)**2+(car.z-p.z)**2>radius*radius)continue
-   if(game.ride===car||car.damage||game.loose.has(car)||moving.has(car)){
+   if(game.ride===car||car.damage||car.wipers||car.brokenWindow||game.carAction?.car===car||game.loose.has(car)||moving.has(car)){
     if(!moving.has(car))moving.set(car,individual(car,car.batch-1))
     continue
    }

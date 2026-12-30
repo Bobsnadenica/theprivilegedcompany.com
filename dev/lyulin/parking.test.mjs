@@ -5,6 +5,7 @@ import {Scene} from '../wreckshift/vendor/three.module.min.js'
 import {cityData} from './streetscape.js'
 import {world,dist,walk} from './world.js'
 import {Game} from './game.js'
+import {advanceCarAction} from './car-actions.js'
 import {barriers} from './barriers.js'
 import {curbPose,parked} from './parking.js'
 import {vehicleContacts} from './physics.js'
@@ -65,6 +66,7 @@ test('curb cars allow driving, respond to a physical impact and return on restar
   Object.assign(game.person,exit)
   assert.equal(game.nearbyCar,parked)
   game.takeCar()
+  advanceCarAction(game,6)
   assert.equal(game.ride,parked)
   game.leave()
   assert.ok(!game.ride)

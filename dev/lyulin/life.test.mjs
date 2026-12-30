@@ -5,6 +5,7 @@ import {cityData} from './streetscape.js'
 import {world,rand,walk} from './world.js'
 import {placeTransit,transitData} from './transit.js'
 import {Game} from './game.js'
+import {advanceCarAction} from './car-actions.js'
 import {castLife,nextLife} from './life.js'
 import {createPerson} from './people.js'
 import {stationCars} from './yoanna.js'
@@ -73,8 +74,10 @@ test('every parked body has an accessible door, including batched cars, and can 
   Object.assign(g.person,door)
   if(g.nearbyCar!==v){failed.push([v.id,'overlap',g.nearbyCar?.id]);continue}
   g.takeCar()
+  if(!g.carAction){failed.push([v.id,'no approach']);continue}
+  advanceCarAction(g,6)
   assert.equal(g.ride,v)
-  assert.ok(v.claimed)
+  assert.ok(v.claimed&&v.brokenWindow)
   g.leave()
   assert.equal(g.ride,null)
   count++
@@ -83,7 +86,7 @@ test('every parked body has an accessible door, including batched cars, and can 
  assert.equal(count,g.cars.length-1)
  assert.ok(count>=4500)
  g.restart()
- assert.ok(g.cars.every(c=>!c.claimed))
+ assert.ok(g.cars.every(c=>!c.claimed&&!c.brokenWindow&&!c.wipers))
 })
 
 test('every driver can step out once the car stops, with no second alarm on re-entry',()=>{
@@ -96,6 +99,7 @@ test('every driver can step out once the car stops, with no second alarm on re-e
   Object.assign(g.person,walk(car,car.yaw,0,1.9))
   assert.equal(g.nearbyCar,car)
   g.takeCar()
+  advanceCarAction(g,6)
   assert.equal(g.ride,car)
   assert.ok(g.driverExit)
   assert.ok(g.taken.has(car)&&!g.traffic.includes(car))
