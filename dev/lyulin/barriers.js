@@ -18,11 +18,14 @@ function panel(kind,low){
   }
   for(const k of unit.index.array)indexes.push(at+k)
  }
- const rail=kind==='railing',beam=kind==='guard_rail',wall=kind==='wall'
+ const rail=kind==='railing',beam=kind==='guard_rail',wall=kind==='wall',school=kind==='school'
  const metal=rail?0x365466:0x375955
  for(const s of [-1,1]){
   const z=s*1.223
-  if(wall){
+  if(school){
+   piece(0x876335,0,1.08,z,.093,1.84,.054)
+   piece(0x594e41,0,2.01,z,.11,.047,.055)
+  }else if(wall){
    piece(0x958d81,0,.81,s*1.185,.334,1.62,.13)
    piece(0xbab5a8,0,1.64,s*1.18,.38,.085,.14)
   }else if(beam){
@@ -35,7 +38,20 @@ function panel(kind,low){
    if(!low)piece(0x839192,0,h+.016,s*1.22,.094,.035,.06)
   }
  }
- if(beam){
+ if(school){
+  // Chipped ochre paint, two low crossbars and a continuous concrete plinth.
+  piece(0x90897c,0,.127,0,.256,.254,2.5)
+  piece(0xbcb6a7,0,.267,0,.295,.052,2.49)
+  piece(0x774635,0,.375,0,.051,.056,2.45)
+  piece(0x966635,0,.688,0,.046,.039,2.45)
+  piece(0xb68f52,0,1.91,0,.058,.068,2.45)
+  const bars=low?11:15
+  for(let i=1;i<=bars;i++){
+   const z=i*2.445/(bars+1)-1.2225
+   piece(i%3===0?0x996c3c:0xb28b53,0,1.145,z,.032,1.532,low?.044:.032)
+   if(!low&&i%2)piece(0x7f4733,0,.543,z,.043,.298,.043)
+  }
+ }else if(beam){
   // Galvanised W-beam, two pressed ribs with returns on both faces.
   const profile=[[.068,.43],[.128,.488],[.128,.551],[.076,.617],[.128,.683],[.128,.746],[.068,.803]]
   for(const s of [-1,1]){
@@ -173,6 +189,17 @@ function plan(city,register){
   }
   flush(n)
  }
+ // Use the same gaps as the map and gate leaves. Generic roadside breaks
+ // would create extra entrances. Short runs keep the long sides in view.
+ for(const g of data.school?.gates||[])keep.put(g.x,g.z,g.width/2+1.6)
+ for(const [x,z,u,v] of data.school?.segments||[]){
+  const n=Math.max(1,Math.round(Math.hypot(u-x,v-z)/2.5)),dx=(u-x)/n,dz=(v-z)/n
+  for(let i=0;i<n;i+=6){
+   const j=Math.min(i+6,n)
+   register('school',x+dx*i,z+dz*i,x+dx*j,z+dz*j,j-i)
+  }
+  installed.put(x,z,.94,u,v)
+ }
  // Mapped features take precedence over decorative curb protection.
  for(const [kind,...xy] of data.fences||[]){
   for(let j=2;j<xy.length;j+=2)section(xy[j-2],xy[j-1],xy[j],xy[j+1],kind)
@@ -196,7 +223,7 @@ function plan(city,register){
 // The rail at walk(start,start.yaw,28,-4.19) is on the left of the road.
 // city.obstacle at that point should report metal, and the road should stay clear.
 export function barriers(scene,city,low){
- const cells=new Map(),types=['fence','wall','guard_rail','railing']
+ const cells=new Map(),types=['fence','wall','guard_rail','railing','school']
  const tile=v=>Math.floor(v/96),range=low?113:161
  plan(city,(kind,a,b,c,d,count)=>{
   const x=(a+c)*.5,z=(b+d)*.5,key=tile(x)*10000+tile(z)
@@ -204,7 +231,8 @@ export function barriers(scene,city,low){
   const id=types.indexOf(kind)
   if(id<0)return
   cells.get(key).push({x,z,id,count,a,b,dx:(c-a)/count,dz:(d-b)/count})
-  city.addBarrier(a,b,c,d,id===1?.166:id===2?.144:.064,id<2?'wall':'metal')
+  const solid=id<2||kind==='school'
+  city.addBarrier(a,b,c,d,kind==='school'?.147:id===1?.166:id===2?.144:.064,solid?'wall':'metal')
  })
  // Size each instance buffer for the busiest visible group of cells. No
  // collidable panel is silently dropped when the road gets busier.

@@ -414,7 +414,7 @@ function directory(html,gameOn){
    matches.sort((a,b)=>Number(b.category==='block')-Number(a.category==='block'))
   }
   if(!offset){list.replaceChildren();list.scrollTop=0}
-  text('results',matches.length+' места')
+  text('results',matches.length===1?'1 място':matches.length+' места')
   if(!matches.length)text('shopList','Няма такова място')
   const end=offset+28
   for(const s of matches.slice(offset,end)){
@@ -434,7 +434,7 @@ function directory(html,gameOn){
    kind.className='representation'
    kind.textContent=s.category==='park'?(s.id==='west-park'?'Разходка и спринт':s.id==='park-lake'?'Има участък през тревата':'Разходка'):s.category==='block'?'Жилищен блок':s.pinOnly?'Само на картата':
     s.indoor||s.mall?'Общ вход':
-    s.brand==='Metro'?'Вход на метрото':
+    s.category==='school'?'Училищен двор':s.brand==='Metro'?'Вход на метрото':
     s.canopy?'Бензиностанция':'Моделирана фасада'
    title.append(kind)
    const actions=document.createElement('div')
@@ -795,6 +795,7 @@ function panel(which,page={}){
    <p><b>Магазини</b> · Върви към вратата или избери „Влез“ в „Места“ (B). В мола влез в магазин или смени етажа от „Магазини и етажи“. Интериорите са игрови.</p>
    <p>Реални улици и номера на блокове. Фасадите, движението и сигнализацията са игрова възстановка. Сравни с панорамата от картата. <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap · ODbL</a></p>
    <details><summary>Източници за пейзажа</summary>
+   <p><a href="?place=school-56">56. СУ „Проф. Константин Иречек“</a> · Оградата и входовете са възстановени по <a href="https://spasisofia.org/wp-content/uploads/2025/05/5-uchilishta-patna-bezopasnost.pdf#page=28" target="_blank" rel="noopener">план на района</a> и <a href="https://commons.wikimedia.org/wiki/File:56-th_high_school,_Sofia,_BG_(1).JPG" target="_blank" rel="noopener">архивна снимка</a>. Размерите, спортното игрище и озеленяването са приблизителни.</p>
    <p>Метростанция „Люлин“ · За откритите стълби, парапетите и облицовката използвахме <a href="https://www.metropolitan.bg/shema/galeriya-virtualna-razxodka/galeriya/liniya-1-snimki/lyulin" target="_blank" rel="noopener">галерията на „Метрополитен“</a>. Малките карти при изходите показват околните улици и сгради по данни на OpenStreetMap.</p>
    <p>Между блоковете · Виж <a href="https://architexturez.net/file/block-69-2-jpg" target="_blank" rel="noopener">панелен блок в Люлин</a> и <a href="https://stolica.bg/raion-liulin/vhod-za-primer-v-stolichniya-kvartal-lyulin" target="_blank" rel="noopener">снимки на квартала</a>. Цветовете на отделните апартаменти, градинките пред входовете и част от дърветата са художествена възстановка.</p>
    <p>Тротоари · За участъците с известна настилка използваме <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>. За останалите се ориентираме по <a href="https://stolica.bg/raion-liulin/nad-8000-kv-m-trotoari-se-remontirat-v-stolichniya-lyulin" target="_blank" rel="noopener">снимки от Люлин</a>. Шахтите, кръпките и износването са игрови детайли. За ремонти и плащания виж документите към обекта.</p>
@@ -1355,6 +1356,7 @@ async function boot(){
  map=mapUI(game,$('radar').firstElementChild)
  view=graphics(canvas,game,matchMedia('(pointer:coarse)').matches||innerWidth<750,photo)
  walks=[...game.city.data.shops,...game.city.data.businesses,...game.city.data.blockViews,...metroViews(game.city),...raw.park.visits]
+ if(city.data.school)walks.push(city.data.school.visit)
  if(quality!=='auto')view.qualityMode(quality)
  game.sites=locateSites(game,await finance)
  linkFunding(city.data,game.sites)

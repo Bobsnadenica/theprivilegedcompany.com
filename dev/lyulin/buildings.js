@@ -1150,6 +1150,18 @@ function elevation(g,s,e,left,right,base,fh,floors,fine){
     }else{
       const k=s.education?4:s.retail?6:5
       tile(g,left,base+start*fh,len,fh*(floors-start),rooms,floors-start,wall(k),4,finish)
+      if(s.fact.campus===56){
+        // Pale lintel, ochre aprons and warm mullions between classrooms.
+        for(let i=0;i<floors;i++){
+          const y=base+i*fh
+          g.face(left,y,right,y+.204*fh,.027,0xe4b374)
+          g.face(left,y+.876*fh,right,y+fh,.027,0xf5eddb)
+        }
+        for(let i=1;i<rooms;i++){
+          const x=left+len*i/rooms
+          g.face(x-.062,base,x+.062,top,.033,0xb87b60)
+        }
+      }
     }
   }
   if(!fine){

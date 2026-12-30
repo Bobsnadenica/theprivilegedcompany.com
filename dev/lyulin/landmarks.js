@@ -47,7 +47,14 @@ function labels(scene,low,city){
    p.save()
    p.translate(id%cols*400,Math.floor(id/cols)*100)
    const english=en||latin(name)
-   if(kind==='street'){
+   if(kind==='school'){
+    rect('#163954',0,0,400,100)
+    p.lineWidth=2;p.strokeStyle='#e7c787';p.strokeRect(10,9,380,82)
+    rect('#e7c787',104,18,2,64)
+    write('56',56,72,65,78,'#f5d490')
+    write('СРЕДНО УЧИЛИЩЕ',247,41,23,248,'#f6dfb1')
+    write(name,247,72,25,262)
+   }else if(kind==='street'){
     rect('#113e86',0,0,400,100)
     p.lineWidth=2.6;p.strokeStyle='#e7f2ff';p.strokeRect(10,9,380,82)
     write(name,200,50,37,354)
@@ -384,6 +391,96 @@ function shelter(city,p,box){
  }
 }
 
+// Open leaves are modelled along the sides of each gap, with matching
+// collision segments. All details use the existing city sign/prop batches.
+function schoolDetails(city,site,board,low){
+ const school=city.data.school
+ if(!school)return
+ const name='„Проф. Константин Иречек“'
+ for(const g of school.gates){
+  const {width:w,yaw}=g,box=site(g,yaw),reach=w/2-.06
+  for(const s of [-1,1]){
+   const side=s*w/2
+   box(0x756047,side,1.04,0,.18,2.08,.18)
+   box(0xc9a16a,side,2.11,0,.224,.08,.224)
+   box(0x908679,side,.177,0,.32,.354,.32)
+   for(const y of [.24,.65,1.92]){
+    box(0x986331,side,y,reach/2,.067,.067,reach)
+    if(y!==.65)box(0x594034,side,y,.096,.112,.156,.095)
+   }
+   box(0x9b733b,side,1.08,reach,.076,1.75,.074)
+   const count=Math.ceil(reach/(low?.224:.168))
+   for(let j=1;j<count;j++)box(0xc29d5c,side,1.08,j*reach/count,.035,1.66,.035)
+   const a=walk(g,yaw,0,side),b=walk(g,yaw,reach,side)
+   city.addBarrier(a.x,a.z,b.x,b.z,.09,'wall')
+  }
+  const offset=w/2+1.24
+  box(0x454947,offset,1.44,-.103,2.23,.606,.107)
+  board(walk(g,yaw,-.103,offset),1.44,yaw,2.18,.556,'school',name)
+ }
+ const {porch}=school
+ const {yaw,steps,rise,tread,halfWidth,landing}=porch
+ const front=site(porch,yaw),top=rise*steps
+ board(walk(porch,yaw,.30),3.51,yaw,4.59,1.1,'school',name)
+ front(0x81755a,0,3.51,.16,4.65,1.16,.386)
+ // Concrete stairs, handrails and two pairs of glazed entrance doors.
+ for(let i=0;i<steps;i++){
+  const d=landing+(steps-1-i)*tread
+  front(i%2?0xa9a59e:0xbab5ac,0,(i+.5)*rise,d*.5-.05,2*halfWidth,rise,d+.1)
+  front(0xd7d3c8,0,(i+1)*rise-.021,d,2*halfWidth,.042,.044)
+ }
+ for(const side of [-1,1]){
+  const u=side*(halfWidth-.095)
+  for(const d of [.23,landing,landing+tread*(steps-1)]){
+   const y=d>landing?rise:top
+   front(0x685142,u,y+.45,d,.062,.9,.062)
+  }
+  front(0x9c6a37,u,top+.901,landing/2,.081,.069,landing+.1)
+  front(0x9c6a37,u,.901+(top+rise)/2,landing+(steps-1)*tread/2,.081,.069,
+   (steps-1)*Math.hypot(rise,tread)+.11,0,0,Math.atan2(rise,tread))
+  const a=walk(porch,yaw,0,u),b=walk(porch,yaw,landing+tread*(steps-1),u)
+  city.addBarrier(a.x,a.z,b.x,b.z,.061,'wall')
+ }
+ for(let i=-2;i<2;i++){
+  const u=(i+.5)*1.02
+  front(0x534539,u,1.785,.14,1.017,2.13,.14)
+  front(0x385263,u,1.914,.224,.907,1.712,.035)
+  front(0xd0b690,u+(i%2?.361:-.361),1.71,.291,.042,.432,.055)
+ }
+ front(0xf4eee2,0,6.795,.09,4,1.36,.27)
+ front(0x7e5439,0,6.93,.275,1.12,.88,.13)
+ // A small open-book relief above the main doorway.
+ for(const s of [-1,1])front(0xf4dd9c,s*.19,6.928,.371,.36,.396,.063,0,s*.175)
+ for(const seat of school.benches){
+  const box=site(seat,seat.yaw)
+  for(const s of [-1,1]){
+   box(0xa6a193,s*.78,.213,0,.17,.426,.534)
+   box(0x4c575c,s*.78,.655,-.23,.061,.581,.062)
+  }
+  for(const d of [-.16,0,.16])box(0xac663c,0,.466,d,2.14,.074,.144)
+  for(const h of [.706,.862])box(0xb77241,0,h,-.188,2.14,.131,.054)
+  const a=walk(seat,seat.yaw,0,-.91),b=walk(seat,seat.yaw,0,.91)
+  city.addBarrier(a.x,a.z,b.x,b.z,.243,'metal')
+ }
+ for(const s of [-1,1]){
+  const [x,z]=school.pt(104.5+s*15,85.5)
+  const angle=yaw-s*Math.PI/2,box=site({x,z},angle)
+  box(0x49676c,0,1.78,0,.128,3.56,.128)
+  box(0x57777d,0,3.48,.805,.11,.11,1.7)
+  box(0xe9e5d7,0,3.48,1.655,1.83,1.067,.096)
+  for(const t of [-1,1]){
+   box(0xa64329,.312*t,3.295,1.712,.042,.482,.017)
+   box(0xa64329,0,3.295+t*.225,1.712,.642,.042,.017)
+  }
+  for(let i=0;i<10;i++){
+   const a=i*Math.PI/5
+   const q=walk({x,z},angle,1.978+.229*Math.cos(a),-.229*Math.sin(a))
+   site(q,angle+a)(0xb44824,0,3.057,0,.16,.036,.035)
+  }
+  city.addBarrier(x,z,x,z,.1,'metal')
+ }
+}
+
 export function landmarks(scene,city,low){
  const {board,render}=labels(scene,low,city),sites=[],occupied=[]
  const byStreet=new Map(),names=new Map()
@@ -426,6 +523,7 @@ export function landmarks(scene,city,low){
   shelter(city,p,box)
  }
  metro(city,sign,low,site,board)
+ schoolDetails(city,site,board,low)
  // Space nameplates along real named carriageways. Exclude junctions,
  // carriageways and private buildings from the chosen curb positions.
  function street(p,first=false){

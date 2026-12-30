@@ -88,6 +88,14 @@ Original procedural scenery, characters, vehicles and synthesized sound effects.
 
 The play equipment at mapped playgrounds is illustrative. Regenerate its candidate locations with `python3 dev/lyulin/tools/parks.py /path/to/Sofia.osm.pbf`. The loader also checks clearance against game objects.
 
+### School 56
+
+Visit [56. СУ „Проф. Константин Иречек“](https://www.theprivilegedcompany.com/share/lyulin/?place=school-56) or search for „56-то училище“ under „Места“. The [financial records](https://www.theprivilegedcompany.com/share/lyulin/?site=w17340575) retain their original location and evidence.
+
+The fence follows the [school grounds](https://www.openstreetmap.org/way/17340575) with the street edge and three openings interpreted from the [existing-conditions plan, pp. 28–29](https://spasisofia.org/wp-content/uploads/2025/05/5-uchilishta-patna-bezopasnost.pdf#page=28). The low concrete plinth, aged metal bars, ochre classroom bands and entrance steps reference [archival photographs](https://commons.wikimedia.org/wiki/File:56-th_high_school,_Sofia,_BG_(1).JPG). All geometry and signs are original. Dimensions, colours, landscaping and play facilities are illustrative. This is a game reconstruction, not a current survey. The [underground structure](https://www.openstreetmap.org/way/312085744) remains in the source data but has no above-ground walls or map silhouette.
+
+When updating the OSM export, check the plot and wing keys in `school56.js`. The collision model and map share the same fence segments. Test the direct approach, all three gates and the stairs with `node --test dev/lyulin/game.test.mjs`.
+
 ### Streets and public transport
 
 The same OSM snapshot provides surface tags for 1,192 mapped pedestrian and cycle segments, including 624 marked asphalt and 255 marked paving stones. These are counts of mapped segments, including crossings and the map buffer. A crossing keeps the road material and road markings. The separate `walkways` and `kerbs` layers in [features.json](./features.json) preserve path widths, surface and condition tags where present. To match paths to [district.json](./district.json), the exporter uses the same simplified geometry as the district builder. Street names and coordinates do not change.

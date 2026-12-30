@@ -59,6 +59,7 @@ for(const [brand,names] of Object.entries(aliases)){
 export const categories={
  park:['Park','Западен парк'],
  block:['Apartment blocks','Жилищни блокове'],
+ school:['Schools','Училища'],
  groceries:['Groceries','Хранителни магазини'],
  dining:['Food & drink','Заведения'],
  care:['Health & beauty','Здраве и красота'],
@@ -69,7 +70,7 @@ export const categories={
  metro:['Metro','Метро']
 }
 const words={
- block:'блок бл',pharmacy:'аптека аптеки',bank:'банка банки',fuel:'бензиностанция бензиностанции гориво',
+ school:'училище су соу 56-то 56то',block:'блок бл',pharmacy:'аптека аптеки',bank:'банка банки',fuel:'бензиностанция бензиностанции гориво',
  cafe:'кафе кафене',restaurant:'ресторант ресторанти',bakery:'пекарна хляб',fast_food:'бързо хранене',
  hairdresser:'фризьор фризьорски салон',clothes:'дрехи мода',car_repair:'автосервиз',
  post_office:'поща куриер',supermarket:'супермаркет',florist:'цветя',insurance:'застраховки',
@@ -77,6 +78,7 @@ const words={
  veterinary:'ветеринар',tenant:'мол',chemist:'дрогерия',shoes:'обувки'
 }
 export function categoryOf(s){
+ if(s.category==='school')return 'school'
  if(s.category==='park')return 'park'
  if(s.category==='block')return 'block'
  if(s.mall||s.category==='tenant'||s.brand==='West Mall')return 'mall'
@@ -165,7 +167,9 @@ export function makeIndex(city){
    entries.push({...place,en:place.bg,terms})
   }
  }else for(const t of city.stops)add(t.platform,'Tram 8 · '+t.name,'Трамвай 8 · '+t.name)
- for(const s of [...(data.shops||[]),...(data.businesses||[]),...(data.park?.visits||[])])entries.push({point:{x:s.x,z:s.z},en:s.en,bg:s.bg,terms:shopTerms(s),shop:s})
+ const places=[...(data.shops||[]),...(data.businesses||[]),...(data.park?.visits||[])]
+ if(data.school)places.push(data.school.visit)
+ for(const s of places)entries.push({point:{x:s.x,z:s.z},en:s.en,bg:s.bg,terms:shopTerms(s),shop:s})
  return query=>{
   const words=normalize(query).split(' ').filter(Boolean)
   if(!words.length)return []

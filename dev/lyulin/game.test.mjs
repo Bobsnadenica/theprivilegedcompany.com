@@ -156,6 +156,9 @@ test('landmark data, block search and terrain agree with the playable district',
  assert.deepEqual(find('Pancho')[0],find('Панчо')[0])
  assert.equal(find('metro').length,3)
  assert.equal(find('Slivnitsa metro')[0].en,'Slivnitsa metro')
+ for(const name of ['56-то училище','56. СУ','Иречек','56 school']){
+  assert.equal(find(name)[0].shop?.id,'school-56')
+ }
  assert.equal(city.street(-387.7,425.5).limit,50)
  assert.ok(find('zzzzzz').length===0)
 })
@@ -199,10 +202,64 @@ test('mapped buildings retain their IDs while the renderer uses surveyed section
  const sections=Object.values(detail.sections).flat()
  assert.equal(Object.keys(detail.sections).length,169)
  assert.equal(sections.length,579)
- assert.equal(blocks.length,data.blocks.length-169+579-city.data.canopies.size)
+ const underground=Object.values(city.data.facts).filter(f=>f.underground)
+ assert.equal(underground.length,1)
+ assert.equal(blocks.length,data.blocks.length-169+579-city.data.canopies.size-underground.length)
  assert.equal(Object.keys(facts).length,blocks.length)
  assert.equal(Object.values(detail.extra).reduce((n,f)=>n+(f.entrances?.length||0),0),1242)
  assert.throws(()=>cityData(data,features,null,shops,{...detail,timestamp:0}),/Mismatched/)
+})
+
+test('school fence matches the map, with three usable entrances and a clear surface above the bunker',()=>{
+ const school=city.data.school
+ assert.equal(school.gates.length,3)
+ assert.equal(school.gates.filter(g=>g.main).length,1)
+ assert.equal(school.segments.length,13)
+ assert.equal(school.visit.id,'school-56')
+ assert.equal(city.data.facts[2623].underground,true)
+ assert.equal(features.facts[2623].underground,undefined)
+ const [,facts]=architecture(city.data)
+ assert.ok(!Object.values(facts).some(f=>f.footprint===2623))
+ assert.equal(Object.values(facts).filter(f=>f.campus===56&&f.kind==='school').length,3)
+ const [x,z]=school.pt(104.5,85.5)
+ assert.ok(!city.blocks(x,z,1)&&!city.obstacle(x,z,.5))
+ const g=new Game(city)
+ g.visit(school.visit)
+ const main=school.gates.find(g=>g.main)
+ for(let i=0;i<110;i++)g.step(1/60,forward,school.visit.heading)
+ const depth=(g.person.x-main.x)*Math.sin(main.yaw)+(g.person.z-main.z)*Math.cos(main.yaw)
+ assert.ok(depth>3)
+ for(const gate of school.gates){
+  for(let i=-1.5;i<=5;i+=.25){
+   const q=walk(gate,gate.yaw,i)
+   assert.ok(!city.blocks(q.x,q.z,.6)&&!city.obstacle(q.x,q.z,.6))
+  }
+  const outside=walk(gate,gate.yaw,-1.5)
+  g.visit({...outside,door:[gate.x,gate.z]})
+  for(let i=0;i<80;i++)g.step(1/60,forward,gate.yaw)
+  assert.ok(dist(g.person,walk(gate,gate.yaw,5))<3)
+  g.visit({...walk(gate,gate.yaw,4),door:[gate.x,gate.z]})
+  for(let i=0;i<70;i++)g.step(1/60,forward,gate.yaw+Math.PI)
+  assert.ok(dist(g.person,outside)<2)
+ }
+ for(const [a,b,c,d] of school.segments){
+  for(let i=0;i<=30;i++){
+   const hit=city.obstacle(a+(c-a)*i/30,b+(d-b)*i/30,.05,true)
+   assert.equal(hit?.kind,'wall')
+  }
+ }
+})
+
+test('school steps are confined to the front entrance and join the yard smoothly',()=>{
+ const {porch:p,stairHeight}=city.data.school
+ const at=(d,u=0)=>stairHeight(walk(p,p.yaw,d,u))
+ assert.equal(at(.5),p.steps*p.rise)
+ assert.equal(at(.5,p.halfWidth+.2),0)
+ assert.equal(at(3),0)
+ for(let i=1;i<=29;i++){
+  const delta=at(i/10)-at((i+1)/10)
+  assert.ok(delta>=0&&delta<.05)
+ }
 })
 
 test('street visits, shared entrances and pins use distinct sourced records',()=>{

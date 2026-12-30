@@ -265,7 +265,8 @@ export function graphics(canvas,game,low,photo=null){
   const p=game.player,tram=p===game.tram||p.type==='bus',onFoot=!game.ride,portrait=camera.aspect<.95
   const trip=game.passage
   const surface=trip?.path.sample(trip.s)
-  const floor=surface?.y||0
+  const step=onFoot&&!trip&&city.data.school?city.data.school.stairHeight(p):0
+  const floor=surface?.y??step
   const incline=trip?trip.path.sample(trip.s+Math.cos(p.yaw-surface.yaw)*.5).y-floor:0
   tunnels(p,trip)
   key.intensity=trip?1.33:0
@@ -307,7 +308,7 @@ export function graphics(canvas,game,low,photo=null){
   const passenger=p.type==='bus'
   const heading=look+duel*.94+(passenger?-.204:0)+frame*turn(look,p.yaw+(turn(p.yaw,look)>0?1.15:-1.15))
   const fallen=fight.down?clamp(fight.down.age/1.5,0,1):0
-  const height=passenger?1.63:tram?2.55:onFoot?.92+game.jumped*.5-.31*frame-.57*fallen:1.34
+  const height=passenger?1.63:tram?2.55:onFoot?.92+step+game.jumped*.5-.31*frame-.57*fallen:1.34
   const nearStairs=highView&&onFoot&&city.metroViews.some(d=>dist(p,d)<5)
   zoom+=(Number(highView&&!trip&&!nearStairs)-zoom)*(reduced?1:1-Math.exp(-dt*9))
   const lift=zoom*(1-frame)+(reduced?0:fallen*fallen*(3-2*fallen)*.85)

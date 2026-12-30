@@ -1,3 +1,5 @@
+import {school56} from './school56.js'
+
 // OSM outlines continue to identify locations, searches and destinations.
 // Rendering can subdivide one outline into many surveyed building sections.
 export function cityData(district,features,relief,shops,detail){
@@ -16,7 +18,8 @@ export function cityData(district,features,relief,shops,detail){
  })
  const fronts=[...shops,...businesses.filter(s=>s.front)]
  const canopies=new Set(businesses.filter(s=>s.canopy).map(s=>s.block))
- return {...district,...features,relief,shops,facts,businesses,blockViews,fronts,canopies,
+ const school=school56(district,facts)
+ return {...district,...features,relief,shops,facts,businesses,blockViews,fronts,canopies,school,
   sections:detail.sections,gardens:detail.gardens||[],courtyards:detail.courtyards||[]}
 }
 
@@ -44,7 +47,7 @@ export function architecture(data){
   byBlock.get(s.block).push(s)
  }
  for(const [id,block] of data.blocks.entries()){
-  if(data.canopies.has(id))continue
+  if(data.canopies.has(id)||data.facts[id]?.underground)continue
   const base=data.facts[id]||{}
   const parts=data.sections[id]||[null]
   for(const part of parts){

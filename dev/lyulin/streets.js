@@ -3,6 +3,7 @@ import {dist,walk,rand,start,signalAt} from './world.js'
 import {paving} from './paving.js'
 import {sidewalkPlan,stampWalks,crossingEdges,tileIndex} from './sidewalks.js'
 import {pavementDetails} from './pavement-details.js'
+import {paintYard} from './school56.js'
 
 import {streetLife} from './street-life.js'
 import {gardenSites,gardens} from './gardens.js'
@@ -151,6 +152,7 @@ function terrain(scene,city,low,points,reflection){
  }
  const palette=['','#6ba5af','#879452','#687943','#be785a','#6a9c60','#d7a367','#818585','#b5b1a7','#a8aba0']
  for(const k of [9,8,2,3,7,5,4,6,1])for(const [kind,...xy] of ground)if(k===kind)shape(xy,palette[k])
+ if(city.data.school)paintYard(city.data.school,shape)
  const park=city.data.park
  if(park){
   for(const xy of park.woods)shape(xy,'#637845')
@@ -255,7 +257,10 @@ function terrain(scene,city,low,points,reflection){
   shape(xy,null,'#918474',1.22)
   shape(xy,null,'#686459',1.22,[.22,.55],'butt')
  }
- for(const [id,b] of blocks.entries())if(!city.data.canopies?.has(id))shape(b.slice(3),'#222630','#33362035',2.5)
+ for(const [id,b] of blocks.entries()){
+  if(city.data.canopies?.has(id)||city.data.facts?.[id]?.underground)continue
+  shape(b.slice(3),'#222630','#33362035',2.5)
+ }
  city.apertures={value:[new T.Vector4(1e6,1e6,0,1),new T.Vector4(1e6,1e6,0,1)]}
  const groundMaterial=paving(fine,low,reflection,city.apertures,walks.frames)
  const size=178,n=low?768:1024,m=low?384:512,tiles=[]
@@ -856,6 +861,7 @@ export function streets(scene,city,low,reflection,clearView){
  }
  for(const [x,z] of city.data.trees)tree(x,z)
  for(const [x,z] of city.data.courtyards||[])tree(x,z,true)
+ for(const [x,z] of city.data.school?.trees||[])tree(x,z,true)
  if(park){
   // Keep the entire woodland as points. Reuse the neighbourhood's existing
   // instance buffers and build transforms only within the visible cells.
@@ -942,6 +948,7 @@ export function streets(scene,city,low,reflection,clearView){
  // Share the street grid and its update cadence with the garden layer.
  const plant=gardens(batch,low,batches,tuft)
  gardenSites(city.data.gardens||[],low,parts)
+ if(city.data.school)gardenSites(city.data.school.beds,low,parts)
  // Bucket by location. Moving ten metres only refreshes nearby instances.
  const cells=new Map(),lights=[]
  const transform=new T.Object3D(),tint=new T.Color()

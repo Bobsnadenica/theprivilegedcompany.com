@@ -35,7 +35,16 @@ export function navigator(game,mini){
    ctx.strokeStyle=['#a5a775','#e6dec1','#df9075'][k];ctx.stroke()
   }
  }
- for(const [,,, ...xy] of city.data.blocks){path(ctx,xy);ctx.fillStyle='#416074';ctx.fill()}
+ const school=city.data.school
+ if(school){
+  path(ctx,school.outline);ctx.fillStyle='#24554e';ctx.fill()
+  ctx.lineWidth=1.6;ctx.strokeStyle='#dbb676'
+  for(const xy of school.segments){path(ctx,xy);ctx.stroke()}
+ }
+ for(const [id,b] of city.data.blocks.entries()){
+  if(city.data.facts?.[id]?.underground)continue
+  path(ctx,b.slice(3));ctx.fillStyle='#416074';ctx.fill()
+ }
  ctx.lineCap=ctx.lineJoin='round'
  for(const [w,,, ...xy] of city.data.roads){
   if(w<4)continue

@@ -118,7 +118,7 @@ export function world(data){
   for(let i=2;i<bank.length;i+=2)addBarrier(bank[i-2],bank[i-1],bank[i],bank[i+1],.13,'bank')
  }
  for(const [id,block] of data.blocks.entries()){
-  if(data.canopies?.has(id))continue
+  if(data.canopies?.has(id)||data.facts?.[id]?.underground)continue
   const xs=[],zs=[]
   for(let i=3;i<block.length;i+=2){xs.push(block[i]);zs.push(block[i+1])}
   for(let i=3,j=block.length-2;i<block.length;j=i,i+=2){
