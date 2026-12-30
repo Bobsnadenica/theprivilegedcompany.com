@@ -249,7 +249,7 @@ body.has-custom-cursor #cursor-follower {
 :root[data-theme="light"] .logo-icon { background: var(--c-surface); }
 :root[data-theme="light"] #main-hud :is(.logo-full,.portal-link) { color: var(--c-surface); }
 :root[data-theme="light"] :is(.theme-toggle, .language-switcher) {
-    border-color: var(--c-control-border);
+    border-color: rgba(var(--c-accent-rgb), .68);
 }
 :root[data-theme="light"] :is(.theme-toggle, .language-switcher):is(:hover, :focus-within) {
     border-color: var(--c-accent);
@@ -267,6 +267,10 @@ body.has-custom-cursor #cursor-follower {
 :root[data-theme="light"] :is(.hud-nav a.btn-hud, .btn-hud-primary, .hero-action-primary, .contact-submit):is(:hover, :focus-visible) {
     background: var(--c-orange-hover);
     color: var(--c-fg);
+}
+:root[data-theme="light"] #dynamic-view .btn-hud:not(.btn-hud-primary, .contact-submit):is(:hover, :focus-visible) {
+    background-color: var(--c-fg);
+    color: var(--c-orange);
 }
 :root[data-theme="light"] :is(.home-text-link, .pricing-note a, .contact-person a, .contact-email) {
     text-decoration: underline var(--c-orange) 2px;
@@ -1752,20 +1756,22 @@ body[data-route="contact"]::after { transform: translateX(-10%); }
 }
 :root[data-theme="light"] .mesh-actions a {
     color: var(--c-fg);
-    background: var(--c-surface);
-    border-color: transparent;
+    background: rgba(var(--c-accent-rgb), .58);
+    border-color: var(--c-fg);
     box-shadow: none;
 }
-:root[data-theme="light"] .mesh-actions a:hover { background: var(--c-surface-strong); }
+:root[data-theme="light"] .mesh-actions a:hover { background: var(--c-orange-hover); }
 :root[data-theme="light"] .mesh-actions a:first-child,
 :root[data-theme="light"] .mesh-beat a {
-    color: var(--c-surface);
+    color: var(--c-orange);
     background: var(--c-fg);
     border-color: transparent;
     box-shadow: none;
 }
-:root[data-theme="light"] :is(.mesh-actions a:first-child, .mesh-beat a)::after { color: var(--c-orange); }
-:root[data-theme="light"] :is(.mesh-actions a:first-child, .mesh-beat a):hover { background: var(--c-accent); }
+:root[data-theme="light"] :is(.mesh-actions a:first-child, .mesh-beat a):hover {
+    color: var(--c-orange-hover);
+    background: var(--c-accent);
+}
 :root[data-theme="light"] .mesh-scene a:focus-visible { outline-color: var(--c-fg); }
 :root[data-theme="light"] .scene-label::before,
 :root[data-theme="light"] .mesh-index::before { background: var(--c-fg); box-shadow: none; }

@@ -5,6 +5,8 @@ body{margin:0;padding:clamp(12px,3vw,42px);font-family:ui-sans-serif,system-ui,-
 a{color:inherit}button,input,select{font:inherit}button,select{cursor:pointer}button:disabled{cursor:wait;opacity:.65}
 button,input,select{border:1px solid var(--line);border-radius:9px;background:var(--tile);color:var(--ink);padding:10px 14px;min-height:44px}
 :root:not(.dark) :is(.search-row input,select,#theme-toggle,#clear-search,#reset-projects){border-color:var(--control-border)}
+:root:not(.dark) :is(.language-control select,#theme-toggle){color:var(--orange);background-color:var(--ink);border-color:var(--ink)}
+:root:not(.dark) :is(.category-filters button[aria-pressed=false],#clear-search,#reset-projects):hover{color:var(--ink);background-color:#fb7e1424;border-color:var(--ink)}
 :root:not(.dark) body{background:linear-gradient(var(--orange) 16rem,var(--bg) 16rem)}
 :root:not(.dark) :is(.category-filters button[aria-pressed=true],.portal-cta){color:var(--ink);background:var(--orange);border-color:transparent}
 :root:not(.dark) .portal-tile-special{background:linear-gradient(145deg,#fb7e1412,transparent 70%),var(--tile)}
