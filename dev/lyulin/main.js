@@ -37,6 +37,7 @@ const store={
 const bg=true
 const text=(id,value)=>{if($(id).textContent!==value)$(id).textContent=value}
 const labels={
+ backup:'Полицаят повика подкрепление',moreBackup:'Идва още един патрул',
  escaped:'Избяга от полицията',released:'Отново си на свобода · Метро Люлин',noTravel:'Не можеш да се телепортираш по време на преследване',
  metro:'Към перона',blockedDoor:'Изходът е зает. Избери друг вход.',
  plan:'Виж документа',works:'Виж източника',services:'Градски транспорт',request:'Слизам на следващата',requested:'Заявено слизане',
@@ -585,7 +586,9 @@ function panel(which,page={}){
   html.innerHTML=`<p>Докато вървиш, виждаш най-близкия обект и сумите по документи. Избери знак € за всички записи. Докосни светеща фасада за договора или финансирането на обекта. При училища и градини контурът обозначава сградите в двора. Жълто означава плащане, оранжево — договор или план, червено — данни за проверка. Можеш да вземеш паркирана или бавно движеща се кола.</p>
    ${controls.join('')}${row('Висок или близък изглед от трето лице',touch.matches?'Камера':'V')}<p>Кликни върху картата за телепорт или избери „Маршрут“. Качи се на трамвай 8, погали куче или разгледай магазините и блоковете. Отвори запис за сумите, участниците и източниците.</p>
    ${row('Удар с юмрук',touch.matches?'Бутон „Удар“':'G')}
-   <p>Приближи се и се обърни към минувач. Когато видиш „Удар“, си достатъчно близо. Ако минувачът замахне, отстъпи назад. Патрулите са отбелязани с „П“ на малката карта. Ако полицай наблизо види удара, ще те подгони. За да избягаш, остани извън полезрението му за 6 секунди. Ако те залови, се връщаш при метростанция „Люлин“.</p>
+   <p>Приближи се и се обърни към минувач. Когато видиш „Удар“, си достатъчно близо. Ако минувачът замахне, отстъпи назад. Патрулите са отбелязани с „П“ на малката карта. Ако полицай наблизо види удара, ще те подгони. За да избягаш, остани извън полезрението на патрула за 6 секунди.</p>
+   <p><b>Задържане</b> · Полицаят трябва да е до теб и да останеш на място 3 секунди. Помръдни или отвърни с удар, за да прекъснеш броенето. При арест се връщаш при метростанция „Люлин“.</p>
+   <p>Ако удариш полицай, той вика подкрепление и те издирват 10 секунди. След три удара полицаят пада за кратко, идва още един патрул и издирването продължава 12 секунди.</p>
    <p>Слез по стълбите на метрото и следвай жълтата линия до отсрещния тротоар. За влаковете завий при табелата „Перон“ или избери „Към перона“. Подлезите са игрова възстановка.</p>
    <p>Реални улици и номера на блокове. Фасадите, движението и сигнализацията са игрова възстановка. Сравни с панорамата от картата. <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap · ODbL</a></p>
    <details><summary>Източници за пейзажа</summary><p><a href="https://registry.opendata.aws/terrain-tiles/" target="_blank" rel="noopener">Mapzen Terrain Tiles</a> · Европейски релеф по данни на Copernicus, финансирани от ЕС (EU-DEM). Глобален релеф от U.S. Geological Survey (GMTED2010 и SRTM). Небе · <a href="https://polyhaven.com/a/kloppenheim_03" target="_blank" rel="noopener">Greg Zaal / Poly Haven, CC0</a>.</p></details><div class="actions">${cancel}</div>`
@@ -829,20 +832,35 @@ function fightHUD(){
  const mark=target&&view.project(target,2.1)
  cue.hidden=!mark?.visible||f.locked||!!f.arrest
  if(!cue.hidden){
-  text('targetCue',touch.matches?'Удар':'G · Удар')
-  cue.style.left=mark.x+'px';cue.style.top=mark.y+'px'
+  text('targetCue',(touch.matches?'':'G · ')+(target.officer?'Удар по полицай':'Удар'))
+  const pad=target.officer?74:36
+  cue.style.left=clamp(mark.x,pad,innerWidth-pad)+'px';cue.style.top=mark.y+'px'
  }
  const badge=$('pursuit')
  badge.hidden=!f.wanted
- const status=f.arrest?'arrest':f.lost>.25?'search':f.wanted?'chase':''
+ const status=f.arrest?'arrest':f.pin>0?'hold':f.lost>.25||!Number.isFinite(f.range)?'search':f.wanted?'chase':''
  if((document.body.dataset.pursuit||'')!==status){
   if(status&&!document.body.dataset.pursuit&&!$('receipt').classList.contains('folded'))$('receipt').querySelector('[data-fold]').click()
   if(status)document.body.dataset.pursuit=status
   else if(document.body.hasAttribute('data-pursuit'))document.body.removeAttribute('data-pursuit')
  }
  if(!status)return
- text('alertTitle',f.arrest?'Арестуван':status==='search'?'Полицията те издирва':'Полицията те преследва')
- text('alertValue',f.arrest?'Метро Люлин · '+Math.ceil(f.arrest)+' с':status==='search'?f.remaining+' с':Math.ceil(f.range)+' м')
+ if(badge.dataset.level!==String(f.level))badge.dataset.level=String(f.level)
+ if(status==='hold'){
+  text('alertTitle',game.ride?'Потегли!':'Раздвижи се!')
+  text('alertValue','Арест след '+f.countdown.toFixed(1).replace('.',',')+' с')
+  badge.style.setProperty('--pin-time',String(f.progress))
+ }else if(status==='arrest'){
+  text('alertTitle','Арестуван')
+  text('alertValue','Метро Люлин · '+Math.ceil(f.arrest)+' с')
+ }else if(status==='search'){
+  text('alertTitle','Полицията те издирва')
+  text('alertValue',f.remaining+' с')
+ }else{
+  const title=f.pursuers>1?'Преследват те '+f.pursuers+' полицаи':'Полицията те преследва'
+  text('alertTitle',title)
+  text('alertValue',Math.ceil(f.range)+' м')
+ }
 }
 function hud(){
  fightHUD()

@@ -111,8 +111,8 @@ export function createCrowd(scene,city,low,encounter){
   const random=rand(82415),nearby=paths(city.data.roads)
   const parties=[],actors=[],count=low?10:19
   const stores=(city.data.shops||[]).filter(s=>s.door&&s.outside),mapped=new Map()
-  const maxDrivers=3,patrols=2
-  const shade=shadows(count+maxDrivers+patrols),matrix=new T.Matrix4(),prone=new T.Vector3(1.05,1,1.96)
+  const maxDrivers=3,patrols=2,reserves=[]
+  const shade=shadows(count+maxDrivers+patrols+3),matrix=new T.Matrix4(),prone=new T.Vector3(1.05,1,1.96)
   scene.add(shade)
   for(let i=0;i<count+patrols;){
     const officer=i>=count
@@ -128,7 +128,7 @@ export function createCrowd(scene,city,low,encounter){
     }
     parties.push({members,pair,shopping,active:false,retry:0})
   }
-  if(encounter)encounter.actors=actors
+  if(encounter){encounter.actors=actors;encounter.dispatch=dispatch}
   // At the start of a walk, put one passer-by and one beat officer on
   // real pavement in view. Further patrols use the normal recycling pool.
   parties[0].near=4.5
@@ -168,6 +168,60 @@ export function createCrowd(scene,city,low,encounter){
     return road.d>road.w*.5+.7&&city.track.closest(x,z).d>3.5
   }
   let choices=[],shops=[],lastX=Infinity,lastZ=Infinity,first=true
+  // Dispatch from mapped pavements, favouring different approaches and
+  // a clear run to the reported location. Reuse up to three extra rigs.
+  function dispatch(p,number){
+    const game=encounter.game,vehicles=[...game.cars,...game.traffic,game.tram,...(city.buses||[])]
+    const points=[]
+    const open=q=>!actors.some(a=>a.model.visible&&
+      (a.x-q.x)**2+(a.z-q.z)**2<(a.officer?64:4))
+    const clear=q=>!vehicles.some(v=>Math.abs(q.x-v.x)<8&&Math.abs(q.z-v.z)<8&&game.vehicleGap(v,q)<1)
+    for(const {lane,s} of choices){
+      const {dx,dz}=lane
+      const x=lane.x+dx*s,z=lane.z+dz*s,d=Math.hypot(x-p.x,z-p.z)
+      if(d<16||d>52||!safe(x,z))continue
+      const at={x,z}
+      if(!clear(at))continue
+      const forward=((x-p.x)*Math.sin(p.yaw)+(z-p.z)*Math.cos(p.yaw))/d
+      const rank=d+Math.max(0,forward)*12+(game.clearPath(p,at)?0:21)
+      points.push({lane,s,x,z,rank})
+    }
+    points.sort((a,b)=>a.rank-b.rank)
+    // Some courtyards lack mapped paths. Use the same dry, walkable
+    // landing checks as the map, then patrol a short segment on foot.
+    function courtyard(){
+      let candidate
+      for(const radius of [18,28,40])for(let i=0;i<20;i++){
+        const yaw=p.yaw+Math.PI+i*2.4,dx=-Math.sin(yaw),dz=-Math.cos(yaw)
+        const x=p.x-dx*radius,z=p.z-dz*radius,at={x,z}
+        if(!safe(x,z)||!open(at)||!clear(at))continue
+        const land=game.landing(at)
+        if(!land||land.x!==x||land.z!==z)continue
+        const q={x,z,s:5,lane:{x:x-5*dx,z:z-5*dz,dx,dz,len:10}}
+        if(game.clearPath(p,at))return q
+        candidate??=q
+      }
+      return candidate
+    }
+    for(let i=0;i<number;i++){
+      let group=reserves[i]
+      if(group?.active)continue
+      const start=points.find(open)||courtyard()
+      if(!start)break
+      if(!group){
+        const model=createPerson(101+i,false,true)
+        const cop={model,officer:true,reserve:true,lateral:0,noise:i*2}
+        scene.add(model);actors.push(cop)
+        group={members:[cop],reserve:true}
+        parties.push(group);reserves.push(group)
+      }
+      const {lane,s,x,z}=start,a=group.members[0]
+      Object.assign(group,{active:true,lane,s,dir:1,pace:1.26,wait:0,until:7,reverse:false})
+      Object.assign(a,{x,z,hit:null,alert:0,cooldown:0,rejoining:false})
+      a.model.rotation.y=Math.atan2(p.x-x,p.z-z)
+      a.model.visible=true
+    }
+  }
   function placeShopper(g,p){
     for(const shop of shops){
       if(parties.some(other=>other.active&&other.shop===shop))continue
@@ -392,12 +446,12 @@ export function createCrowd(scene,city,low,encounter){
     }
     for(const g of parties){
       if(!g.active){
-        if(g.driver)continue
+        if(g.driver||g.reserve)continue
         if(time<g.retry)continue
         if(!place(g,player,traffic)){g.retry=time+.52+random();continue}
       }
       for(const a of g.members){
-        if(a.hit)continue
+        if(a.hit||a.fight?.down)continue
         a.cooldown=Math.max(0,(a.cooldown||0)-dt)
         a.hit=strike(a,vehicle)
         if(a.hit)hitSpeed=Math.max(hitSpeed,vehicle.speed)
@@ -437,8 +491,9 @@ export function createCrowd(scene,city,low,encounter){
           const {model,fight}=a
           model.position.set(a.x,0,a.z)
           model.rotation.y=a.yaw
-          model.userData.tick(time,encounter?.arrest?0:fight.speed,false,false,0,null,fight)
+          model.userData.tick(time,encounter?.arrest?0:fight.speed,false,false,0,fight.down,fight)
           matrix.makeRotationY(a.yaw).setPosition(a.x,.025,a.z)
+          if(fight.down)matrix.scale(prone)
           shade.setMatrixAt(shade.count++,matrix)
           continue
         }

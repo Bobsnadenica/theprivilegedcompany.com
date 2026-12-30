@@ -123,6 +123,8 @@ test('police must witness a landed blow, pursue on foot, stop movement and relea
  advance(1.1)
  assert.ok(officer.x<10&&officer.x>1&&!f.arrest)
  advance(2)
+ assert.ok(f.pin>0&&!f.arrest&&!f.locked)
+ advance(2.6)
  assert.ok(f.arrest&&dist(p,officer)<1.25)
  const point={...p}
  g.jump();assert.ok(!f.punch())
@@ -173,7 +175,13 @@ test('entering a car does not clear a pursuit, and an officer cannot arrest a mo
  for(let i=0;i<150;i++)f.step(1/60)
  assert.ok(!f.arrest)
  g.van.speed=0
+ for(let i=0;i<179;i++)f.step(1/60)
+ assert.ok(f.pin>2.9&&!f.arrest)
+ g.van.speed=.7
  f.step(1/60)
+ assert.equal(f.pin,0)
+ g.van.speed=0
+ for(let i=0;i<180;i++)f.step(1/60)
  assert.ok(f.arrest)
  g.restart()
  assert.ok(!f.wanted&&!f.arrest&&!f.returning)
@@ -185,7 +193,7 @@ test('a pursuing officer turns and takes a clear path around parked cars',()=>{
   const cop=add(13,0,true),car={type:'car',x:5,z:0,yaw,speed:0}
   g.cars.push(car)
   f.punch()
-  for(let i=0;i<300&&!f.arrest;i++){
+  for(let i=0;i<480&&!f.arrest;i++){
    advance(1/60)
    assert.ok(g.vehicleGap(car,cop)>.319)
    if(i===90)assert.ok(Math.sin(cop.yaw)<-.9)
@@ -217,4 +225,84 @@ test('stepping back avoids an oncoming counter. No punches while petting or ridi
  assert.equal(f.hero.recoil,0)
  g.enter(g.van)
  assert.equal(f.punch(),false)
+})
+test('the same officer needs three uninterrupted seconds and the player can move at the last frame',()=>{
+ const {p,f,add,advance}=street()
+ const officer=add(0,1.1,true)
+ f.punch()
+ advance(.65)
+ const before={...p}
+ advance(173/60)
+ assert.ok(f.pin>2.98&&f.pin<3&&!f.arrest&&!f.locked)
+ advance(1/60,{steer:1,go:0})
+ assert.ok(dist(p,before)>0)
+ assert.equal(f.pin,0)
+ advance(179/60)
+ assert.ok(f.pin>2.95&&!f.arrest)
+ advance(1/60)
+ assert.ok(f.arrest&&f.captor===officer)
+})
+test('grips cannot add together or transfer between officers, and a barrier breaks custody',()=>{
+ const {g,f,add,advance}=street()
+ const a=add(0,1.1,true),b=add(-1.06,0,true)
+ f.punch()
+ advance(2.83)
+ assert.ok(a.fight.grip>2&&b.fight.grip>2&&!f.arrest)
+ a.model.visible=false
+ b.z=6
+ advance(.1)
+ assert.equal(f.pin,0)
+ b.x=0;b.z=1.27
+ advance(1.7)
+ assert.ok(f.pin>1.5&&f.pin<2)
+ g.city.addBarrier(-10,.73,10,.73,.02,'metal')
+ advance(.1)
+ assert.ok(!f.arrest&&!f.pin)
+})
+test('a grabbed player can turn and counter an officer behind them before the deadline',()=>{
+ const {p,f,add,advance,events}=street()
+ const a=add(0,1.2),cop=add(0,-2,true)
+ f.punch()
+ advance(2.5)
+ assert.ok(f.pin>0&&!f.locked&&a!==f.target())
+ p.yaw=0
+ assert.equal(f.target(),cop)
+ assert.ok(f.punch())
+ advance(.24)
+ assert.ok(!f.pin&&!f.arrest&&cop.fight.hits===1)
+ assert.equal(f.level,1)
+ assert.equal(f.remaining,10)
+ assert.equal(events.filter(e=>e==='backup').length,1)
+})
+test('three landed hits knock an officer down, call more help and extend pursuit only once per level',()=>{
+ const {f,add,advance,p,events}=street()
+ const cop=add(0,1.2,true),calls=[]
+ f.dispatch=(pos,count)=>calls.push(count)
+ for(let i=0;i<3;i++){
+  assert.ok(f.punch())
+  advance(.5)
+  assert.ok(!f.arrest&&!f.pin)
+ }
+ assert.deepEqual(calls,[2,3])
+ assert.equal(events.filter(e=>e==='radio').length,2)
+ assert.equal(f.level,2)
+ assert.ok(cop.fight.down)
+ assert.equal(f.target(),null)
+ advance(3)
+ assert.ok(cop.fight.down&&!f.pin&&!f.arrest)
+ advance(1.4)
+ assert.ok(!cop.fight.down&&f.wanted&&f.pin>0)
+ p.x=100
+ advance(7)
+ assert.ok(f.wanted&&f.remaining<=6)
+ advance(5.5)
+ assert.ok(!f.wanted&&!f.arrest&&!f.pin&&f.level===0)
+})
+test('an attempted punch that misses an officer does not call for help',()=>{
+ const {f,add,advance,events}=street()
+ const a=add(0,1.4,true)
+ f.punch()
+ a.z=5
+ advance(1)
+ assert.ok(!f.level&&!f.wanted&&!events.includes('radio'))
 })

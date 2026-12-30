@@ -473,3 +473,29 @@ test('A walker can slide along an angled parked car but cannot walk through it o
  g.city.addBarrier(a.x,a.z,b.x,b.z,.06,'wall')
  assert.notEqual(g.action?.item,v)
 })
+
+test('backup uses free pavement or courtyard space and reuses a bounded pool',()=>{
+ const g=new Game(city),scene=new Scene(),f=g.encounter
+ const crowd=createCrowd(scene,city,true,f)
+ const base=scene.children.length
+ const onDuty=()=>f.actors.filter(a=>a.reserve&&a.model.visible)
+ let t=0
+ // Last two samples have few or no nearby mapped pavement segments.
+ for(const site of [{x:247.46,z:-23.76},{x:1037.2,z:-1308.3},{x:721.8,z:-371.9}]){
+  Object.assign(g.person,site)
+  crowd(1/60,++t,g.person,g.traffic)
+  assert.equal(onDuty().length,0)
+  f.dispatch(g.person,2)
+  assert.equal(onDuty().length,2)
+  const pair=onDuty().map(a=>[a.x,a.z])
+  f.dispatch(g.person,3)
+  assert.equal(onDuty().length,3)
+  assert.deepEqual(onDuty().slice(0,2).map(a=>[a.x,a.z]),pair)
+  for(const cop of onDuty()){
+   assert.ok(dist(g.person,cop)>=16&&dist(g.person,cop)<=52)
+   assert.ok(!city.obstacle(cop.x,cop.z,.32)&&!city.blocks(cop.x,cop.z))
+   assert.ok(onDuty().every(a=>a===cop||dist(a,cop)>=8))
+  }
+  assert.equal(scene.children.length,base+3)
+ }
+})

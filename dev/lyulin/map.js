@@ -161,7 +161,7 @@ export function navigator(game,mini){
    c.shadowBlur=0
   }
   if(!large&&!game.passage)for(const a of game.encounter.actors){
-   if(a.officer&&a.model.visible&&!a.hit)spot(a,a.fight?'#ff8b82':'#82c4ff',12,'П')
+   if(a.officer&&a.model.visible&&!a.hit&&!a.fight?.down)spot(a,a.fight?'#ff8b82':'#82c4ff',12,'П')
   }
   c.translate(p.x,p.z);c.rotate(-p.yaw);c.scale(unit,unit)
   path(c,[0,20,13,-13,0,-8,-13,-13]);c.closePath()

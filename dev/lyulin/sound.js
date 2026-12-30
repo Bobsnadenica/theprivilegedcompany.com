@@ -136,6 +136,11 @@ export function createSound(){
    case 'whistle':
     for(const hz of [1880,1950])hit('sine',hz,hz*1.08,.034,.42,.12,.064)
     break
+   case 'radio':
+    hit('noise',2900,1750,.082,.25,0,.005,2.1)
+    for(const t of [.06,.21])hit('sine',1120,1130,.055,.12,t,.008)
+    hit('noise',2400,1050,.1,.23,.33,.007,1.9)
+    break
    case 'cuffs':
     for(const delay of [0,.16]){
      hit('noise',4100,1600,.19,.09,delay,.004,1.9)

@@ -218,10 +218,16 @@ body[data-ride=foot]:not([data-passage]) .touch #punch{
  border:1px solid #a9c8ef80;box-shadow:inset 4px 0 #489eff,inset -4px 0 #ff6161,0 5px 17px #09142742;font-size:14px}
 #pursuit svg{color:#8ac8ff;flex:none}
 #alertValue{color:#ffda91;font-variant-numeric:tabular-nums;padding-left:9px;border-left:1px solid #ffffff42}
+#pursuit:is([data-level="1"],[data-level="2"]) svg{color:#ffb36b}
+#pursuit[data-level="2"]{border-color:#ff8b82}
+body[data-pursuit=hold] #pursuit{background:#391b22f7;border-color:#ffac82;overflow:hidden;padding-bottom:11px}
+body[data-pursuit=hold] #pursuit svg{color:#ffad82}
+body[data-pursuit=hold] #pursuit::after{content:'';position:absolute;inset:auto 0 0;height:4px;background:#ffb25d;transform:scaleX(var(--pin-time,0));transform-origin:left}
 body[data-pursuit=arrest] #hud{box-shadow:inset 0 0 10vmin 3vmin #0814279c}
 body[data-pursuit=arrest] #pursuit{top:21%;padding:12px 19px;font-size:18px}
 body[data-pursuit=arrest] #hud :is(.touch,#action,#receipt,#beacons,#inspect,#hint,#clock,#aim,#message,#job,.right,#radar){display:none}
 body[data-pursuit] #message{top:calc(var(--top) + 54px)}
+body[data-pursuit]:has(#message.on) #beacons{visibility:hidden}
 @media(max-width:1050px),(pointer:coarse){
  #pursuit{top:calc(var(--top) + 90px);font-size:13px}
  body[data-pursuit] #message{top:calc(var(--top) + 142px)}
@@ -234,7 +240,7 @@ body[data-pursuit] #message{top:calc(var(--top) + 54px)}
  body[data-pursuit] #message{top:calc(var(--top) + 95px)}
 }
 @media(max-width:390px){
- body:is([data-pursuit=chase],[data-pursuit=search]) #pursuit{
+ body:is([data-pursuit=chase],[data-pursuit=search],[data-pursuit=hold]) #pursuit{
   left:var(--edge);right:calc(var(--edge) + 52px);width:auto;transform:none;
   padding:8px;gap:6px;justify-content:center;font-size:12px
  }

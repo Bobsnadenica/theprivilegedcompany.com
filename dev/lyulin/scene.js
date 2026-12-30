@@ -189,7 +189,7 @@ export function graphics(canvas,game,low,photo=null){
   fx.resize()
  }
  resize()
- let lastShadow=-1,frames=0,total=0,zoom=0,duel=0
+ let lastShadow=-1,frames=0,total=0,zoom=0,duel=0,surround=0
  const target=new T.Vector3(),pos=new T.Vector3()
  function frame(time,dt,look,tilt,mode,braking,snap=false,highView=false){
   if(mode==='menu')return
@@ -223,6 +223,10 @@ export function graphics(canvas,game,low,photo=null){
   const show=sideView&&p.pace<.1?Math.max(fight.engaged?fight.guard:0,fight.surrender||0):0
   const shoulder=show*(fight.surrender?1:clamp(1.17-separation,0,1))
   duel+=(shoulder-duel)*(snap?1:1-Math.exp(-dt*(shoulder>duel?12:7)))
+  // Keep the player's feet and the approaches visible between uniforms.
+  const surrounded=onFoot&&!trip&&!highView&&game.encounter.level>0&&
+    (game.encounter.arrest||game.encounter.pursuers>=2)&&game.encounter.range<9
+  surround+=(Number(surrounded&&!reduced)-surround)*(snap?1:1-Math.exp(-dt*4.8))
   const focus=frame||duel>.001?walk(p,p.yaw,.58*frame+.42*duel):p
   const passenger=p.type==='bus'
   const heading=look+duel*.94+(passenger?-.204:0)+frame*turn(look,p.yaw+(turn(p.yaw,look)>0?1.15:-1.15))
@@ -230,8 +234,8 @@ export function graphics(canvas,game,low,photo=null){
   const nearStairs=highView&&onFoot&&city.metroViews.some(d=>dist(p,d)<5)
   zoom+=(Number(highView&&!trip&&!nearStairs)-zoom)*(reduced?1:1-Math.exp(-dt*9))
   const lift=zoom*(1-frame)
-  const distance=(passenger?18.9:tram?15.6:onFoot?3.72-1.10*frame-.36*duel:7.15+speed*.039)+(portrait?(onFoot?.46:1.6):0)+lift*(tram?7:4)
-  const angle=clamp(tilt+(passenger?.267:tram?.33:onFoot?.333:.275)+.36*lift,.1,1.14)
+  const distance=(passenger?18.9:tram?15.6:onFoot?3.72-1.10*frame-.36*duel+surround*1.52:7.15+speed*.039)+(portrait?(onFoot?.46:1.6):0)+lift*(tram?7:4)
+  const angle=clamp(tilt+(passenger?.267:tram?.33:onFoot?.333:.275)+.36*lift+.49*surround,.1,1.14)
   // Aim a little above and beside the player so the subject never covers a marker.
   const side=passenger?-1.08:tram?2.45:(onFoot&&!portrait ? .54*(1-frame)*(1-duel) : 0)
   const y=height+Math.sin(angle)*distance
