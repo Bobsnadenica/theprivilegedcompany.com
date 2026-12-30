@@ -191,6 +191,12 @@ input:focus {
   border-color: var(--accent-dim);
 }
 
+#login-form input, #newpass-form input { font-size: 1rem; }
+.login-links { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .5rem; margin: 1rem 0 -.75rem; }
+.login-links a, #boot-status a { color: var(--accent); text-underline-offset: .25em; }
+.login-links a { display: inline-flex; align-items: center; min-height: 44px; font-size: .9rem; }
+.login-links a:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+
 /* Password field with a reveal (eye) toggle */
 .pw-field {
   position: relative;

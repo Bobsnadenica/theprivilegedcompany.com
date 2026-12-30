@@ -16,7 +16,12 @@ if (bg) {
   for (const el of document.querySelectorAll('[data-bg]')) el.textContent = el.dataset.bg;
   document.title = 'Клиентски портал · ThePrivilegedCompany';
 }
-document.querySelector('#portal-fonts').media = 'all';
+$('login-home').href = '/?lang=' + document.documentElement.lang;
+if (bg) {
+  $('login-links').setAttribute('aria-label', 'Портал');
+  Object.assign($('login-language'), { lang: 'en', hreflang: 'en', href: '?lang=en', textContent: 'English' });
+}
+$('portal-fonts').media = 'all';
 
 async function enterApp(session, email) {
   const workspace = await import('./main.js');
