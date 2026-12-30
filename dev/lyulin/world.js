@@ -1,3 +1,5 @@
+import {Damage} from './damage.js'
+
 // Local metres. East is +x, south is +z. A positive yaw turns to the left.
 export const clamp=(v,l,h)=>Math.max(l,Math.min(h,v))
 export const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
@@ -77,6 +79,7 @@ export function signalAt(seconds,phase){
 }
 
 export function world(data){
+ const damage=new Damage(data.fronts)
  const walls=grid(40),streets=grid(45),track=line(data.track),nodes=new Map(),edges=[]
  const [x0,z0,x1,z1]=data.bounds
  // Collision geometry shares the same world coordinates as the rendered meshes.
@@ -89,16 +92,20 @@ export function world(data){
  function nearShop(x,z,pad){
   return fronts.at(x,z).some(s=>project(x,z,s.x,s.z,s.u,s.v).d<pad)
  }
- function addBarrier(a,b,c,d,radius,kind){
-  barriers.add(a,b,c,d,radius+4,{a,b,c,d,radius,kind})
+ function addBarrier(a,b,c,d,radius,kind,surface){
+  const segment={a,b,c,d,radius,kind,surface}
+  barriers.add(a,b,c,d,radius+4,segment)
+  if(surface==='post')damage.posts.push(segment)
+  return segment
  }
  function obstacle(x,z,radius,skipLow=false){
   let nearest=null
   for(const segment of barriers.at(x,z)){
+   if(segment.broken)continue
    const {a,b,c,d,kind}=segment,r=radius+segment.radius
    if(skipLow&&kind==='metal'||x<Math.min(a,c)-r||x>Math.max(a,c)+r||z<Math.min(b,d)-r||z>Math.max(b,d)+r)continue
    const pt=project(x,z,a,b,c,d),depth=r-pt.d
-   if(depth>0&&(!nearest||depth>nearest.depth))nearest={...pt,depth,kind}
+   if(depth>0&&(!nearest||depth>nearest.depth))nearest={...pt,depth,kind,segment}
   }
   return nearest
  }
@@ -122,7 +129,7 @@ export function world(data){
   const xs=[],zs=[]
   for(let i=3;i<block.length;i+=2){xs.push(block[i]);zs.push(block[i+1])}
   for(let i=3,j=block.length-2;i<block.length;j=i,i+=2){
-   addBarrier(block[j],block[j+1],block[i],block[i+1],0,'wall')
+   addBarrier(block[j],block[j+1],block[i],block[i+1],0,'wall','facade')
   }
   walls.add(Math.min(...xs),Math.min(...zs),Math.max(...xs),Math.max(...zs),4,block)
  }
@@ -264,5 +271,5 @@ export function world(data){
    return forward>2.7&&forward<ahead&&Math.abs(x*c-z*s)<j.w/2+.5
   })
  }
- return {data,blocks,nearShop,addBarrier,obstacle,railContact,street,edges,track,stops,inside,routes,onNetwork,clear,junctions,redAhead}
+ return {data,damage,blocks,nearShop,addBarrier,obstacle,railContact,street,edges,track,stops,inside,routes,onNetwork,clear,junctions,redAhead}
 }

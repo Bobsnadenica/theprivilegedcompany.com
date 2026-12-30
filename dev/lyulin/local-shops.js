@@ -581,12 +581,13 @@ function draw(g,a,entry,city,low){
 
 // Cache only nearby geometry. The district may have hundreds of businesses,
 // but neighbours on the same street share one indexed draw per spatial cell.
-export function localShops(scene,city,low){
+export function localShops(scene,city,low,cut){
   const entries=(city.data.businesses||[])
     .filter(s=>s.front&&!s.pinOnly&&!s.indoor&&!s.canopy&&s.category!=='fuel'&&s.door&&s.outside)
     .map(storefront).filter(e=>e.name)
   if(!entries.length)return ()=>{}
   const art=atlas(city.data.corner?entries.concat(cornerSigns.map(name=>({name,classic:false}))):entries,low)
+  cut?.(art.material)
   const cells=new Map(),active=new Set(),size=64,range=low?122:187
   const key=(x,z)=>x*10000+z
   for(const entry of entries){

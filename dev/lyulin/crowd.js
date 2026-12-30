@@ -1,6 +1,7 @@
 import * as T from '../wreckshift/vendor/three.module.min.js'
 import {createPerson} from './people.js'
 import {rand,turn,clamp} from './world.js'
+import {maxReserves} from './encounter.js'
 
 // The pool is recycled beyond the player’s immediate neighbourhood. Sampling
 // mapped footways and both sides of wide roads avoids random walks over lawns.
@@ -118,7 +119,7 @@ export function createCrowd(scene,city,low,encounter){
   const parties=[],actors=[],count=low?10:19
   const stores=(city.data.shops||[]).filter(s=>s.door&&s.outside),mapped=new Map()
   const maxDrivers=3,patrols=2,reserves=[]
-  const shade=shadows(count+maxDrivers+patrols+3),matrix=new T.Matrix4(),prone=new T.Vector3(1.05,1,1.96)
+  const shade=shadows(count+maxDrivers+patrols+maxReserves),matrix=new T.Matrix4(),prone=new T.Vector3(1.05,1,1.96)
   scene.add(shade)
   for(let i=0;i<count+patrols;){
     const officer=i>=count
@@ -175,7 +176,7 @@ export function createCrowd(scene,city,low,encounter){
   }
   let choices=[],shops=[],lastX=Infinity,lastZ=Infinity,first=true
   // Dispatch from mapped pavements, favouring different approaches and
-  // a clear run to the reported location. Reuse up to three extra rigs.
+  // a clear run to the reported location. Reuse the same reserve rigs.
   function dispatch(p,number){
     const game=encounter.game,vehicles=[...game.cars,...game.traffic,game.tram,...(city.buses||[])]
     const points=[]
@@ -209,7 +210,7 @@ export function createCrowd(scene,city,low,encounter){
       }
       return candidate
     }
-    for(let i=0;i<number;i++){
+    for(let i=0;i<Math.min(number,maxReserves);i++){
       let group=reserves[i]
       if(group?.active)continue
       const start=points.find(open)||courtyard()
@@ -326,6 +327,7 @@ export function createCrowd(scene,city,low,encounter){
       const yawTo=Math.atan2(vx,vz)
       const forward=Math.abs(turn(a.model.rotation.y,yawTo))<Math.PI/2?1:-1
       return {age:0,power,land,lift,rise:land+.66+power*.65,side,forward,vx,vz,
+        severity:v.speed*(1-.38*clamp(glancing,0,1)),
         kickX:outward*c,kickZ:-outward*s,yaw:yawTo+(forward<0?Math.PI:0)}
     }
   }
@@ -358,7 +360,9 @@ export function createCrowd(scene,city,low,encounter){
     model.rotation.y+=turn(model.rotation.y,h.yaw)*(1-Math.exp(-dt*9))
     model.position.set(a.x,0,a.z)
     model.userData.tick(time,0,false,false,0,h)
-    if(h.age>h.rise+1.12){
+    if(a.dead&&h.age>h.land+.77){
+      a.hit=null;a.yaw=model.rotation.y
+    }else if(h.age>h.rise+1.12){
       a.hit=null;a.cooldown=.82;a.alert=0;a.rejoining=true
     }
   }
@@ -460,7 +464,10 @@ export function createCrowd(scene,city,low,encounter){
         if(a.dead||a.hit||a.fight?.down)continue
         a.cooldown=Math.max(0,(a.cooldown||0)-dt)
         a.hit=strike(a,vehicle)
-        if(a.hit)hitSpeed=Math.max(hitSpeed,vehicle.speed)
+        if(a.hit){
+          hitSpeed=Math.max(hitSpeed,vehicle.speed)
+          encounter?.vehicleHit(a,a.hit.severity)
+        }
       }
       if(g.members.some(a=>a.hit||a.fight))g.wait=Math.max(.56,g.wait)
       const {len}=g.lane
@@ -487,7 +494,7 @@ export function createCrowd(scene,city,low,encounter){
       }
       const {x,z,dx,dz}=g.lane
       for(const a of g.members){
-        if(a.dead){
+        if(a.dead&&!a.hit){
           const fall=a.dead
           if(fall.age<1.2){
             fall.age=Math.min(1.2,fall.age+dt)

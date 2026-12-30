@@ -9,6 +9,7 @@ import {Game} from './game.js'
 import {cityData,architecture,approach} from './streetscape.js'
 import {makeIndex,satellite,streetView,locationAt} from './places.js'
 import {moveCar} from './physics.js'
+import {wreckage} from './wreckage.js'
 
 const data=JSON.parse(readFileSync(new URL('./district.json',import.meta.url)))
 const features=JSON.parse(readFileSync(new URL('./features.json',import.meta.url)))
@@ -344,7 +345,7 @@ function testLane(rails=[]){
  game.enter(game.van);game.van.speed=16
  return game
 }
-test('trees, guardrails and walls stop a van and leave damage localized to the vehicle',()=>{
+test('permanent obstacles stop a van and leave damage localized to the vehicle',()=>{
  for(const kind of ['tree','metal','wall']){
   const g=testLane(),v=g.van
   const w=kind==='tree'?0:5
@@ -357,6 +358,79 @@ test('trees, guardrails and walls stop a van and leave damage localized to the v
   g.restart()
   assert.equal(v.damage,null)
  }
+})
+test('a curb post yields to a fast car, clears the walking path and resets with the city',()=>{
+ const g=testLane(),v=g.van,city=g.city,scene=new Scene()
+ v.type='car'
+ const post=city.addBarrier(0,0,0,0,.056,'metal','post')
+ const fx=wreckage(scene,city.damage,true,false)
+ fx.update(v,0)
+ const rendered=scene.children.find(m=>m.name==='Street posts')
+ assert.equal(rendered.count,1)
+ Object.assign(v,{z:-2.3,speed:1.75})
+ moveCar(g,v,.15)
+ assert.ok(!post.broken&&v.speed<.01&&city.obstacle(0,0,.32))
+ Object.assign(v,{z:-3.1,speed:29})
+ moveCar(g,v,.1)
+ assert.ok(post.broken&&v.z>-.3&&v.speed>27&&v.speed<29)
+ assert.equal(city.obstacle(0,0,.32),null)
+ assert.equal(city.damage.events.length,1)
+ fx.update(v,.2)
+ assert.equal(rendered.count,2) // the foot and the airborne shaft
+ for(const mesh of scene.children)if(mesh.isInstancedMesh)assert.ok(mesh.instanceMatrix.array.every(Number.isFinite))
+ fx.update({x:170,z:30},11);fx.update(v,12)
+ assert.equal(rendered.count,2)
+ g.restart()
+ fx.update({x:0,z:0},13)
+ assert.equal(rendered.count,1)
+ assert.equal(city.obstacle(0,0,.32).segment,post)
+ assert.ok(!post.broken&&!city.damage.events.length)
+})
+test('only the struck panel leaves both the rendered run and the obstacle grid',()=>{
+ for(const type of ['railing','guard_rail','fence','wall']){
+  const g=testLane(),v=g.van,city=g.city,scene=new Scene()
+  city.data.fences=[[type,20,0,32.5,0]]
+  const render=barriers(scene,city,true)
+  const at=x=>city.obstacle(x,0,.05)
+  const panel=at(26.25).segment
+  assert.equal(panel.surface,type)
+  render(26,0)
+  const total=()=>scene.children.reduce((sum,m)=>sum+m.count,0)
+  const before=total()
+  Object.assign(v,{x:26.25,z:-5,speed:19})
+  for(let i=0;i<32;i++)moveCar(g,v,1/60)
+  render(26,0)
+  assert.ok(v.z>2.5&&v.speed>0&&v.speed<19)
+  assert.ok(panel.broken&&!at(26.25)&&at(23.75)&&at(28.75))
+  assert.equal(total(),before-1)
+  assert.equal(city.damage.broken.size,1)
+  g.restart();render(26,0)
+  assert.equal(total(),before)
+  assert.equal(at(26.25).segment,panel)
+ }
+})
+test('harder facade hits enlarge a local cavity but never allow driving inside',()=>{
+ const g=testLane(),v=g.van,city=g.city,scene=new Scene()
+ city.addBarrier(-9,0,9,0,0,'wall','facade')
+ const draw=wreckage(scene,city.damage,false,true)
+ const crash=speed=>{
+  Object.assign(v,{z:-2.52,speed})
+  moveCar(g,v,.08)
+  assert.ok(v.z< -2.45&&v.speed<=0)
+ }
+ crash(2)
+ assert.equal(city.damage.scars.length,0)
+ crash(6)
+ const small=city.damage.scars[0].r
+ crash(18)
+ assert.equal(city.damage.scars.length,1)
+ assert.ok(city.damage.scars[0].r>small&&city.obstacle(0,0,.32))
+ draw.update(v,0)
+ const patch=scene.getObjectByName('Broken plaster and masonry')
+ assert.ok(patch.visible&&patch.geometry.attributes.position.array.every(Number.isFinite))
+ assert.ok(!scene.getObjectByName('Impact dust').visible)
+ g.restart();draw.update({x:0,z:0},0)
+ assert.ok(!patch.visible&&!city.damage.scars.length)
 })
 test('glancing car contact transfers momentum and spin to the other car',()=>{
  const g=testLane()
@@ -579,6 +653,34 @@ test('backup uses free pavement or courtyard space and reuses a bounded pool',()
   }
   assert.equal(scene.children.length,base+3)
  }
+})
+test('a vehicle sweeping across an officer calls backup once and the fallen officer stays down',()=>{
+ const g=new Game(city),scene=new Scene(),f=g.encounter
+ const crowd=createCrowd(scene,city,true,f)
+ Object.assign(g.person,{x:247.46,z:-23.76})
+ const dt=1/60
+ crowd(dt,0,g.person,g.traffic)
+ const officer=f.actors.find(a=>a.officer&&a.model.visible)
+ assert.ok(officer)
+ const yaw=city.street(officer.x,officer.z).yaw
+ const car=g.van
+ g.enter(car)
+ Object.assign(car,walk(officer,yaw,-2.79),{speed:24,yaw})
+ crowd(dt,dt,car,g.traffic)
+ Object.assign(car,walk(car,yaw,.4))
+ assert.ok(crowd(dt,2*dt,car,g.traffic)>20)
+ assert.equal(f.stars,4)
+ assert.ok(officer.dead&&officer.hit&&!officer.fight)
+ assert.ok(f.actors.some(a=>a.reserve&&a.fight))
+ car.speed=0
+ for(let i=3;i<210;i++)crowd(dt,i*dt,car,g.traffic)
+ assert.ok(officer.dead&&!officer.hit&&!officer.health)
+ assert.equal(f.stars,4)
+ officer.model.updateMatrixWorld(true)
+ officer.model.traverse(o=>assert.ok(o.matrixWorld.elements.every(Number.isFinite)))
+ g.restart()
+ assert.equal(f.stars,0)
+ assert.ok(!officer.dead&&officer.health===100)
 })
 test('a fallen resident stays prone near the player and the rig is reusable in another district',()=>{
  const g=new Game(city),scene=new Scene(),f=g.encounter

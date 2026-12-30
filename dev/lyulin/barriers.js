@@ -230,9 +230,13 @@ export function barriers(scene,city,low){
   if(!cells.has(key))cells.set(key,[])
   const id=types.indexOf(kind)
   if(id<0)return
-  cells.get(key).push({x,z,id,count,a,b,dx:(c-a)/count,dz:(d-b)/count})
-  const solid=id<2||kind==='school'
-  city.addBarrier(a,b,c,d,kind==='school'?.147:id===1?.166:id===2?.144:.064,solid?'wall':'metal')
+  const dx=(c-a)/count,dz=(d-b)/count,sections=[]
+  cells.get(key).push({x,z,id,count,a,b,dx,dz,sections})
+  if(kind==='school')city.addBarrier(a,b,c,d,.147,'wall')
+  else for(let j=0;j<count;j++){
+   sections.push(city.addBarrier(a+j*dx,b+j*dz,a+(j+1)*dx,b+(j+1)*dz,
+    id===1?.166:id===2?.144:.064,id<2?'wall':'metal',kind))
+  }
  })
  // Size each instance buffer for the busiest visible group of cells. No
  // collidable panel is silently dropped when the road gets busier.
@@ -255,9 +259,10 @@ export function barriers(scene,city,low){
   return m
  })
  const mat=new T.Matrix4()
- let px=Infinity,pz=Infinity
+ let px=Infinity,pz=Infinity,revision=-1
  return (x,z)=>{
-  if((x-px)**2+(z-pz)**2<81)return
+  if(revision===city.damage.revision&&(x-px)**2+(z-pz)**2<81)return
+  revision=city.damage.revision
   px=x;pz=z
   for(const m of meshes)m.count=0
   for(let i=tile(x-range);i<=tile(x+range);i++)for(let j=tile(z-range);j<=tile(z+range);j++){
@@ -269,6 +274,7 @@ export function barriers(scene,city,low){
     const n=1/Math.hypot(dx,dz)
     mat.set(dz*n,0,dx,0, 0,1,0,0, -dx*n,0,dz,0, 0,0,0,1)
     for(let k=.5;k<count;k++){
+     if(run.sections[k-.5]?.broken)continue
      mat.setPosition(a+k*dx,0,b+k*dz)
      m.setMatrixAt(m.count++,mat)
     }

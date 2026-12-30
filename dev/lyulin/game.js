@@ -284,8 +284,9 @@ export class Game{
   if(where!=='tram')this.notify('ready')
  }
  restart(){
+  this.city.damage.reset()
   this.encounter.reset(true)
-  for(const a of this.encounter.actors){a.health=100;a.dead=null}
+  for(const a of this.encounter.actors){a.health=100;a.dead=a.hit=null}
   this.hits=0;this.station=null;this.driverExit=null
   this.shock=null;this.loose.clear()
   this.dogs.forEach(d=>{d.met=false})
@@ -532,14 +533,16 @@ export class Game{
  impact(kind,speed,x,z,nx,nz,v,other){
   if(v!==this.player&&other!==this.player&&dist(this.player,{x,z})>18)return
   if(this.time-this.lastImpact<.24&&speed<=(this.shock?.speed||0))return
-  const force=clamp(speed/17,.08,1)
+  const force=clamp(speed/17,.08,1)*(kind==='post'?.28:kind==='railing'?.65:1)
   this.shock={time:this.time,kind,speed,x,z,nx,nz,force}
   if(speed>3&&this.time-this.lastImpact>.55){
    this.hits++
-   if(this.ride&&speed>7)this.notify(kind==='person'?'pedestrian':'impact')
+   if(this.ride&&speed>7&&!this.encounter.wanted&&kind!=='post'&&kind!=='railing')this.notify(kind==='person'?'pedestrian':'impact')
   }
   this.lastImpact=this.time
-  this.sound(kind==='tree'?'wood':kind==='metal'?'scrape':kind==='person'?'thud':speed>7?'crash':'bump')
+  if(kind==='post'||kind==='railing')this.sound('snap')
+  else if(kind==='masonry'||kind==='wall'&&speed>=5)this.sound('rubble')
+  else this.sound(kind==='tree'?'wood':kind==='metal'?'scrape':kind==='person'?'thud':speed>7?'crash':'bump')
   if(kind==='person'||speed<4)return
   for(const car of [v,other]){
    if(!car||car.type==='tram')continue

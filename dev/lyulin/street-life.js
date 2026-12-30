@@ -7,6 +7,10 @@ export function streetLife(city,object,{shapes,poles,shade,grass,paint}){
  for(const [x,z,kind,material] of city.data.fixtures||[]){
   const p={x,z},road=city.street(x,z)
   if(city.blocks(x,z,.1)||city.nearShop(x,z,.9))continue
+  if(kind==='bollard'){
+   city.addBarrier(x,z,x,z,.062,'metal','post').variant=1
+   continue
+  }
   const side=Math.sign((road.x-x)*Math.cos(road.yaw)+(z-road.z)*Math.sin(road.yaw))||1
   const yaw=(road.yaw||0)+(side===-1?Math.PI:0)
   const add=object(x,z,kind==='carpet_hanger'?110:68)
@@ -73,11 +77,6 @@ export function streetLife(city,object,{shapes,poles,shade,grass,paint}){
    }
    piece(shade,0x646554,0,.026,0,1.791,1,2.284)
    block(.47,.23)
-  }else if(kind==='bollard'){
-   tube(0x35434a,0,.372,0,.104,.742,.104)
-   tube(0xfbfbdf,0,.665,0,.116,.085,.116)
-   tube(0xbd3c28,0,.602,0,.117,.052,.117)
-   block(.062,0)
   }else{
    tube(0x424e56,0,.47,0,.078,.94,.078)
    tube(0x5d7453,0,.572,0,.471,.631,.471)

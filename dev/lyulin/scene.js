@@ -9,6 +9,7 @@ import {beacons} from './beacons.js'
 import {fieldRadius} from './fieldwork.js'
 import {parked,curbPose,curbRows} from './parking.js'
 import {barriers} from './barriers.js'
+import {wreckage} from './wreckage.js'
 import {architecture} from './streetscape.js'
 import {forecourts} from './forecourts.js'
 import {localShops} from './local-shops.js'
@@ -139,12 +140,13 @@ export function graphics(canvas,game,low,photo=null){
   scene.fog.color.setHex(dusk?0xb2817b:0xcfdbe3)
   renderer.shadowMap.needsUpdate=true
  }
- const city=game.city
+ const city=game.city,reduced=matchMedia('(prefers-reduced-motion:reduce)').matches
+ const damage=wreckage(scene,city.damage,low,reduced)
  city.shells=new Map()
- const buildings=createBuildings(scene,...architecture(city.data),city.shells)
- const outlets=localShops(scene,city,low)
+ const buildings=createBuildings(scene,...architecture(city.data),city.shells,damage.cut)
+ const outlets=localShops(scene,city,low,damage.cut)
  const pumps=forecourts(scene,city)
- const stores=shopfronts(scene,city,low)
+ const stores=shopfronts(scene,city,low,damage.cut)
  const clearView={value:0}
  const ground=streets(scene,city,low,fx.reflect,clearView)
  const signs=landmarks(scene,city,low)
@@ -165,14 +167,14 @@ export function graphics(canvas,game,low,photo=null){
    s.x=q.x;s.z=q.z;break search
   }
  }
- const reduced=matchMedia('(prefers-reduced-motion:reduce)').matches
+ let revision=-1
  const sparks=new T.InstancedMesh(new T.BoxGeometry(1,1,1),new T.MeshBasicMaterial(),low?13:27)
  sparks.frustumCulled=false
  scene.add(sparks)
  const spark=new T.Object3D(),tint=new T.Color()
  function impactFX(){
   const hit=game.shock,age=hit?game.time-hit.time:1
-  sparks.visible=!!hit&&age<.62&&hit.kind!=='person'&&!reduced
+  sparks.visible=!!hit&&age<.62&&hit.kind!=='person'&&hit.kind!=='masonry'&&hit.kind!=='wall'&&!reduced
   if(sparks.visible){
    const {x,z,nx,nz,force,kind}=hit,wood=kind==='tree'
    sparks.count=Math.ceil(sparks.instanceMatrix.count*force)
@@ -272,6 +274,10 @@ export function graphics(canvas,game,low,photo=null){
   key.intensity=trip?1.33:0
   ground(p.x,p.z,game.trafficTime);buildings(p.x,p.z);signs(p.x,p.z);stores(p.x,p.z);outlets(p.x,p.z);pumps(p.x,p.z)
   fences(p.x,p.z);parks(p.x,p.z);west(p,time);drawPlans(p,trip||game.nav?.field)
+  damage.update(p,game.time)
+  if(revision!==city.damage.revision){
+   revision=city.damage.revision;renderer.shadowMap.needsUpdate=true
+  }
   const hitSpeed=crowd(dt,time,p,game.traffic,game.driverExit)
   if(hitSpeed>0&&!trip)game.pedestrianContact(hitSpeed)
   const jolt=impactFX()

@@ -209,42 +209,58 @@ body[data-ride=foot]:not([data-passage]) .touch #punch{
  right:calc(var(--edge) + 18px);bottom:calc(var(--bottom) + 105px);
  width:66px;height:66px;background:#0f2239cf;font-size:13px
 }
-#punch svg,#pursuit svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+#punch svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
 #hud .touch #punch.ready{color:#152236;background:#ffcf61;box-shadow:0 0 0 2px #fff,0 0 16px #f4ae4970}
 #targetCue,#pursuit{position:absolute;pointer-events:none;width:max-content;font-weight:800;box-shadow:0 4px 14px #06112440}
 #targetCue{color:#ffdc81;background:#0c1a2ded;border:1px solid #ffc756bc;border-radius:20px;transform:translate(-50%,-100%);padding:4px 10px;font-size:12px}
-#pursuit:not([hidden]){display:flex;align-items:center;gap:9px}
+#pursuit:not([hidden]){display:grid;grid-template-columns:auto auto;align-items:center;gap:4px 9px}
 #pursuit{left:50%;top:var(--top);transform:translateX(-50%);border-radius:13px;color:white;background:#0c1b31f5;padding:8px 13px;
  border:1px solid #a9c8ef80;box-shadow:inset 4px 0 #489eff,inset -4px 0 #ff6161,0 5px 17px #09142742;font-size:14px}
-#pursuit svg{color:#8ac8ff;flex:none}
+#wantedStars{grid-column:1/-1;display:flex;gap:6px;align-items:center;justify-content:center;filter:drop-shadow(0 1px 2px #030918)}
+#wantedStars i{width:21px;height:21px;background:#8393a94a;clip-path:polygon(50% 1%,65% 32%,99% 38%,74% 62%,80% 98%,50% 81%,19% 98%,25% 62%,1% 38%,35% 32%)}
+#wantedStars i.earned{background:linear-gradient(#fff4a8 7%,#ffce4d 50%,#fa961a)}
+#pursuit[data-stars="0"] #wantedStars{display:none}
+@media(prefers-reduced-motion:no-preference){
+ #wantedStars i.earned{animation:gain-star .36s ease-out}
+ body[data-pursuit=search] #wantedStars{animation:search-stars 1.25s ease-in-out infinite alternate}
+}
+@keyframes gain-star{0%{transform:translateY(-5px) scale(1.7);background:#fff}65%{transform:scale(.91)}}
+@keyframes search-stars{to{opacity:.48}}
 #alertValue{color:#ffda91;font-variant-numeric:tabular-nums;padding-left:9px;border-left:1px solid #ffffff42}
-#pursuit:is([data-level="1"],[data-level="2"]) svg{color:#ffb36b}
-#pursuit[data-level="2"]{border-color:#ff8b82}
+#pursuit:is([data-level="2"],[data-level="3"],[data-level="4"]){border-color:#ff8b82}
 body[data-pursuit=hold] #pursuit{background:#391b22f7;border-color:#ffac82;overflow:hidden;padding-bottom:11px}
-body[data-pursuit=hold] #pursuit svg{color:#ffad82}
 body[data-pursuit=hold] #pursuit::after{content:'';position:absolute;inset:auto 0 0;height:4px;background:#ffb25d;transform:scaleX(var(--pin-time,0));transform-origin:left}
 body[data-pursuit=arrest] #hud{box-shadow:inset 0 0 10vmin 3vmin #0814279c}
 body[data-pursuit=arrest] #pursuit{top:21%;padding:12px 19px;font-size:18px}
 body[data-pursuit=arrest] #hud :is(.touch,#action,#receipt,#beacons,#inspect,#hint,#clock,#aim,#message,#job,.right,#radar){display:none}
-body[data-pursuit] #message{top:calc(var(--top) + 54px)}
+body[data-pursuit] #message{top:calc(var(--top) + 73px)}
 body[data-pursuit]:has(#message.on) #beacons{visibility:hidden}
 @media(max-width:1050px),(pointer:coarse){
  #pursuit{top:calc(var(--top) + 90px);font-size:13px}
- body[data-pursuit] #message{top:calc(var(--top) + 142px)}
+ body[data-pursuit] #message{top:calc(var(--top) + 162px)}
  body[data-pursuit=arrest] #pursuit{font-size:15px}
+}
+@media(max-width:680px) and (min-height:501px){
+ body:is([data-ride=car],[data-ride=van],[data-ride=tram],[data-ride=bus]):not([data-pursuit=arrest]) #pursuit{top:calc(var(--top) + 110px)}
+ body[data-pursuit]:not([data-ride=foot]) #message{top:calc(var(--top) + 180px)}
 }
 @media(max-height:500px){
  body[data-ride=foot]:not([data-passage]) .touch #punch{bottom:calc(var(--bottom) + 13px);right:calc(var(--edge) + 107px);width:60px;height:60px}
  #pursuit{top:calc(var(--top) + 53px);padding:6px 10px;gap:5px;font-size:12px}
- #pursuit svg{width:18px;height:18px}
- body[data-pursuit] #message{top:calc(var(--top) + 95px)}
+ #wantedStars i{width:16px;height:16px}
+ body[data-pursuit] #message{top:calc(var(--top) + 111px)}
+}
+@media(max-height:500px) and (max-width:680px) and (orientation:landscape){
+ body[data-pursuit] #job{max-height:62px}
+ body[data-pursuit]:not([data-pursuit=arrest]) #pursuit{top:calc(var(--top) + 69px)}
+ body[data-pursuit] #message{top:calc(var(--top) + 128px)}
 }
 @media(max-width:390px){
  body:is([data-pursuit=chase],[data-pursuit=search],[data-pursuit=hold]) #pursuit{
   left:var(--edge);right:calc(var(--edge) + 52px);width:auto;transform:none;
   padding:8px;gap:6px;justify-content:center;font-size:12px
  }
- #pursuit svg{width:18px;height:18px}
+ #wantedStars i{width:18px;height:18px}
  #alertValue{padding-left:6px;white-space:nowrap}
  body[data-pursuit=arrest] #pursuit{font-size:14px;padding:12px}
 }
@@ -279,9 +295,6 @@ body:not([data-ride=foot]) #entranceCue {display:none}
 #parkMap{display:flex;justify-content:space-between;align-items:center;gap:4px;padding-top:5px}
 #parkMap button{min-height:36px;color:#b1f5da;font-weight:800;font-size:clamp(11px,2.4vw,14px);padding:4px 6px}
 #gateJump{background:#184738;border-radius:10px}
-#pursuit #alertTitle::before{content:'★';color:#ffda69;margin-right:5px}
-#pursuit[data-level="1"] #alertTitle::before{content:'★★'}
-#pursuit[data-level="2"] #alertTitle::before{content:'★★★'}
 #clock:has(#rear:not([hidden])){padding:4px 5px 4px 10px;gap:6px}
 #clock :is(#rear,#taxi){border-radius:9px;min-height:36px;padding:5px 9px;font-size:13px;font-weight:800;touch-action:none}
 #taxi{color:#10233d;background:#ffcd5e}

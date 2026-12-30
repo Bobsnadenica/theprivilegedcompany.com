@@ -340,10 +340,37 @@ test('a witnessed death dispatches reserves once and an officer can die after ge
  for(let i=0;i<2;i++){assert.ok(f.punch());advance(.5)}
  assert.ok(cop.dead&&!cop.fight&&cop.health===0)
  assert.equal(f.pursuers,0)
+ assert.equal(f.stars,4)
  advance(13)
+ assert.equal(f.stars,4)
+ advance(3.1)
  assert.ok(!f.wanted&&cop.dead&&resident.dead)
- assert.deepEqual(calls,[3])
+ assert.equal(f.stars,0)
+ assert.deepEqual(calls,[3,4])
  assert.equal(events.filter(e=>e==='officerLost').length,1)
+})
+test('a fatal traffic collision starts a radio chase without witnesses, escalates and never demotes',()=>{
+ const {f,add,advance}=street(),calls=[]
+ const collide=(officer,speed)=>{
+  const a=add(1,1,officer)
+  a.hit={age:0,yaw:0,rise:2}
+  f.vehicleHit(a,speed)
+  return a
+ }
+ f.dispatch=(p,n)=>calls.push(n)
+ assert.ok(!collide(false,2).dead&&!f.wanted)
+ assert.ok(collide(true,15).dead)
+ assert.equal(f.stars,4)
+ assert.ok(collide(true,15).dead)
+ assert.equal(f.stars,5)
+ assert.ok(collide(false,16).dead)
+ assert.ok(!collide(true,6).dead)
+ assert.equal(f.stars,5)
+ assert.deepEqual(calls,[4,5])
+ advance(19.5)
+ assert.equal(f.stars,5)
+ advance(.6)
+ assert.equal(f.stars,0)
 })
 test('breaking a hold gives the officer a wind-up. A retreat or a wall stops contact',()=>{
  for(const avoid of ['stand','retreat','wall']){

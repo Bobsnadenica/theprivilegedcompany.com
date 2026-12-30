@@ -3,13 +3,16 @@ import {dist,walk,clamp,turn} from './world.js'
 // Times are simulation seconds. A swing has a wind-up, one contact frame
 // and a recovery. Both the rig and the hit test read this same clock.
 const contact=.18, duration=.46, reach=1.16, sight=32, arrestTime=3
-// Ordinary witness, officer struck, officer knocked down. Additional patrols
-// share the last reported position, never a hidden player's current location.
+// One to five stars. The radio shares the last report, never a hidden
+// player's current location. Keep the reserve pool bounded on phones.
 const responses=[
  {speed:5.55,range:45,search:6,reserves:0},
  {speed:6.05,range:56,search:10,reserves:2},
- {speed:6.32,range:64,search:12,reserves:3}
+ {speed:6.32,range:64,search:12,reserves:3},
+ {speed:6.58,range:74,search:16,reserves:4},
+ {speed:6.76,range:82,search:20,reserves:5}
 ]
+export const maxReserves=responses.at(-1).reserves
 const bearing=(a,b)=>Math.atan2(b.x-a.x,b.z-a.z)
 const visible=a=>a.model.visible&&!a.hit&&!a.dead
 const collapse=hand=>({age:0,land:.47,rise:Infinity,lift:0,power:.19,side:hand,forward:-1})
@@ -44,7 +47,7 @@ export class Encounter{
  // life, a city restart or time out of combat restores the player's health.
  reset(heal=false){
   if(heal){this.health=100;this.recover=0}
-  this.death=this.impact=this.policeDelay=0
+  this.death=this.impact=this.policeDelay=this.patrolScan=0
   this.lastTarget=null
   this.displayTime=0
   for(const a of this.actors)if(a.fight)release(a)
@@ -62,6 +65,7 @@ export class Encounter{
  }
  get locked(){return !!(this.over||this.hero.swing||this.hero.recoil>.19)}
  get response(){return responses[this.level]}
+ get stars(){return this.wanted&&!this.death?this.level+1:0}
  get progress(){return this.pin/arrestTime}
  get countdown(){return Math.ceil((arrestTime-this.pin)*10)/10}
  target(){
@@ -102,50 +106,71 @@ export class Encounter{
   return a.fight
  }
  strike(a){
-  const g=this.game,p=g.person
+  const g=this.game
   g.sound('thud')
   const s=this.involve(a)
   a.health=Math.max(0,(a.health??100)-(a.officer?20:25))
   this.lastTarget=a;this.displayTime=1.65
   s.hits++;s.recoil=.39;s.swing=null;s.timer=.78
-  const previous=this.level
   if(a.officer){
    s.reaction=0
-   this.level=Math.max(1,this.level)
    s.counter=!!this.hero.swing?.breakHold||s.hits>1
    if(s.hits>=3){
     s.counter=false
     s.down={age:0,land:.43,rise:2.9,lift:0,power:.12,side:this.hero.hand,forward:-1}
     s.hits=0
-    this.level=2
    }
   }
   if(!a.health){
-   // A fatal fall belongs to the resident, independently of the pursuit.
-   // Losing the patrol must never turn it into a temporary knockdown.
    a.dead=collapse(this.hero.hand)
    release(a)
-   if(a.officer||this.wanted||this.actors.some(b=>b.officer&&visible(b)&&dist(b,p)<=sight&&this.sees(b,p)))this.level=2
   }
+  this.report(a,!!s.down)
+ }
+ // The swept vehicle contact is emitted just once, before the tumble.
+ // A slow brush knocks a walker aside without reporting a violent crime.
+ vehicleHit(a,speed){
+  if(this.over||a.dead||speed<3.6)return
+  a.health=Math.max(0,(a.health??100)-Math.round((speed-2)*9))
+  if(a.fight)release(a)
+  if(!a.health){
+   a.dead=a.hit
+   a.hit.rise=Infinity
+   a.yaw=a.hit.yaw
+  }
+  this.report(a,speed>=8)
+ }
+ report(a,down){
+  const g=this.game,p=g.player,previous=this.level
+  const witness=this.actors.some(b=>b.officer&&visible(b)&&dist(b,p)<=sight&&this.sees(b,p))
+  if(a.officer){
+   // A fallen officer's last radio report counts even if no patrol is
+   // left standing. A second loss during the same chase adds a fifth star.
+   if(a.dead)this.level=Math.min(4,Math.max(3,previous+1))
+   else this.level=Math.max(previous,down?2:1)
+  }else if(a.dead&&(this.wanted||witness))this.level=Math.max(previous,2)
   const call=this.level>previous
   if(call){
    this.dispatch?.(p,this.response.reserves)
    g.sound('radio')
-   g.notify(this.level===1?'backup':'moreBackup')
+   if(!a.dead)g.notify(this.level===1?'backup':'moreBackup')
   }
   if(a.dead)g.notify(a.officer?'officerLost':'residentLost')
+  if(!a.officer&&!witness&&!call)return
+  if(!this.wanted)g.sound('whistle')
+  this.wanted=true;this.lost=0
   for(const cop of this.actors){
    if(!cop.officer||!visible(cop))continue
-   const radio=call&&(cop.reserve||dist(cop,p)<this.response.range)
+   const radio=(call||a.officer)&&(cop.reserve||dist(cop,p)<this.response.range)
    if(cop!==a&&!radio&&(dist(cop,p)>sight||!this.sees(cop,p)))continue
-   const f=this.involve(cop)
-   // A whistle and a turn give the player time to react to a witness.
-   // Another punch must not keep restarting this delay.
-   if(!f.last)f.reaction=cop===a?0:radio ? .25 : .65
-   f.last=point(p);f.scan=0;f.stuck=0;f.seen=true
-   if(!this.wanted)g.sound('whistle')
-   this.wanted=true;this.lost=0
+   this.alert(cop,p,cop===a?0:radio ? .25 : .65)
   }
+ }
+ alert(cop,p,delay){
+  const f=this.involve(cop)
+  // Another punch must not keep restarting an officer's reaction.
+  if(!f.last)f.reaction=delay
+  f.last=point(p);f.scan=0;f.stuck=0;f.seen=true
  }
  sees(a,p){
   // Fences can stop a fist without hiding a pedestrian from view.
@@ -375,6 +400,14 @@ export class Encounter{
    this.previous={...point(p),body:p}
    this.pin=this.pursuers=0
    this.lost+=dt;this.range=Infinity
+   // A driver can outrun the original patrol. Newly encountered officers
+   // and officers recovering from a fall must actually spot the player.
+   this.patrolScan-=dt
+   if(this.patrolScan<=0){
+    this.patrolScan=.24
+    for(const a of this.actors)if(a.officer&&!a.fight&&visible(a)&&
+     dist(a,p)<=sight&&this.sees(a,p))this.alert(a,p,.4)
+   }
   }
   for(const a of this.actors){
    if(!a.fight)continue

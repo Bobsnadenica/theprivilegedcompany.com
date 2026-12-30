@@ -34,6 +34,18 @@ function solve(game,v,contact,other){
  const arm=lever(v,x,z,nx,nz),armB=other?lever(other,x,z,nx,nz):0
  const closing=(bv.x-av.x)*nx+(bv.z-av.z)*nz+armB*(other?.spin||0)-arm*(v.spin||0)
  const ma=1/a.mass,mb=b?1/b.mass:0
+ if(!other&&contact.segment?.surface&&closing>0&&!fixed(v)){
+  const loss=game.city.damage.contact(game.time,contact,closing,a.mass)
+  if(loss){
+   // Remove the section before penetration correction, otherwise the
+   // bumper gets pushed back out of the hole it just made.
+   const j=loss/(ma+arm*arm/a.inertia)
+   apply(v,nx*j,nz*j,arm*j)
+   const surface=contact.segment.surface
+   game.impact(surface==='wall'?'masonry':surface==='post'?'post':'railing',closing,x,z,nx,nz,v,null)
+   return
+  }
+ }
  const split=v.type==='tram'?0:fixed(other)?1:ma/(ma+mb)
  const push=(depth+.002)*split
  v.x+=nx*push;v.z+=nz*push
@@ -57,7 +69,7 @@ function solve(game,v,contact,other){
   }
  }
  if(closing>2.2){
-  game.impact(kind,closing,x,z,nx,nz,v,other)
+  game.impact(contact.glass?'glass':kind,closing,x,z,nx,nz,v,other)
  }else if(Math.abs(tangent)>4&&kind==='metal')game.sound('scrape')
 }
 function wall(game,v){

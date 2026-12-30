@@ -451,11 +451,8 @@ function store(scene,city,site,a,low){
     fine.box(u-step*.5,.078,apron/2,.019,.005,apron,0x8e8d88)
     if(i%2!==0||Math.abs(u-door)<doorWidth*.55+.3||apron<1.92)continue
     const d=apron-.23
-    fine.pipe(u,.07,d,u,.88,d,.137,steel)
-    fine.pipe(u,.07,d,u,.16,d,.23,dark)
-    fine.pipe(u,.71,d,u,.792,d,.146,stripe,flat)
-    fine.pipe(u,.88,d,u,.915,d,.145,dark)
-    barrier(u,d,.094)
+    const px=x+nz*u+nx*d,pz=z-nx*u+nz*d
+    city.addBarrier(px,pz,px,pz,.094,'metal','post').variant=2
   }
   if(matDepth>.73)fine.box(door,.084,matDepth*.59,doorWidth*.83,.016,matDepth*.53,0x474f54)
   const dir=end-door>door-start?1:-1
@@ -479,10 +476,11 @@ function store(scene,city,site,a,low){
   return {x,z,body:shell.finish(scene,site,'entrance'),details:fine.finish(scene,site,'fixtures')}
 }
 
-export function shopfronts(scene,city,low){
+export function shopfronts(scene,city,low,cut){
   const shops=(city.data.shops||[]).map(site=>site.mall?{...site,name:'West Mall',brand:'West Mall'}:site)
   if(!shops.length)return ()=>{}
   const a=atlas(shops,low)
+  cut?.(a.material)
   const sites=shops.map(site=>store(scene,city,site,a,low))
   let px=Infinity,pz=Infinity
   return (x,z)=>{

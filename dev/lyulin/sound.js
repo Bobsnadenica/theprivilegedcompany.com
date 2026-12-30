@@ -154,6 +154,17 @@ export function createSound(){
     knock(0,.19);hit('noise',3070,1300,.24,.31)
     hit('triangle',870,590,.048,.3)
     break
+   case 'snap':
+    knock(0,.27)
+    hit('noise',3700,1100,.22,.14,0,.003,1.3)
+    hit('sine',940,610,.067,.21,.03)
+    hit('noise',1900,560,.105,.18,.38)
+    break
+   case 'rubble':
+    knock(0,.53)
+    hit('noise',900,85,.51,.51,0,.003,.6)
+    for(let i=0;i<6;i++)hit('noise',1700+i*320,260,.174-i*.015,.16,.08+i*.087,.001,1.2)
+    break
    case 'crash':
     knock(0,.54);knock(.09,.27)
     hit('noise',1940,110,.48,.54,0,.002,.68)

@@ -36,6 +36,7 @@ async function play(browser,touch,combat){
    else await page.keyboard.press('g')
   }
   await page.waitForSelector('body[data-pursuit=chase] #pursuit')
+  assert.equal(await page.locator('#wantedStars .earned').count(),1)
   const distance=parseInt(await page.textContent('#alertValue'))
   assert.ok(distance>1&&distance<=32)
   console.log(touch?'Touch':'Keyboard','Witness starts chase at',distance,'m')
@@ -72,6 +73,7 @@ async function play(browser,touch,combat){
   assert.equal(await page.isVisible('#punch'),touch)
   await counter()
   await page.waitForSelector('body[data-pursuit=chase] #pursuit[data-level="1"]')
+  assert.equal(await page.locator('#wantedStars .earned').count(),2)
   assert.match(await page.textContent('#alertTitle'),/Преследват те [2-5] полицаи/)
   for(let i=0;i<2;i++){
    await page.waitForSelector('body[data-pursuit=hold] #targetCue:visible')
@@ -79,6 +81,7 @@ async function play(browser,touch,combat){
    await page.waitForSelector('body[data-pursuit=chase]')
   }
   await page.waitForSelector('#pursuit[data-level="2"]')
+  assert.equal(await page.locator('#wantedStars .earned').count(),3)
   console.log('Counter during hold, two calls for backup and temporary knockdown OK')
   await page.waitForSelector('body[data-pursuit=hold]')
   await page.waitForSelector('body[data-pursuit=arrest]')

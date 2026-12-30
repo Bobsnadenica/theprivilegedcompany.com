@@ -828,12 +828,8 @@ export function streets(scene,city,low,reflection,clearView){
     if(w>=7.5&&j%3===1&&edging()<.66){
      const q=walk({x:0,z:0},yaw,0,.462*side)
      const lean=wear()<.24?(wear()-.5)*.49:0
-     for(const [color,y,h,d] of [[0x8c9391,.41,.82,.078],[0x454947,.048,.095,.134],
-      [0xf8f6df,.47,.079,.084],[0xf5f0d7,.639,.077,.081],[0x4c5653,.799,.053,.08]]){
-      const offset=walk(q,yaw,0,Math.sin(lean)*y)
-      add(poles,color,offset.x,y*Math.cos(lean),offset.z,d,h,d,yaw,lean)
-     }
-     city.addBarrier(q.x+curb.x,q.z+curb.z,q.x+curb.x,q.z+curb.z,.056,'metal')
+     const x=curb.x+q.x,z=curb.z+q.z
+     Object.assign(city.addBarrier(x,z,x,z,.056,'metal','post'),{lean,yaw})
     }
     const gutter=walk({x:0,z:0},yaw,0,-.196*side)
     add(paint,0x46494a,gutter.x,.009,gutter.z,.174,.017,step-.038,yaw)
