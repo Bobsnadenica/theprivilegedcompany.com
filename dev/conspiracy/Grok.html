@@ -3,14 +3,15 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Conspiracy Archive | Exploring Alternative Perspectives</title>
-    <meta name="description" content="A curated collection of the most discussed conspiracy theories throughout history, presented objectively for research and discussion.">
-    <meta property="og:title" content="Conspiracy Archive | Exploring Alternative Perspectives">
-    <meta property="og:description" content="A curated collection of the most discussed conspiracy theories throughout history, presented objectively for research and discussion.">
+    <title>Editorial grid · AI design archive</title>
+    <meta name="robots" content="noindex, follow">
+    <meta name="description" content="An archived editorial layout with numbered cards and fictional sample copy.">
+    <meta property="og:title" content="Editorial grid · AI design archive">
+    <meta property="og:description" content="An archived editorial layout with numbered cards and fictional sample copy.">
     <meta property="og:type" content="website">
     <meta property="og:url" content="https://www.theprivilegedcompany.com/dev/conspiracy/Grok.html">
-    <meta name="twitter:title" content="Conspiracy Archive | Exploring Alternative Perspectives">
-    <meta name="twitter:description" content="A curated collection of the most discussed conspiracy theories throughout history, presented objectively for research and discussion.">
+    <meta name="twitter:title" content="Editorial grid · AI design archive">
+    <meta name="twitter:description" content="An archived editorial layout with numbered cards and fictional sample copy.">
     <meta property="og:image" content="https://www.theprivilegedcompany.com/assets/logo/sharelogo.png">
     <meta property="og:image:secure_url" content="https://www.theprivilegedcompany.com/assets/logo/sharelogo.png">
     <meta property="og:image:type" content="image/png">
@@ -20,9 +21,7 @@
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:image" content="https://www.theprivilegedcompany.com/assets/logo/sharelogo.png">
     <meta name="twitter:image:alt" content="ThePrivilegedCompany logo">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Crimson+Text:ital,wght@0,400;0,600;1,400&family=Inter:wght@300;400;500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/assets/fonts/site.css">
     <style>
         :root {
             --bg: #0f0f12;
@@ -36,7 +35,7 @@
         
         * { margin:0; padding:0; box-sizing:border-box; }
         body {
-            font-family: 'Inter', sans-serif;
+            font-family: 'Manrope', system-ui, sans-serif;
             background-color: var(--bg);
             color: var(--text);
             line-height: 1.7;
@@ -47,7 +46,7 @@
         header {
             background: linear-gradient(to bottom, rgba(22,22,30,1) 0%, rgba(22,22,30,0.95) 80%, transparent 100%);
             backdrop-filter: blur(12px);
-            position: fixed;
+            position: sticky;
             width: 100%;
             top: 0;
             z-index: 1000;
@@ -64,14 +63,14 @@
         }
         
         .logo {
-            font-family: 'Crimson Text', serif;
+            font-family: 'Fraunces', Georgia, serif;
             font-size: 1.8rem;
             font-weight: 600;
             color: #fff;
             letter-spacing: -0.5px;
         }
         
-        .logo span { color: var(--accent); }
+        .logo span { color: #ffbcac; }
         
         .nav-links a {
             color: var(--text-muted);
@@ -82,18 +81,17 @@
         }
         .nav-links a:hover { color: #fff; }
         
-        main { margin-top: 90px; }
-        
         .hero {
             max-width: 1400px;
             margin: 0 auto;
-            padding: 8rem 2rem 6rem;
+            padding: clamp(2.5rem, 6vw, 5rem) 2rem 0;
             text-align: center;
         }
         
         .hero h1 {
-            font-family: 'Crimson Text', serif;
+            font-family: 'Fraunces', Georgia, serif;
             font-size: 4.5rem;
+            line-height: 1.06;
             font-weight: 600;
             margin-bottom: 1.5rem;
             background: linear-gradient(90deg, #fff, var(--accent));
@@ -116,8 +114,10 @@
         }
         
         .grid {
+            counter-reset: study;
+            scroll-margin-top: 7rem;
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(380px, 1fr));
+            grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr));
             gap: 2.5rem;
             margin-top: 4rem;
         }
@@ -137,37 +137,28 @@
             border-color: var(--accent);
         }
         
-        .card-img {
-            height: 220px;
-            overflow: hidden;
-            position: relative;
+        .card-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 1.25rem 2rem;
+            border-bottom: 1px solid var(--border);
+            background: linear-gradient(110deg, #3e212c, var(--surface));
         }
-        
-        .card-img::before {
-            content: '';
-            position: absolute;
-            inset: 0;
-            background: linear-gradient(to top, rgba(22,22,30,0.9), transparent);
-            z-index: 1;
+
+        .card-head::before {
+            counter-increment: study;
+            content: counter(study, decimal-leading-zero);
+            font: 500 2rem 'Fraunces', Georgia, serif;
+            color: #ffbcac;
         }
-        
-        .card-img img {
-            width: 100%;
-            height: 100%;
-            object-fit: cover;
-            transition: transform 0.6s ease;
-        }
-        
-        .card:hover .card-img img {
-            transform: scale(1.1);
-        }
-        
+
         .card-content {
             padding: 2rem;
         }
         
         .card h3 {
-            font-family: 'Crimson Text', serif;
+            font-family: 'Fraunces', Georgia, serif;
             font-size: 1.6rem;
             margin-bottom: 0.8rem;
             color: #fff;
@@ -179,18 +170,12 @@
         }
         
         .tag {
-            position: absolute;
-            top: 1rem;
-            right: 1rem;
-            background: var(--accent);
-            color: #fff;
-            padding: 0.4rem 0.9rem;
-            border-radius: 30px;
-            font-size: 0.8rem;
-            font-weight: 600;
-            z-index: 2;
+            color: #ecc4b7;
+            font-size: .75rem;
+            letter-spacing: .12em;
+            text-transform: uppercase;
         }
-        
+
         footer {
             background: var(--surface);
             border-top: 1px solid var(--border);
@@ -200,7 +185,7 @@
         }
         
         @media (max-width: 768px) {
-            .hero h1 { font-size: 3.2rem; }
+            .hero h1 { font-size: clamp(2rem, 10vw, 3.2rem); }
             .nav-links { display: none; }
             .grid { grid-template-columns: 1fr; }
         }
@@ -211,7 +196,7 @@
 <aside id="archive-notice" aria-label="About this experiment"><a href="index.html">← All design studies / Всички дизайни</a><p>Archived AI design experiment. Sample text contains unverified claims and is not factual reporting or advice.</p></aside>
     <header>
         <nav>
-            <div class="logo">Conspiracy<span>Archive</span></div>
+            <div class="logo">Design <span>studies</span></div>
             <div class="nav-links"><a href="#design-cards">Explore the layout</a><a href="index.html">All design studies</a></div>
         </nav>
     </header>
@@ -226,9 +211,8 @@
             <div class="grid" id="design-cards">
                 <!-- Card 1 -->
                 <div class="card">
-                    <div class="card-img">
+                    <div class="card-head">
                         <div class="tag">Historical</div>
-                        <img src="https://images.unsplash.com/photo-1580130743293-b4b3ca315d9b?w=800&q=80" alt="Moon landing studio">
                     </div>
                     <div class="card-content">
                         <h3>Moon Landing Hoax</h3>
@@ -238,9 +222,8 @@
 
                 <!-- Card 2 -->
                 <div class="card">
-                    <div class="card-img">
+                    <div class="card-head">
                         <div class="tag">Assassination</div>
-                        <img src="https://images.unsplash.com/photo-1580130719913-0c4e9e7e63f7?w=800&q=80" alt="JFK motorcade">
                     </div>
                     <div class="card-content">
                         <h3>JFK Assassination Conspiracy</h3>
@@ -250,9 +233,8 @@
 
                 <!-- Card 3 -->
                 <div class="card">
-                    <div class="card-img">
+                    <div class="card-head">
                         <div class="tag">Global</div>
-                        <img src="https://images.unsplash.com/photo-1585208798174-6cedd78e0198?w=800&q=80" alt="9/11 towers">
                     </div>
                     <div class="card-content">
                         <h3>9/11 Inside Job</h3>
@@ -262,9 +244,8 @@
 
                 <!-- Card 4 -->
                 <div class="card">
-                    <div class="card-img">
+                    <div class="card-head">
                         <div class="tag">Society</div>
-                        <img src="https://images.unsplash.com/photo-1597735881931-20d79db3f719?w=800&q=80" alt="Illuminati symbol">
                     </div>
                     <div class="card-content">
                         <h3>The Illuminati & New World Order</h3>
@@ -274,9 +255,8 @@
 
                 <!-- Card 5 -->
                 <div class="card">
-                    <div class="card-img">
+                    <div class="card-head">
                         <div class="tag">Science</div>
-                        <img src="https://images.unsplash.com/photo-1502920513519-2753574c2f9f?w=800&q=80" alt="Flat Earth map">
                     </div>
                     <div class="card-content">
                         <h3>Flat Earth Theory</h3>
@@ -286,9 +266,8 @@
 
                 <!-- Card 6 -->
                 <div class="card">
-                    <div class="card-img">
+                    <div class="card-head">
                         <div class="tag">Health</div>
-                        <img src="https://images.unsplash.com/photo-1580287363812-c61ae9e5babd?w=800&q=80" alt="Chemtrails">
                     </div>
                     <div class="card-content">
                         <h3>Chemtrails & Geoengineering</h3>

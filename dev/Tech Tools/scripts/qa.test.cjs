@@ -7,10 +7,11 @@ const { test } = require('node:test');
 const { JSDOM, VirtualConsole } = require('../../Cylinder/node_modules/jsdom');
 const root = path.join(__dirname, '..');
 
-function page(file, storageMode) {
+function page(file, storageMode, search = '') {
   const html = fs.readFileSync(path.join(root, file), 'utf8');
   const dom = new JSDOM(html, { url: 'https://example.com/dev/Tech%20Tools/' + file, runScripts: 'outside-only', virtualConsole: new VirtualConsole() });
   const w = dom.window;
+  if (search) w.history.replaceState(null, '', search);
   w.IntersectionObserver = class { observe() {} disconnect() {} };
   if (storageMode === 'blocked') Object.defineProperty(w, 'localStorage', { get() { throw new Error('Storage blocked'); } });
   else if (storageMode) {
@@ -22,6 +23,18 @@ function page(file, storageMode) {
   }
   return dom;
 }
+
+test('the Bulgarian course and both translated guides open with storage blocked', () => {
+  const dom = page('index.html', 'blocked', '?lang=bg');
+  try {
+    const doc = dom.window.document;
+    assert.equal(doc.querySelector('#course-start').getAttribute('href'), 'course/?lang=bg');
+    for (const guide of ['google-business', 'my-business-payments']) {
+      assert.ok(doc.querySelector('a[href="' + guide + '/bg.html"]'));
+    }
+    assert.equal(doc.querySelector('.mentor-link a').pathname, '/bg/contact/');
+  } finally { dom.window.close(); }
+});
 
 for (const file of ['helm.html', 'containers.html', 'mac-commands.html']) {
   for (const saved of ['{broken', 'null', '[]', 'blocked']) {

@@ -2,8 +2,8 @@
 <html lang="en" class="dark">
 <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes" />
-    <meta name="theme-color" content="#0f172a" id="theme-color-meta" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#10100f" id="theme-color-meta" />
     <meta name="description" content="Explore our tools, experiments, browser games, and project demos." />
     <meta property="og:title" content="Projects & experiments | The Privileged Company">
     <meta property="og:description" content="Explore our tools, experiments, browser games, and project demos.">
@@ -11,15 +11,15 @@
     <meta property="og:url" content="https://www.theprivilegedcompany.com/dev/index.html">
     <meta name="twitter:title" content="Projects & experiments | The Privileged Company">
     <meta name="twitter:description" content="Explore our tools, experiments, browser games, and project demos.">
-    <meta property="og:image" content="https://www.theprivilegedcompany.com/assets/logo/sharelogo.png">
-    <meta property="og:image:secure_url" content="https://www.theprivilegedcompany.com/assets/logo/sharelogo.png">
-    <meta property="og:image:type" content="image/png">
-    <meta property="og:image:width" content="4501">
-    <meta property="og:image:height" content="4500">
-    <meta property="og:image:alt" content="ThePrivilegedCompany logo">
+    <meta property="og:image" content="https://www.theprivilegedcompany.com/assets/studio/gold-knot-share.jpg">
+    <meta property="og:image:secure_url" content="https://www.theprivilegedcompany.com/assets/studio/gold-knot-share.jpg">
+    <meta property="og:image:type" content="image/jpeg">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="The Privileged Company — a knot of woven gold threads">
     <meta name="twitter:card" content="summary_large_image">
-    <meta name="twitter:image" content="https://www.theprivilegedcompany.com/assets/logo/sharelogo.png">
-    <meta name="twitter:image:alt" content="ThePrivilegedCompany logo">
+    <meta name="twitter:image" content="https://www.theprivilegedcompany.com/assets/studio/gold-knot-share.jpg">
+    <meta name="twitter:image:alt" content="The Privileged Company — a knot of woven gold threads">
     <meta name="robots" content="noindex, nofollow, noarchive" />
     <title>Projects & experiments | The Privileged Company</title>
     <link rel="icon" href="/favicon-32.png" type="image/png">
@@ -27,45 +27,54 @@
     <link rel="manifest" href="manifest.json">
     <link rel="apple-touch-icon" href="../apple-touch-icon.png">
 
-    <link rel="stylesheet" href="css/style.css?v=20261008qa1">
+    <link rel="stylesheet" href="css/style.css?v=hub10">
 </head>
-<body class="bg-white dark:bg-slate-950 min-h-screen flex flex-col items-center justify-start p-4">
-
-
-
+<body>
 <div id="fade-wrapper">
-    <div id="page-content" class="flex flex-col items-center w-full">
+    <div id="page-content">
 
-        <main class="relative z-10 w-full flex flex-col items-center">
+        <main>
 
             <div class="portal-card">
 
-                <button id="theme-toggle" aria-label="Toggle Dark Mode" aria-pressed="true"
-                    class="absolute top-4 right-4 p-3 rounded-full bg-slate-300 dark:bg-slate-700 text-gray-800 dark:text-gray-200 hover:rotate-12 hover:scale-110 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-slate-500 transition-all">
-                    <svg id="sun-icon" class="h-6 w-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <button id="theme-toggle" type="button" aria-label="Dark theme" aria-pressed="true">
+                    <svg id="sun-icon" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/>
                     </svg>
-                    <svg id="moon-icon" class="h-6 w-6 hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <svg id="moon-icon" class="hidden" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/>
                     </svg>
                 </button>
 
-                <label class="language-control"><span class="sr-only">Language / Език</span><select id="language"><option value="en">English</option><option value="bg">Български</option></select></label>
+                <label class="language-control"><span class="sr-only" data-bg="Език">Language</span><select id="language"><option value="en" lang="en">English</option><option value="bg" lang="bg">Български</option></select></label>
                 <div class="portal-header">
-                    <a class="portal-kicker" href="/" data-bg="← Начало">← Back to the company</a>
-                    <h1 class="portal-title" data-bg="Идеи, които можеш да изпробваш.">Ideas you can try.</h1>
-                    <p class="portal-intro" data-bg="Играй. Изпробвай инструмент. Виж как една идея оживява. Всеки проект посочва ограниченията на своята демонстрация или прототип.">Play a game. Explore a tool. See an idea take shape. Each project clearly identifies its demo or prototype limits.</p>
+                    <a class="portal-kicker" href="/" data-bg="← Начало">← Home</a>
+                    <h1 class="portal-title" data-bg="Проекти и експерименти">Projects &amp; experiments</h1>
+                    <p class="portal-intro" data-bg="Избери игра, изпробвай инструмент или започни курс.">Play a game, try a tool or start a course.</p>
                 </div>
 
-                <div class="portal-search">
-<label for="project-search" data-bg="Намери нещо интересно">Find your next rabbit hole</label>
-<div class="search-row"><input id="project-search" type="search" placeholder="Search games, tools, experiments…" autocomplete="off"><button id="clear-search" type="button" data-bg="Изчисти" hidden>Clear</button></div>
-<p id="search-status" role="status" aria-live="polite"></p>
-</div>
-<p id="no-results" hidden data-bg="Няма съвпадения. Опитай с друга дума или изчисти търсенето.">No matches. Try another word or clear your search.</p>
-<div class="portal-sections">
-
-                  <section class="portal-section" aria-labelledby="games-heading">
+                <div class="portal-search" id="project-controls" hidden>
+                    <div class="search-row">
+                        <label class="sr-only" for="project-search" data-bg="Търси в проектите">Search projects</label>
+                        <input id="project-search" type="search" placeholder="Search projects" autocomplete="off" aria-controls="project-list">
+                        <button id="clear-search" type="button" data-bg="Изчисти" hidden>Clear</button>
+                    </div>
+                    <div class="category-filters" role="group" aria-labelledby="category-label">
+                        <span class="sr-only" id="category-label" data-bg="Категории">Categories</span>
+                        <button type="button" data-category="all" aria-pressed="true" aria-controls="project-list"><span data-bg="Всички">All</span><span class="category-count"></span></button>
+                        <button type="button" data-category="games" aria-pressed="false" aria-controls="project-list"><span data-bg="Игри">Games</span><span class="category-count"></span></button>
+                        <button type="button" data-category="tools" aria-pressed="false" aria-controls="project-list"><span data-bg="Инструменти">Tools</span><span class="category-count"></span></button>
+                        <button type="button" data-category="projects" aria-pressed="false" aria-controls="project-list"><span data-bg="Проекти">Projects</span><span class="category-count"></span></button>
+                        <button type="button" data-category="demos" aria-pressed="false" aria-controls="project-list"><span data-bg="Демо версии">Demos</span><span class="category-count"></span></button>
+                    </div>
+                    <p id="search-status" class="sr-only" role="status" aria-live="polite"></p>
+                </div>
+                <div id="no-results" hidden>
+                    <p data-bg="Няма съвпадения. Опитай с друга дума или избери друга категория.">No matches. Try another word or choose another category.</p>
+                    <button id="reset-projects" type="button" data-bg="Покажи всички проекти">Show all projects</button>
+                </div>
+                <div id="project-list" class="portal-sections">
+                  <section class="portal-section" data-group="games" aria-labelledby="games-heading">
                     <h2 id="games-heading" class="portal-section-title" data-bg="Игри">Games</h2>
                     <div class="portal-grid">
                       <a href="/share/lyulin/" class="portal-tile portal-tile-special">
@@ -88,12 +97,12 @@
                         <span class="portal-tile-description" data-bg="Игра със скрити роли за 16 играчи. Защити селото, присъедини се към глутницата или преследвай своя тайна цел. Играй с ботове или покани приятели с код.">A 16-player game of hidden roles. Defend the village, join the werewolves or pursue a secret solo goal. Play with bots or invite friends with a room code.</span>
                         <span class="portal-tile-meta" data-bg="Влез в селото">Enter the village</span>
                       </a>
-                      <a href="nest-quest/index.html" class="portal-tile portal-tile-special">
+                      <a href="nest-quest/index.html" data-game-language class="portal-tile portal-tile-special">
                         <span class="portal-tile-title">Nest &amp; Quest</span>
                         <span class="portal-tile-description" data-bg="Ролева игра за личен бюджет с лисица-дракон. Следи приходи и разходи и развивай историята чрез спестяванията си.">A cozy budgeting RPG. Track income and spending, grow a fox-dragon companion, and explore a story shaped by your savings. Play locally or connect an existing company account.</span>
                         <span class="portal-tile-meta" data-bg="Започни приключение">Meet Ember &amp; start an adventure</span>
                       </a>
-                      <a href="Russian-roulette/play/index.html" class="portal-tile portal-tile-special">
+                      <a href="Russian-roulette/play/index.html" data-game-language class="portal-tile portal-tile-special">
                         <span class="portal-tile-title">Liar's Deck</span>
                         <span class="portal-tile-description" data-bg="3D игра с карти и блъфиране. Играй срещу ботове в браузъра или изтегли безплатно за игра с приятели в една мрежа.">A 3D bluffing card game. Play against bots in your browser or download it free to play with friends on the same network.</span>
                         <span class="portal-tile-meta" data-bg="Играй демото">Play solo demo</span>
@@ -103,40 +112,40 @@
                         <span class="portal-tile-description" data-bg="Текстова ролева игра с мисии, загадки, изработка, отвари, изследване и различни финали.">An ASCII-first idle RPG with quests, riddles, crafting, brewing, exploration, and multiple endings.</span>
                         <span class="portal-tile-meta" data-bg="Влез в градината">Enter the orchard</span>
                       </a>
-                      <a href="perfect_circle/index.html" class="portal-tile">
+                      <a href="perfect_circle/index.html" data-game-language class="portal-tile">
                         <span class="portal-tile-title">Perfect Circle</span>
                         <span class="portal-tile-description" data-bg="Нарисувай възможно най-точен кръг и подобри резултата си.">Draw the cleanest circle you can and chase the accuracy score.</span>
                         <span class="portal-tile-meta" data-bg="Играй">Launch game</span>
                       </a>
-                      <a href="password_game/index.html" class="portal-tile">
+                      <a href="password_game/index.html" data-game-language class="portal-tile">
                         <span class="portal-tile-title">Password Game</span>
                         <span class="portal-tile-description" data-bg="Измисли парола, която покрива все по-трудните правила. Не използвай истинска парола.">Create the ultimate password while the rules keep getting sharper.</span>
                         <span class="portal-tile-meta" data-bg="Приеми предизвикателството">Try challenge</span>
                       </a>
-                      <a href="conspiracy/index.html" class="portal-tile">
-                        <span class="portal-tile-title">AI Design Studies</span>
-                        <span class="portal-tile-description" data-bg="Архивни визуални експерименти с AI. Измислени дизайнерски примери, а не проучвания или фактически твърдения.">Archived AI-generated visual experiments. Fictional design samples, not research or factual reporting.</span>
-                        <span class="portal-tile-meta" data-bg="Разгледай примерите">Browse design studies</span>
-                      </a>
-                      <a href="isitgay/index.html" class="portal-tile portal-tile-special">
+                      <a href="isitgay/index.html" data-game-language class="portal-tile portal-tile-special">
                         <span class="portal-tile-title">Is It Gay?</span>
                         <span class="portal-tile-description" data-bg="Кратка сатирична игра с плъзгане на карти. За смях, не за определяне на нечия идентичност.">A swipe-based joke game built for quick laughs.</span>
                         <span class="portal-tile-meta" data-bg="Играй">Start swiping</span>
                       </a>
+                      <a href="https://www.everydaylilly.com/everyday_stuff/howwenamethings/index.html" class="portal-tile">
+                        <span class="portal-tile-title">How We Name Things</span>
+                        <span class="portal-tile-description" data-bg="Детска игра за назоваване на предмети. Отваря се във външен сайт.">A kids game for matching names with everyday objects.</span>
+                        <span class="portal-tile-meta" data-bg="Външна игра">External game</span>
+                      </a>
+                      <a href="https://www.everydaylilly.com/everyday_stuff/Who_Wants_to_be_smart/index.html" class="portal-tile">
+                        <span class="portal-tile-title">Who Wants to Be Smart?</span>
+                        <span class="portal-tile-description" data-bg="Детски куиз във формат на телевизионна викторина. Отваря се във външен сайт.">A kid-friendly quiz inspired by the classic game-show format.</span>
+                        <span class="portal-tile-meta" data-bg="Външен куиз">External quiz</span>
+                      </a>
                     </div>
                   </section>
 
-                  <section class="portal-section" aria-labelledby="tools-heading">
-                    <h2 id="tools-heading" class="portal-section-title" data-bg="Практични инструменти">Tools & Utilities</h2>
+                  <section class="portal-section" data-group="tools" aria-labelledby="tools-heading">
+                    <h2 id="tools-heading" class="portal-section-title" data-bg="Инструменти и ръководства">Tools & guides</h2>
                     <div class="portal-grid">
-                      <a href="shorturl/index.html" class="portal-tile">
-                        <span class="portal-tile-title">Short URL</span>
-                        <span class="portal-tile-description" data-bg="Съкрати публичен адрес чрез външна услуга. Не въвеждай лични или поверителни връзки.">Turn a long URL into a cleaner short link.</span>
-                        <span class="portal-tile-meta" data-bg="Отвори инструмента">Open tool</span>
-                      </a>
-                      <a href="Tech%20Tools/index.html" class="portal-tile portal-tile-special">
+                      <a href="Tech%20Tools/index.html" data-game-language class="portal-tile portal-tile-special">
                         <span class="portal-tile-title">Tech Tools</span>
-                        <span class="portal-tile-description" data-bg="Визуални ръководства и симулации за облачни услуги, мрежи, Linux, контейнери и API. Съдържанието е на английски.">Visual guides and browser simulations for cloud, networks, Linux, containers, and APIs. Start with a concept, then try it.</span>
+                        <span class="portal-tile-description" data-bg="Започни с курса Tech Buddy на български или английски. Разгледай и отделните ръководства за мрежи, Linux и облачни услуги.">Try the Tech Buddy beginner course in English or Bulgarian, or browse individual guides to networking, Linux and cloud services.</span>
                         <span class="portal-tile-meta" data-bg="Отвори библиотеката">Explore the learning library</span>
                       </a>
                       <a href="converter/index.html" class="portal-tile">
@@ -144,31 +153,36 @@
                         <span class="portal-tile-description" data-bg="Преобразувай мерни единици и валути с ясни източници и ограничения.">Convert common units and currencies from a compact utility page.</span>
                         <span class="portal-tile-meta" data-bg="Отвори конвертора">Open utility</span>
                       </a>
-                      <a href="whoami/whoami.html" class="portal-tile">
-                        <span class="portal-tile-title">Who Am I</span>
-                        <span class="portal-tile-description" data-bg="Огледало на поверителността по твой избор. Виж публичния IP адрес и данните за браузъра, видими за сайтовете.">An opt-in privacy mirror. See the public IP and browser information websites can observe.</span>
-                        <span class="portal-tile-meta" data-bg="Разгледай">Inspect network</span>
-                      </a>
                       <a href="Cylinder/dist/index.html" class="portal-tile">
                         <span class="portal-tile-title">Tank Calculator</span>
                         <span class="portal-tile-description" data-bg="Обем и ниво на резервоари, формули и импорт на калибровъчни таблици. На български и английски. Не е метрологичен сертификат.">Tank volume and fill estimates, formula explanations, and imported calibration tables. English and Bulgarian. Not a metrology certificate.</span>
                         <span class="portal-tile-meta" data-bg="Отвори калкулатора">Open calculator</span>
                       </a>
+                      <a href="whoami/whoami.html" class="portal-tile">
+                        <span class="portal-tile-title">Who Am I</span>
+                        <span class="portal-tile-description" data-bg="Провери какво виждат сайтовете за браузъра ти. Сам решаваш дали да провериш и публичния си IP адрес.">An opt-in privacy mirror. See the public IP and browser information websites can observe.</span>
+                        <span class="portal-tile-meta" data-bg="Разгледай">Inspect network</span>
+                      </a>
+                      <a href="Archive/index.html" class="portal-tile">
+                        <span class="portal-tile-title" data-bg="Архив с връзки">Link archive</span>
+                        <span class="portal-tile-description" data-bg="Подбрани публични връзки и полезни ресурси.">Browse a searchable collection of public links and resources.</span>
+                        <span class="portal-tile-meta" data-bg="Разгледай архива">Browse archive</span>
+                      </a>
+                      <a href="shorturl/index.html" class="portal-tile">
+                        <span class="portal-tile-title">Short URL</span>
+                        <span class="portal-tile-description" data-bg="Фирмен инструмент за кратки връзки и QR кодове. За създаване на връзки е нужен ключ за достъп.">Create short links and QR codes for the company. Link creation requires an access key.</span>
+                        <span class="portal-tile-meta" data-bg="Отвори инструмента">Open tool</span>
+                      </a>
                     </div>
                   </section>
 
-                  <section class="portal-section" aria-labelledby="projects-heading">
-                    <h2 id="projects-heading" class="portal-section-title" data-bg="Проекти и прототипи">Projects & prototypes</h2>
+                  <section class="portal-section" data-group="projects" aria-labelledby="projects-heading">
+                    <h2 id="projects-heading" class="portal-section-title" data-bg="Проекти">Projects</h2>
                     <div class="portal-grid">
                       <a href="storyleaf/" data-game-language class="portal-tile portal-tile-special">
                         <span class="portal-tile-title">Storyleaf</span>
                         <span class="portal-tile-description" data-bg="Стани герой в детска приказка или офис сатира. Добави име и снимка и изтегли илюстрираната книга като PDF на български или английски.">Star in a children’s adventure or an office satire. Add a name and a photo, then download your illustrated book in English or Bulgarian.</span>
                         <span class="portal-tile-meta" data-bg="Създай книга">Make a book</span>
-                      </a>
-                      <a href="https://toppokriv.com/" class="portal-tile portal-tile-special">
-                        <span class="portal-tile-title">Топ Покрив</span>
-                        <span class="portal-tile-description" data-bg="Сайт за ремонт, изграждане и хидроизолация на покриви.">A roofing company website for repairs, construction, and waterproofing.</span>
-                        <span class="portal-tile-meta" data-bg="Отвори сайта">Open website</span>
                       </a>
                       <a href="public-money/index.html" class="portal-tile portal-tile-special">
                         <span class="portal-tile-title">Къде отиват парите ни?</span>
@@ -180,24 +194,35 @@
                         <span class="portal-tile-description" data-bg="Осем национални показателя с графики, години на наблюдение, първоизточници и данни за изтегляне.">Eight national indicators with interactive charts, observation years, original sources, and downloadable data.</span>
                         <span class="portal-tile-meta" data-bg="Разгледай данните">Explore the data atlas</span>
                       </a>
-                      <a href="aipost247/index.html" class="portal-tile portal-tile-special">
+                      <a href="aipost247/index.html" data-game-language class="portal-tile portal-tile-special">
                         <span class="portal-tile-title">AIPost247</span>
                         <span class="portal-tile-description" data-bg="Локален помощник за публикации във Facebook страници с AI, график и ръководство за настройка. Външните доставчици може да имат такси.">A local AI-assisted Facebook Page auto-poster with scheduled publishing, reusable business context, and a guided setup flow.</span>
                         <span class="portal-tile-meta" data-bg="Виж ръководството">Open setup guide</span>
+                      </a>
+                      <a href="https://toppokriv.com/" class="portal-tile portal-tile-special">
+                        <span class="portal-tile-title">Топ Покрив</span>
+                        <span class="portal-tile-description" data-bg="Сайт за ремонт, изграждане и хидроизолация на покриви.">A roofing company website for repairs, construction, and waterproofing.</span>
+                        <span class="portal-tile-meta" data-bg="Отвори сайта">Open website</span>
                       </a>
                       <a href="recipes/index.html" class="portal-tile">
                         <span class="portal-tile-title">Домашни рецепти</span>
                         <span class="portal-tile-description" data-bg="Демо на рецептурник с търсене, любими рецепти и последователни стъпки за готвене.">A recipe-book demo with search, favourites, and step-by-step cooking.</span>
                         <span class="portal-tile-meta" data-bg="Отвори рецептите">Open recipes</span>
                       </a>
-                      <a href="kids/index.html" class="portal-tile portal-tile-special">
+                      <a href="kids/index.html" data-game-language class="portal-tile portal-tile-special">
                         <span class="portal-tile-title" data-bg="Приказки за слушане">Stories to listen to</span>
-                        <span class="portal-tile-description" data-bg="Библиотека с 106 подготвени места за семейни аудиозаписи.">A library with 106 prepared slots for family audio recordings.</span>
+                        <span class="portal-tile-description" data-bg="Намери приказка, слушай я в браузъра или я изтегли за по-късно.">Search the audio library, play a story in your browser or download it for later.</span>
                         <span class="portal-tile-meta" data-bg="Отвори библиотеката">Open the library</span>
                       </a>
+                    </div>
+                  </section>
+
+                  <section class="portal-section" data-group="demos" aria-labelledby="demos-heading">
+                    <h2 id="demos-heading" class="portal-section-title" data-bg="Демо версии и архив">Demos & archive</h2>
+                    <div class="portal-grid">
                       <a href="Mist_of_Atlas/index.html" class="portal-tile">
-                        <span class="portal-tile-title">Map Adventure Prototype</span>
-                        <span class="portal-tile-description" data-bg="Визуален прототип на игра с карта и изследване. Показаните маршрути и статистики са примерни.">A local landing page for a movement-based exploration demo.</span>
+                        <span class="portal-tile-title">Mist of Atlas</span>
+                        <span class="portal-tile-description" data-bg="Визуален прототип на игра с карта и изследване. Показаните маршрути и статистики са примерни.">Explore a map that reveals itself as you move. This demo uses sample routes and statistics.</span>
                         <span class="portal-tile-meta" data-bg="Разгледай прототипа">View prototype</span>
                       </a>
                       <a href="cena/index.html" class="portal-tile">
@@ -205,36 +230,25 @@
                         <span class="portal-tile-description" data-bg="Прототип на списък за пазаруване с примерни цени без дата. Демонстрира интерфейс, а не актуални оферти.">A shopping-list prototype with undated sample prices. Compare the interface, not current retailer offers.</span>
                         <span class="portal-tile-meta" data-bg="Разгледай примерните данни">Explore sample data</span>
                       </a>
-                      <a href="Archive/index.html" class="portal-tile">
-                        <span class="portal-tile-title">Archive</span>
-                        <span class="portal-tile-description" data-bg="Подбрани публични връзки и полезни ресурси.">A small archive area for saved links and references.</span>
-                        <span class="portal-tile-meta" data-bg="Разгледай архива">Browse archive</span>
-                      </a>
-                      <a href="https://www.everydaylilly.com/everyday_stuff/howwenamethings/index.html" class="portal-tile">
-                        <span class="portal-tile-title">How We Name Things</span>
-                        <span class="portal-tile-description" data-bg="Детска игра за назоваване на предмети. Отваря се във външен сайт.">A kids game for matching names with everyday objects.</span>
-                        <span class="portal-tile-meta" data-bg="Външна игра">External game</span>
-                      </a>
-                      <a href="https://www.everydaylilly.com/everyday_stuff/Who_Wants_to_be_smart/index.html" class="portal-tile">
-                        <span class="portal-tile-title">Who Wants to Be a Millionaire</span>
-                        <span class="portal-tile-description" data-bg="Детски куиз във формат на телевизионна викторина. Отваря се във външен сайт.">A kid-friendly quiz inspired by the classic game-show format.</span>
-                        <span class="portal-tile-meta" data-bg="Външен куиз">External quiz</span>
-                      </a>
                       <a href="Trading/index.html" class="portal-tile">
                         <span class="portal-tile-title">Trading Research</span>
                         <span class="portal-tile-description" data-bg="Изследователски прототип с исторически пазарни данни и бележки за моделите. Без реална търговия или инвестиционни съвети.">A research prototype with historical market snapshots and model notes. No live trading or investment advice.</span>
                         <span class="portal-tile-meta" data-bg="Разгледай прототипа">Open project</span>
                       </a>
+                      <a href="conspiracy/index.html" data-game-language class="portal-tile">
+                        <span class="portal-tile-title" data-bg="Дизайн с изкуствен интелект">AI Design Studies</span>
+                        <span class="portal-tile-description" data-bg="Архивни визуални експерименти с AI. Измислени дизайнерски примери, а не проучвания или фактически твърдения.">Archived AI-generated visual experiments. Fictional design samples, not research or factual reporting.</span>
+                        <span class="portal-tile-meta" data-bg="Разгледай примерите">Browse design studies</span>
+                      </a>
                     </div>
                   </section>
-
                 </div>
             </div>
 
             <aside class="portal-footer">
                 <h2 data-bg="От идея до работещ проект.">Your idea could be next.</h2>
-                <p data-bg="Учи с 1:1 консултация с сертифициран старши облачен архитект или ни възложи своя проект.">Learn in a 1:1 consultation with a certified senior cloud architect, or ask us to build your project.</p>
-                <a class="portal-cta" href="/contact?service=1%3A1%20Tech%20Consultations" data-bg="Нека поговорим →">Let’s talk →</a>
+                <p data-bg="Запази индивидуална консултация със сертифициран старши облачен архитект или ни разкажи за своя проект.">Learn in a 1:1 consultation with a certified senior cloud architect, or ask us to build your project.</p>
+                <a class="portal-cta" href="/contact/?service=1%3A1%20Tech%20Consultations" data-bg="Нека поговорим →">Let’s talk →</a>
             </aside>
             <section class="iss-section" aria-labelledby="iss-title">
               <h2 id="iss-title" data-bg="Малък поглед към космоса">A little perspective from space</h2>
@@ -248,7 +262,7 @@
     </div>
 </div>
 
-<script src="js/front_page_map.js?v=moonhollow1"></script>
+<script src="js/front_page_map.js?v=hub10"></script>
 <script src="js/explosion.js?v=20261008qa1"></script>
 </body>
 </html>

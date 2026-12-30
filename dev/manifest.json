@@ -1,6 +1,6 @@
 {
-    "name": "ThePrivilegedCompany Dev Portal",
-    "short_name": "Dev Portal",
+    "name": "Projects & experiments | The Privileged Company",
+    "short_name": "TPC Projects",
     "description": "Explore our tools, experiments, browser games, and project demos.",
     "start_url": "./",
     "scope": "./",

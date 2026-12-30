@@ -48,10 +48,9 @@ node_modules/
 /dev/bg/*.sqlite
 /dev/bg/*.sqlite-*
 
-# Build output (Vite). Deployed artifacts live in dev/career/index.html
-# and dev/career/assets/ — those are kept tracked deliberately so GitHub
-# Pages can serve them.
-dev/career/dist/
+# Local browser reports and old gallery placeholders do not belong on Pages.
+/dev/PenTest_browser/data/
+/dev/aipost247/assets/soon copy*.jpg
 
 # =========================================================================
 # Portal (/portal) — Cognito + S3 login/upload (see backend/)

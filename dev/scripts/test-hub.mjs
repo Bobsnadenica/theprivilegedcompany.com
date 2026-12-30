@@ -57,10 +57,22 @@ function hub({search='',stored={},blocked=false}={}) {
   const first=makeCard('Learn AI with a useful tool','Учи AI с полезен инструмент');
   const second=makeCard('Play a browser game','Играй игра в браузъра');
   const cards=[first.card,second.card];
-  const sections=cards.map(card=>{const section=element();section.querySelectorAll=()=>[card];return section;});
+  const sections=cards.map((card, i)=>{
+    const section=element();
+    section.dataset.group=i ? 'games' : 'tools';
+    section.querySelectorAll=()=>[card];
+    return section;
+  });
+  const categories=['all','tools','games'].map(name=>{
+    const button=node(name);
+    button.dataset.category=name;
+    button.querySelector=()=>node(name+'-count');
+    return button;
+  });
   const translated=[english,first.child,second.child];const writes=[];const registrations=[];const loaded=[];const network=[];const urls=[];
   const root=element();
-  const document={documentElement:root,hidden:false,getElementById:node,querySelectorAll:selector=>selector==='[data-bg]'?translated:selector==='.portal-tile'?cards:selector==='.portal-section'?sections:[],addEventListener(){},createElement:()=>element(),head:{append:(...items)=>loaded.push(...items)}};
+  const selectors={'[data-bg]':translated,'.portal-tile':cards,'.portal-section':sections,'[data-category]':categories};
+  const document={documentElement:root,hidden:false,getElementById:node,querySelectorAll:selector=>selectors[selector]||[],addEventListener(){},createElement:()=>element(),head:{append:(...items)=>loaded.push(...items)}};
   const context={document,window:{addEventListener(){}},URL,URLSearchParams,location:{href:`https://example.com/dev/${search}`,search},history:{replaceState:(_,__,url)=>urls.push(String(url))},
     localStorage:{getItem(key){if(blocked)throw new Error('denied');return stored[key]||null;},setItem(key,value){if(blocked)throw new Error('denied');writes.push([key,value]);},removeItem(){if(blocked)throw new Error('denied');}},
     navigator:{serviceWorker:{register:url=>{registrations.push(url);return Promise.resolve();}}},fetch:(...args)=>{network.push(args);throw new Error('Unexpected network');},setTimeout,clearTimeout,AbortController};
@@ -76,6 +88,38 @@ test('hub starts and switches EN/BG even when storage is denied', () => {
   page.node('theme-toggle').events.click();assert.equal(page.root.classList.contains('dark'),false);assert.equal(page.node('theme-toggle').attributes['aria-pressed'],'false');
   assert.equal(page.network.length,0);assert.equal(page.loaded.length,0);
 });
+test('hub keeps the site theme and ignores unsupported language overrides', () => {
+  const page = hub({search:'?lang=unknown', stored:{'tpc-language':'bg','tpc-theme':'light',theme:'dark'}});
+  assert.equal(page.root.lang, 'bg');
+  assert.equal(page.root.classList.contains('dark'), false);
+  page.node('theme-toggle').events.click();
+  assert.deepEqual(page.writes.at(-1), ['tpc-theme','dark']);
+  assert.equal(hub({search:'?lang=en',stored:{'tpc-language':'bg'}}).root.lang, 'en');
+});
+test('category links keep language and referral context, but never copy the search text', () => {
+  const page=hub({search:'?lang=bg&category=games&src=test',blocked:true});
+  assert.deepEqual(page.cards.map(card=>card.hidden),[true,false]);
+  assert.equal(page.node('games').attributes['aria-pressed'],'true');
+  assert.equal(page.node('all-count').textContent,2);
+  assert.equal(page.node('games-count').textContent,1);
+  const search=page.node('project-search');
+  search.value='useful tool';
+  search.events.input();
+  assert.equal(page.node('no-results').hidden,false);
+  page.node('tools').events.click();
+  assert.deepEqual(page.cards.map(card=>card.hidden),[false,true]);
+  assert.equal(page.node('no-results').hidden,true);
+  assert.equal(page.node('games').attributes['aria-pressed'],'false');
+  page.node('language').value='en';
+  page.node('language').events.change();
+  const params=new URL(page.urls.at(-1)).searchParams;
+  assert.deepEqual(Object.fromEntries(params),{lang:'en',category:'tools',src:'test'});
+  page.node('reset-projects').events.click();
+  assert.equal(search.value,'');
+  assert.equal(new URL(page.urls.at(-1)).searchParams.has('category'),false);
+  assert.deepEqual(page.cards.map(card=>card.hidden),[false,false]);
+  assert.equal(hub({search:'?category=retired'}).node('all').attributes['aria-pressed'],'true');
+});
 test('hub search matches both languages, all words, sections and no-results state', () => {
   const page=hub({stored:{'tpc-language':'bg',theme:'light'}});
   const search=page.node('project-search');search.value='useful AI';search.events.input();
@@ -87,7 +131,7 @@ test('hub search matches both languages, all words, sections and no-results stat
 });
 
 function worker({networkResponse=new Response('fresh'),networkError=false,openError=false,cached=null,putError=false}={}) {
-  const listeners={};const puts=[];const additions=[];const deletions=[];const fetches=[];const cacheKeys=['tpc-dev-portal-v7','tpc-dev-portal-v8','other-project-cache'];let claimed=false;let skipped=false;
+  const listeners={};const puts=[];const additions=[];const deletions=[];const fetches=[];const cacheKeys=['tpc-dev-portal-v8','tpc-dev-portal-v9','other-project-cache'];let claimed=false;let skipped=false;
   const cache={addAll:async urls=>additions.push(...urls),put:async(url,response)=>{if(putError)throw new Error('full');puts.push([url,await response.text()]);},match:async()=>cached?.clone()};
   const context={URL,Response,self:{registration:{scope:'https://example.com/dev/'},addEventListener:(name,fn)=>listeners[name]=fn,skipWaiting:async()=>{skipped=true;},clients:{claim:async()=>{claimed=true;}}},
     caches:{open:async()=>{if(openError)throw new Error('storage denied');return cache;},keys:async()=>cacheKeys,delete:async key=>deletions.push(key)},
@@ -99,7 +143,7 @@ function worker({networkResponse=new Response('fresh'),networkError=false,openEr
 test('worker install owns only explicit hub files and activation preserves other apps', async () => {
   const sw=worker();assert.equal((await sw.lifecycle('install')).skipped,true);
   assert.ok(sw.additions.includes('https://example.com/dev/index.html'));assert.ok(sw.additions.every(url=>!url.includes('/password_game/')));
-  assert.equal((await sw.lifecycle('activate')).claimed,true);assert.deepEqual(sw.deletions,['tpc-dev-portal-v7']);
+  assert.equal((await sw.lifecycle('activate')).claimed,true);assert.deepEqual(sw.deletions,['tpc-dev-portal-v8']);
 });
 test('worker leaves project routes, cross-origin requests and writes untouched',async()=>{
   const sw=worker();for(const [url,method] of [['https://example.com/dev/password_game/index.html','GET'],['https://example.com/dev/cena/products.json','GET'],['https://other.example/dev/index.html','GET'],['https://example.com/dev/index.html','POST']]) assert.equal(await sw.request(url,method),undefined);

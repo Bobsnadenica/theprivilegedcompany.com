@@ -1,41 +1,80 @@
 #!/usr/bin/env node
-// Audit the project hub and Tech Tools without crawling or contacting external sites.
-import { readFile, readdir, stat } from 'node:fs/promises';
+// Check static Pages entry points against exact Git filenames, even on macOS.
+// Include new non-ignored files so this also works before staging a new route.
+import { execFileSync } from 'node:child_process';
+import { readFile } from 'node:fs/promises';
+import { statSync } from 'node:fs';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import path from 'node:path';
-const root = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
-const targets = [path.join(root, 'dev/index.html')];
-async function collect(directory) {
-  for (const entry of await readdir(directory, {withFileTypes:true})) {
-    if (['node_modules','.git'].includes(entry.name)) continue;
-    const full=path.join(directory,entry.name);
-    if(entry.isDirectory()) await collect(full);
-    else if(entry.name.endsWith('.html')) targets.push(full);
+
+const root = fileURLToPath(new URL('../../', import.meta.url));
+const origin = 'https://www.theprivilegedcompany.com';
+const ownedHosts = new Set([new URL(origin).hostname, 'theprivilegedcompany.com']);
+const files = new Set(execFileSync('git', ['ls-files', '-co', '--exclude-standard', '-z'], {
+  cwd: root, encoding: 'utf8'
+}).split('\0').filter(name => name && statSync(join(root, name), { throwIfNoEntry: false })?.isFile()));
+
+// Fragments, extension UI and source templates have separate runtime/build roots.
+const sourceOnly = [
+  'views/', 'portal/src/', 'dev/PenTest_browser/', 'dev/Russian-roulette/packages/',
+  'dev/nest-quest/src/', 'dev/bg/app/', 'dev/aipost247/aipost247/', 'dev/Mist_of_Atlas/game/'
+];
+const pages = [...files].filter(name => name.endsWith('.html') && name !== 'dev/Cylinder/index.html'
+  && !sourceOnly.some(prefix => name.startsWith(prefix)));
+const failures = [];
+const ids = new Map();
+const links = [];
+const fail = (file, message) => failures.push(`${file} — ${message}`);
+for (const file of pages) {
+  const html = (await readFile(join(root, file), 'utf8'))
+    .replace(/<!--[\s\S]*?-->/g, '')
+    .replace(/(<(script|style)\b[^>]*>)[\s\S]*?<\/\2\s*>/gi, '$1');
+  if (!html.trim()) fail(file, 'Empty HTML page');
+  const tags = html.match(/<[a-z][\w:-]*\b(?:[^>"']|"[^"]*"|'[^']*')*>/gi) || [];
+  const page = new URL(file.split('/').map(encodeURIComponent).join('/'), origin);
+  const baseTag = tags.find(tag => /^<base\b/i.test(tag));
+  const base = new URL(baseTag?.match(/\shref=["']([^"']+)["']/i)?.[1] || '', page);
+  const anchors = new Set();
+  for (const tag of tags) {
+    const id = tag.match(/\sid\s*=\s*["']([^"']+)["']/i)?.[1];
+    if (id) {
+      if (anchors.has(id)) fail(file, 'Duplicate ID #' + id);
+      anchors.add(id);
+    }
+    const preview = /^<meta\b/i.test(tag) && /(?:property|name)=["'](?:og:image|og:url|twitter:image)["']/i.test(tag);
+    if (/^<base\b/i.test(tag)) continue;
+    for (const [, attr, , raw] of tag.matchAll(/\s(href|src|poster|action|srcset|content)\s*=\s*(["'])(.*?)\2/gis)) {
+      if (attr === 'content' && !preview) continue;
+      const value = raw.trim().replaceAll('&amp;', '&');
+      if (!value || /^(data|mailto|tel|javascript|blob):/i.test(value) || /[{}<>]/.test(value)) continue;
+      const refs = attr === 'srcset' ? value.split(',').map(src => src.trim().split(/\s+/)[0]) : [value];
+      for (const ref of refs) links.push({ file, ref, base });
+    }
   }
+  ids.set(file, anchors);
 }
-await collect(path.join(root,'dev/Tech Tools'));
-let checked=0;const missing=[];
-for(const file of targets) {
-  const html=(await readFile(file,'utf8')).replace(/<!--[\s\S]*?-->/g,'');
-  for(const match of html.matchAll(/\b(?:href|src)\s*=\s*(["'])(.*?)\1/gi)) {
-    const reference=match[2].trim().replaceAll('&amp;','&');
-    if(!reference || reference.startsWith('#') || /^(?:[a-z][a-z\d+.-]*:|\/\/)/i.test(reference) || /[{}<>]/.test(reference)) continue;
-    let pathname;try { pathname=decodeURIComponent(reference.split(/[?#]/)[0]); }catch { missing.push({file:path.relative(root,file),reference,reason:'invalid URL escaping'});continue; }
-    if(!pathname) continue;
-    const resolved=pathname.startsWith('/')?path.resolve(root,`.${pathname}`):path.resolve(path.dirname(file),pathname);
-    if(resolved !== root && !resolved.startsWith(root+path.sep)) { missing.push({file:path.relative(root,file),reference,reason:'outside repository'});continue; }
+
+let checked = 0;
+for (const { file, ref, base } of links) {
+  try {
+    const url = new URL(ref, base);
+    if (!ownedHosts.has(url.hostname)) continue;
+    const pathname = decodeURIComponent(url.pathname).slice(1);
+    const target = files.has(pathname) ? pathname : (pathname && !pathname.endsWith('/') ? pathname + '/' : pathname) + 'index.html';
     checked++;
-    try {
-      const entry=await stat(resolved);
-      if(entry.isDirectory()) {
-        // Static directory URLs are valid when they contain their own index.
-        const index=await stat(path.join(resolved,'index.html'));
-        if(!index.isFile()) throw new Error('missing index');
-      }
-    }catch { missing.push({file:path.relative(root,file),reference,reason:'missing local target'}); }
+    if (!files.has(target)) fail(file, 'Missing file or wrong case ' + ref);
+    // Query-style fragments (for example #map?focus=...) belong to the app router.
+    const fragment = decodeURIComponent(url.hash.slice(1));
+    if (fragment && !fragment.includes('?') && ids.has(target) && !ids.get(target).has(fragment)) {
+      fail(file, 'Missing anchor ' + ref);
+    }
+  } catch {
+    fail(file, 'Invalid URL ' + ref);
   }
 }
-if(missing.length) {
-  console.error(JSON.stringify({files:targets.length,checked,missing},null,2));
-  process.exitCode=1;
-}else console.log(`Validated ${checked} local references across ${targets.length} project-hub and Tech Tools HTML files.`);
+if (failures.length) {
+  console.error(failures.join('\n'));
+  process.exitCode = 1;
+} else {
+  console.log(`Validated ${checked} local references across ${pages.length} static HTML files.`);
+}
