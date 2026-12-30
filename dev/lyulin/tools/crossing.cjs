@@ -14,6 +14,7 @@ async function run(){
   await page.waitForSelector('#play:enabled')
   assert.ok(await page.locator('.key-art').evaluate(el=>el.naturalWidth>=1200))
   await page.click('#play')
+  await page.click('#beginLife')
   await page.waitForSelector('body[data-metro-door] #task:has-text("Люлин")')
   await page.keyboard.down('Shift')
   await page.keyboard.down('w')

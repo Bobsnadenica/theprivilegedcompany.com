@@ -251,7 +251,7 @@ export function graphics(canvas,game,low,photo=null){
     position?.detach();model=current=null;cheap=false
    }
    if(!model){
-    model=createVehicle(bus&&v.route.mode==='ТБ'?'trolley':v.press?'press':v.type,v.color,i+1,cheap)
+    model=createVehicle(bus&&v.route.mode==='ТБ'?'trolley':v.type,v.color,i+1,cheap)
     if(bus)busDisplay(model,v.route)
     position=add(v,model,long?4.3:3.45,long?16:6.7)
    }
@@ -278,8 +278,9 @@ export function graphics(canvas,game,low,photo=null){
  resize()
  let lastShadow=-1,frames=0,total=0,zoom=0,duel=0,surround=0,lens=0,orbit=0
  const target=new T.Vector3(),pos=new T.Vector3()
- function frame(time,dt,look,tilt,mode,braking,snap=false,highView=false,shutter=false){
+ function frame(time,dt,look,tilt,mode,braking,snap=false,highView=false,shutter=false,elapsed=0){
   if(mode==='menu')return
+  const intro=mode==='prologue'
   const p=game.player,tram=p===game.tram||p.type==='bus',onFoot=!game.ride,portrait=camera.aspect<.95
   const trip=game.passage
   const surface=trip?.path.sample(trip.s)
@@ -293,7 +294,9 @@ export function graphics(canvas,game,low,photo=null){
   if(revision!==city.damage.revision){
    revision=city.damage.revision;renderer.shadowMap.needsUpdate=true
   }
-  const hitSpeed=crowd(dt,time,p,game.traffic,game.driverExit)
+  // The opening portrait is a shot of the actual block. Hold the simulation
+  // and its first pedestrian placements until the player chooses a start.
+  const hitSpeed=intro?0:crowd(dt,time,p,game.traffic,game.driverExit)
   if(hitSpeed>0&&!trip)game.pedestrianContact(hitSpeed)
   const jolt=impactFX()
   fragments(p,game.time)
@@ -307,7 +310,11 @@ export function graphics(canvas,game,low,photo=null){
   showRider(!!pickup)
   for(const dog of dogs)dog(time,p)
   showHero(onFoot,floor+game.jumped,floor)
-  const story=onFoot&&!trip?game.stories.active:null
+  hero.userData.dress(game.life)
+  const reach=clamp((elapsed-.56)/.86,0,1)
+  const story=intro?{kind:'message',hold:reduced?1:reach*reach*(3-2*reach)}:
+   onFoot&&!trip?game.stories.active:null
+  if(intro)hero.rotation.y=p.yaw+1.21
   hero.userData.tick(time,game.person.speed,game.jumped>.015,game.petTime>0,p.bank||0,incline,game.person,game.encounter.hero,story)
   phone(story)
   post(!trip&&!tram&&!game.nav?.site&&!game.nav?.scanned?game.target:null,time)
@@ -373,6 +380,24 @@ export function graphics(canvas,game,low,photo=null){
   target.set(aim.x,height+(onFoot?.37*(1-frame)+up*length*.77+lens*.39-orbit*(.20+.21*(story?.scoop||0)):.35),aim.z)
   fov+=Math.min(10,speed*.38)+up*41
   if(trip)followStairs(trip,look,tilt,pos,target)
+  if(intro){
+   const upright=camera.aspect<1
+   const push=reduced?1:1-Math.exp(-elapsed*.37)
+   const angle=p.yaw+(.23-.47*push)
+   const length=(upright?2.81:2.08)-.46*push
+   const eye=walk(p,angle,-length)
+   pos.set(eye.x,1.12+.32*push,eye.z)
+   target.set(p.x,upright?1.45:1.28,p.z)
+   fov=upright?54:51
+   // Offset the lens instead of rotating the scene away from the building.
+   const w=innerWidth,h=innerHeight
+   camera.setViewOffset(w,h,-w*(upright?.197:.263),h*(upright?.236:.045),w,h)
+   key.position.set(eye.x-p.x,1.1,eye.z-p.z)
+   key.intensity=1.6
+  }else if(camera.view?.enabled){
+   camera.clearViewOffset()
+   key.position.set(-2,3,-4)
+  }
   if(!reduced){
    const bounce=(p.rattle||0)*Math.sin(time*53)*.048
    pos.y+=bounce+jolt*.114
@@ -392,7 +417,7 @@ export function graphics(canvas,game,low,photo=null){
   }
   // A building may have unrelated documents with different statuses. Keep
   // their coloured highlights out of the selected contract's photograph.
-  const visibleSites=trip||game.nav?.field?[]:game.sites||[]
+  const visibleSites=intro||trip||game.nav?.field?[]:game.sites||[]
   funding.draw(visibleSites,p,time)
   lights(visibleSites,p,camera,time,game.nav?.field&&game.nav)
   fx.draw(sun,time,snap,floor<-.52)
@@ -404,7 +429,7 @@ export function graphics(canvas,game,low,photo=null){
   if(shutter&&game.nav?.field){
    try{game.nav.photo=fieldPhoto(canvas)}catch{ /* Continue with the record on low-memory devices. */ }
   }
-  if(dt>0){
+  if(dt>0&&!intro){
    total+=dt;frames++
    if(frames===90){
     if(quality==='auto'&&total>3.1){

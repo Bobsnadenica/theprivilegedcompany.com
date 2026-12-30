@@ -21,7 +21,7 @@ const snapshots=[
 export const impactAt=3.92
 const face=(a,b)=>Math.atan2(b.x-a.x,b.z-a.z)
 export function ease(t){const u=clamp(t,0,1);return u*u*(3-2*u)}
-const freeCar=v=>v.type==='car'&&!v.press&&v.initial&&Math.abs(v.speed)<.08
+const freeCar=v=>v.type==='car'&&!v.claimed&&v.initial&&Math.abs(v.speed)<.08
 const busy=a=>a.dead||a.hit||a.fight
 
 // Choose a straight, walkable approach to a speaking position. Test the
@@ -64,6 +64,10 @@ function stage(g,scene,name,side,arrive){
 export class StreetStories {
  constructor(game,random=Math.random){
   this.game=game;this.random=random
+  this.newLife()
+ }
+ newLife(){
+  this.photo=null
   this.last=new WeakMap()
   this.firstCar=true;this.firstPicture=true
   this.nextCar=0;this.nextPicture=0

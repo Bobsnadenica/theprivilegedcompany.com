@@ -23,7 +23,7 @@ function setup(random=()=>.99){
  g.stories.random=random
  Object.assign(g.person,start)
  const car=g.cars.find(c=>c.row)
- assert.ok(car&&!car.press)
+ assert.ok(car&&!car.claimed)
  const lines=new Set()
  function advance(seconds,key=idle,yaw=start.yaw){
   for(let i=0;i<Math.round(seconds*60);i++){

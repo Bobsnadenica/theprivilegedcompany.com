@@ -112,7 +112,7 @@ test('dogs are off the road and petting the same dog counts once',()=>{
 test('switches of transport preserve the reporting destination until the player goes home',()=>{
  const g=new Game(city)
  const end=city.stops.at(-1)
- const car=g.cars.filter(c=>c.press).sort((a,b)=>dist(a,end)-dist(b,end))[0]
+ const car=g.cars.filter(c=>c.type==='car').sort((a,b)=>dist(a,end)-dist(b,end))[0]
  assert.ok(car)
  const story={x:1043,z:-9,field:{id:104261}}
  g.nav=story
@@ -486,13 +486,13 @@ test('a pedestrian impact slows the vehicle and records the collision',()=>{
  assert.equal(g.hits,1)
 })
 
-test('take over a waiting press car, drive, exit and re-enter the same physical vehicle',()=>{
+test('steal a waiting traffic car, drive, exit and re-enter the same physical vehicle',()=>{
  const events=[],sounds=[]
  const g=new Game(city,key=>events.push(key),key=>sounds.push(key))
  assert.equal(g.action.key,'van')
  const yaw=g.player.yaw
  for(let i=0;i<90;i++)g.step(1/60,{go:-1,steer:0},yaw)
- assert.equal(g.action.key,'handover')
+ assert.equal(g.action.key,'steal')
  const car=g.action.item,origin={...car},count=g.cars.length+g.traffic.length
  assert.ok(g.traffic.includes(car))
  g.nav=shops[1]
@@ -528,33 +528,31 @@ test('take over a waiting press car, drive, exit and re-enter the same physical 
  assert.equal(new Set([...g.cars,...g.traffic]).size,count)
 })
 
-test('private, fast and obstructed cars are unavailable and the press car returns off-screen',()=>{
+test('fast and obstructed cars are out of reach, a stolen car rejoins traffic off-screen',()=>{
  const g=new Game(city)
  const car=g.traffic[0],count=g.traffic.length
  Object.assign(g.person,walk(car,car.yaw,0,1.9))
  car.speed=9
- assert.notEqual(g.action?.key,'handover')
- car.speed=0
- assert.equal(car.press,true)
- car.press=false
- assert.notEqual(g.action?.key,'handover')
+ assert.notEqual(g.action?.key,'steal')
  g.enter(car)
  assert.equal(g.ride,null)
- car.press=true
+ car.speed=0
+ assert.equal(g.nearbyCar,car)
  const obstacle=city.obstacle
  g.city={...city,obstacle:(x,z,r)=>dist({x,z},car)<1.3?{kind:'metal'}:obstacle(x,z,r)}
- assert.notEqual(g.action?.key,'handover')
+ assert.notEqual(g.action?.key,'steal')
  g.city=city
- assert.equal(g.action.key,'handover')
+ assert.equal(g.action.key,'steal')
  g.interact()
  g.visit(shops.find(s=>dist(s,car)>400))
  g.step(1/60,idle,0)
  assert.equal(g.traffic.length,count)
  assert.ok(g.traffic.includes(car)&&!g.cars.includes(car))
  assert.ok(!car.taken&&!g.taken.has(car))
+ assert.ok(!car.claimed)
 })
 
-test('a colleague appears at the door, reacts, then walks to the pavement',()=>{
+test('the previous driver appears at the door, reacts, then walks to the pavement',()=>{
  const g=new Game(city),scene=new Scene(),crowd=createCrowd(scene,city,true)
  const car=g.traffic[0]
  Object.assign(g.person,walk(car,car.yaw,0,1.9))

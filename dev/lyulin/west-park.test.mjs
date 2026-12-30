@@ -96,7 +96,7 @@ test('residential parking is clustered, keeps doors and pavement clear and respo
  }
  assert.ok(grouped>rows.length*.55)
  g.park(rows)
- const v=g.cars.find(q=>q.row&&q.press)
+ const v=g.cars.find(q=>q.row)
  const model={position:{y:0},rotation:{x:0,z:0}}
  curbPose(v,model)
  assert.ok(model.rotation.z<0&&model.position.y>0)

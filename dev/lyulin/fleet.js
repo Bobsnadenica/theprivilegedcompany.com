@@ -24,7 +24,7 @@ export function fitBody(root,type){
 
 export function passengerCar(m,style,cheap,arches){
  const {side,end,box,shell,beam}=m
- const long=style==='estate'||style==='tourer'||style==='press',utility=style==='suv',taxi=style==='taxi'
+ const long=style==='estate'||style==='tourer',utility=style==='suv',taxi=style==='taxi'
  const sport=style==='saloon'||style==='tourer'
  const roof=utility?1.716:long?1.536:sport?1.402:1.482
  const belt=utility?1.038:sport?.92:.964
@@ -51,13 +51,6 @@ export function passengerCar(m,style,cheap,arches){
   box(s*.939,belt+.028,.675,.191,.107,.166,paint)
   box(s*.953,belt+.023,.586,.133,.071,.016,steel)
   for(const z of [-1.124,b+.126])box(s*.927,.854,z,.029,.041,.17,steel)
-  if(style==='press'){
-   side(s,.938,.424,-.21,.69,.377,white,'press')
-   side(s,.94,.421,-1.23,-.27,.316,white,'mark')
-   box(s*.94,.374,-.27,.022,.042,2.1,0xe08e1f)
-   box(0,roof+.101,s*.36-.56,1.26,.08,.105,black)
-   end(s,0,roof+.174,-.33+s*.116,.76,.275,white,'press')
-  }
   if(rail){
    box(s*.574,roof+.017,(tip+top)*.5,.052,.076,top-tip-.116,carbon)
    box(s*.574,roof+.064,(tip+top)*.5,.047,.031,top-tip-.17,steel)
@@ -107,7 +100,6 @@ export function passengerCar(m,style,cheap,arches){
  end(1,0,.706,2.151,.103,.071,steel)
  end(-1,0,.693,-2.146,.092,.063,steel)
  end(-1,0,roof-.15,tip-.124,.386,.024,white,'stop')
- if(style==='press')box(0,roof+.303,-.33,.79,.315,.212,black)
  if(taxi){
   box(0,roof+.085,-.18,.591,.161,.251,0xffdb40)
   for(const s of both)for(let i=-2;i<=2;i++)box(.088*i,roof+.094,-.18+s*.128,.048,.078,.008,black)

@@ -57,11 +57,18 @@ test('right tyres rest on the curb and lift settles as the car pulls away',()=>{
  }
 })
 
-test('only marked curb cars allow driving, respond to a physical impact and return on restart',()=>{
- const privateCar=cars.find(c=>!c.press)
- Object.assign(game.person,game.exitPoint(privateCar))
- assert.notEqual(game.action?.item,privateCar)
- const car=cars.find(c=>c.press)
+test('curb cars allow driving, respond to a physical impact and return on restart',()=>{
+ const car=cars[0]
+ for(const parked of cars){
+  const exit=game.exitPoint(parked)
+  assert.ok(exit)
+  Object.assign(game.person,exit)
+  assert.equal(game.nearbyCar,parked)
+  game.takeCar()
+  assert.equal(game.ride,parked)
+  game.leave()
+  assert.ok(!game.ride)
+ }
  Object.assign(game.person,game.exitPoint(car))
  game.interact()
  assert.equal(game.ride,car)

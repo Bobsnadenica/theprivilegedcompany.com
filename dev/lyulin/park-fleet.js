@@ -13,9 +13,9 @@ export function parkedFleet(scene,game,low,shadow,individual){
  scene.add(shadows)
  shade.rotation.x=-Math.PI/2
  function group(car){
-  const key=car.press?0:car.batch
+  const key=car.batch
   if(!groups.has(key)){
-   const template=createVehicle(car.press?'press':'car',car.color,key,true)
+   const template=createVehicle('car',car.color,key,true)
    template.userData.setOccupied(false)
    const {geometry,material}=template.children[0]
    const body=new T.InstancedMesh(geometry,material,64)
@@ -43,7 +43,7 @@ export function parkedFleet(scene,game,low,shadow,individual){
   for(const car of game.nearCars(p,radius)){
    if(!car.batch||(car.x-p.x)**2+(car.z-p.z)**2>radius*radius)continue
    if(game.ride===car||car.damage||game.loose.has(car)||moving.has(car)){
-    if(!moving.has(car))moving.set(car,individual(car,(car.press?0:car.batch)-1))
+    if(!moving.has(car))moving.set(car,individual(car,car.batch-1))
     continue
    }
    const {body,scale}=group(car)

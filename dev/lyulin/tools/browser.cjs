@@ -84,7 +84,7 @@ async function visit(browser,width,height,lang,touch){
  await click('[data-do=home]')
  if(!touch){
   await page.keyboard.down('s')
-  await page.waitForFunction(()=>/Смени колегата/.test(document.querySelector('#action').textContent)&&!document.querySelector('#action').hidden)
+  await page.waitForFunction(()=>/Открадни колата/.test(document.querySelector('#action').textContent)&&!document.querySelector('#action').hidden)
   await page.keyboard.up('s')
   await page.keyboard.press('e')
   await ride('car')
@@ -97,6 +97,7 @@ async function visit(browser,width,height,lang,touch){
   await ride('foot')
   await click('#pause')
   await click('[data-do=restart]')
+  await click('#beginLife')
   await page.waitForFunction(()=>document.querySelector('#task').textContent.includes('Метро'))
   await click('#pause')
   await click('[data-do=home]')

@@ -37,6 +37,7 @@
 <link rel="stylesheet" href="/dev/public-money/pulse.css">
 <link rel="stylesheet" href="./records.css">
 <link rel="stylesheet" href="./street-camera.css">
+<link rel="stylesheet" href="./prologue.css">
 </head>
 <body data-mode="menu">
 <canvas id="city" aria-label="Люлин в 3D"></canvas>
@@ -62,6 +63,28 @@
   <div id="error" role="alert"></div>
  </div>
 </main>
+<section id="prologue" aria-labelledby="lifeTitle" hidden>
+ <div class="frame-mark" aria-hidden="true"></div>
+ <div class="chapter">
+  <div class="chapter-label"><i></i>Люлин Експрес <b id="lifeCount"></b></div>
+  <h2 id="lifeTitle" tabindex="-1"><small id="lifeIntro">Ти си</small> <span id="lifeName"></span><em>.</em></h2>
+  <p class="birth">На <b id="lifeAge"></b> години си. Роден си в Люлин, <b id="lifeBlock"></b>. <strong>Съжалявам.</strong></p>
+  <p>Още живееш с майка си. Искаш най-после нещата в тази държава да се оправят.</p>
+  <div class="assignment">
+   <h3>Твоята мисия</h3>
+   <p>Проследи парите на общината. Разбери кой колко получава и за какво. Търси следи от корупция.</p>
+  </div>
+  <footer>
+   <button id="beginLife" class="primary"><span>Към метрото</span><span aria-hidden="true">→</span></button>
+   <button id="atHome" class="pill">Пред блока</button>
+  </footer>
+  <p class="evidence">Това е игра. <b>Документите са истински.</b></p>
+ </div>
+ <aside class="from-home">
+  <span aria-hidden="true">М</span>
+  <div><b>Мама</b><time>сега</time><p id="lifeMessage"></p></div>
+ </aside>
+</section>
 <section id="hud" hidden>
  <div id="briefing" hidden><span id="byline"></span><strong id="leadQuestion"></strong><small id="instruction"></small></div>
  <div id="finder" aria-hidden="true" hidden></div>
@@ -133,6 +156,10 @@
  <div id="message" role="status"></div>
  <div id="hint" class="glass"></div>
  <button id="action" class="primary" hidden></button>
+ <button id="takeCar" class="pill" aria-keyshortcuts="L" hidden>
+  <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 11l2-6h14l2 6 1 1v6H2v-6Zm0 0h18M5 14h2m10 0h2M4 19v1m16-1v1"/></svg>
+  <kbd>L</kbd><span>Открадни колата</span>
+ </button>
  <div id="retail" hidden>
   <div class="station-title glass"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v11h16V10M2 10l3-7h14l3 7M9 21v-7h6v7M2 10h20"/></svg></span><div><b id="storeName"></b><small id="storeInfo"></small></div></div>
   <div class="station-buttons">

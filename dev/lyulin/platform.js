@@ -241,10 +241,10 @@ function build(station){
 }
 
 // All three stations share one renderer and one cast. No surface draw calls underground.
-export function underground(renderer,reduced){
+export function underground(renderer,reduced,person){
  const lobbies=new Map()
  const halls=new Map(),camera=new T.PerspectiveCamera(60,1,.045,190)
- const hero=walker(),riders=Array.from({length:7},(_,i)=>walker(i+16,i%3===0))
+ const hero=walker(0,false,person),riders=Array.from({length:7},(_,i)=>walker(i+16,i%3===0))
  const prepared=s=>{
   if(!halls.has(s))halls.set(s,build(s))
   return halls.get(s)

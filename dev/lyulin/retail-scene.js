@@ -349,9 +349,9 @@ function build(room){
 
 // Only the current room owns GPU resources. The same people are reparented
 // before disposal so their skinned geometry and shared clothing stay valid.
-export function retailScene(renderer,reduced){
+export function retailScene(renderer,reduced,person){
  const camera=new T.PerspectiveCamera(60,1,.045,150)
- const hero=walker(),others=[walker(36,true),walker(27),walker(42,true)]
+ const hero=walker(0,false,person),others=[walker(36,true),walker(27),walker(42,true)]
  let current,active
  return (room,t)=>{
   const old=active

@@ -140,6 +140,19 @@ export class Encounter{
   }
   this.report(a,speed>=8)
  }
+ theft(){
+  const p=this.game.player
+  let spotted=false
+  for(const cop of this.actors){
+   if(!cop.officer||!visible(cop)||cop.fight?.down||dist(cop,p)>sight||!this.sees(cop,p))continue
+   this.alert(cop,p,.5);spotted=true
+  }
+  if(spotted){
+   if(!this.wanted)this.game.sound('whistle')
+   this.wanted=true;this.lost=0
+  }
+  return spotted
+ }
  report(a,down){
   const g=this.game,p=g.player,previous=this.level
   const witness=this.actors.some(b=>b.officer&&visible(b)&&dist(b,p)<=sight&&this.sees(b,p))

@@ -12,9 +12,16 @@ const mix=(a,b,t)=>a+(b-a)*t
 const pow=(v,e)=>Math.sign(v)*abs(v)**e
 const vec=(x,y,z)=>new T.Vector3(x,y,z)
 const ink=0x202235, cream=0xffefcf, white=0xfffbf3, gold=0xffbc2c
-function rig(){
+function rig(custom=false){
   const group=new T.Group(), bones=[], origins=[], xyz=[],rgb=[], boneIdx=[],weights=[],indices=[]
-  let tint
+  const swatches=custom?new Map():null
+  let tint,swatch
+  function paint(c){
+    tint=new T.Color(c)
+    if(!custom)return
+    if(!swatches.has(c))swatches.set(c,[])
+    swatch=swatches.get(c)
+  }
   function bone(parent,x=0,y=0,z=0){
     const b=new T.Bone()
     b.position.set(x,y,z)
@@ -27,6 +34,7 @@ function rig(){
   function point(j,x,y,z,shade=1,other=j,blend=0){
     const v=origins[j.i]
     xyz.push(v.x+x,v.y+y,v.z+z)
+    if(swatch)swatch.push(rgb.length/3,shade)
     rgb.push(tint.r*shade,tint.g*shade,tint.b*shade)
     boneIdx.push(j.i,other.i,0,0)
     weights.push(1-blend,blend,0,0)
@@ -50,7 +58,7 @@ function rig(){
   // lateral shift, optional blend into next joint]. A little baked occlusion
   // on the undersides keeps the silhouettes legible in shade.
   function form(j,c,x,y,z,profile,n=8,e=.85,other=j){
-    tint=new T.Color(c)
+    paint(c)
     let previous
     for(let k=0;k<profile.length;k++){
       const [h,w,d,sz=0,sx=0,blend=0]=profile[k]
@@ -77,7 +85,7 @@ function rig(){
     form(j,c,x,y,z,[[-h,w,d],[h,w,d]],n,e)
   }
   function line(j,c,r,pts,n=4){
-    tint=new T.Color(c)
+    paint(c)
     const points=pts.map(p=>vec(...p))
     let previous
     points.forEach((v,k)=>{
@@ -109,6 +117,18 @@ function rig(){
     mesh.castShadow=mesh.receiveShadow=true
     mesh.boundingSphere=new T.Sphere(vec(0,.84,0),1.65)
     group.name=name
+    // Reuse the same geometry, skeleton and hand attachment across lives.
+    if(custom)group.userData.recolour=colours=>{
+      const attr=g.attributes.color
+      for(const [code,rows] of swatches){
+        const c=new T.Color(colours.get(code)??code)
+        for(let i=0;i<rows.length;i+=2){
+          const shade=rows[i+1]
+          attr.setXYZ(rows[i],c.r*shade,c.g*shade,c.b*shade)
+        }
+      }
+      attr.needsUpdate=true
+    }
     group.userData.tick=tick
     tick(0,0)
     return group
@@ -478,7 +498,7 @@ function resident(seed,shopping,officer,role){
 
 export function createPerson(seed=0,shopping=false,officer=false,role=null){
   if(seed!==0)return resident(seed,shopping,officer,role)
-  const {bone,form,oval,band,line,finish}=rig()
+  const {bone,form,oval,band,line,finish}=rig(true)
   const skin=0xbc805f,ear=0x9d5a40,fade=0x49332b,hair=0x251d1c,stubble=0x594036
   const jersey=0x253136,panel=0x1c242c,rib=0x141b20,piping=0xe6e1d7,leather=0x724532,edge=0x3f291f
   const root=bone(null,0,.926),spine=bone(root,0,.026),head=bone(spine,0,.554,.019)
@@ -598,6 +618,16 @@ export function createPerson(seed=0,shopping=false,officer=false,role=null){
       oval(hand,0xb3b6b1,.032,-.006,0,.006,.02,.021,10,6)
     }
   }
+  const cap=bone(head,0,.209),glasses=bone(head,0,.146)
+  form(cap,panel,0,0,0,[[-.024,.103,.123],[.007,.105,.139],[.064,.101,.136],[.097,.083,.101],[.112,.048,.052],[.115,.015,.022]],24)
+  oval(cap,jersey,0,-.013,.115,.101,.012,.08,18,6)
+  line(cap,piping,.003,[[0,.116,.01],[0,.098,.103],[0,.063,.137],[0,.014,.14]],6)
+  for(const k of [-1,1]){
+    oval(glasses,0x151f2a,.039*k,0,.097,.038,.023,.009,14,7)
+    line(glasses,edge,.003,[[0,.004,.103],[.068*k,.006,.097],[.087*k,.002,.03],[.087*k,-.007,-.01]])
+    line(glasses,0x829199,.002,[[.018*k,.012,.104],[.042*k,.014,.105],[.058*k,.009,.103]])
+  }
+  cap.scale.setScalar(.001);glasses.scale.setScalar(.001)
   const motionState=motion(0)
   let last=0,phase=0
   function animate(time,speed=0,air,act,bank=0,slope=0,body=null,fight=null,story=null){
@@ -631,6 +661,12 @@ export function createPerson(seed=0,shopping=false,officer=false,role=null){
     spine.rotation.x+=.94*scoop+.28*tap-.29*flinch
     spine.rotation.y-=.14*tap+.086*hold
     head.rotation.x+=.31*scoop+.12*hold-.17*flinch
+    const reading=story?.kind==='message'
+    if(reading){
+      head.rotation.x+=.45*hold
+      head.rotation.y=mix(head.rotation.y,.36,hold)
+      spine.rotation.x+=.042*hold
+    }
     for(const {k,hip,knee,foot,arm,elbow,hand} of joints){
       const u=(phase+(k<0?.5:0))%1
       const contact=.52-.265*run,progress=clip((u-contact)/(1-contact))
@@ -655,7 +691,12 @@ export function createPerson(seed=0,shopping=false,officer=false,role=null){
       arm.rotation.set(.124+drive*(.395+.37*run)+.032*sin(time*2+k)+jump*k*.8+.29*run,0,k*(.109+.04*walking+.26*jump+.1*landing))
       elbow.rotation.x=-.23-.13*walking-.91*run+.11*drive
       hand.rotation.set(-.095-.1*run,0,0)
-      if(story){
+      if(reading&&k>0){
+        arm.rotation.x=mix(arm.rotation.x,-.77,hold)
+        arm.rotation.z=mix(arm.rotation.z,.027,hold)
+        elbow.rotation.x=mix(elbow.rotation.x,-1.89,hold)
+        hand.rotation.x=mix(hand.rotation.x,.77,hold)
+      }else if(story&&!reading){
         const handUp=k>0
         arm.rotation.x=mix(arm.rotation.x,handUp?-1.08:-.86,hold)
         arm.rotation.z=mix(arm.rotation.z,handUp?.024:.26,hold)
@@ -680,6 +721,15 @@ export function createPerson(seed=0,shopping=false,officer=false,role=null){
     }else if(fight)upperBody(spine,head,joints,fight)
   }
   const model=finish(animate,'Investigator')
+  let current
+  model.userData.dress=life=>{
+    if(!life||current===life)return
+    current=life
+    model.userData.recolour(life.colours)
+    cap.scale.setScalar(life.outfit%3===0?1:.001)
+    glasses.scale.setScalar(life.outfit%2===1?1:.001)
+    head.scale.x=.96+(life.outfit%4)*.035
+  }
   model.userData.grip=joints[1].hand
   return model
 }

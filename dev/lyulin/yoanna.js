@@ -24,7 +24,6 @@ export function paintParking(shape){
 }
 
 // Avoid the access lane, metro approaches, lamp posts and passenger stops.
-// Private cars stay scenic. Only the marked press estate is a playable car.
 export function stationCars(city,existing){
  if(!city.data.yoanna)return []
  const result=[]
@@ -40,7 +39,7 @@ export function stationCars(city,existing){
     return city.obstacle(t.x,t.z,1.19)||city.blocks(t.x,t.z,1.2)||
      Math.abs(Math.sin(r.yaw-axis))>.35||r.d<1.88||r.w<5
    })
-   if(!unsafe)result.push({...p,yaw,press:!result.length})
+   if(!unsafe)result.push({...p,yaw})
   }
  }
  // One crooked car at the near kerb. Keep the centre of the tiled path
@@ -50,7 +49,7 @@ export function stationCars(city,existing){
   [-2.26,0,2.26].every(d=>{
    const q=walk(p,axis-.065,d)
    return !city.obstacle(q.x,q.z,1.03)&&!city.blocks(q.x,q.z,1.03)
-  }))result.push({...p,yaw:axis-.065,curb:{...curb,yaw:axis},row:true,press:false,color:0xa92925})
+  }))result.push({...p,yaw:axis-.065,curb:{...curb,yaw:axis},row:true,color:0xa92925})
  return result
 }
 

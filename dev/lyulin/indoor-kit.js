@@ -123,7 +123,7 @@ export function tileFloor(scene,x,z,w,d,base,spacing=.75,fixtures=[]){
  floor.rotation.x=-Math.PI/2;floor.position.set(x,0,z);scene.add(floor)
 }
 
-export function walker(seed=0,bag=false){
+export function walker(seed=0,bag=false,person){
  const model=createPerson(seed,bag)
  const map=texture(64,64,c=>{
   const g=c.createRadialGradient(32,32,1,32,32,32)
@@ -134,6 +134,7 @@ export function walker(seed=0,bag=false){
  shadow.rotation.x=-Math.PI/2
  return (scene,x,y,z,yaw,t,speed=0,visible=true)=>{
   if(model.parent!==scene)scene.add(model,shadow)
+  if(person)model.userData.dress(person.life)
   model.visible=shadow.visible=visible
   if(!visible)return
   model.position.set(x,y+.033,z);model.rotation.y=yaw

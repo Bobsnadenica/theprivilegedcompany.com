@@ -186,6 +186,30 @@ test('entering a car does not clear a pursuit, and an officer cannot arrest a mo
  g.restart()
  assert.ok(!f.wanted&&!f.arrest&&!f.returning)
 })
+test('only a witnessed theft starts pursuit, never a later re-entry',()=>{
+ for(const witness of ['seen','absent','far','down','hidden']){
+  const {g,f,add,events}=street()
+  g.park([{x:1.75,z:0,yaw:0}])
+  const car=g.cars[0]
+  if(witness!=='absent'){
+   const cop=add(0,witness==='far'?42:10,true)
+   if(witness==='down')f.involve(cop).down={age:.01}
+   if(witness==='hidden')cop.model.visible=false
+  }
+  g.takeCar()
+  assert.equal(g.ride,car)
+  assert.equal(f.stars,witness==='seen'?1:0)
+  assert.ok(events.includes(witness==='seen'?'spotted':'keys'))
+  g.leave()
+  f.reset()
+  add(0,5,true)
+  g.takeCar()
+  assert.equal(g.ride,car)
+  assert.equal(f.stars,0)
+  assert.equal(events.filter(x=>x==='alarm').length,1)
+ }
+})
+
 test('a pursuing officer turns and takes a clear path around parked cars',()=>{
  for(const yaw of [0,.7,Math.PI/2]){
   const {f,g,add,advance}=street()

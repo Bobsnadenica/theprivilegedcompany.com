@@ -18,7 +18,7 @@ export function flight(t,height){
 }
 
 export function handset(scene,hero){
- let prop,flightScene
+ let prop,flightScene,inbox
  const palm=new T.Vector3(),release=new T.Vector3(),hand=new T.Quaternion()
  const grip=hero.userData.grip,vertical=new T.Quaternion().setFromAxisAngle(new T.Vector3(1,0,0),Math.PI/2)
  function make(){
@@ -27,10 +27,20 @@ export function handset(scene,hero){
   const block=(x,y,z,w,h,d,color)=>{
    const m=new T.Mesh(box,new T.MeshBasicMaterial({color}))
    m.scale.set(w,h,d);m.position.set(x,y,z);shell.add(m)
+   return m
   }
   block(0,0,0,.098,.192,.017,0x151d27)
   block(0,0,.009,.094,.186,.004,0xf5a523)
   block(0,.005,-.009,.086,.165,.003,0x74d9f9)
+  inbox=new T.Group()
+  shell.add(inbox)
+  inbox.add(block(0,.004,-.012,.086,.163,.001,0x193452))
+  inbox.add(block(-.008,.043,-.013,.061,.031,.001,0x5480a0))
+  inbox.add(block(.008,.002,-.013,.061,.022,.001,0x359079))
+  inbox.add(block(-.012,-.036,-.013,.054,.03,.001,0x5480a0))
+  for(const [x,y,w] of [[-.007,.049,.043],[-.015,.039,.027],[.007,.002,.038],[-.01,-.031,.037],[-.015,-.041,.025]]){
+   inbox.add(block(x,y,-.014,w,.003,.001,0xe1f8ff))
+  }
   block(0,-.061,-.012,.077,.029,.002,0x14223c)
   block(-.02,.054,.013,.046,.069,.012,0x1f2737)
   for(const y of [.039,.068])block(-.02,y,.02,.021,.021,.005,0x526d93)
@@ -38,7 +48,8 @@ export function handset(scene,hero){
   return shell
  }
  return story=>{
-  const active=story?.kind==='photo'&&(story.hold>.02||story.kicked&&story.age<impactAt+2.28)
+  const active=story?.kind==='message'?story.hold>.17:
+   story?.kind==='photo'&&(story.hold>.02||story.kicked&&story.age<impactAt+2.28)
   if(!active){
    if(prop)prop.visible=false
    flightScene=null
@@ -46,11 +57,13 @@ export function handset(scene,hero){
   }
   if(!prop)prop=make()
   prop.visible=true
+  inbox.visible=story.kind==='message'
   grip.localToWorld(palm.set(-.018,-.073,.049))
   grip.getWorldQuaternion(hand).multiply(vertical)
   if(!story.kicked){
    prop.scale.setScalar(1)
    prop.position.copy(palm);prop.quaternion.copy(hand)
+   if(inbox.visible)prop.rotateY(.24)
    release.copy(palm);flightScene=story
    return
   }

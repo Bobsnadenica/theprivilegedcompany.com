@@ -14,6 +14,7 @@ const url=(process.env.SITE||'http://127.0.0.1:5393')+'/share/lyulin/'
   const snap=id=>process.env.SHOTS?p.screenshot({path:process.env.SHOTS+'/'+id+'.png'}):null
   await p.goto(url)
   await p.click('#play:enabled')
+  await p.click('#beginLife')
   await p.waitForSelector('body[data-metro-door]')
   await p.keyboard.press('e')
   await p.waitForSelector('#stationName:has-text("Люлин")')

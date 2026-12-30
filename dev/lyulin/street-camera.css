@@ -46,3 +46,16 @@ body:not([data-ride=foot]) #hud :is(#snap,#lastShot,#dialogue,#shutter),body[dat
  #dialogue strong{font-size:13px}
 }
 @media (prefers-reduced-motion:reduce){#shutter.exposed{background:transparent}}
+
+/* A nearby car can share a stop, shop door or conversation with E. */
+#takeCar{position:absolute;bottom:calc(var(--bottom) + 128px);left:50%;transform:translateX(-50%);background:#102338f5;color:#ffdc82;border-color:#ffc442ad;white-space:nowrap;gap:7px;min-height:44px}
+#takeCar svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linejoin:round;stroke-linecap:round}
+#takeCar:hover{background:#244661}
+body:not([data-ride=foot]) #takeCar,body[data-passage] #takeCar{display:none}
+@media (pointer:coarse),(max-width:800px){
+ #takeCar{bottom:calc(var(--bottom) + 218px);padding:9px 14px;font-size:13px}
+ #takeCar kbd{display:none}
+}
+@media(max-height:520px) and (orientation:landscape){
+ #takeCar{bottom:calc(var(--bottom) + 66px)}
+}

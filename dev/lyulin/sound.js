@@ -155,6 +155,12 @@ export function createSound(){
   const delay={horn:.33,bell:.36,bump:.28,scrape:.32,crash:.35,thud:.34,wood:.3,rail:.086,pet:.65,finish:1.2}[event]||.12
   cooldown.set(event,now+delay)
   switch(event){
+   case 'buzz':
+    for(const t of [0,.205]){
+     hit('triangle',163,108,.13,.18,t,.026)
+     hit('noise',820,365,.055,.16,t,.017,1.8)
+    }
+    break
    case 'tap':
     hit('noise',650,280,.32,.11)
     hit('triangle',181,87,.2,.17)

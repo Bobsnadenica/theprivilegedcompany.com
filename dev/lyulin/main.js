@@ -19,6 +19,7 @@ import {withPark,startSprint,canSprint,gates} from './west-park.js'
 import {cityData,approach} from './streetscape.js'
 import {makeIndex,metroViews,shopTerms,shopMatcher,categoryOf,categories,streetView,satellite} from './places.js'
 import {Game} from './game.js'
+import {castLife} from './life.js'
 import {graphics,loadSky} from './scene.js'
 import {navigator as mapUI} from './map.js'
 import {createSound} from './sound.js'
@@ -46,18 +47,18 @@ const seconds=n=>n.toFixed(1).replace('.',',')+' с'
 const labels={
  passenger:'Пътникът се качи',cancelRide:'Курсът е прекратен',arrived:'Завършени курсове',noRide:'Няма свободен курс наблизо',
  sprint:'Старт · Парков спринт',sprintCancel:'Спринтът е прекъснат',
- residentLost:'Загина минувач',officerLost:'Загина полицай',revived:'Отново си на крака · Метро Люлин',
+ residentLost:'Загина минувач',officerLost:'Загина полицай',
  backup:'Полицаят повика подкрепление',moreBackup:'Идва още един патрул',
  escaped:'Избяга от полицията',released:'Отново си на свобода · Метро Люлин',noTravel:'Не можеш да се телепортираш по време на преследване',
  metro:'Към перона',blockedDoor:'Изходът е зает. Избери друг вход.',
  plan:'Виж документа',works:'Виж източника',services:'Градски транспорт',request:'Слизам на следващата',requested:'Заявено слизане',
  dog:'Кучето се радва',
- foot:'Пеша',van:'Карай буса',car:'Карай служебната кола',tram:'Карай трамвая',pet:'Погали кучето',leave:'Слез',board:'Качи се на трамвай 8',
+ foot:'Пеша',van:'Карай буса',car:'Качи се в колата',tram:'Карай трамвая',pet:'Погали кучето',leave:'Слез',board:'Качи се на трамвай 8',
  jump:'Скок',brake:'Спри, преди да слезеш',turn:'Крайна спирка · Обратен курс',
  pedestrian:'Ударен пешеходец · Намали скоростта',
  here:'Пристигна на мястото',impact:'Сблъсък · Огледай се',
  driveTram:'W / S за движение · H за звънец',
- keys:'Колегата ти предаде ключовете',handover:'Смени колегата зад волана',
+ keys:'Чужда кола. Твоя грижа.',steal:'Открадни колата',spotted:'Патрулът видя кражбата',
  tapCar:'Пипни колата',noPicture:'Снимката не се запази. Пробвай отново.',
  blockedExit:'Няма място за слизане',
  station:'Спирка',ready:'Готово'
@@ -99,7 +100,7 @@ function showRoom(place,floor,from){
  if(mall&&!place.parent&&indoor.floor)url.searchParams.set('floor',String(indoor.floor))
  history.replaceState(null,'',url)
  previousAction=''
- drawShop??=retailScene(view.renderer,reduced)
+ drawShop??=retailScene(view.renderer,reduced,game.person)
  resume()
  sound.play('enter')
 }
@@ -183,7 +184,7 @@ function enterStation(door,key){
  streetHUD()
  document.body.removeAttribute('data-passage')
  document.body.removeAttribute('data-metro-door')
- drawMetro??=underground(view.renderer,reduced)
+ drawMetro??=underground(view.renderer,reduced,game.person)
  document.body.dataset.ride='metro'
  $('underground').hidden=false
  $('message').classList.remove('on')
@@ -327,7 +328,7 @@ function controls(){
 }
 controls()
 function audio(){
- if(!muted&&mode==='play'&&!closed){if(!sound.enable(true))muted=true}
+ if(!muted&&(mode==='play'||mode==='prologue')&&!closed){if(!sound.enable(true))muted=true}
  else sound.enable(false)
  $('mute').innerHTML=`<svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3z${muted?'M16 9l6 6m0-6-6 6':'M16 8q4 4 0 8m3-11q7 7 0 14'}"/></svg>`
  $('mute').ariaLabel=muted?'Включи звука':'Спри звука'
@@ -823,7 +824,7 @@ function panel(which,page={}){
   const controls=touch.matches?
    [row('Ходене и бягане','Ляв стик'),row('Завой с кола','← / →'),row('Огледай се','Плъзни по екрана'),row('Газ и заден ход','▲ / ▼')]:
    [row('Движение и шофиране','W A S D · ↑ ← ↓ →'),row('Огледай се','Плъзни или Q / C'),row('Поглед назад при шофиране','Задръж X или огледалото'),row('Такси · започни или откажи курс','T в лека кола'),row('Качи се, слез или погали','E'),row('Бягай · Скок или спирачка','Shift · Space'),row('Карта · Клаксон · Повикай буса','M · H · R'),row('Финанси · Близък обект','I · F'),row('Магазини и блокове','B'),row('Пауза','Esc')]
-  html.innerHTML=`<p>Докато вървиш, виждаш най-близкия обект и сумите по документи. Избери знак € за всички записи. Докосни светеща фасада за договора или финансирането на обекта. При училища и градини контурът обозначава сградите в двора. Жълто означава плащане, оранжево — договор или план, червено — данни за проверка. Търси белите коли с надпис „ПРЕСА“. Качи се в паркирана кола или смени колега, когато спре. От картата можеш и да повикаш репортерския бус.</p>
+  html.innerHTML=`<p>Докато вървиш, виждаш най-близкия обект и сумите по документи. Избери знак € за всички записи. Докосни светеща фасада за договора или финансирането на обекта. При училища и градини контурът обозначава сградите в двора. Жълто означава плащане, оранжево — договор или план, червено — данни за проверка. Можеш да караш всяка лека кола. Приближи се до паркиран автомобил или спри до изчакващ шофьор. Избери „Открадни колата“ (E или L). Ако патрул види кражбата, тръгва след теб. От картата можеш и да повикаш буса.</p>
    ${controls.join('')}${row('Висок или близък изглед от трето лице',touch.matches?'Камера':'V')}<p>Кликни върху картата за телепорт или избери „Маршрут“. Качи се на трамвай 8, погали куче или разгледай магазините и блоковете. Отвори запис за сумите, участниците и източниците.</p>
    ${row('Мисии „На терен“',touch.matches?'Карта → Мисии':'N')}
    ${row('Направи снимка в „Разходка“',touch.matches?'Бутонът с фотоапарат':'K')}
@@ -833,9 +834,9 @@ function panel(which,page={}){
    <p>Докосни името на мисията горе вляво, за да я отвориш отново.</p>
    ${row('Удар с юмрук',touch.matches?'Бутон „Удар“':'G')}
    <p>Обърни се към минувач и го приближи. Натисни за един удар или задръж за серия срещу същия противник. Серията спира при пропуск или падане. Патрулите са отбелязани с „П“ на малката карта. Ако полицай наблизо види удара, ще те подгони.</p>
-   <p><b>Здраве</b> · Сърцето до картата показва твоето здраве. Над противника виждаш неговото. Минувачите и полицаите могат да отвърнат на удар. Отдръпни се при замах. При нула здраве героят загива. Връщаш се при метро „Люлин“ с пълно здраве. Извън бой и преследване здравето ти започва да се възстановява след 10 секунди.</p>
+   <p><b>Здраве</b> · Сърцето до картата показва твоето здраве. Над противника виждаш неговото. Отдръпни се при замах. При нула здраве героят загива. Следващият съсед поема разследването. Завършените проверки се запазват. Извън бой и преследване здравето ти започва да се възстановява след 10 секунди.</p>
    <p><b>Задържане</b> · Полицаят трябва да е до теб и да останеш на място 3 секунди. Помръдни или отвърни с удар, за да прекъснеш броенето. При арест се връщаш при метростанция „Люлин“.</p>
-   <p><b>Издирване</b> · Една звезда при нападение пред патрул, две при удар по полицай, три при повален полицай или загинал минувач пред патрул. При загинал полицай получаваш четири звезди, а при втори в същото преследване — пет. Важи и при сблъсък с кола.</p>
+   <p><b>Издирване</b> · Една звезда при нападение или кражба на кола пред патрул, две при удар по полицай, три при повален полицай или загинал минувач пред патрул. При загинал полицай получаваш четири звезди, а при втори в същото преследване — пет. Важи и при сблъсък с кола.</p>
    <p>Излез от полезрението на патрулите. Звездите ще пулсират, докато те търсят. Времето за укриване расте от 6 до 20 секунди.</p>
    <p><b>Щети</b> · При удар се огъват ламарини, пукат се стъкла и падат брони. До скоростта виждаш колко е повредена колата. При сериозни щети губиш мощност. Можеш да събориш колчета, огради и части от зидове. „Възстанови града“ поправя щетите.</p>
    <p><b>Метро</b> · За да пресечеш отдолу, слез по стълбите и следвай жълтата линия. За влаковете завий при табелата „Перон“. За изход тръгни към единия край на перона. Във вестибюла избери първо тротоар, после стълби. Подлезите са игрова възстановка.</p>
@@ -851,7 +852,9 @@ function panel(which,page={}){
    <p>Западен парк · <a href="https://www.openstreetmap.org/way/179145803" target="_blank" rel="noopener">OpenStreetMap</a> и <a href="https://archinova.bg/winner/701" target="_blank" rel="noopener">„Западна порта“</a>. Дърветата, паркираните коли и част от мостчетата са игрова възстановка. Зеленият пунктир до езерото показва преминаване през тревата в играта.</p><p><a href="https://registry.opendata.aws/terrain-tiles/" target="_blank" rel="noopener">Mapzen Terrain Tiles</a> · Европейски релеф по данни на Copernicus, финансирани от ЕС (EU-DEM). Глобален релеф от U.S. Geological Survey (GMTED2010 и SRTM). Небе · <a href="https://polyhaven.com/a/kloppenheim_03" target="_blank" rel="noopener">Greg Zaal / Poly Haven, CC0</a>.</p></details><div class="actions">${cancel}</div>`
  }else{
   text('heading','Почивка')
-  html.innerHTML=`<div class="small">Люлин Експрес</div>
+  html.innerHTML=`<div class="small" id="resident"></div>
+   <p id="address"></p>
+   ${game.nav||game.encounter.wanted?'':button('block','Върни се пред блока')}
    ${row('Прегледани места',visited.size+' / '+game.sites.length)}
    ${row('Погалени кучета',game.dogs.filter(d=>d.met).length+' / 5')}
    ${row('Сблъсъци',game.hits)}
@@ -875,6 +878,8 @@ function panel(which,page={}){
    ${button('missions','Мисии')}${button('records','Строежи и сделки')}${button('spending','Публични финанси')}${button('restart','Възстанови града')}${button('home','При буса')}
    <a class="pill" href="${atlasURL}">Публичен регистър ↗</a>
    <a class="pill" href="${$('back').href}">Проекти ↗</a></div>`
+  text('resident',game.life.name+' · '+game.life.age+' г. · Живот '+game.life.number)
+  text('address','Люлин, '+game.life.address)
   $('rain').value=rainy?'rain':'clear'
   $('rain').onchange=e=>{
    rainy=e.target.value==='rain';store.set('rain',rainy?'on':'off');view.rain(rainy)
@@ -903,6 +908,7 @@ $('sheet').onclick=e=>{
  if(hall&&key!=='resume'){panel(key);return}
  if(key==='layers'){panel('spending',{view:'maps'});return}
  if(key==='resume'){resume();return}
+ if(key==='block'){startWalk(game.life.home);return}
  if(key==='missions'||key==='records'){panel('records',{missions:key==='missions'});return}
  if(key==='help'||key==='journeys'||key==='map'||key==='shops'||key==='spending'){panel(key);return}
  resume()
@@ -916,7 +922,7 @@ $('sheet').onclick=e=>{
   if(game.ride===game.tram){game.tram.speed=0;game.leave()}
  }else if(key==='restart'){
   game.restart()
-  startAtMetro()
+  prologue('restart')
   return
  }
  else game.travel(key)
@@ -929,7 +935,7 @@ $('shops').onclick=()=>panel('shops')
 $('numbers').onclick=()=>{startAtMetro();panel('spending')}
 $('records').onclick=()=>{startAtMetro();panel('records')}
 $('missions').onclick=()=>{startAtMetro();panel('records',{missions:true})}
-$('reportStart').onclick=()=>{startAtMetro();panel('records',{quick:true})}
+$('reportStart').onclick=()=>prologue('report')
 $('job').onclick=()=>game.nav?.field?panel('records',{task:game.nav.field}):panel('spending')
 $('inspect').onclick=()=>openSite(nearest)
 $('pause').onclick=()=>panel('pause')
@@ -953,7 +959,53 @@ function startAtMetro(){
  }
  else {enterCity();explore()}
 }
-$('play').onclick=()=>{if(view&&mode==='menu')startAtMetro()}
+$('play').onclick=()=>prologue('walk')
+let chapter,sceneTime=0
+function prologue(reason){
+ if(!view||mode==='prologue')return
+ clear()
+ const fresh=reason==='death'||reason==='restart'
+ const life=fresh?castLife(game):game.life
+ game.visit(life.home)
+ mode=document.body.dataset.mode='prologue'
+ chapter=reason;sceneTime=0
+ $('start').hidden=$('hud').hidden=true
+ fightHUD()
+ document.body.removeAttribute('data-story')
+ if(fresh){
+  for(const car of game.cars)car.claimed=false
+  game.stories.newLife()
+  $('lastShot').querySelector('canvas')?.remove()
+ }
+ sound.dialogue(null)
+ sound.enable(false)
+ audio()
+ text('lifeCount','Живот '+String(life.number).padStart(2,'0'))
+ text('lifeIntro',fresh?'Сега си':'Ти си')
+ text('lifeName',life.name)
+ $('lifeTitle').classList.toggle('long',life.name.length>7)
+ text('lifeAge',life.age)
+ text('lifeBlock',life.address)
+ text('lifeMessage',life.message)
+ $('beginLife').firstElementChild.textContent=reason==='report'?'Към проверката':'Към метрото'
+ text('atHome','Пред блока')
+ $('prologue').hidden=false
+ $('prologue').scrollTop=0
+ $('lifeTitle').focus({preventScroll:true})
+ align()
+ lastTime=performance.now()
+}
+function beginLife(home=false){
+ if(mode!=='prologue')return
+ clear()
+ $('prologue').hidden=true
+ enterCity()
+ if(home)startWalk(game.life.home)
+ else startAtMetro()
+ if(chapter==='report'&&!home)panel('records',{quick:true})
+}
+$('beginLife').onclick=()=>beginLife()
+$('atHome').onclick=()=>beginLife(true)
 function currentAction(shop=streetEntrance()){
  if(game.encounter.locked)return
  if(game.passage){
@@ -979,10 +1031,10 @@ function currentAction(shop=streetEntrance()){
  const item=nearbyPlan(game.city,game.person)
  if(item)return {key:item.parcel?'plan':'works',item}
 }
-function interact(){
+function interact(carOnly=false){
  if(indoor){useGate(nearGate(indoor));return}
  if(game.encounter.locked)return
- if(game.stories.active&&document.body.hasAttribute('data-story')&&!hall)return
+ if(!carOnly&&game.stories.active&&document.body.hasAttribute('data-story')&&!hall)return
  if(hall){
   if(hall.ride)return
   const step=metroAction()
@@ -990,7 +1042,7 @@ function interact(){
   else panel(step==='board'?'train':'exits')
   return
  }
- const act=currentAction()
+ const act=carOnly?null:currentAction()
  if(act?.key==='tapCar'){game.stories.touch(act.item,true);return}
  if(act?.key==='sprint'){startSprint(game);return}
  if(act?.key==='shop'){enterShop(act.item);return}
@@ -999,14 +1051,16 @@ function interact(){
  if(act?.key==='services'){panel('journeys',{from:act.item});return}
  if(game.passage)return
  const was=game.ride
- game.interact()
+ if(carOnly)game.takeCar()
+ else game.interact()
  if(was!==game.ride){
   if(stick.id!==null||document.querySelector('.touch .held'))clear()
   if(was?.type==='bus')markProject(null)
   align()
  }
 }
-$('action').onclick=interact
+$('action').onclick=()=>interact()
+$('takeCar').onclick=()=>interact(true)
 $('taxi').onclick=()=>taxiToggle(game)
 $('snap').onclick=()=>press('KeyK')
 $('lastShot').onclick=()=>{
@@ -1031,6 +1085,7 @@ function press(code){
   if(!hall.ride&&code==='KeyI'&&metroDossier)panel('metroMoney')
   return
  }
+ if(code==='KeyL'){interact(true);return}
  if(code==='KeyI')panel('spending')
  if(code==='KeyN')panel('records',{missions:true})
  if(code==='KeyJ')panel('records')
@@ -1051,6 +1106,13 @@ function press(code){
 }
 window.addEventListener('keydown',e=>{
  if(e.altKey||e.ctrlKey||e.metaKey)return
+ if(mode==='prologue'){
+  if(e.repeat){e.preventDefault();return}
+  if(e.code==='Escape'||e.code==='KeyE'||(e.code==='Enter'&&!e.target.closest('button'))){
+   e.preventDefault();beginLife()
+  }
+  return
+ }
  if(closed){if(e.target.tagName!=='INPUT'&&e.code==='KeyM'&&$('panel').classList.contains('map'))resume();return}
  if(mode==='menu'){if(e.code==='Enter'&&document.activeElement===document.body)$(view?'reportStart':'play').click();return}
  if((e.code==='Enter'||e.code==='Space')&&e.target.matches('button:focus-visible'))return
@@ -1157,7 +1219,7 @@ function fightHUD(){
  const badge=$('pursuit')
  badge.hidden=!f.wanted||!!f.death
  $('defeat').hidden=!f.death
- if(f.death)text('respawn','Метро „Люлин“ след '+Math.ceil(f.death)+' с')
+ if(f.death)text('respawn','Следващият съсед поема случая след '+Math.ceil(f.death)+' с')
  const status=f.death?'death':f.arrest?'arrest':f.pin>0?'hold':f.lost>.25||!Number.isFinite(f.range)?'search':f.wanted?'chase':''
  if((document.body.dataset.pursuit||'')!==status){
   if(status&&!document.body.dataset.pursuit&&!$('receipt').classList.contains('folded'))$('receipt').querySelector('[data-fold]').click()
@@ -1235,6 +1297,15 @@ function hud(shop){
   document.body.toggleAttribute('data-passage',!!trip);dirty=true
  }
  const action=currentAction(shop),act=action?.key||''
+ // Keep the car accessible even while E is assigned to a shop, metro,
+ // transit stop or the owner is yelling over the regular action prompt.
+ const alternate=(act!=='car'&&act!=='steal'||game.stories.active)&&game.nearbyCar
+ const take=$('takeCar')
+ take.hidden=!alternate
+ if(alternate){
+  const prompt=say(alternate.claimed?'car':'steal')
+  if(take.lastElementChild.textContent!==prompt)take.lastElementChild.textContent=prompt
+ }
  doorCue(p,act)
  const label=act==='shop'?'Влез · '+action.item.place.name:say(act)
  if(label!==previousAction||dirty){
@@ -1397,7 +1468,19 @@ function animate(now){
  if(document.hidden||closed||!view)return
  if(mode==='menu')return
  const dt=clamp((now-lastTime)/1000,.001,.1)
- lastTime=now;tick+=dt
+ lastTime=now
+ if(mode==='prologue'){
+  // A short establishing shot. Let the reader stay as long as they want
+  // without running the world or keeping the GPU busy under still text.
+  if(dirty||(!reduced&&sceneTime<8)){
+   if(sceneTime<.56&&(sceneTime+dt>=.56||reduced&&!sceneTime))sound.play('buzz')
+   sceneTime+=dt;tick+=dt
+   view.frame(tick,dt,look,0,mode,false,dirty,false,false,sceneTime)
+   dirty=false
+  }
+  return
+ }
+ tick+=dt
  const key=input()
  if(indoor){retailFrame(key,dt);return}
  if(hall){metroFrame(key,dt);return}
@@ -1410,7 +1493,9 @@ function animate(now){
   game.step(dt/steps,key,look)
   if(game.encounter.returning){
    const died=game.encounter.returning==='death'
-   clear();markProject(null);startAtMetro();notify(died?'revived':'released')
+   clear();markProject(null)
+   if(died){prologue('death');return}
+   startAtMetro();notify('released')
    break
   }
   look+=game.cameraTurn||0
@@ -1463,6 +1548,7 @@ async function boot(){
  retail=retailDirectory(city.data)
  map=mapUI(game,$('radar').firstElementChild)
  view=graphics(canvas,game,matchMedia('(pointer:coarse)').matches||innerWidth<750,photo)
+ castLife(game)
  walks=[...game.city.data.shops,...game.city.data.businesses,...game.city.data.blockViews,...metroViews(game.city),...raw.park.visits]
  if(city.data.school)walks.push(city.data.school.visit)
  if(city.data.pasteur)walks.push(city.data.pasteur.visit)

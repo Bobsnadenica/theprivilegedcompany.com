@@ -16,6 +16,7 @@ async function verify(browser,touch){
  try{
   await page.goto(site+(touch?'/dev/lyulin/':'/share/lyulin/'),{waitUntil:'domcontentloaded'})
   await click('#play:enabled')
+  await click('#beginLife')
   await page.waitForSelector('#snap:visible')
   assert.equal(await page.innerText('#task'),'Метро · Люлин')
   assert.equal(await page.isVisible('#lastShot'),false)
