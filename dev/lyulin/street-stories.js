@@ -16,6 +16,7 @@ const complaints=[
 ]
 const snapshots=[[.78,grandpa,'Кво снимаш бе, папарак?!'],[2.5,grandpa,'Я дай да ти пусна самолетен режим!']]
 export const impactAt=3.92
+export const pedalSite='www.dalisipedal.com'
 const face=(a,b)=>Math.atan2(b.x-a.x,b.z-a.z)
 export function ease(t){const u=clamp(t,0,1);return u*u*(3-2*u)}
 // The parked-car index also contains vehicles left by NPC drivers. They
@@ -135,24 +136,36 @@ export class StreetStories {
  start(kind,yaw){
   return this.active={kind,age:0,yaw,origin:{...this.game.person},cast:[],lines:[],end:1.6}
  }
- picture(yaw){
+ get parkingTarget(){
+  if(this.available)return this.wiperTarget
+ }
+ picture(yaw,pedal){
   if(!this.available||this.active)return
   const g=this.game,p=g.person
-  p.yaw=yaw
-  const s=this.start('photo',yaw)
+  p.yaw=pedal?face(p,pedal):yaw
+  const s=this.start('photo',p.yaw)
+  // Keep the selected windscreen even if the player turns before exposure.
+  s.pedal=pedal
   if(g.time<this.nextPicture)return
-  const car=this.nearby(8)
+  const car=pedal||this.nearby(8)
   const people=g.encounter.actors.some(a=>a.model.visible&&!a.officer&&!busy(a)&&dist(a,p)<12)
   if(!car&&!people)return
-  const debut=this.firstPicture&&car
+  const debut=!pedal&&this.firstPicture&&car
   if(!debut&&this.random()>(car?.57:.33))return
-  const grand=debut||this.random()<.42
-  if(grand)s.kicker=stage(g,s,grandpa,1,3.22)
-  if(!s.kicker)return
+  if(!debut&&this.random()>=.42)return
+  // A parked car can block the usual approach. Let Grandpa walk in
+  // along the kerb if there's room, using the same obstacle checks.
+  for(const angle of pedal?[yaw,pedal.yaw,pedal.yaw+Math.PI]:[yaw]){
+   s.yaw=angle
+   s.kicker=stage(g,s,grandpa,1,3.22)
+   if(s.kicker)break
+  }
+  if(!s.kicker){s.yaw=p.yaw;return}
+  p.yaw=s.yaw
   s.lines=snapshots
   s.end=impactAt+2.6
   this.nextPicture=g.time+19
-  if(s.kicker)this.firstPicture=false
+  this.firstPicture=false
  }
  step(dt){
   const s=this.active

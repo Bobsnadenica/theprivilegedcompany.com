@@ -36,9 +36,9 @@
 <link rel="stylesheet" href="/dev/public-money/vendor/leaflet.css">
 <link rel="stylesheet" href="/dev/public-money/pulse.css">
 <link rel="stylesheet" href="./records.css">
-<link rel="stylesheet" href="./phone.css?v=civic5">
+<link rel="stylesheet" href="./phone.css?v=pedal1">
 <link rel="stylesheet" href="/dev/public-money/trace.css">
-<link rel="stylesheet" href="./street-camera.css?v=civic5">
+<link rel="stylesheet" href="./street-camera.css?v=pedal1">
 <link rel="stylesheet" href="./prologue.css?v=home1">
 <link rel="stylesheet" href="./bmx.css?v=park2">
 <link rel="stylesheet" href="/dev/public-money/site-view.css">
@@ -123,10 +123,6 @@
   <button id="atlas" class="round" aria-label="Карта"><svg viewBox="0 0 24 24"><path d="m3 5 6-2 6 3 6-2v15l-6 2-6-3-6 2zM9 3v15m6-12v15"/></svg></button>
   <button id="pause" class="round" aria-label="Пауза"><svg viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke-width="4"/></svg></button>
  </div>
- <button class="glass" id="snap" aria-keyshortcuts="X" aria-label="Направи снимка" title="Направи снимка (X)" hidden>
-  <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 6h3l2-3h6l2 3h3q2 0 2 2v10q0 2-2 2H4q-2 0-2-2V8q0-2 2-2z"/><circle cx="12" cy="13" r="4.25"/></svg>
-  <span>Направи снимка</span><kbd>X</kbd>
- </button>
  <button id="bmx" class="glass" aria-keyshortcuts="E" aria-pressed="false" hidden>
   <svg viewBox="0 0 32 24" aria-hidden="true"><circle cx="7" cy="16" r="5.6"/><circle cx="25" cy="16" r="5.6"/><path d="M7 16 13 7h8l-6 9H7m8 0L12 5H9m2 0h4m10 11L20 3h4"/></svg>
   <span>BMX</span><kbd>E</kbd>
@@ -138,6 +134,7 @@
   <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>
  </button>
  <div id="shutter" hidden aria-hidden="true"></div>
+ <div id="pedalSaved" class="glass" hidden role="status">✓ Запазено в „Кадри“<strong></strong></div>
  <div id="dialogue" role="status" aria-atomic="true" hidden><span></span><strong></strong></div>
  <button id="inspect" hidden></button>
  <button id="radar"><canvas width="410" height="410"></canvas><span>С</span>
@@ -177,6 +174,10 @@
  <button id="otherWipers" class="pill" aria-keyshortcuts="Z" hidden>
   <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 7Q12 1 22 7l-4 12q-6-2-12 0zM9 17l7-9M12 9l5 4"/></svg>
   <kbd>Z</kbd><span>Вдигни чистачките</span></button>
+ <button class="glass" id="snap" aria-keyshortcuts="X" aria-label="Направи снимка" title="Направи снимка (X)" hidden>
+  <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 6h3l2-3h6l2 3h3q2 0 2 2v10q0 2-2 2H4q-2 0-2-2V8q0-2 2-2z"/><circle cx="12" cy="13" r="4.25"/></svg>
+  <span>Направи снимка</span><kbd>X</kbd>
+ </button>
  <button id="takeCar" class="pill" aria-keyshortcuts="E" hidden>
   <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 11l2-6h14l2 6 1 1v6H2v-6Zm0 0h18M5 14h2m10 0h2M4 19v1m16-1v1"/></svg>
   <kbd>E</kbd><span>Открадни колата</span>
@@ -217,5 +218,5 @@
 </dialog>
 <a id="osm" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© Сътрудници на OpenStreetMap</a>
 <noscript>За играта е нужен JavaScript.</noscript>
-<script type="module" src="./main.js?v=civic5"></script>
+<script type="module" src="./main.js?v=pedal1"></script>
 </body></html>

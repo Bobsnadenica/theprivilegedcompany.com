@@ -9,6 +9,34 @@ async function verify(browser,touch){
  const snap=async label=>{if(process.env.SHOTS)await page.screenshot({path:process.env.SHOTS+'/'+label+'.png'})}
  const click=selector=>page.locator(selector)[touch?'tap':'click']()
  const blade='#action.lift-wipers:visible, #otherWipers:visible'
+ const parking='#snap.pedal:visible'
+ const promoURL='https://www.dalisipedal.com/'
+ const externalRequests=[]
+ page.on('request',req=>{if(req.url().startsWith(promoURL))externalRequests.push(req.method())})
+ async function parkingPhoto(){
+  assert.equal(await page.getAttribute(parking,'aria-label'),'Снимай за ПЕДАЛ')
+  if(touch)await click(parking)
+  else await page.keyboard.press('x')
+  await page.waitForSelector('#lastShot canvas[data-pedal="1"]')
+  assert.match(await page.innerText('#pedalSaved'),/www\.dalisipedal\.com/)
+  const saved=page.waitForEvent('download')
+  await click('#lastShot')
+  const file=await saved
+  assert.match(file.suggestedFilename(),/^lyulin-pedal-\d+\.jpg$/)
+  if(process.env.SHOTS)await file.saveAs(process.env.SHOTS+'/pedal-'+(touch?'phone':'web')+'.jpg')
+  assert.equal(await file.failure(),null)
+  await page.waitForSelector(parking)
+  if(touch)await click('#handset')
+  else await page.keyboard.press('y')
+  await click('[data-app="photos"]')
+  await page.waitForSelector('.nd .nd-pedal')
+  assert.equal(await page.getAttribute('.nd a[target="_blank"]','href'),promoURL)
+  assert.ok(await page.isVisible('.nd a[download="lyulin-pedal-0.jpg"]'))
+  const shot=await page.evaluate(()=>JSON.parse(localStorage.getItem('lyulin.newsdesk.1')).album[0])
+  assert.ok(shot.pedal&&!shot.site&&!shot.task)
+  await snap(touch?'album-phone':'album-web')
+  assert.deepEqual(externalRequests,[])
+ }
  const line=async words=>page.getByRole('status').filter({hasText:words}).waitFor()
  page.setDefaultTimeout(75000)
  page.on('pageerror',err=>errors.push(err.message))
@@ -31,6 +59,7 @@ async function verify(browser,touch){
     await page.waitForSelector(blade,{timeout:24000})
    }finally{await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})}
    assert.ok(await page.isVisible('#takeCar'))
+   assert.ok(await page.isVisible(parking))
    await snap('wiper-choice')
    await click(blade)
    await line('НЯМАШ ПРАВО ДА МИ ПИПАШ КОЛАТА УЕ')
@@ -39,9 +68,13 @@ async function verify(browser,touch){
    await click(blade)
    await page.getByRole('button',{name:/Вдигни чистачките/}).waitFor()
    assert.equal(await page.getAttribute('body','data-ride'),'foot')
+   await parkingPhoto()
    await page.reload({waitUntil:'domcontentloaded'})
    await page.waitForSelector('#snap:visible')
-   await click('#snap')
+   // The ordinary camera remains available from the phone even at a parked car.
+   await click('#handset')
+   await click('[data-app="photos"]')
+   await page.getByRole('button',{name:'Снимай',exact:true}).tap()
    await line('Кво снимаш бе, папарак')
    await page.waitForSelector('#lastShot canvas')
    await snap('paparazzi')
@@ -60,7 +93,8 @@ async function verify(browser,touch){
    if(process.env.SHOTS)await file.saveAs(process.env.SHOTS+'/street.jpg')
    assert.equal(await file.failure(),null)
    await page.waitForSelector('#snap:visible')
-   await click('#snap')
+   await click(parking)
+   await page.waitForSelector('#lastShot canvas[data-pedal="1"]')
    await page.waitForSelector('#snap:visible')
    assert.equal(await page.isVisible('#dialogue'),false)
   }else{
@@ -78,14 +112,13 @@ async function verify(browser,touch){
    await page.keyboard.press('z')
    await page.getByRole('button',{name:/Вдигни чистачките/}).waitFor()
    assert.equal(await page.isVisible('#dialogue'),false)
-   await page.keyboard.press('x')
-   await page.waitForSelector('#lastShot canvas')
+   await parkingPhoto()
   }
   assert.equal(await page.getAttribute('body','data-ride'),'foot')
   assert.equal(await page.isVisible('#pursuit'),false)
   assert.equal(await page.evaluate(()=>document.querySelector('#city').getContext('webgl2').getError()),0)
   assert.deepEqual(errors,[])
-  console.log(site,touch?'touch · wipers, spectator, kick, local JPEG, cooldown':'keyboard · curb car, owner, camera and photo OK')
+  console.log(site,touch?'touch · wipers, PEDAL, album, kick, local JPEG, cooldown':'keyboard · curb car, owner, PEDAL, album, local JPEG OK')
  }finally{await page.close()}
 }
 ;(async()=>{

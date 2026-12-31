@@ -7,6 +7,8 @@
 .nd button:hover,.nd button:focus-visible{background:#215974;border-color:var(--ice)}
 .nd button:disabled{opacity:.55}
 .nd button.nd-go,#focusShoot{background:#ffd264;color:#102334}
+.nd button.nd-pedal{background:#78f3cf;color:#0b2836}
+.nd .nd-actions a[href="https://www.dalisipedal.com/"]{padding:11px 6px;color:#8ff6db;font-weight:700}
 .nd button.nd-back{color:var(--ice);background:transparent}
 .nd a{display:inline-block;font-size:14px;line-height:1.5;padding:6px 0;text-underline-offset:3px}
 .nd h3{margin:18px 0 6px;font-size:18px;line-height:1.29;letter-spacing:-.025em}

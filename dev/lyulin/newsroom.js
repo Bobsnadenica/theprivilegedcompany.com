@@ -8,6 +8,7 @@ import {sectors,rank as groupRank} from '../public-money/flows.js'
 import {assessment,residentLabel,populationSource} from './resident.js'
 import {activity,latestPeriod,notebook,rankAt,ranks,findRows,statement,watched,snapshot,changes,changeCount,earlierPayment,recordValue,euros,firm,isContract,isPayment,siteOf,comparable} from './notebook.js?v=city4'
 import {dist} from './world.js'
+import {pedalSite} from './street-stories.js?v=pedal1'
 import {tours,progress} from './fieldwork.js'
 import {clockText,weatherNames} from './neighborhood.js?v=civic5'
 
@@ -56,6 +57,7 @@ export function reporter(game,api){
   canvas.width=Math.round(k*frame.width);canvas.height=Math.round(k*frame.height)
   canvas.getContext('2d').drawImage(frame,0,0,canvas.width,canvas.height)
   const shot={src:canvas.toDataURL('image/jpeg',.76),site:site?.id,task,at:Date.now(),label:site?.place||game.city.street(game.player.x,game.player.z,true).name||'Люлин'}
+  if(frame.dataset?.pedal){shot.pedal=true;shot.label='Снимка за ПЕДАЛ'}
   info.album.unshift(shot)
   info.album.length=Math.min(12,info.album.length)
   if(site)book.award('shot'+site.id,'Кадър · '+site.place,15)
@@ -66,7 +68,7 @@ export function reporter(game,api){
   if(photo&&photo!==previousShot){
    previousShot=photo
    // Only associate a pin near the camera centre. This is a game illustration.
-   const candidates=game.lens?.deck?[]:game.sites.filter(s=>s.pin&&dist(s.pin,game.person)<48).map(s=>{
+   const candidates=game.lens?.deck||photo.dataset.pedal?[]:game.sites.filter(s=>s.pin&&dist(s.pin,game.person)<48).map(s=>{
     const proj=api.project(s.pin,2.4)
     return {s,error:proj.visible?Math.abs(proj.x/innerWidth-.5):1}
    }).filter(v=>v.error<.3).sort((a,b)=>a.error-b.error)
@@ -298,12 +300,17 @@ export function reporter(game,api){
    out+=info.trophies.map(t=>fact(t.label,'+'+t.points+' т.')).join('')||sub('Запази документ, проследи обект или реши мисия.')
   }else if(tab==='photos'){
    out+=actions(btn('Снимай',run(()=>api.snap()),'nd-go'),btn('Фото режим',run(api.camera)),btn('Повторение',run(api.replay)))
+   const ready=!!game.stories.parkingTarget
+   out+=tile(badge('ПЕДАЛ')+heading('„Само за пет минути.“')+
+    sub(ready?'Снимай колата с жълтата стрелка.':'Приближи се пеша до паркирана кола и избери „Снимай за ПЕДАЛ“.')+
+    actions(ready?btn('Снимай за ПЕДАЛ',run(()=>api.snap(true)),'nd-pedal'):'',safe('https://'+pedalSite+'/',pedalSite))+
+    sub('Кадрите остават в играта. Не се изпращат сигнали.'))
    out+=sub('Последните 12 кадъра са от играта. Ориентирът показва какво има наблизо. Истинските снимки и документите са в източниците.')
    for(const [i,p] of info.album.entries()){
     if(!/^data:image\/jpeg;base64,[a-zA-Z0-9+/=]+$/.test(p.src))continue
     const site=game.sites.find(s=>s.id===p.site)
     out+=tile(`<img src="${p.src}" alt="Кадър от играта">`+heading(p.label)+sub(new Date(p.at).toLocaleString('bg-BG'))+
-     siteCard(site)+actions(`<a href="${p.src}" download="lyulin-${i}.jpg">Свали</a>`,
+     siteCard(site)+actions(`<a href="${p.src}" download="lyulin-${p.pedal?'pedal-':''}${i}.jpg">Свали</a>`,
       p.task&&tours.some(t=>t.id===p.task)?go('records','Проверка',{task:tours.find(t=>t.id===p.task)}):'',
       btn('Изтрий',()=>{info.album.splice(i,1);book.save();screen(tab)})))
    }

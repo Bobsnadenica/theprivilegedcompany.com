@@ -1,5 +1,5 @@
 import * as T from '../wreckshift/vendor/three.module.min.js'
-import {impactAt,ease} from './street-stories.js'
+import {impactAt,ease,pedalSite} from './street-stories.js?v=pedal1'
 
 // One prop for the whole walk. Take the launch point from the animated palm.
 // A short rebound and a smaller skip follow the first free flight.
@@ -82,15 +82,28 @@ export function handset(scene,hero){
 
 // Screenshots contain the rendered city only. Never read a device camera
 // or a real-world location. Keep a single photo in memory until replaced.
-export function streetPhoto(canvas){
+export function streetPhoto(canvas,pedal=false){
  const shot=document.createElement('canvas'),scale=Math.min(1,1600/Math.max(canvas.width,canvas.height))
  shot.width=Math.round(canvas.width*scale);shot.height=Math.round(canvas.height*scale)
  const c=shot.getContext('2d',{alpha:false}),w=shot.width,h=shot.height
  c.drawImage(canvas,0,0,w,h)
  const size=Math.max(11,Math.min(w/27,h/23))
- const shade=c.createLinearGradient(0,h-4*size,0,h)
- shade.addColorStop(0,'#06142400');shade.addColorStop(1,'#061424ea')
- c.fillStyle=shade;c.fillRect(0,h-size*4,w,size*4)
+ const depth=(pedal?7:4)*size
+ const shade=c.createLinearGradient(0,h-depth,0,h)
+ shade.addColorStop(0,'#06142400')
+ if(pedal)shade.addColorStop(.46,'#061424dc')
+ shade.addColorStop(1,'#061424f7')
+ c.fillStyle=shade;c.fillRect(0,h-depth,w,depth)
+ if(pedal){
+  shot.dataset.pedal='1'
+  c.fillStyle='#73f4d0'
+  c.fillRect(size,h-4.82*size,.19*size,2.18*size)
+  c.font='bold '+size*.8+'px Arial, sans-serif'
+  c.fillText('„САМО ЗА ПЕТ МИНУТИ.“',size*1.6,h-4.2*size,w-3*size)
+  c.fillStyle='#fff'
+  c.font='bold '+size*1.45+'px Arial, sans-serif'
+  c.fillText(pedalSite,1.56*size,h-2.75*size,w-3*size)
+ }
  c.font='900 '+size+'px Arial, sans-serif';c.fillStyle='#ffcb4b'
  c.fillText('ЛЮЛИН ЕКСПРЕС',size,h-size*1.72,w*.41)
  c.font='600 '+size*.71+'px Arial, sans-serif';c.textAlign='right';c.fillStyle='#fff9e2'

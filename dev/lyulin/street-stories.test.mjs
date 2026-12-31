@@ -143,6 +143,46 @@ test('raised or rolling cars do not block another parked pair, even after drivin
  assert.equal(car.brokenWindow,1)
 })
 
+test('a PEDAL photo keeps the selected car without lifting the blades or summoning its owner',()=>{
+ const {g,s,advance,car,sounds}=setup()
+ assert.equal(s.parkingTarget,s.wiperTarget)
+ Object.assign(g.person,{x:car.x+1000,z:car.z+1000})
+ assert.equal(s.parkingTarget,undefined)
+ Object.assign(g.person,start)
+ const yaw=Math.atan2(car.x-start.x,car.z-start.z)
+ advance(3,{go:1,steer:0},yaw)
+ assert.equal(s.parkingTarget,car)
+ g.nav={field:{id:'tour'}}
+ assert.equal(s.parkingTarget,undefined)
+ g.nav=null
+ s.picture(yaw,s.parkingTarget)
+ assert.equal(s.parkingTarget,undefined)
+ advance(.74)
+ assert.equal(s.active.pedal,car)
+ assert.ok(s.active.capture&&!s.active.kicker)
+ assert.ok(!car.wipers&&!car.claimed&&s.firstCar&&!s.nextCar)
+ assert.ok(sounds.includes('shutter')&&!sounds.includes('alarm'))
+ advance(1)
+ assert.equal(s.parkingTarget,car)
+})
+
+test('a parked car can still attract Grandpa, with the same kick delay and cooldown',()=>{
+ const {s,advance,car,sounds}=setup(()=>0)
+ const yaw=Math.atan2(car.x-start.x,car.z-start.z)
+ advance(3,{go:1,steer:0},yaw)
+ s.picture(yaw,s.parkingTarget)
+ assert.ok(s.active.kicker)
+ advance(.74)
+ assert.ok(s.active.capture&&!s.active.kicked)
+ advance(impactAt-.7)
+ assert.ok(s.active.kicked)
+ assert.ok(sounds.indexOf('shutter')<sounds.indexOf('punt'))
+ advance(3)
+ assert.equal(s.parkingTarget,car)
+ s.picture(yaw,s.parkingTarget)
+ assert.ok(s.active.pedal&&!s.active.kicker)
+})
+
 test('photograph precedes kick, subtitle, rebound and recovery. No loss of health or money',()=>{
  const {g,s,advance,sounds,lines}=setup()
  const crowd=createCrowd(new Scene(),city,true,g.encounter)

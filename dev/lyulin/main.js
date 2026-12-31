@@ -1,6 +1,7 @@
 import {arcade} from './market.js?v=city4'
 import {roomAtHome} from './flat.js?v=city4'
-import {newsroom} from './pocket.js?v=civic5'
+import {newsroom} from './pocket.js?v=pedal1'
+import {pedalSite} from './street-stories.js?v=pedal1'
 import {linkFunding} from './funding.js'
 import {linkPassages,fromPlatform,nearStall,passageGuide} from './passage.js?v=walk3'
 import {mapping} from './coordinates.js'
@@ -24,9 +25,9 @@ import {withPark,startSprint,canSprint,gates} from './west-park.js?v=park1'
 import {laneVisits} from './metro-parking.js'
 import {cityData,approach} from './streetscape.js?v=metro2'
 import {makeIndex,metroViews,shopTerms,shopMatcher,categoryOf,categories,streetView,satellite} from './places.js'
-import {Game} from './game.js?v=civic5'
+import {Game} from './game.js?v=pedal1'
 import {castLife} from './life.js?v=home1'
-import {graphics,loadSky} from './scene.js?v=civic5'
+import {graphics,loadSky} from './scene.js?v=pedal1'
 import {navigator as mapUI} from './map.js?v=city4'
 import {createSound} from './sound.js?v=city4'
 import {connect,board} from './service.js'
@@ -878,10 +879,10 @@ function panel(which,page={}){
   html.innerHTML=`<p><b>Телефон</b> · От иконата горе отвори „Разходи“. Избери документ, натисни „Следи“ и го запази в редакцията. „Сигнали“ предлага задачи по истински преводи. В „Действия“ включи разследване за суми до теб. Точките, услугите и разговорите са игрови.</p><p>Докато вървиш, виждаш най-близкия обект и сумите по документи. Избери знак € за всички записи. Докосни светеща фасада за договора или финансирането на обекта. При училища и градини контурът обозначава сградите в двора. Жълто означава плащане, оранжево — договор или план, червено — данни за проверка. Можеш да караш всяка лека кола. Приближи се до паркиран автомобил или спри до изчакващ шофьор. Избери „Открадни колата“. Ако патрул види кражбата, тръгва след теб. От картата можеш и да повикаш буса.</p>
    ${controls.join('')}${row('Висок или близък изглед от трето лице',touch.matches?'Камера':'V')}<p>Кликни върху картата за телепорт или избери „Маршрут“. Качи се на трамвай 8, погали куче или разгледай магазините и блоковете. Отвори запис за сумите, участниците и източниците.</p>
    ${row('Мисии „На терен“',touch.matches?'Карта → Мисии':'N')}
-   ${row('Направи снимка в „Разходка“',touch.matches?'Бутонът с фотоапарат':'X')}
+   ${row('Снимка пеша · до паркирана кола „Снимай за ПЕДАЛ“',touch.matches?'Фотоапарат':'X')}
    ${row('Вдигни или свали чистачките',touch.matches?'Бутон до паркирана кола':'Z')}
    <p>До метрото се огледай за кола върху тротоара. Приближи се и избери „Вдигни чистачките“. Собственикът може да те снима с телефона си в играта. При кражба героят чупи страничното стъкло, отваря вратата и сяда зад волана.</p>
-   <p>За снимка натисни фотоапарата и изчакай. Ако някой се засили към телефона, можеш да отстъпиш. Докосни миниатюрата, за да свалиш последната снимка. Сценките са измислени. Репликите се озвучават на устройството с мъжки глас или със синтезатор.</p>
+   <p>До паркирана кола избери „Снимай за ПЕДАЛ“. За обикновена снимка отвори „Телефон“ → „Кадри“ → „Снимай“. Ако някой се засили към телефона, отстъпи. Докосни миниатюрата, за да свалиш снимката. Всичко се случва в играта. Не се изпращат сигнали.</p>
    <p><b>Репортер</b> · Влез пеша в синия кръг. Когато спреш, играта заснема изгледа пред теб. Провери договора и отчета, отговори на въпроса и свали репортажа с кадъра. Можеш да повториш снимката. Камерата на телефона не се използва.</p>
    ${row('Строежи и сделки',touch.matches?'Карта → Строежи и сделки':'J')}
    <p>Докосни името на мисията горе вляво, за да я отвориш отново.</p>
@@ -1169,7 +1170,7 @@ $('lastShot').onclick=()=>{
  const image=game.stories.photo
  if(!image)return
  const a=document.createElement('a')
- a.download='lyulin-'+Date.now()+'.jpg'
+ a.download=(image.dataset.pedal?'lyulin-pedal-':'lyulin-')+Date.now()+'.jpg'
  a.href=image.toDataURL('image/jpeg',.92)
  a.click()
 }
@@ -1201,7 +1202,7 @@ function press(code){
  if(code==='KeyI')panel('spending')
  if(code==='KeyN')panel('records',{missions:true})
  if(code==='KeyJ')panel('records')
- if(code==='KeyX'&&!game.ride&&!game.bike&&!game.carAction)game.stories.picture(look)
+ if(code==='KeyX'&&!game.ride&&!game.bike&&!game.carAction)game.stories.picture(look,game.stories.parkingTarget)
  if(code==='KeyF'&&!game.passage){
   if(game.nav?.field)panel('records',{task:game.nav.field})
   else openSite(nearest)
@@ -1377,6 +1378,14 @@ function fightHUD(){
 }
 function wiperCue(car,primary){
  const arrow=$('wiperAim'),button=$('otherWipers')
+ const camera=$('snap'),pedal=!!car&&!camera.hidden
+ if(camera.classList.contains('pedal')!==pedal){
+  camera.classList.toggle('pedal',pedal)
+  const label=pedal?'Снимай за ПЕДАЛ':'Направи снимка'
+  camera.querySelector('span').textContent=label
+  camera.setAttribute('aria-label',label)
+  camera.title=label+' (X)'
+ }
  button.hidden=!car||primary
  if(!button.hidden){
   const label=say(car.wipers?'lowerWipers':'wipers')
@@ -1402,7 +1411,7 @@ function doorCue(p,act){
   cue.style.left=point.x+'px';cue.style.top=point.y+'px'
  }
 }
-let subtitle
+let subtitle,creditUntil=0
 function streetHUD(){
  const kind=game.carAction?.kind
  if(kind!==document.body.dataset.carAction){
@@ -1418,7 +1427,13 @@ function streetHUD(){
  $('shutter').classList.toggle('exposed',!!show&&active.shot)
  const latest=$('lastShot')
  latest.hidden=!photo||!available
- if(photo&&latest.firstElementChild!==photo)latest.replaceChildren(photo,latest.querySelector('svg'))
+ const credit=$('pedalSaved')
+ if(photo&&latest.firstElementChild!==photo){
+  latest.replaceChildren(photo,latest.querySelector('svg'))
+  creditUntil=photo.dataset.pedal?game.time+2.9:0
+  credit.lastElementChild.textContent=pedalSite
+ }
+ credit.hidden=latest.hidden||game.time>=creditUntil
  sound.dialogue(line)
  if(line===subtitle)return
  subtitle=line

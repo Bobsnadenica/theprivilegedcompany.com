@@ -12,8 +12,8 @@ import {playparks} from './playparks.js'
 import {beacons} from './beacons.js'
 import {fieldRadius} from './fieldwork.js'
 import {fieldPhoto} from './dispatch.js'
-import {handset,streetPhoto} from './handset.js'
-import {ease} from './street-stories.js?v=walk3'
+import {handset,streetPhoto} from './handset.js?v=pedal1'
+import {ease} from './street-stories.js?v=pedal1'
 import {carShot} from './car-shot.js'
 import {glassBurst} from './glass.js'
 import {stationCars} from './yoanna.js?v=metro2'
@@ -416,23 +416,38 @@ export function graphics(canvas,game,low,photo=null){
   const cut=!reduced&&!highView&&story?.focus||0
   orbit+=(cut-orbit)*(snap?1:1-Math.exp(-dt*11))
   const partner=story?.owner?.end
-  const focus=partner?{x:p.x+(partner.x-p.x)*orbit*.48,z:p.z+(partner.z-p.z)*orbit*.48}:
+  let focus=partner?{x:p.x+(partner.x-p.x)*orbit*.48,z:p.z+(partner.z-p.z)*orbit*.48}:
    orbit>.001?walk(p,story?.yaw??look,.65*orbit):
    frame||duel>.001?walk(p,p.yaw,.58*frame+.42*duel):p
   const passenger=p.type==='bus'
-  const heading=look+duel*.94*(fight.flank||1)+(passenger?-.204:0)+frame*turn(look,p.yaw+(turn(p.yaw,look)>0?1.15:-1.15))+orbit*(partner?turn(look,story.yaw-story.side*.75):1.03)
+  let heading=look+duel*.94*(fight.flank||1)+(passenger?-.204:0)+frame*turn(look,p.yaw+(turn(p.yaw,look)>0?1.15:-1.15))+orbit*(partner?turn(look,story.yaw-story.side*.75):1.03)
   const fallen=fight.down?clamp(fight.down.age/1.5,0,1):0
   const height=passenger?1.63:tram?2.55:onFoot?.92+step+(game.bike?.lift||0)*.26+game.jumped*.5-.31*frame-.57*fallen:1.34
   const nearStairs=highView&&onFoot&&city.metroViews.some(d=>dist(p,d)<5)
   zoom+=(Number(highView&&!trip&&!nearStairs)-zoom)*(reduced?1:1-Math.exp(-dt*9))
   const lift=zoom*(1-frame)+(reduced?0:fallen*fallen*(3-2*fallen)*.85)
-  const distance=(passenger?18.9:tram?15.6:game.bike?4.56+speed*.049:onFoot?3.72-1.10*frame-.36*duel+surround*1.52+.78*lens-orbit*(portrait?.42:.81):7.15+speed*.039)+(portrait?(onFoot?.46:1.6):0)+lift*(tram?7:4)
+  let distance=(passenger?18.9:tram?15.6:game.bike?4.56+speed*.049:onFoot?3.72-1.10*frame-.36*duel+surround*1.52+.78*lens-orbit*(portrait?.42:.81):7.15+speed*.039)+(portrait?(onFoot?.46:1.6):0)+lift*(tram?7:4)
   // Keep the familiar walking camera, extending only the upward end of
   // the drag. Lower the eye as the aim rises, with clearance above paving.
   const up=onFoot&&!trip&&!highView?clamp(-tilt-.18,0,.49)*(1-frame)*(1-duel):0
-  const angle=clamp(tilt+(passenger?.267:tram?.33:onFoot?.333:.275)+.36*lift+.49*surround,up?-.075:.1,1.14)
+  let angle=clamp(tilt+(passenger?.267:tram?.33:onFoot?.333:.275)+.36*lift+.49*surround,up?-.075:.1,1.14)
   // Aim a little above and beside the player so the subject never covers a marker.
-  const side=passenger?-1.08:tram?2.45:onFoot?(portrait?.48*lens:.54*(1-frame)*(1-duel)*(1-orbit)+.72*lens):0
+  let side=passenger?-1.08:tram?2.45:onFoot?(portrait?.48*lens:.54*(1-frame)*(1-duel)*(1-orbit)+.72*lens):0
+  // Use the normal camera and wall clearance. Hold a three-quarter view
+  // across the shutter tick, then give control back before the kick.
+  const car=story?.pedal
+  const pose=car?(reduced?Number(story.age<1):ease(story.age/.56)*ease((1.49-story.age)/.65)):0
+  if(pose){
+   if(story.viewYaw==null){
+    const axis=car.yaw+(Math.cos(look-car.yaw)<0?Math.PI:0)
+    story.viewYaw=axis+(turn(axis,look)<0?-.63:.63)
+   }
+   focus={x:focus.x+(car.x-focus.x)*pose,z:focus.z+(car.z-focus.z)*pose}
+   heading+=turn(heading,story.viewYaw)*pose
+   distance+=(clamp(4.1/camera.aspect,5.1,10)-distance)*pose
+   angle+=(.41-angle)*pose
+   side*=1-pose
+  }
   const y=height+Math.sin(angle)*distance
   let length=Math.cos(angle)*distance
   // Glass doors and their frames project beyond the mapped wall. Keep the
@@ -449,6 +464,7 @@ export function graphics(canvas,game,low,photo=null){
   pos.set(eye.x,height+(y-height)*fraction+rise,eye.z)
   const aim=walk(focus,heading,onFoot?Math.max(0,2.35-length)*.62:0,onFoot?side*.87*fraction:0)
   target.set(aim.x,height+(onFoot?.37*(1-frame)+up*length*.77+lens*.39-orbit*(.20+.21*(story?.scoop||0)):.35),aim.z)
+  if(pose)target.y+=(.45-target.y)*pose
   fov+=Math.min(10,speed*.38)+up*41
   if(!intro&&!trip&&!highView&&!reduced)shot(pos,target,portrait)
   if(trip)followStairs(trip,look,tilt,pos,target)
@@ -516,7 +532,7 @@ export function graphics(canvas,game,low,photo=null){
   }
   // A building may have unrelated documents with different statuses. Keep
   // their coloured highlights out of the selected contract's photograph.
-  const visibleSites=intro||trip||game.nav?.field?[]:game.sites||[]
+  const visibleSites=intro||trip||game.nav?.field||pose?[]:game.sites||[]
   funding.draw(visibleSites,p,time)
   lights(visibleSites,p,camera,time,game.nav?.field&&game.nav)
   fx.reflect.storm.snow.value=!trip&&district?.weather===3?1:0
@@ -524,7 +540,7 @@ export function graphics(canvas,game,low,photo=null){
   if(story?.capture||game.captureRequest){
    if(story)story.capture=false
    if(game.captureRequest)game.captureRequest=false
-   try{game.stories.photo=streetPhoto(canvas)}
+   try{game.stories.photo=streetPhoto(canvas,!!car)}
    catch{game.notify('noPicture')}
   }
   if(shutter&&game.nav?.field){

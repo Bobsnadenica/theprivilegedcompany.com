@@ -2,7 +2,7 @@ import {terrace,pace} from './rooftop.js?v=city4'
 import {roofStructure} from './buildings.js?v=city4'
 import {neighbour} from './street-leads.js?v=city4'
 import {cityWatch} from './city-watch.js?v=city4'
-import {reporter} from './newsroom.js?v=civic5'
+import {reporter} from './newsroom.js?v=pedal1'
 import {district,drives,chassis,clockText} from './neighborhood.js?v=civic5'
 import {dist,walk} from './world.js'
 import {money,ids} from '../public-money/model.js'
@@ -105,9 +105,11 @@ export function newsroom(game,api){
   if(track.paused)track.play().catch(()=>{station=null;played=false;say('За радиото включи звука от иконата.')})
  }
  phone=reporter(game,{...api,transport,camera,roof,replay:movies.toggle,
-  snap(){
+  snap(pedal=false){
    if(!game.stories.available||game.stories.active||game.bike)return 'Изчакай свободен момент на улицата, пеша.'
-   game.stories.picture(api.look())
+   const car=pedal&&game.stories.parkingTarget
+   if(pedal&&!car)return 'Приближи се пеша до паркирана кола.'
+   game.stories.picture(api.look(),car)
   },
   taxi(){
    if(game.ride?.type!=='car'||game.encounter.wanted||game.nav&&!game.nav.taxi)return 'Седни в автомобил без активен маршрут или преследване.'

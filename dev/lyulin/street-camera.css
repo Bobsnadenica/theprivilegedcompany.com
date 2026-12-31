@@ -16,6 +16,18 @@
  background-size:32px 2px,32px 2px,32px 2px,32px 2px,2px 32px,2px 32px,2px 32px,2px 32px;
  background-repeat:no-repeat;filter:drop-shadow(0 1px 3px #03142266)}
 #shutter.exposed{inset:0;background:#fff9db47}
+#pedalSaved{position:absolute;top:calc(var(--top) + 78px);left:50%;transform:translateX(-50%);
+ color:#82f6d5;text-align:center;font-size:12px;padding:8px 18px;background:#0b2338f7;
+ border:1px solid #78f3cf94;width:max-content;pointer-events:none}
+#pedalSaved strong{display:block;color:white;font-size:16px}
+#hud:has(#pedalSaved:not([hidden]),#shutter:not([hidden])) :is(#receipt,#nd-event,#nd-find){visibility:hidden}
+@media (pointer:coarse),(max-width:800px){
+ #pedalSaved{left:var(--edge);transform:none}
+ body[data-story] #pedalSaved{top:calc(var(--top) + 162px)}
+}
+@media (max-height:520px) and (orientation:landscape){
+ #hud #pedalSaved{top:calc(var(--top) + 53px);left:50%;transform:translateX(-50%);padding:5px 12px}
+}
 #dialogue{position:absolute;z-index:3;left:50%;transform:translateX(-50%);bottom:calc(var(--bottom) + 10px);
  text-align:center;background:#081521ed;border:1px solid #f7e3b144;box-shadow:0 3px 22px #04152859;
  border-radius:14px;width:max-content;max-width:min(53vw,670px);padding:10px 24px;text-wrap:balance}
@@ -67,23 +79,50 @@ body:not([data-ride=foot]) #takeCar,body[data-passage] #takeCar{display:none}
  #takeCar{bottom:calc(var(--bottom) + 66px)}
  #otherWipers{bottom:calc(var(--bottom) + 122px)}
 }
-/* At a station the entrance keeps its own key. Group the two car
-   actions alongside the radar, leaving the player and doorway visible. */
-@media(max-width:800px) and (min-height:521px){
- #vehicleActions:has(#otherWipers:not([hidden])){
-  position:absolute;display:flex;gap:6px;bottom:calc(var(--bottom) + 218px);
+/* Keep the camera and vehicle actions together, clear of the station entrance. */
+#vehicleActions:has(#snap.pedal,#otherWipers:not([hidden])){
+ position:absolute;display:flex;align-items:stretch;justify-content:center;gap:7px;
+ bottom:calc(var(--bottom) + 128px);left:50%;transform:translateX(-50%);width:max-content
+}
+#vehicleActions:has(#snap.pedal,#otherWipers:not([hidden])) button{
+ position:static;transform:none;display:flex;align-items:center;justify-content:center;
+ width:auto;line-height:1.2;white-space:nowrap;gap:6px;padding:9px 13px;border-radius:16px
+}
+#vehicleActions #otherWipers{color:#10213a;background:#ffce55}
+#vehicleActions #otherWipers kbd,#snap.pedal kbd{color:#10213a;border-color:#10213a66}
+#snap.pedal{color:#0b2836;background:#78f3cf;border-color:#cbffef;font-weight:800}
+#snap.pedal:hover{background:#a6fce3}
+#snap.pedal span{display:inline}
+@media(pointer:fine) and (min-width:801px) and (max-width:1060px) and (min-height:521px){
+ #vehicleActions:has(#snap.pedal,#otherWipers:not([hidden])){
+  left:calc(var(--edge) + 160px);right:var(--edge);margin:auto;width:auto;transform:none
+ }
+ #vehicleActions:has(#snap.pedal,#otherWipers:not([hidden])) button{white-space:normal;max-width:33%;font-size:13px;padding:7px;gap:4px}
+}
+@media(pointer:coarse),(max-width:800px){
+ #vehicleActions:has(#snap.pedal,#otherWipers:not([hidden])){
+  bottom:calc(var(--bottom) + 218px);gap:5px;width:auto;transform:none;
   left:calc(var(--edge) + min(23vw,21vh,134px) + 8px);right:var(--edge);
-  max-width:365px;margin:auto
+  max-width:395px;margin:auto
  }
- #vehicleActions:has(#otherWipers:not([hidden])) button{
-  position:static;transform:none;display:flex;flex:1;align-items:center;justify-content:center;
-  line-height:1.18;white-space:normal;gap:5px;text-align:left;padding:8px 10px;min-height:48px;
-  border-radius:15px;max-width:176px
+ #vehicleActions:has(#snap.pedal,#otherWipers:not([hidden])) button{
+  flex:1;min-width:0;max-width:175px;min-height:48px;flex-direction:column;white-space:normal;
+  text-wrap:balance;font-size:12px;text-align:center;line-height:1.13;padding:6px 2px;gap:3px
  }
- #vehicleActions #otherWipers{color:#10213a;background:#ffce55}
+ #vehicleActions #snap.pedal svg{width:21px;height:21px}
  #vehicleActions:has(#otherWipers:not([hidden])) #takeCar{color:#fff7e2;border-color:#accbd2}
 }
-@media(max-width:374px) and (min-height:521px){
- #vehicleActions:has(#otherWipers:not([hidden])) svg{display:none}
- #vehicleActions:has(#otherWipers:not([hidden])) button{font-size:12px;padding:6px 4px;text-align:center}
+@media(max-height:520px) and (orientation:landscape){
+ #vehicleActions:has(#snap.pedal,#otherWipers:not([hidden])){
+  bottom:calc(var(--bottom) + 81px);left:50%;right:auto;transform:translateX(-50%);width:min(53vw,385px)
+ }
+ #vehicleActions:has(#snap.pedal,#otherWipers:not([hidden])) button{
+  flex:1;min-width:0;white-space:normal;line-height:1.16;font-size:12px;padding:5px 3px
+ }
+ #vehicleActions:has(#snap.pedal,#otherWipers:not([hidden])) :is(svg,kbd){display:none}
+}
+@media(max-width:374px){
+ #vehicleActions:has(#snap.pedal,#otherWipers:not([hidden])) svg{display:none}
+ #vehicleActions:has(#snap.pedal,#otherWipers:not([hidden])) button{font-size:11px;padding:5px 1px}
+ #vehicleActions button#otherWipers:not([hidden]){flex-grow:1.24}
 }
