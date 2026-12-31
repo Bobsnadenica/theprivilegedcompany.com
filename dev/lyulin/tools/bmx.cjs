@@ -21,9 +21,18 @@ async function tour(browser,touch){
  page.on('console',e=>{if(e.type()==='error'&&/NaN|WebGL|shader|GL_INVALID|THREE/i.test(e.text()))errors.push(e.text().slice(0,200))})
  page.on('response',r=>{if(r.status()>=400&&r.url().includes('/lyulin/'))errors.push(r.url())})
  const mount=()=>touch?click('#bmx'):kb.press('z')
+ const checkControls=async(...extra)=>{
+  const covered=await page.evaluate(ids=>ids.filter(id=>{
+   const el=document.getElementById(id)
+   const {x,y,width,height}=el.getBoundingClientRect()
+   return !el.contains(document.elementFromPoint(x+width/2,y+height/2))
+  }),['bmx','mute','radar','atlas','stick','jump',...extra])
+  assert.deepEqual(covered,[],'Covered controls at '+page.viewportSize().width+'px: '+covered)
+ }
  try{
   await page.goto(url+'?place=west-park')
   await show('#bmx')
+  if(touch)await checkControls('snap')
   await snap('bike-stand')
   await mount()
   await show('body[data-bike] #ring')
@@ -31,6 +40,7 @@ async function tour(browser,touch){
   assert.equal(await page.isVisible('#punch'),false)
   await snap('bmx')
   if(touch){
+   await checkControls('ring','wheelie','action')
    await click('#ring')
    await click('#action')
   }else{
@@ -70,6 +80,17 @@ async function tour(browser,touch){
   assert.equal((text.match(/\d+,\d м/g)||[]).length,2)
   await click('#close')
   await show('body[data-bike] #ring')
+  if(touch)for(const [width,height] of [[844,390],[568,320]]){
+   await page.setViewportSize({width,height})
+   await checkControls('ring','wheelie')
+   await snap('bmx-landscape-'+width)
+   await click('#ring')
+   await mount()
+   await show('body:not([data-bike]) #bmx')
+   await checkControls('snap')
+   await mount()
+   await show('body[data-bike] #ring')
+  }
   assert.equal(await page.evaluate(()=>document.querySelector('#city').getContext('webgl2').getError()),0)
   assert.deepEqual(errors,[])
   console.log(touch?'Touch':'Keyboard','BMX, wheelie, jump, crossing, dismount, remount, records OK')

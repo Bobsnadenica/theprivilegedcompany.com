@@ -29,6 +29,17 @@ body[data-bike][data-ride=foot] #ring{display:flex;position:absolute;top:calc(va
 @media (pointer:coarse),(max-width:800px){
  body[data-bike][data-ride=foot] #ring{top:calc(var(--top) + 152px);width:46px;height:44px}
 }
-@media (max-height:430px){
+@media (max-width:500px) and (min-height:501px){
+ body[data-ride=foot]:has(#bmx:not([hidden])) #mute{right:56px}
+}
+@media (max-height:500px){
+ body[data-ride=foot]:has(#bmx:not([hidden])) #mute{position:static}
+ body[data-ride=foot]:has(#bmx:not([hidden])) #job{max-width:31%}
+ body[data-ride=foot]:has(#bmx:not([hidden])) #radar{
+  left:var(--edge);right:auto;top:calc(var(--top) + 80px);width:min(21vh,100px)
+ }
+ body[data-bike][data-ride=foot] #hud .touch #wheelie{
+  bottom:calc(var(--bottom) + 13px);right:calc(var(--edge) + 107px);width:60px;height:60px
+ }
  body[data-bike][data-ride=foot] #ring{top:calc(var(--top) + 100px);right:calc(var(--edge) + 57px)}
 }
