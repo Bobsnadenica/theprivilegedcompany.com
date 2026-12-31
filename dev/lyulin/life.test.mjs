@@ -39,6 +39,28 @@ test('each new neighbour has an adult age, a different name, message, outfit and
  assert.ok(homes.size>95)
 })
 
+test('a new life starts on foot at its own mapped block, facing its facade',()=>{
+ const game=new Game(city),rng=rand(903)
+ game.park(parked(city,game.cars,460))
+ game.park(stationCars(city,game.cars.concat(game.traffic)))
+ game.park(curbRows(city,game.cars.concat(game.traffic)))
+ game.carIndex=new CarIndex(game.cars)
+ for(let i=1;i<=24;i++){
+  if(i===2)game.restart()
+  const previous=game.life
+  game.nav={x:0,z:0,field:{}}
+  const life=castLife(game,rng),{home}=life
+  assert.notEqual(life.block,previous?.block)
+  assert.equal(life.number,i)
+  assert.equal(game.player,game.person)
+  assert.equal(game.nav,null)
+  assert.equal(game.person.life,life)
+  assert.deepEqual([game.player.x,game.player.z],[home.x,home.z])
+  assert.equal(game.player.yaw,Math.atan2(home.door[0]-home.x,home.door[1]-home.z))
+  assert.equal(city.data.facts[home.block].ref,home.brand)
+ }
+})
+
 test('metro and store avatars use the same material changes as the street without replacing a hand or rig',()=>{
  const g=new Game(city),model=createPerson(),grip=model.userData.grip
  const first=castLife(g)
@@ -46,7 +68,6 @@ test('metro and store avatars use the same material changes as the street withou
  const mesh=model.children.find(m=>m.isSkinnedMesh)
  const colours=mesh.geometry.attributes.color
  const before=colours.array.slice()
- g.visit(first.home)
  g.travel('home')
  assert.equal(g.life,first)
  assert.equal(g.person.life,first)

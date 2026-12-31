@@ -30,12 +30,10 @@
 #prologue .assignment{border-left:4px solid var(--gold);padding-left:1em;margin:1.3em 0 1.55em}
 .assignment h3{margin:0 0 .52em;color:var(--gold)}
 #prologue .assignment p{font-weight:720}
-#prologue footer{display:flex;gap:12px;flex-wrap:wrap}
+#prologue footer{display:flex}
 #prologue button{border-radius:11px;font-size:clamp(15px,1.14vw,20px);min-height:50px}
 #beginLife{box-shadow:0 3px #ab711c;color:#121d24;padding:10px 24px;font-weight:900}
 #beginLife span+span{font-size:1.4em;line-height:1}
-#atHome{background:#0b1c2ccc;border-color:#fff6e372}
-#atHome:hover{background:#244661}
 #prologue .evidence{margin-top:1.4em;color:#d4dfe3;font-size:clamp(13px,.76em,17px)}
 #prologue .evidence b{color:white}
 .from-home{display:flex;align-items:center;gap:13px;width:min(34vw,390px);position:absolute;right:4vw;bottom:8%;
@@ -59,7 +57,6 @@
  #lifeTitle{font-size:min(15.5vw,8.4svh);margin:.31em 0 .23em}
  #lifeTitle.long{font-size:min(11.45vw,8.5svh)}
  #prologue .assignment{margin:1em 0 1.24em}
- #prologue footer{gap:9px}
  #prologue button{padding:10px 12px;font-size:clamp(14px,3.8vw,18px);flex:auto;min-height:47px}
  #prologue .evidence{font-size:clamp(12px,1.64svh,16px);text-align:center;margin-top:1em}
  #prologue .from-home{order:-1;position:relative;inset:auto;margin:var(--top) 0 auto -2vw;

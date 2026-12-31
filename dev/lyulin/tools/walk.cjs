@@ -33,7 +33,11 @@ async function check(browser,width,height,touch){
  }
  try{
   await p.goto(url+'?explore=1')
-  await wait('#receipt[data-id="c-538268"]')
+  await p.fill('#money-query','c-538268')
+  await click('.budget-row[data-project="c-538268"]')
+  await click('.site-actions .primary')
+  await wait('#receipt[data-id="c-538268"] [data-fold]')
+  if(await p.isVisible('#receipt.folded [data-fold]'))await click('#receipt [data-fold]')
   await snap('park')
   await reachable('[data-file]')
   await reachable('#job')

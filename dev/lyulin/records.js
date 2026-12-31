@@ -240,7 +240,7 @@ export function mountFiles(root,data,game,page,api){
    <p>${task.prompt}</p>
    <div class="file-note">Договор C${r.id} · ${date(r.date)} · ${link(source(r),'ЦАИС ЕОП')}</div>
    ${r?.site?.visit?`<p>${active?'Следвай синята стрелка. ':''}Влез пеша в кръга и спри за секунда. Играта ще запази кадър за репортажа.</p>
-    <div class="actions">${btn('start',active?'До началото на отсечката':'Старт до обекта',true)}${btn('route',active?'Продължи':'Покажи маршрут')}${active?btn('stop','Спри мисията'):''}</div>`:'<p>Мястото не се зареди. Можеш да видиш договора в „Строежи и сделки“.</p>'}`)
+    <div class="actions">${btn('route',active?'Продължи':'Покажи маршрут',true)}${btn('start','Телепорт до обекта')}${active?btn('stop','Спри мисията'):''}</div>`:'<p>Мястото не се зареди. Можеш да видиш договора в „Строежи и сделки“.</p>'}`)
   action('missions',missions);action('stop',api.stop)
   action('start',()=>api.begin(task,r.site,true))
   action('route',()=>active?api.resume():api.begin(task,r.site,false))
@@ -294,7 +294,7 @@ export function mountFiles(root,data,game,page,api){
  if(page.quick){
   const task=tours.find(t=>!done.has(t.id))
   const site=task&&get(task.id)?.site
-  if(site?.visit)api.begin(task,site,true)
+  if(site?.visit)api.begin(task,site,false)
   else missions()
  }
  else if(page.missions)missions()

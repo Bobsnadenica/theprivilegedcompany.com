@@ -30,6 +30,7 @@ const pick=(list,rng)=>list[Math.floor(rng()*list.length)]
 const different=(list,last,rng)=>pick(list.filter(v=>v!==last),rng)
 
 function clearShot(game,home){
+ if(game.city.blocks(home.x,home.z,.46)||game.city.obstacle(home.x,home.z,.46))return false
  const yaw=Math.atan2(home.door[0]-home.x,home.door[1]-home.z)
  const cars=game.nearCars(home,8)
  for(const side of [-.24,0,.24])for(let n=0;n<3.1;n+=.35){
@@ -77,12 +78,14 @@ export function nextLife(city,last={},rng=Math.random,game){
 
 // Store only enough to avoid repeating the same draw on a reload of this
 // tab. Shared URLs still open the public destination with a fresh character.
-export function castLife(game){
+export function castLife(game,rng=Math.random){
  let last=game.life
  if(!last)try{last=JSON.parse(sessionStorage.getItem('lyulin.lastCast'))}catch{}
- const life=game.life=nextLife(game.city,last||{},Math.random,game)
+ const life=game.life=nextLife(game.city,last||{},rng,game)
  life.number=(game.person.life?.number||0)+1
  game.person.life=life
+ // The portrait and the first playable frame share one safe, mapped position.
+ game.visit(life.home)
  const {name,age,block,outfit,note}=life
  try{sessionStorage.setItem('lyulin.lastCast',JSON.stringify({name,age,block,outfit,note}))}catch{}
  return life

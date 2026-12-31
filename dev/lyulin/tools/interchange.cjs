@@ -12,9 +12,7 @@ const url=(process.env.SITE||'http://127.0.0.1:5393')+'/share/lyulin/'
   p.on('pageerror',e=>errors.push(e.message))
   p.on('console',e=>{if(e.type()==='error')errors.push(e.text().slice(-190))})
   const snap=id=>process.env.SHOTS?p.screenshot({path:process.env.SHOTS+'/'+id+'.png'}):null
-  await p.goto(url)
-  await p.click('#play:enabled')
-  await p.click('#beginLife')
+  await p.goto(url+'?place=metro-Lyulin')
   await p.waitForSelector('body[data-metro-door]')
   await p.keyboard.press('e')
   await p.waitForSelector('#stationName:has-text("Люлин")')

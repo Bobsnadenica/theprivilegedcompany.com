@@ -20,7 +20,7 @@ import {withPark,startSprint,canSprint,gates} from './west-park.js'
 import {cityData,approach} from './streetscape.js'
 import {makeIndex,metroViews,shopTerms,shopMatcher,categoryOf,categories,streetView,satellite} from './places.js'
 import {Game} from './game.js'
-import {castLife} from './life.js'
+import {castLife} from './life.js?v=home1'
 import {graphics,loadSky} from './scene.js'
 import {navigator as mapUI} from './map.js'
 import {createSound} from './sound.js'
@@ -50,7 +50,7 @@ const labels={
  sprint:'Старт · Парков спринт',sprintCancel:'Спринтът е прекъснат',
  residentLost:'Загина минувач',officerLost:'Загина полицай',
  backup:'Полицаят повика подкрепление',moreBackup:'Идва още един патрул',
- escaped:'Избяга от полицията',released:'Отново си на свобода · Метро Люлин',noTravel:'Не можеш да се телепортираш по време на преследване',
+ escaped:'Избяга от полицията',released:'Отново си на свобода · Пред твоя блок',noTravel:'Не можеш да се телепортираш по време на преследване',
  bakery:'Вземи баница',flowers:'Вземи цветя за мама',books:'Прочети за метрото',coffee:'Вземи кафе',
  snack:'Топла баница. Айрянът свърши.',espresso:'Късо кафе. Дълъг подлез.',
  bouquet:'„За мен ли са, или пак си загазил?“ — Мама',
@@ -284,7 +284,6 @@ function metroFrame(key,dt){
 }
 $('exits').onclick=()=>panel('exits')
 $('train').onclick=()=>panel('train')
-$('projectStart').onclick=()=>{enterCity();explore()}
 function switchView(){
  highView=!highView
  store.set('highView',highView?'1':'0')
@@ -408,13 +407,12 @@ function routeSite(site,item){
  game.nav={...site.pin,place:{en:site.place,bg:site.place},site}
  navigate()
 }
-function startWalk(shop){
+function startWalk(shop,share=true){
  if(pursuitBlocksTravel())return
  active=null
  if(mode==='menu')enterCity()
- const url=navigationURL()
- url.searchParams.set('place',shop.id)
- history.replaceState(null,'',url)
+ // A personal return point must not become a destination for the next life.
+ markProject(null,share?new URLSearchParams({place:shop.id}):null)
  destination=approach(shop,game.city.data.shops)
  game.visit(destination)
  align();tilt=destination.tilt??-.135
@@ -566,7 +564,7 @@ function files(html,page){
  let live=true
  text('heading',page.missions||page.task?'На терен':'Строежи и сделки')
  html.innerHTML='<p role="status">Зареждане на документите…</p>'
- import('./records.js').then(async mod=>{
+ import('./records.js?v=home1').then(async mod=>{
   const data=await mod.records()
   if(!live)return
   mod.mountFiles(html,data,game,page,{
@@ -847,7 +845,7 @@ function panel(which,page={}){
    ${row('Удар с юмрук',touch.matches?'Бутон „Удар“':'G')}
    <p>Обърни се към минувач и го приближи. Натисни за един удар или задръж за серия срещу същия противник. Серията спира при пропуск или падане. Патрулите са отбелязани с „П“ на малката карта. Ако полицай наблизо види удара, ще те подгони.</p>
    <p><b>Здраве</b> · Сърцето до картата показва твоето здраве. Над противника виждаш неговото. Отдръпни се при замах. При нула здраве героят загива. Следващият съсед поема разследването. Завършените проверки се запазват. Извън бой и преследване здравето ти започва да се възстановява след 10 секунди.</p>
-   <p><b>Задържане</b> · Полицаят трябва да е до теб и да останеш на място 3 секунди. Помръдни или отвърни с удар, за да прекъснеш броенето. При арест се връщаш при метростанция „Люлин“.</p>
+   <p><b>Задържане</b> · Полицаят трябва да е до теб и да останеш на място 3 секунди. Помръдни или отвърни с удар, за да прекъснеш броенето. След арест се връщаш пред своя блок.</p>
    <p><b>Издирване</b> · Една звезда при нападение или кражба на кола пред патрул, две при удар по полицай, три при повален полицай или загинал минувач пред патрул. При загинал полицай получаваш четири звезди, а при втори в същото преследване — пет. Важи и при сблъсък с кола.</p>
    <p>Излез от полезрението на патрулите. Звездите ще пулсират, докато те търсят. Времето за укриване расте от 6 до 20 секунди.</p>
    <p><b>Щети</b> · При удар се огъват ламарини, пукат се стъкла и падат брони. До скоростта виждаш колко е повредена колата. При сериозни щети губиш мощност. Можеш да събориш колчета, огради и части от зидове. „Възстанови града“ поправя щетите.</p>
@@ -921,7 +919,7 @@ $('sheet').onclick=e=>{
  if(hall&&key!=='resume'){panel(key);return}
  if(key==='layers'){panel('spending',{view:'maps'});return}
  if(key==='resume'){resume();return}
- if(key==='block'){startWalk(game.life.home);return}
+ if(key==='block'){startWalk(game.life.home,false);return}
  if(key==='missions'||key==='records'){panel('records',{missions:key==='missions'});return}
  if(key==='help'||key==='journeys'||key==='map'||key==='shops'||key==='spending'){panel(key);return}
  resume()
@@ -945,9 +943,10 @@ $('panel').oncancel=e=>{e.preventDefault();resume()}
 $('close').onclick=resume
 $('how').onclick=()=>panel('help')
 $('shops').onclick=()=>panel('shops')
-$('numbers').onclick=()=>{startAtMetro();panel('spending')}
-$('records').onclick=()=>{startAtMetro();panel('records')}
-$('missions').onclick=()=>{startAtMetro();panel('records',{missions:true})}
+$('numbers').onclick=()=>{enterCity();panel('spending')}
+$('projectStart').onclick=()=>{enterCity();panel('spending',{list:true})}
+$('records').onclick=()=>{enterCity();panel('records')}
+$('missions').onclick=()=>{enterCity();panel('records',{missions:true})}
 $('reportStart').onclick=()=>prologue('report')
 $('job').onclick=()=>game.nav?.field?panel('records',{task:game.nav.field}):panel('spending')
 $('inspect').onclick=()=>openSite(nearest)
@@ -957,20 +956,8 @@ function enterCity(){
  if(mode==='play')return
  mode='play';document.body.dataset.mode=mode
  $('hud').hidden=false;$('start').hidden=true
- align();audio();lastTime=performance.now()
-}
-function explore(){
- const first=game.sites.find(s=>s.visit&&s.items.some(r=>r.id==='c-538268'))||game.sites.find(s=>s.visit)
- if(first)atSite(first)
- else if(financeError)panel('spending')
-}
-function startAtMetro(){
- const station=walks.find(p=>p.id==='metro-Lyulin')
- if(station){
-  startWalk(station)
-  if(!$('receipt').classList.contains('folded'))$('receipt').querySelector('[data-fold]').click()
- }
- else {enterCity();explore()}
+ align();tilt=destination?.tilt??0
+ audio();lastTime=performance.now()
 }
 $('play').onclick=()=>prologue('walk')
 let chapter,sceneTime=0
@@ -979,7 +966,8 @@ function prologue(reason){
  clear()
  const fresh=reason==='death'||reason==='restart'
  const life=fresh?castLife(game):game.life
- game.visit(life.home)
+ destination=life.home
+ active=nearest=preferredRecord=viewingFacade=null
  mode=document.body.dataset.mode='prologue'
  chapter=reason;sceneTime=0
  $('start').hidden=$('hud').hidden=true
@@ -1000,25 +988,22 @@ function prologue(reason){
  text('lifeAge',life.age)
  text('lifeBlock',life.address)
  text('lifeMessage',life.message)
- $('beginLife').firstElementChild.textContent=reason==='report'?'Към проверката':'Към метрото'
- text('atHome','Пред блока')
+ $('beginLife').firstElementChild.textContent='Тръгни от бл. '+life.home.brand
  $('prologue').hidden=false
  $('prologue').scrollTop=0
  $('lifeTitle').focus({preventScroll:true})
  align()
  lastTime=performance.now()
 }
-function beginLife(home=false){
+function beginLife(){
  if(mode!=='prologue')return
  clear()
  $('prologue').hidden=true
  enterCity()
- if(home)startWalk(game.life.home)
- else startAtMetro()
- if(chapter==='report'&&!home)panel('records',{quick:true})
+ if(chapter==='report')panel('records',{quick:true})
 }
-$('beginLife').onclick=()=>beginLife()
-$('atHome').onclick=()=>beginLife(true)
+$('beginLife').onclick=beginLife
+$('atHome')?.remove() // Older cached title screens offered a second start location.
 function currentAction(shop=streetEntrance()){
  if(game.encounter.locked||game.jumped)return
  if(game.passage){
@@ -1552,7 +1537,7 @@ function animate(now){
    const died=game.encounter.returning==='death'
    clear();markProject(null)
    if(died){prologue('death');return}
-   startAtMetro();notify('released')
+   startWalk(game.life.home,false);notify('released')
    break
   }
   look+=game.cameraTurn||0
@@ -1611,7 +1596,7 @@ async function boot(){
  retail=retailDirectory(city.data)
  map=mapUI(game,$('radar').firstElementChild)
  view=graphics(canvas,game,matchMedia('(pointer:coarse)').matches||innerWidth<750,photo)
- castLife(game)
+ destination=castLife(game).home
  walks=[...game.city.data.shops,...game.city.data.businesses,...game.city.data.blockViews,...metroViews(game.city),...raw.park.visits]
  if(city.data.school)walks.push(city.data.school.visit)
  if(city.data.pasteur)walks.push(city.data.pasteur.visit)
@@ -1639,7 +1624,7 @@ async function boot(){
  const permit=params.get('permit'),line=params.get('line')
  if(params.has('missions')||params.has('records')){
   if(!navigator.userActivation?.isActive)muted=true
-  startAtMetro()
+  enterCity()
   markProject(null,params.has('missions')?'missions=1':'records=1')
   const task=tours.find(t=>t.id===Number(params.get('missions')))
   panel('records',{task,missions:params.has('missions')&&!task,key:params.get('records')})
@@ -1674,7 +1659,7 @@ async function boot(){
   }else if(layer){
    if(!target||!visitPoint(target,new URLSearchParams(stop?{stop}:{point})))panel('spending',{view:'maps',layer})
   }else if(params.has('stats'))panel('spending',{view:params.get('stats'),layer:params.get('layer')})
-  else explore()
+  else panel('spending',{list:true})
  }
 }
 canvas.addEventListener('webglcontextlost',event=>{

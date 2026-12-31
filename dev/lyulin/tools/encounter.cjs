@@ -2,6 +2,7 @@
 // toward the first pedestrian. No injected clock or simulation state.
 const assert=require('node:assert/strict')
 const {chromium}=require('playwright')
+const {checkHome}=require('./home.cjs')
 const site=process.env.SITE||'http://127.0.0.1:5393'
 
 async function play(browser,touch,combat){
@@ -11,15 +12,18 @@ async function play(browser,touch,combat){
  page.on('pageerror',e=>errors.push(e.message))
  page.on('response',r=>{if(r.status()>=400&&r.url().includes('/dev/lyulin/'))errors.push(r.url())})
  try{
-  await page.goto(site+'/share/lyulin/')
-  await page.waitForSelector('#play:enabled')
-  await page.click('#play')
-  const identity=()=>page.locator('#lifeName,#lifeAge,#lifeBlock').allTextContents()
-  await page.waitForSelector('#prologue')
+  // The metro link gives both modes the same first group of passers-by.
+  await page.goto(site+'/share/lyulin/?place=metro-Lyulin')
+  await page.waitForSelector('body[data-metro-door]')
+  const click=s=>touch?page.tap(s):page.click(s)
+  const identity=async()=>{
+   await click('#pause')
+   const [name,age]=(await page.textContent('#resident')).split(' · ')
+   const address=(await page.textContent('#address')).replace(/^Люлин, /,'')
+   await click('#close')
+   return [name,String(parseInt(age)),address]
+  }
   const first=await identity()
-  const start=()=>touch?page.tap('#beginLife'):page.click('#beginLife')
-  await start()
-  await page.waitForSelector('body[data-ride=foot]')
   assert.equal(await page.isVisible('#punch'),touch)
   if(touch){
    const b=await page.locator('#stick').boundingBox()
@@ -67,16 +71,16 @@ async function play(browser,touch,combat){
    assert.equal(await page.isVisible('#punch'),false)
    assert.match(await page.textContent('#respawn'),/поема случая след/)
    await page.waitForSelector('#prologue:visible')
-   const next=await identity()
+   const next=await page.locator('#lifeName,#lifeAge,#lifeBlock').allTextContents()
    assert.equal(next.length,3)
    assert.ok(next.every((s,i)=>s&&s!==first[i]))
    assert.equal(await page.textContent('#lifeCount'),'Живот 02')
-   await start()
-   await page.waitForSelector('body:not([data-pursuit]) #task:has-text("Метро")')
+   await click('#beginLife')
+   await page.waitForSelector('body:not([data-pursuit]) #pause:visible')
+   await checkHome(page,click,next[2])
    assert.equal(await page.textContent('#hitPoints'),'100')
-   assert.ok(page.url().includes('place=metro-Lyulin'))
    assert.deepEqual(errors,[])
-   console.log('Held combo, fatal fall, police damage, defeat and recovery at the metro OK')
+   console.log('Held combo, fatal fall, police damage, defeat and recovery at the new block OK')
    return
   }
   await page.waitForSelector('body[data-pursuit=hold]')
@@ -98,14 +102,14 @@ async function play(browser,touch,combat){
   await page.waitForSelector('body[data-pursuit=arrest]')
   assert.match(await page.textContent('#alertTitle'),/Арестуван/)
   assert.equal(await page.isVisible('#punch'),false)
-  await page.waitForSelector('body:not([data-pursuit]) #task:has-text("Метро")')
+  await page.waitForSelector('body:not([data-pursuit]) #pause:visible')
+  await checkHome(page,click,first[2])
   assert.equal(await page.isVisible('#pursuit'),false)
   assert.deepEqual(await identity(),first)
   assert.equal(await page.isVisible('#prologue'),false)
   assert.equal(await page.isVisible('#punch'),touch)
-  assert.ok(page.url().includes('place=metro-Lyulin'))
   assert.deepEqual(errors,[])
-  console.log('Arrest and return to Lyulin metro OK')
+  console.log('Arrest and return to the same block OK')
  }finally{await page.close()}
 }
 async function run(){

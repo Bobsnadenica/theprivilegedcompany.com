@@ -21,9 +21,7 @@ async function play(browser,touch){
   await click('#action')
  }
  try{
-  await p.goto(url)
-  await click('#play:enabled')
-  await click('#beginLife')
+  await p.goto(url+'?place=metro-Lyulin')
   await p.waitForSelector('body[data-metro-door]')
   await approach('Прочети за метрото')
   await p.waitForSelector('#heading:has-text("Разширение на метрото")')

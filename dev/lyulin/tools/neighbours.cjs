@@ -14,9 +14,7 @@ async function verify(browser,touch){
  page.on('response',r=>{if(r.status()>=400&&r.url().includes('/lyulin/'))errors.push(r.status()+' '+r.url())})
  page.on('console',m=>{if(m.type()==='error'&&/WebGL|shader|GL_INVALID|THREE/i.test(m.text()))errors.push(m.text())})
  try{
-  await page.goto(site+(touch?'/dev/lyulin/':'/share/lyulin/'),{waitUntil:'domcontentloaded'})
-  await click('#play:enabled')
-  await click('#beginLife')
+  await page.goto(site+(touch?'/dev/lyulin/':'/share/lyulin/')+'?place=metro-Lyulin',{waitUntil:'domcontentloaded'})
   await page.waitForSelector('#snap:visible')
   assert.equal(await page.innerText('#task'),'Метро · Люлин')
   assert.equal(await page.isVisible('#lastShot'),false)
