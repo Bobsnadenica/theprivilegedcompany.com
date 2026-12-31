@@ -1,6 +1,6 @@
 import * as T from '../wreckshift/vendor/three.module.min.js'
 import {clamp} from './world.js'
-import {bikeWithin} from './bmx.js'
+import {bikeWithin} from './bmx.js?v=city4'
 
 // +Z is forward. Each moving assembly is one mesh, including the spokes,
 // dropout plates, brake levers and frame joints.
@@ -100,6 +100,37 @@ function makeBike(){
 
 export function bikes(scene,game,shadow){
  const model=makeBike()
+ const variants=[null,...[1,2,3].map(i=>assembly((tube,box)=>{
+  const e=i===1,c=i===2?0x933436:e?0x68c53e:0xf0af42
+  if(e){
+   box(tyre,0,.14,0,.17,.086,.97)
+   tube(c,.042,[0,.15,.41],[0,1.08,.32])
+   tube(tyre,.022,[-.3,1.08,.32],[.3,1.08,.32])
+   for(const z of [-.5,.5])tube(tyre,.12,[-.04,.125,z],[.04,.125,z])
+  }else{
+   box(c,0,.49,.032,.34,.31,.78)
+   box(tyre,0,.7,-.22,.37,.127,.69)
+   box(c,0,.78,.22,.33,.23,.35)
+   box(alloy,.164,.325,-.26,.084,.085,.67)
+   for(const z of [-.53,.54]){
+    tube(tyre,.31,[-.079,.315,z],[.079,.315,z])
+    tube(alloy,.17,[-.089,.315,z],[.089,.315,z])
+   }
+   box(c,0,.69,-.55,.29,.12,.19)
+   box(0xe6391c,0,.68,-.65,.21,.091,.03)
+   box(0xfff8d4,0,.94,.46,.22,.13,.12)
+   if(i===3)box(c,0,.56,.365,.414,.59,.19)
+  }
+ }))]
+ for(const part of variants.slice(1))model.add(part)
+ const original=model.children.slice(0,4)
+ let previousVariant
+ function style(i=0){
+  if(previousVariant===i)return
+  previousVariant=i
+  for(const part of original)part.visible=i!==1
+  for(const [k,part] of variants.entries())if(part)part.visible=k===i
+ }
  const support=assembly(tube=>tube(tyre,.012,[-.04,.309,-.16],[-.231,.03,-.236]))
  const shade=new T.Mesh(new T.PlaneGeometry(1.05,2.52),shadow)
  shade.rotation.x=-Math.PI*.5
@@ -107,12 +138,14 @@ export function bikes(scene,game,shadow){
  scene.add(model,shade)
  return hero=>{
   const b=game.bike,p=game.person
+  style(b?.variant)
   model.visible=!!b
   support.visible=!b
   shade.visible=false
   if(!b){
    const spot=bikeWithin(game,53)
    if(spot&&!game.passage&&!game.ride){
+    style(spot.variant)
     model.visible=true
     model.userData.headset.rotation.y=-.19
     const level=game.city.data.park?.deckHeight(spot.x,spot.z)||0

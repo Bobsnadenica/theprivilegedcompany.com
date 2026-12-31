@@ -35,7 +35,7 @@ const uniforms=`
  uniform sampler2D asphaltColor,asphaltNormal,asphaltRough;
  uniform sampler2D concreteColor,concreteNormal,concreteRough;
  uniform sampler2D rainReflection;
- uniform float hasReflection,hasPaving,rainTime,wet,falling;
+ uniform float hasReflection,hasPaving,rainTime,wet,falling,snowLayer;
  float stripDistance(ivec2 key,out vec4 frame,out vec2 q){
    frame=texelFetch(walkFrames,key,0);
    ivec2 offset=ivec2(0,textureSize(walkFrames,0).y/2);
@@ -241,6 +241,9 @@ const surface=`
  pool=max(pool,wet*chipped*road*wear*.78);
  pool*=1.-.84*soil;
  diffuseColor.rgb*=1.-(.24+.175*wet)*film-.13*pool;
+ // Use the existing road grain so high-traffic asphalt remains visible.
+ float cover=clamp(.24+.54*green+.18*paving+.46*(macro-.44)+.26*(grain.g-.44),.13,.97);
+ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.69,.78,.85)*(.8+.24*grain.r),snowLayer*cover*(1.-water));
  groundRoughness=mix(mix(groundRoughness,.38,film),.084,pool);
  grainN.xy*=1.-.947*pool;
  if(water>.01){
@@ -305,7 +308,7 @@ export function paving(fine,low,reflection,apertures,frames){
   apertures,walkFrames:{value:lookup},streetDetail:{value:fine},wetAreas:{value:rainMap()},hasPaving:ready,
   asphaltColor:source('asphalt_02_diff',true),asphaltNormal:source('asphalt_02_nor_gl'),asphaltRough:source('asphalt_02_rough'),
   concreteColor:source('concrete_floor_02_diff',true),concreteNormal:source('concrete_floor_02_nor_gl'),concreteRough:source('concrete_floor_02_rough'),
-  rainTime:reflection?.storm?.clock||{value:0},wet:reflection?.storm?.wet||{value:0},falling:reflection?.storm?.motion||{value:0},
+  snowLayer:reflection?.storm?.snow||{value:0},rainTime:reflection?.storm?.clock||{value:0},wet:reflection?.storm?.wet||{value:0},falling:reflection?.storm?.motion||{value:0},
   rainReflection:{value:reflection?.map||null},rainProjection:{value:reflection?.matrix||new T.Matrix4()},hasReflection:reflection?.enabled||{value:0}
  }
  return (map,index)=>{

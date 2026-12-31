@@ -1,5 +1,5 @@
 import * as T from '../wreckshift/vendor/three.module.min.js'
-import {weather} from './weather.js'
+import {weather} from './weather.js?v=city4'
 
 // One full-screen triangle. No composer, extra dependency or second WebGL context.
 const vertex=`varying vec2 vUv;
@@ -186,7 +186,7 @@ export function effects(renderer,scene,camera,low,sunPosition){
   const interval=quality==='high'?0:low?.098:.032
   // The pavement shader has a sky reflection. Use it on phones in Auto
   // instead of rendering the whole district a second time for puddles.
-  const wet=(!low||quality==='high')&&!economy&&!sheltered&&reflect.ground.length>0
+  const wet=storm.wet.value>0&&(!low||quality==='high')&&!economy&&!sheltered&&reflect.ground.length>0
   reflect.enabled.value=wet?1:0
   if(wet&&(snap||time-previous>=interval))drawReflection(time)
   if(economy){

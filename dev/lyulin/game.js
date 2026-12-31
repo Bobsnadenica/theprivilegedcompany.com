@@ -1,16 +1,18 @@
 import {blockedTransit,givePriority,obstructed,separation,yieldToService} from './transit-traffic.js?v=metro2'
 import {carSurface} from './fleet.js'
 import {curbPose} from './parking.js?v=metro2'
-import {Encounter} from './encounter.js?v=park1'
+import {Encounter} from './encounter.js?v=city4'
 import {crumple} from './bodywork.js'
 import {StreetStories} from './street-stories.js?v=walk3'
 import {approachCar,advanceCarAction,leaveCar} from './car-actions.js'
+import {rideHeight,handling} from './ride-dynamics.js?v=city4'
 import {taxiStep} from './rides.js'
 import {raceStep} from './west-park.js?v=park1'
-import {bikeStands,pedal,hop} from './bmx.js'
+import {bikeStands,pedal,hop} from './bmx.js?v=city4'
 import {vaultAhead,advanceVault} from './vault.js'
 import {stride} from './gait.js'
 import {advancePassage,stairEntry} from './passage.js?v=walk3'
+import {planStop,parkingPose} from './kerbside.js?v=city4'
 import {dist,walk,clamp,turn,rand,home,spawn,start} from './world.js'
 import {moveCar,settle,stop} from './physics.js'
 import {servicesStep,connections,alight} from './service.js'
@@ -157,10 +159,12 @@ export class Game{
  releaseDriver(item,exit){
   // Keep the same physical body. The traffic controller must stop moving it.
   this.traffic.splice(this.traffic.indexOf(item),1)
+  item.parking=null
+  item.service=item.goal=item.hold=item.stopped=null
   item.taken=true;item.braking=false
   this.cars.push(item);this.taken.add(item)
   this.carIndex?.update(item)
-  this.driverExit={...exit,action:this.carAction,yaw:Math.atan2(item.x-exit.x,item.z-exit.z)}
+  if(exit)this.driverExit={...exit,action:this.carAction,yaw:Math.atan2(item.x-exit.x,item.z-exit.z)}
   item.crashed=null
  }
  enter(item){
@@ -349,6 +353,13 @@ export class Game{
   this.hits=0;this.station=null;this.driverExit=null
   this.shock=this.glass=null;this.loose.clear()
   this.dogs.forEach(d=>{d.met=false})
+  if(this.district)Object.assign(this.district,{event:null,energy:100,wind:false,slow:0,cockpit:false})
+  for(const v of this.cars){
+   v.wipe=v.lights=undefined
+   v.hood=v.boot=false
+   v.flat=v.dirt=v.blink=v.rpm=v.gear=0
+   v.springs=null;v.sample=v.bumpRoll=v.bumpPitch=v.lift=0
+  }
   for(const c of this.taken)this.returnTraffic(c)
   for(const c of this.cars){stop(c);c.damage=null;c.wear=0;c.crashed=null;c.claimed=c.wipers=false;c.brokenWindow=0;Object.assign(c,c.initial);this.carIndex?.update(c)}
   this.travel('home')
@@ -376,6 +387,7 @@ export class Game{
   this.traffic.push(c)
  }
  relocate(car,initial=false){
+  car.parking=null
   car.brokenWindow=0;car.wipers=car.claimed=false
   const p=this.player
   const i=Math.floor(p.x/100),j=Math.floor(p.z/100),id=i*10000+j
@@ -419,15 +431,24 @@ export class Game{
    this.returnTraffic(car)
    this.relocate(car)
   }
+  let park
+  const visit=this.district&&this.time>(this.nextStop||25)&&!this.encounter.wanted&&!this.carAction&&
+   !this.stories.active&&this.district.night<.6&&this.taken.size<4
+  if(visit)this.nextStop=this.time+2.6
   for(const t of this.traffic){
    if(t===this.carAction?.car||this.loose.has(t)||t.retry>this.trafficTime)continue
    if(t.crashed!=null){
     if(dist(t,this.player)>64)this.relocate(t)
     continue
    }
+   if(this.district?.night>.72&&t.bodyNumber>16&&dist(t,this.player)>145&&!t.service)continue
    if(dist(t,this.player)>215){this.relocate(t);continue}
    if(yieldToService(this,t,this.tram,dt)||this.city.buses?.some(bus=>yieldToService(this,t,bus,dt)))continue
    const e=t.edge
+   if(visit&&this.nextStop-this.time<3&&!t.parking&&!t.service&&dist(t,this.player)<84){
+    const plan=planStop(this,t,trafficOffset(e,t.right))
+    if(plan){t.parking=plan;this.nextStop=this.time+22}
+   }
    const s=Math.sin(t.yaw),c=Math.cos(t.yaw)
    const blocked=q=>{
     const dx=q.x-t.x,dz=q.z-t.z
@@ -441,25 +462,37 @@ export class Game{
    const cross=!this.ride&&!this.passage&& dist(t,this.player)<4.3+t.speed*.45
    const red=this.city.redAhead(t,this.trafficTime)
    const brake=red||cross||this.crossingPriority?.(t)||!this.passage&&blocked(this.player)||this.traffic.some(o=>o!==t&&blocked(o))||this.nearCars(t).some(blocked)||blocked(this.tram)||!!this.city.buses?.some(blocked)
-   t.speed=approach(t.speed,brake?0:t.limit,dt*(brake?14:3))
-   t.braking=brake
+   const stop=brake||t.hold>this.time
+   const demand=t.parking?Math.min(4.75,.7+(t.parking.end-t.offset)*.81):t.limit*(this.district?.weather===3?.79:1)
+   t.speed=approach(t.speed,stop?0:demand,dt*(stop?14:t.parking?7:3))
+   t.braking=stop
    t.idle=!red&&t.speed<.5?(t.idle||0)+dt:0
    if(t.idle>8&&dist(t,this.player)>48){this.relocate(t);continue}
    if(!t.speed)continue
    const before=t.offset
    t.offset+=t.speed*dt
-   const p=walk(e.from,e.yaw,t.offset,trafficOffset(e,t.right))
-   const yaw=t.yaw+turn(t.yaw,e.yaw)*Math.min(1,dt*6)
+   if(t.parking)t.offset=Math.min(t.parking.end,t.offset)
+   const p=t.parking?parkingPose(e,t.offset,t.parking):walk(e.from,e.yaw,t.offset,trafficOffset(e,t.right))
+   const yaw=t.yaw+turn(t.yaw,p.yaw??e.yaw)*Math.min(1,dt*6)
    const limit=dt*(t.speed+3),error=dist(t,p)
    const m=error>limit?limit/error:1
    const next={type:'car',yaw,x:t.x+(p.x-t.x)*m,z:t.z+(p.z-t.z)*m}
    const conflict=v=>obstructed(t,next,v)
-   if(conflict(this.tram)||this.city.buses?.some(conflict)||this.traffic.some(conflict)||this.nearCars(t).some(conflict)||
+   if(t.parking&&!this.space(next,yaw)||conflict(this.tram)||this.city.buses?.some(conflict)||this.traffic.some(conflict)||this.nearCars(t).some(conflict)||
       !this.passage&&dist(next,this.player)<(this.ride?4.6:3.1)&&dist(next,this.player)<dist(t,this.player)){
     t.speed=0;t.offset=before;t.braking=true
     continue
    }
    Object.assign(t,next)
+   if(t.parking&&t.offset>=t.parking.end&&dist(p,t)<.05&&!this.carAction&&!this.stories.active){
+    const exit=walk(t,t.yaw,0,1.66)
+    if(this.clearPath(t,exit)&&!this.city.blocks(exit.x,exit.z,.38)&&dist(exit,this.player)>2.7&&
+       this.nearCars(exit).every(c=>this.vehicleGap(c,exit)>.52)){
+     const destination=t.parking.destination
+     park={car:t,exit:{...exit,destination,parked:true}}
+    }
+    t.speed=0
+   }
    if(t.offset>=e.len){
     const choices=e.to.out.filter(a=>a.to!==e.from&&this.city.inside(a.to))
     if(!choices.length){this.relocate(t);continue}
@@ -468,8 +501,10 @@ export class Game{
     t.offset=0
    }
   }
+  if(park)this.releaseDriver(park.car,park.exit)
  }
  resetWalk(){
+  if(this.district)Object.assign(this.district,{low:false,roll:0,rest:0,block:0,push:0,seat:null,pose:null,jumpHeight:0,swim:false,gaze:0})
   this.bike=null
   this.support=this.vault=null;this.jumped=this.vy=0
   this.carAction=null
@@ -547,7 +582,9 @@ export class Game{
   const last=pace>.05?p.strideYaw??p.yaw:p.yaw
   const yaw=p.strideYaw=back?direction:move&&angle<1.6?last+turn(last,direction)*(1-Math.exp(-dt*21)):last
   const traction=clamp((1.85-angle)/.95,0,1)
-  const target=move*(back?3.4:key.run?(this.passage?4.8:6.5):1.88)*traction
+  const d=this.district
+  const speed=d?.swim?1.34:d?.roll?4.3:d?.low?1.14:d?.limp?1.67:back?3.4:key.run?(this.passage?4.8:6.5):1.88
+  const target=move*speed*(d?.roll?1:traction)
   p.pace=busy?0:approach(pace,target,dt*(target<pace?(angle>1.6?34:24):back?26:key.run?13:9))
   const beforeX=p.x,beforeZ=p.z
   const step=p.pace*dt
@@ -587,9 +624,10 @@ export class Game{
   const city=this.city,obstacles=[this.tram,...this.traffic,...(city.buses||[])]
   for(const v of this.nearCars(next))if(Math.abs(next.x-v.x)<8&&Math.abs(next.z-v.z)<8)obstacles.push(v)
   const jump=p===this.person?this.jumped:0
+  const ignore=p===this.person&&this.district&&!jump?b=>b.kind==='bank':null
   let vehicle
   const ok=(x,z)=>{
-   if(!city.inside({x,z},1)||city.blocks(x,z,.32)||city.obstacle(x,z,.32,jump>1.16))return false
+   if(!city.inside({x,z},1)||city.blocks(x,z,.32)||city.obstacle(x,z,.32,jump>1.16,ignore))return false
    if(p===this.person){
     for(const a of this.encounter.actors){
      if(!a.fight||a.hit)continue
@@ -614,7 +652,7 @@ export class Game{
    // Project along the contacted panel, even when parked diagonally.
    if(depth<.14&&ok(x,z)){p.x=x;p.z=z;return}
   }
-  const wall=city.obstacle(next.x,next.z,.32,jump>1.16)
+  const wall=city.obstacle(next.x,next.z,.32,jump>1.16,ignore)
   if(wall?.d>.0001){
    const x=next.x+(next.x-wall.x)*(wall.depth+.0001)/wall.d
    const z=next.z+(next.z-wall.z)*(wall.depth+.0001)/wall.d
@@ -627,9 +665,11 @@ export class Game{
   const v=this.ride,speed=v.speed,van=v.type==='van'
   const road=this.city.street(v.x,v.z),onRoad=road.d<road.w/2+.5
   const loss=clamp(((v.wear||0)-.14)/.86,0,1)
-  const limit=(onRoad?(van?23:33):12)*(1-.66*loss)
+  const spec=this.district&&handling(v)
+  if(spec)rideHeight(v,this.city,dt)
+  const limit=(onRoad?(spec?spec.top:van?23:33):12)*(1-.66*loss)*(v.flat?.74:1)
   const handbrake=!!key.brake,fast=Math.abs(speed)
-  const grip=(onRoad?1:.69)*(this.rainy?.88:1)
+  const grip=(onRoad?1:.69)*(this.district?.weather===3?.62:this.rainy?.88:1)*(spec?.grip??1)*(v.flat?.76:1)
   const target=key.go*(key.go<0?(van?6.6:8):limit)
   // Use only the part of the frame needed to stop. Tiny residual roll
   // after a bump must not consume the next reverse command.
@@ -637,7 +677,7 @@ export class Game{
   const delay=key.go*speed<0?fast/braking:0
   const rolling=(onRoad?1.85:5.35)+fast*fast*.006
   const torque=(key.go<0?8.3:van?9.3:12.2)*(1-.49*loss)*Math.sqrt(grip)
-  const throttle=torque/(1+1.55*(fast/limit)**2)
+  const throttle=torque*(spec?.torque??1)/(1+1.55*(fast/limit)**2)
   if(handbrake||!key.go)v.speed=approach(speed,0,dt*(handbrake?16:rolling))
   else if(delay>=dt)v.speed=approach(speed,0,braking*dt)
   else v.speed=approach(delay?0:speed,target,throttle*(dt-delay))
@@ -649,7 +689,7 @@ export class Game{
   const lock=Math.atan(base*(van?10.4:12.8)*grip/(fast*fast+5))
   v.wheelAngle=v.steering*Math.min(van?.56:.62,lock)
   const rearLoose=handbrake?clamp((fast-3)/5,0,1):0
-  const steer=Math.tan(v.wheelAngle)/base*(1+rearLoose*.5)
+  const steer=Math.tan(v.wheelAngle)/base*(spec?.steer??1)*(1+rearLoose*.5)-(v.flat||0)*.003
   const prior=v.curvature||0
   const response=1-Math.exp(-dt*(van?9:12)*grip)
   v.curvature=prior+(steer-prior)*response
@@ -657,7 +697,7 @@ export class Game{
   const corner=yawRate*v.speed
   // Preserve a small part of lateral inertia on turn-in and a larger
   // part while sliding. moveCar dissipates this velocity as grip returns.
-  v.slide=(v.slide||0)-corner*dt*(.09+(1-grip)*.45+rearLoose*.86)
+  v.slide=(v.slide||0)-corner*dt*(.09+(1-grip)*.45+rearLoose*.86*(spec?.slip??1))
   v.lean=(v.lean||0)+(-clamp(corner*.006,-.085,.085)-(v.lean||0))*(1-Math.exp(-dt*7))
   v.pitch=(v.pitch||0)+((speed-v.speed)/dt*.003-(v.pitch||0))*(1-Math.exp(-dt*9))
   moveCar(this,v,dt,yawRate,handbrake)
@@ -666,6 +706,10 @@ export class Game{
   if(v!==this.player&&other!==this.player&&dist(this.player,{x,z})>18)return
   if(this.time-this.lastImpact<.24&&speed<=(this.shock?.speed||0))return
   const force=clamp(speed/17,.08,1)*(kind==='post'?.28:kind==='railing'?.65:1)
+  if(this.district&&v===this.player&&speed>=11&&kind!=='post'&&kind!=='person'){
+   this.district.slow=.72
+   if(speed>16)this.district.rescue={x,z,at:this.time}
+  }
   this.shock={time:this.time,kind,speed,x,z,nx,nz,force}
   if(speed>3&&this.time-this.lastImpact>.55){
    this.hits++

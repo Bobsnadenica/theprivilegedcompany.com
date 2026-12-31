@@ -1,6 +1,6 @@
 // Speed normal to the surface, in metres per second for a 1.35 t car.
 // A van brings more kinetic energy. A sideways scrape brings little.
-const limits={post:2.45,railing:5.2,fence:6.7,guard_rail:10.4,wall:11.2}
+const limits={bin:3.1,post:2.45,railing:5.2,fence:6.7,guard_rail:10.4,wall:11.2}
 export class Damage{
  constructor(fronts=[]){
   this.fronts=fronts

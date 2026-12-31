@@ -720,7 +720,7 @@ export function createVehicle(type,color,number=1,cheap=false,broken=0,raised=fa
  }
  root.name='Lyulin '+type
  const axles=cheap?[]:base.axles.flatMap(z=>{
-  if(z>0&&base.front)return base.front.map(({shape,x})=>{
+  if(base.front)return base.front.map(({shape,x})=>{
    const tyre=add(shape)
    tyre.position.set(x,base.radius,z)
    tyre.rotation.order='YXZ'
@@ -730,12 +730,17 @@ export function createVehicle(type,color,number=1,cheap=false,broken=0,raised=fa
   rear.position.set(0,base.radius,z)
   return [rear]
  })
- root.userData.tick=(distanceDelta,braking,steer=0)=>{
+ root.userData.tick=(distanceDelta,braking,steer=0,v)=>{
+  const s=v?.springs
+  for(const axle of axles)if(s){
+   const wheel=s[(axle.position.z>0?0:2)+(axle.position.x>0?1:0)]
+   axle.position.y=base.radius+wheel.road-v.lift+v.bumpPitch*axle.position.z-v.bumpRoll*axle.position.x
+  }
   for(const axle of axles){
    axle.rotation.y=axle.position.z>0?steer:0
    axle.rotation.x=(axle.rotation.x+distanceDelta/base.radius)%(2*Math.PI)
   }
-  frame.material=running?(braking?brake:body):parked
+  frame.material=running?(braking?brake:v?.lights===false?parked:body):parked
  }
  return root
 }

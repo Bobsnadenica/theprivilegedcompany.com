@@ -1,6 +1,8 @@
 import * as T from '../wreckshift/vendor/three.module.min.js'
 import {rand,clamp} from './world.js'
 import {blocked,format} from './interiors.js'
+import {courtyard} from './market.js?v=city4'
+import {suite} from './flat.js?v=city4'
 import {interior,batch,tileFloor,walker,follow} from './indoor-kit.js'
 
 const pi=Math.PI,ink=0x20323d,steel=0xa9b8bf,wood=0xb88454,oak=0xd6ac75,white=0xf5f2e7,cream=0xfff0cc
@@ -351,16 +353,28 @@ function build(room){
 // before disposal so their skinned geometry and shared clothing stay valid.
 export function retailScene(renderer,reduced,person){
  const camera=new T.PerspectiveCamera(60,1,.045,150)
- const hero=walker(0,false,person),others=[walker(36,true),walker(27),walker(42,true)]
+ const hero=walker(0,false,person),others=[walker(39,true),walker(27),walker(42,true)]
  let current,active
  return (room,t)=>{
   const old=active
-  if(current!==room){active=build(room);current=room}
+  if(current!==room){active=room.kind==='bazaar'?courtyard(room):room.personal?suite(room):build(room);current=room}
   const {scene,doors}=active
   camera.aspect=innerWidth/innerHeight
   hero(scene,room.x,0,room.z,room.yaw,t,room.speed)
   const mall=room.kind==='mall',large=room.kind==='market'
   for(const [i,draw] of others.entries()){
+   if(room.kind==='bazaar'){
+    const a=1.1*(i+1)+(reduced?0:t*.39)
+    const x=i===0?0:i===1?4.56:-1.98
+    const z=i===0?16.13:i===1?7.34:8.36+Math.sin(a)*3.95
+    draw(scene,x,0,z,i===0?pi:i===1?-pi*.5:Math.cos(a)<0?pi:0,reduced?0:t,i===2&&!reduced?Math.abs(Math.cos(a))*1.4:0,Math.hypot(room.x-x,room.z-z)>.94)
+    continue
+   }
+   if(room.personal){
+    const show=!i&&Math.hypot(room.x+2.64,room.z-6.57)>.7
+    draw(scene,-2.64,0,6.57,Math.atan2(room.x+2.64,room.z-6.57),reduced?0:t,0,show)
+    continue
+   }
    const a=i*2.6+(reduced?0:t*(mall?2.45/room.length:.18)),pace=reduced?0:Math.cos(a)
    const x=(i===1?-1:1)*(mall?5.09:large?3.86:3.74)
    const z=mall?room.length*.5+Math.sin(a)*(room.length/2-5):large?14.8+Math.sin(a)*7:7.67+i*2.45

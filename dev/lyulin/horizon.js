@@ -15,13 +15,14 @@ export function panorama(scene,relief,photo,low,sunPosition){
   photo.minFilter=T.LinearFilter
  }
  const sky=new T.Mesh(new T.SphereGeometry(735,52,30),new T.ShaderMaterial({
-  uniforms:{sky:{value:photo},photo:{value:!!photo},sun:{value:sunPosition}},
+  uniforms:{night:{value:0},elapsed:{value:0},sky:{value:photo},photo:{value:!!photo},sun:{value:sunPosition}},
   side:T.BackSide,depthWrite:false,
   vertexShader:`varying vec3 dir;
   void main(){dir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
   fragmentShader:`varying vec3 dir;
   uniform sampler2D sky;
   uniform bool photo;
+  uniform float night,elapsed;
   uniform vec3 sun;
   void main(){
    vec3 d=normalize(dir);
@@ -29,11 +30,12 @@ export function panorama(scene,relief,photo,low,sunPosition){
    float alt=asin(max(.0,d.y));
    float u=.596+(atan(d.x,d.z)-atan(sun.x,sun.z))/6.2831853;
    float v=.5+(.071+alt*.953)/3.14159265;
-   vec3 c=photo?texture2D(sky,vec2(u,v)).rgb:mix(haze,vec3(.035,.22,.52),smoothstep(.0,.68,d.y));
+   vec3 c=photo?texture2D(sky,vec2(u+elapsed*.00024,v)).rgb:mix(haze,vec3(.035,.22,.52),smoothstep(.0,.68,d.y));
    float s=clamp(dot(d,sun),0.,1.);
    c=mix(haze,c*vec3(1.,1.02,1.04),smoothstep(-.012,.135,d.y));
    c+=vec3(1.,.84,.6)*(.32*pow(s,30.)+2.2*pow(s,4400.));
-   if(sun.y<.3){
+   if(sun.y<.55){
+    vec3 clearSky=c;
     float facing=clamp(dot(normalize(vec3(d.x,.001,d.z)),sun),0.,1.);
     float edge=pow(1.-clamp(d.y,0.,1.),4.);
     vec3 dusk=mix(vec3(.095,.153,.285),vec3(.69,.236,.103),edge*(.5+.5*facing));
@@ -41,6 +43,15 @@ export function panorama(scene,relief,photo,low,sunPosition){
     c=c*vec3(.25,.234,.33)+dusk*(.47+density*.66);
     c+=vec3(1.,.51,.125)*(.28*pow(s,6.)+1.24*pow(s,120.)+1.5*pow(s,1150.));
     c+=vec3(6.,4.7,2.1)*smoothstep(.99991,.99997,s);
+    c=mix(c,clearSky,smoothstep(.18,.55,sun.y));
+   }
+   if(night>.001){
+    vec3 deep=mix(vec3(.026,.052,.11),vec3(.003,.009,.037),smoothstep(.0,.56,d.y));
+    vec2 grid=vec2(u*826.,alt*212.);
+    float seed=fract(sin(dot(floor(grid),vec2(12.7,16.9)))*3649.153);
+    float stars=step(.994,seed)*smoothstep(.0,.3,d.y)*(1.-smoothstep(.02,.29,length(fract(grid)-.5)));
+    deep+=vec3(.56,.74,1.)*(stars*.33+pow(s,228.)*.18+smoothstep(.99965,.99987,s));
+    c=mix(c,deep,night);
    }
    gl_FragColor=vec4(c,1.);
    #include <colorspace_fragment>
@@ -107,5 +118,9 @@ export function panorama(scene,relief,photo,low,sunPosition){
   terrain.renderOrder=-10
   scene.add(terrain)
  }
- return cam=>dome.position.copy(cam.position)
+ return (cam,time=0,night=0)=>{
+  dome.position.copy(cam.position)
+  sky.material.uniforms.night.value=night
+  sky.material.uniforms.elapsed.value=time
+ }
 }

@@ -51,6 +51,14 @@ export function fragments(event,low){
  }
  if(post){
   add(x,.42,z,.092,.102,.755,0x91a0a7,1.95+power*2.35,Math.atan2(-nx,-nz),true,true)
+ }else if(kind==='bin'){
+  const cx=(s.a+s.c)/2,cz=(s.b+s.d)/2
+  add(cx,.67,cz,1.08,.81,1.18,s.tint||0x81988e,1.7+power*1.6,yaw)
+  add(cx,1.19,cz,.93,.068,1.25,0x434d50,1.7+power*2.7,yaw)
+  for(let i=0;i<(low?6:15);i++){
+   const size=.06+random()*.13
+   add(cx,1.16,cz,size,.034+random()*.098,size*1.4,[0x302a23,0xe3cca8,0x487e61,0xe6e1d8][i%4],1.9+random()*3.2,yaw+i)
+  }
  }else if(!stone){
   const guard=kind==='guard_rail',tall=kind==='fence',height=guard?.78:tall?1.52:1.04
   const metal=guard?0xb7c0c5:tall?0x375955:0x3f6474

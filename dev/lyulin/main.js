@@ -1,3 +1,6 @@
+import {arcade} from './market.js?v=city4'
+import {roomAtHome} from './flat.js?v=city4'
+import {newsroom} from './pocket.js?v=city4'
 import {linkFunding} from './funding.js'
 import {linkPassages,fromPlatform,nearStall,passageGuide} from './passage.js?v=walk3'
 import {mapping} from './coordinates.js'
@@ -8,24 +11,24 @@ import {loadFinance,renderFinance} from './finance.js'
 import {metroLine,nearEntrance,enterMetro,platformEnd,platformGuide,moveMetro,boardMetro,stationMenu} from './metro.js?v=walk3'
 import {underground} from './platform.js?v=walk3'
 import {retailDirectory,nearStore,walkingIn,roomFor,moveInside,nearGate,directoryPanel} from './interiors.js'
-import {retailScene} from './retail-scene.js'
+import {retailScene} from './retail-scene.js?v=city4'
 import {locateSites,lookup,colors} from './sites.js'
 import {nearbySite,streetCard} from './walk-money.js'
 import {spending,siteLabels,atlasURL} from './spending.js'
 import {world,dist,turn,clamp} from './world.js?v=metro2'
 import {planting} from './woodland.js'
 import {Pedals} from './pedals.js'
-import {nearbyBike,toggleBike} from './bmx.js'
+import {nearbyBike,toggleBike} from './bmx.js?v=city4'
 import {taxiToggle} from './rides.js'
 import {withPark,startSprint,canSprint,gates} from './west-park.js?v=park1'
 import {laneVisits} from './metro-parking.js'
 import {cityData,approach} from './streetscape.js?v=metro2'
 import {makeIndex,metroViews,shopTerms,shopMatcher,categoryOf,categories,streetView,satellite} from './places.js'
-import {Game} from './game.js?v=walk3'
+import {Game} from './game.js?v=city4'
 import {castLife} from './life.js?v=home1'
-import {graphics,loadSky} from './scene.js?v=walk3'
-import {navigator as mapUI} from './map.js'
-import {createSound} from './sound.js?v=walk3'
+import {graphics,loadSky} from './scene.js?v=city4'
+import {navigator as mapUI} from './map.js?v=city4'
+import {createSound} from './sound.js?v=city4'
 import {connect,board} from './service.js'
 import {plans,approachPlan,planCard,nearbyPlan} from './planning.js'
 import {journeys} from './journeys.js'
@@ -85,6 +88,33 @@ function streetEntrance(){
  if(game.bike||game.ride||game.passage||game.jumped>0||game.petTime>0||game.encounter.wanted||game.encounter.locked)return
  return nearStore(retail,game.person,(p,q)=>game.clearPath(p,q))
 }
+function insideScene(room,place){
+ if(game.encounter.wanted||game.passage||game.carAction||game.ride||game.bike)return 'Избери на спокойно място пеша.'
+ const market=room==='bazaar'
+ const name=place?.name||{flat:'Редакция · бл. '+game.life.home.brand,station:'Районно управление',clinic:'Спешен кабинет'}[room]
+ if(room==='flat')startWalk(game.life.home,false)
+ if(market){
+  if(!place?.door||place.category!=='marketplace')return 'Няма достъпен вход.'
+  active=destination=null
+  game.visit({x:place.door[0],z:place.door[1],door:[place.x,place.z]})
+  markProject(null)
+  align()
+ }
+ const p=game.person
+ indoor=market?arcade({name,dark:phone.local.night>.5}):roomAtHome({room,name,info:phone.book.info,dark:phone.local.night>.5})
+ clear()
+ document.body.dataset.ride='shop'
+ document.body.removeAttribute('data-metro-door')
+ $('retail').hidden=false
+ $('targetCue').hidden=$('action').hidden=$('directory').hidden=true
+ $('message').classList.remove('on')
+ text('storeName',name);text('storeInfo',market?'Игрова сцена · стигни до хлебаря':room==='flat'?'Етаж 3 · приближи бюрото или мама':'Игрова сцена · приближи гишето')
+ text('retailExit','Към улицата')
+ text('hint','WASD  Разходка　 Плъзни за оглед　 E  Взаимодействие')
+ previousAction=''
+ drawShop??=retailScene(view.renderer,reduced,p)
+ resume();sound.play('enter')
+}
 function showRoom(place,floor,from){
  clear()
  indoor=roomFor(place,floor,from)
@@ -133,6 +163,12 @@ function visitInside(place,floor){
  enterShop(door,place,valid?floor:place.floor)
 }
 function leaveShop(){
+ if(indoor?.personal){
+  indoor=null;clear();align()
+  $('action').hidden=$('retail').hidden=true
+  resume();sound.play('exit')
+  return
+ }
  const {place,floor}=indoor
  if(place.parent)return showRoom(place.parent,floor,place)
  const {nx,nz}=streetDoor
@@ -155,6 +191,20 @@ function leaveShop(){
  sound.play('exit')
 }
 function useGate(gate){
+ if(indoor?.personal){
+  const kind=indoor.kind
+  const talk=Math.hypot(indoor.x+2.64,indoor.z-6.57)<1.9
+  if(kind==='bazaar'){
+   if(gate?.type==='vendor'){
+    leaveShop()
+    panel('phone',{tab:'bread'})
+   }else if(gate?.type==='exit')leaveShop()
+  }else if(gate?.type==='board'||talk){
+   leaveShop()
+   panel('phone',{tab:kind==='station'?'car':kind==='clinic'?'clinic':talk?'mail':'desk'})
+  }else if(gate?.type==='exit')leaveShop()
+  return
+ }
  if(gate?.type==='tenant')return showRoom(gate.tenant)
  if(gate?.type==='lift')return panel('tenants')
  if(gate?.type==='exit')return leaveShop()
@@ -166,7 +216,9 @@ function retailFrame(key,dt){
  const crossed=moveInside(indoor,key,dt)
  if(crossed){useGate(crossed);return}
  const gate=nearGate(indoor)
- const label=gate?.type==='tenant'?'Влез · '+gate.tenant.name:gate?.type==='lift'?'Асансьор':''
+ const office=indoor.personal
+ const label=indoor.kind==='bazaar'?(gate?.type==='vendor'?'Говори с хлебаря':gate?.type==='exit'?'Изход':''):office?(gate?.type==='board'?indoor.kind==='flat'?'Моите разследвания':'На гишето':
+  Math.hypot(indoor.x+2.64,indoor.z-6.57)<1.9?indoor.kind==='flat'?'Говори с мама':'Разговор':gate?.type==='exit'?'Изход':''):gate?.type==='tenant'?'Влез · '+gate.tenant.name:gate?.type==='lift'?'Асансьор':''
  if(previousAction!==label){
   previousAction=label
   $('action').hidden=!label
@@ -242,7 +294,7 @@ function switchView(){
  dirty=true
 }
 $('camera').onclick=switchView
-let game,view,map,findPlace,mode='menu',look=0,tilt=0,drag=null,orbit=0,dirty=true,muted=store.get('silent')==='1'
+let phone,game,view,map,findPlace,mode='menu',look=0,tilt=0,drag=null,orbit=0,dirty=true,muted=store.get('silent')==='1'
 let toastTimer,tick=0,closed=false
 let dusk=store.get('lighting')!=='day'
 let quality=['high','light'].includes(store.get('graphics'))?store.get('graphics'):'auto'
@@ -292,6 +344,7 @@ controls()
 function audio(){
  if(!muted&&(mode==='play'||mode==='prologue')&&!closed){if(!sound.enable(true))muted=true}
  else sound.enable(false)
+ phone?.listen({sound:!muted,playing:mode==='play'&&!closed})
  $('mute').innerHTML=`<svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3z${muted?'M16 9l6 6m0-6-6 6':'M16 8q4 4 0 8m3-11q7 7 0 14'}"/></svg>`
  $('mute').ariaLabel=muted?'Включи звука':'Спри звука'
  $('mute').title=$('mute').ariaLabel
@@ -324,7 +377,7 @@ function openSite(site,record){
 }
 function navigationURL(){
  const url=new URL(location.href)
- for(const key of ['project','site','place','stats','layer','point','stop','explore','permit','line','inside','floor','records','missions'])url.searchParams.delete(key)
+ for(const key of ['project','site','place','stats','layer','point','stop','explore','permit','line','inside','floor','records','missions','phone'])url.searchParams.delete(key)
  return url
 }
 function markProject(item,query){
@@ -530,11 +583,11 @@ function files(html,page){
  let live=true
  text('heading',page.missions||page.task?'На терен':'Строежи и сделки')
  html.innerHTML='<p role="status">Зареждане на документите…</p>'
- import('./records.js?v=home1').then(async mod=>{
+ import('./records.js?v=city4').then(async mod=>{
   const data=await mod.records()
   if(!live)return
   mod.mountFiles(html,data,game,page,{
-   store,resume,heading:title=>text('heading',title),
+   store,resume,award:task=>phone.book.award('mission'+task.id,'Проверка · '+task.name,90,35),heading:title=>text('heading',title),
    address:(key,value)=>markProject(null,new URLSearchParams({[key]:value})),
    plan:visitPlan,visit:atSite,route:routeSite,openPlan:plan=>panel('plan',{plan}),
    map:()=>panel('map',{plans:true}),site:openSite,
@@ -573,7 +626,11 @@ function panel(which,page={}){
  dialog.classList.toggle('map',which==='map')
  dialog.classList.toggle('directory',which==='shops')
  dialog.classList.toggle('budget',which==='spending'||which==='metroMoney'||which==='records')
- if(which==='records'){
+ dialog.classList.toggle('newsroom',which==='phone')
+ if(which==='phone'){
+  html.replaceChildren()
+  phone.show(html,page)
+ }else if(which==='records'){
   unmount=files(html,page)
  }else if(which==='tenants'&&indoor){
   text('heading',(indoor.place.parent||indoor.place).name)
@@ -618,6 +675,7 @@ function panel(which,page={}){
     html.append(buildings)
    }
    html.insertAdjacentHTML('beforeend',button('records','Строежи и сделки'))
+   html.insertAdjacentHTML('beforeend',button('payments','Следи преводи и фирми'))
    html.append(wrap)
    const params=new URLSearchParams({view:page.view||'overview',layer:page.layer||'funds'})
    if(page.requested)params.set('transfer',page.requested)
@@ -631,12 +689,30 @@ function panel(which,page={}){
    })
   }else{
    spending({game,bg,open:p=>panel('spending',p),go:(s,item)=>atSite(s,item,true),route:routeSite,visited,error:financeError})(html,page)
+   if(page.site){
+    const follow=document.createElement('button')
+    follow.className='pill nd-from-site'
+    const id=page.requested||page.item?.id
+    const single=id&&Object.hasOwn(ids,id)
+    follow.textContent=single?'Следи и запази документа  ›':'Телефон · проследи обекта  ›'
+    follow.onclick=()=>single?phone.open(id):phone.bySite(page.site)
+    html.prepend(follow)
+   }
    if(onGround(page.site)){
     const history=document.createElement('button')
     history.className='pill field-history'
     history.textContent='Договори на района за този обект  ›'
     history.onclick=()=>panel('records',{site:page.site})
-    html.prepend(history)
+    const follow=html.querySelector('.nd-from-site')
+    if(follow&&!page.requested&&!page.item){
+     const bar=document.createElement('div')
+     bar.className='nd-site-nav'
+     history.title=history.textContent
+     history.textContent='Договори  ›'
+     follow.textContent='Следи обекта  ›'
+     bar.append(history,follow)
+     html.prepend(bar)
+    }else html.prepend(history)
     const task=atLocation(page.site)
     if(task){
      const lead=document.createElement('button')
@@ -645,7 +721,7 @@ function panel(which,page={}){
      lead.onclick=()=>panel('records',{task})
      const transfers=html.querySelector('.statement-list')
      if(transfers)transfers.after(lead)
-     else history.after(lead)
+     else (history.closest(".nd-site-nav")||history).after(lead)
     }
    }
   }
@@ -798,8 +874,8 @@ function panel(which,page={}){
   text('heading',help)
   const controls=touch.matches?
    [row('Ходене и бягане','Ляв стик'),row('Завой с кола','← / →'),row('Огледай се','Плъзни по екрана'),row('Газ','▲'),row('Спиране и заден ход','Задръж ▼ R'),row('Курс с пътник','Стани максимче')]:
-   [row('Движение и шофиране','W A S D · ↑ ← ↓ →'),row('Спиране и заден ход','Задръж S или ↓'),row('Огледай се','Плъзни или Q / C'),row('Поглед назад при шофиране','Задръж X или огледалото'),row('Стани максимче · започни или откажи курс','T в лека кола'),row('Качи се или слез · кола, BMX и транспорт','E'),row('Бягай · Скочи или прескочи ограда','Shift · Space'),row('Ръчна спирачка в кола','Space'),row('Карта · Клаксон · Повикай буса','M · H · R'),row('Финанси · Близък обект','I · F'),row('Магазини и блокове','B'),row('Пауза','Esc')]
-  html.innerHTML=`<p>Докато вървиш, виждаш най-близкия обект и сумите по документи. Избери знак € за всички записи. Докосни светеща фасада за договора или финансирането на обекта. При училища и градини контурът обозначава сградите в двора. Жълто означава плащане, оранжево — договор или план, червено — данни за проверка. Можеш да караш всяка лека кола. Приближи се до паркиран автомобил или спри до изчакващ шофьор. Избери „Открадни колата“. Ако патрул види кражбата, тръгва след теб. От картата можеш и да повикаш буса.</p>
+   [row('Движение и шофиране','W A S D · ↑ ← ↓ →'),row('Спиране и заден ход','Задръж S или ↓'),row('Огледай се','Плъзни или Q / C'),row('Поглед назад при шофиране','Задръж X или огледалото'),row('Стани максимче · започни или откажи курс','T в лека кола'),row('Качи се или слез · кола, BMX и транспорт','E'),row('Бягай · Скочи или прескочи ограда','Shift · Space'),row('Ръчна спирачка в кола','Space'),row('Карта · Клаксон · Повикай буса','M · H · R'),row('Телефон · Разследване','Y · U'),row('Клек · Претъркулване · Защита','K · L · O'),row('Финанси · Близък обект','I · F'),row('Магазини и блокове','B'),row('Пауза','Esc')]
+  html.innerHTML=`<p><b>Телефон</b> · От иконата горе отвори „Разходи“. Избери документ, натисни „Следи“ и го запази в редакцията. „Сигнали“ предлага задачи по истински преводи. В „Действия“ включи разследване за суми до теб. Точките, услугите и разговорите са игрови.</p><p>Докато вървиш, виждаш най-близкия обект и сумите по документи. Избери знак € за всички записи. Докосни светеща фасада за договора или финансирането на обекта. При училища и градини контурът обозначава сградите в двора. Жълто означава плащане, оранжево — договор или план, червено — данни за проверка. Можеш да караш всяка лека кола. Приближи се до паркиран автомобил или спри до изчакващ шофьор. Избери „Открадни колата“. Ако патрул види кражбата, тръгва след теб. От картата можеш и да повикаш буса.</p>
    ${controls.join('')}${row('Висок или близък изглед от трето лице',touch.matches?'Камера':'V')}<p>Кликни върху картата за телепорт или избери „Маршрут“. Качи се на трамвай 8, погали куче или разгледай магазините и блоковете. Отвори запис за сумите, участниците и източниците.</p>
    ${row('Мисии „На терен“',touch.matches?'Карта → Мисии':'N')}
    ${row('Направи снимка в „Разходка“',touch.matches?'Бутонът с фотоапарат':'X')}
@@ -814,12 +890,12 @@ function panel(which,page={}){
    <p>Потърси тюркоазеното колело до всяка от шестте точки в парка. Избери BMX, за да го вземеш. От Западна порта можеш да се състезаваш до фонтаните. Времето с колело се пази отделно от спринта пеша.</p>
    <p>${touch.matches?'Плъзни джойстика напред за газ и назад за спиране. За по-бързо каране го изтегли докрай. Докосни „Скок“ или задръж „Задна гума“ в движение.':'W за педали, Shift за ускорение, A и D за завой, S за спиране, H за звънец. Натисни Space за скок или задръж G в движение за каране на задна гума.'} Слез, за да продължиш пеша. Колелото те чака там.</p>
    ${row('Удар с юмрук',touch.matches?'Бутон „Удар“':'G')}
-   <p>Обърни се към минувач и го приближи. Натисни за един удар или задръж за серия срещу същия противник. Серията спира при пропуск или падане. Патрулите са отбелязани с „П“ на малката карта. Ако полицай наблизо види удара, ще те подгони.</p>
+   <p>Обърни се към минувач и го приближи. Натисни за един удар или задръж за серия срещу същия противник. Серията спира при пропуск или падане. Патрулите са отбелязани с „П“ на малката карта. Очевидец може да сигнализира на полицията. Пунктираният кръг показва мястото на издирването.</p>
    <p><b>Здраве</b> · Сърцето до картата показва твоето здраве. Над противника виждаш неговото. Отдръпни се при замах. При нула здраве героят загива. Следващият съсед поема разследването. Завършените проверки се запазват. Извън бой и преследване здравето ти започва да се възстановява след 10 секунди.</p>
    <p><b>Задържане</b> · Полицаят трябва да е до теб и да останеш на място 3 секунди. Помръдни или отвърни с удар, за да прекъснеш броенето. След арест се връщаш пред своя блок.</p>
    <p><b>Издирване</b> · Една звезда при нападение или кражба на кола пред патрул, две при удар по полицай, три при повален полицай или загинал минувач пред патрул. При загинал полицай получаваш четири звезди, а при втори в същото преследване — пет. Важи и при сблъсък с кола.</p>
    <p>Излез от полезрението на патрулите. Звездите ще пулсират, докато те търсят. Времето за укриване расте от 6 до 20 секунди.</p>
-   <p><b>Щети</b> · При удар се огъват ламарини, пукат се стъкла и падат брони. До скоростта виждаш колко е повредена колата. При сериозни щети губиш мощност. Можеш да събориш колчета, огради и части от зидове. „Възстанови града“ поправя щетите.</p>
+   <p><b>Щети</b> · При удар се огъват ламарини, пукат се стъкла и падат брони. До скоростта виждаш колко е повредена колата. При сериозни щети губиш мощност. За ремонт или изглед от купето отвори „Гараж“ в телефона. Можеш да събориш колчета, огради и части от зидове. „Възстанови града“ поправя щетите.</p>
    <p><b>Метро</b> · За да пресечеш отдолу, слез по стълбите и следвай жълтата линия. За влаковете завий при табелата „Перон“. Стълбите в двата края на перона водят до свързани подлези. Следвай номерата на табелите до улицата. Подлезите са игрова възстановка.</p>
    <p><b>Магазини</b> · Върви към вратата или избери „Влез“ в „Места“ (B). В мола влез в магазин или смени етажа от „Магазини и етажи“. Интериорите са игрови.</p>
    <p>Реални улици и номера на блокове. Фасадите, движението и сигнализацията са игрова възстановка. Сравни с панорамата от картата. <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap · ODbL</a></p>
@@ -860,7 +936,7 @@ function panel(which,page={}){
      <option value="light">За по-слаби устройства</option>
     </select>
    </div>
-   <div class="actions">${cancel}${button('shops','Места')}${shuttle}${button('map','Карта')}${button('help',help)}
+   <div class="actions">${cancel}${button('phone','Телефон и разходи')}${button('shops','Места')}${shuttle}${button('map','Карта')}${button('help',help)}
    ${button('missions','Мисии')}${button('records','Строежи и сделки')}${button('spending','Публични финанси')}${button('restart','Възстанови града')}${button('home','При буса')}
    <a class="pill" href="${atlasURL}">Публичен регистър ↗</a>
    <a class="pill" href="${$('back').href}">Проекти ↗</a></div>`
@@ -868,12 +944,12 @@ function panel(which,page={}){
   text('address','Люлин, '+game.life.address)
   $('rain').value=rainy?'rain':'clear'
   $('rain').onchange=e=>{
-   rainy=e.target.value==='rain';store.set('rain',rainy?'on':'off');view.rain(rainy)
+   rainy=e.target.value==='rain';phone.local.weather=rainy?1:0;store.set('rain',rainy?'on':'off');view.rain(rainy)
   }
   $('lighting').value=dusk?'sunset':'day'
   $('lighting').onchange=e=>{
    store.set('lighting',e.target.value)
-   dusk=e.target.value==='sunset'
+   dusk=e.target.value==='sunset';phone.local.hour=dusk?18:12
    view.lighting(dusk)
   }
   $('quality').value=quality
@@ -892,6 +968,7 @@ $('sheet').onclick=e=>{
  if(indoor&&key==='outside'){leaveShop();return}
  if(indoor&&key==='tenants'){panel('tenants');return}
  if(hall&&key!=='resume'){panel(key);return}
+ if(key==='phone'||key==='payments'){if(!phone)return;enterCity();panel('phone',{tab:key});return}
  if(key==='layers'){panel('spending',{view:'maps'});return}
  if(key==='resume'){resume();return}
  if(key==='block'){startWalk(game.life.home,false);return}
@@ -1088,6 +1165,11 @@ $('lastShot').onclick=()=>{
 }
 function press(code){
  if(game.encounter.over)return
+ if(game.lens){
+  if(code==='Escape'||code==='KeyY')phone.end()
+  if(code==='KeyX'||code==='Space')game.captureRequest=true
+  return
+ }
  if(code==='KeyE'||code==='KeyZ'||code==='Enter'){interact(code);return}
  if(indoor){
   if(code==='Escape'||code==='KeyP')panel('pause')
@@ -1099,6 +1181,12 @@ function press(code){
   if(!hall.ride&&code==='KeyM')panel('train')
   if(!hall.ride&&code==='KeyI'&&metroDossier)panel('metroMoney')
   return
+ }
+ if(code==='KeyY'&&!game.passage)phone.home()
+ if(code==='KeyU')game.investigating=!game.investigating
+ if(['KeyK','KeyL','KeyO'].includes(code)){
+  const result=phone.local.doAction(['KeyK','KeyL','KeyO'].indexOf(code))
+  if(result)announce(result)
  }
  if(code==='KeyI')panel('spending')
  if(code==='KeyN')panel('records',{missions:true})
@@ -1183,7 +1271,7 @@ canvas.onpointermove=e=>{
  drag.x=e.clientX;drag.y=e.clientY;orbit=1.1
 }
 canvas.onpointerup=e=>{
- if(indoor||hall||game.encounter.over||game.passage||!drag||Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)>8)return
+ if(game.lens||indoor||hall||game.encounter.over||game.passage||!drag||Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)>8)return
  for(const s of game.sites){
   if(!s.shown)continue
   const p=view.project(s.pin,s.elevation)
@@ -1518,7 +1606,7 @@ function animate(now){
  requestAnimationFrame(animate)
  if(document.hidden||closed||!view)return
  if(mode==='menu')return
- const dt=clamp((now-lastTime)/1000,.001,.1)
+ let dt=clamp((now-lastTime)/1000,.001,.1)
  lastTime=now
  if(mode==='prologue'){
   // A short establishing shot. Let the reader stay as long as they want
@@ -1536,11 +1624,14 @@ function animate(now){
  const key=input()
  if(indoor){retailFrame(key,dt);return}
  if(hall){metroFrame(key,dt);return}
+ if(!reduced&&phone.local.slow>0)dt*=.45
+ if(!game.lens)phone.step(dt,key)
  const rotate=down('KeyQ')-down('KeyC')
  if(rotate){look+=dt*rotate*2.35;orbit=1.1}
  orbit-=dt
  const passenger=game.ride?.type==='bus',priorRide=game.ride
- const steps=Math.ceil(dt*60)
+ if(game.lens?.deck)phone.panorama(dt,key,look)
+ const steps=game.lens?0:Math.ceil(dt*60)
  for(let i=0;i<steps;i++){
   game.step(dt/steps,key,look)
   if(game.encounter.returning){
@@ -1565,21 +1656,28 @@ function animate(now){
   dirty=true
  }
  const shop=streetEntrance()
- if(walkingIn(shop,key,look)){enterShop(shop.door);return}
+ if(!game.lens&&walkingIn(shop,key,look)){enterShop(shop.door);return}
  const p=game.player
  if(priorRide!==game.ride&&(priorRide?.type==='car'||game.ride?.type==='car')){clear();align()}
  if(passenger&&!game.ride){align();markProject(null)}
- if((game.ride||game.bike)&&!drag&&orbit<=0){
+ if(!game.lens&&(game.ride||game.bike)&&!drag&&orbit<=0){
   look+=turn(look,p.yaw)*(1-Math.exp(-dt*5.7))
   tilt*=Math.exp(-dt*2.1)
  }
- sound.update(dt,game.bike?'bike':p.type,Math.abs(p.speed),Math.abs(key.go),0,rainy&&!game.passage,game.person.gait)
+ sound.update(dt,game.bike?'bike':p.type,Math.abs(p.speed),Math.abs(key.go),0,rainy&&!game.passage,game.person.gait,p.rpm,game,look)
  const rear=down('KeyX')&&(p.type==='car'||p.type==='van')
- const inspected=scan(game,dt)
+ const inspected=!game.lens&&scan(game,dt)
  view.frame(tick,dt,look+(rear?Math.PI:0),tilt,mode,key.brake||key.go*game.player.speed<0,dirty,highView,inspected)
  hud(shop||null)
+ phone.hud()
  dirty=false
  if(inspected)panel('records',{task:game.nav.field})
+}
+function announce(t){
+ text('message',t)
+ $('message').classList.add('on')
+ clearTimeout(toastTimer)
+ toastTimer=setTimeout(()=>$('message').classList.remove('on'),3600)
 }
 async function boot(){
  const finance=loadFinance().catch(err=>{financeError=true;console.error('Spending register',err);return []})
@@ -1610,6 +1708,12 @@ async function boot(){
  if(city.data.corner)walks.push(city.data.corner.visit)
  if(quality!=='auto')view.qualityMode(quality)
  game.sites=locateSites(game,await finance)
+ phone=newsroom(game,{panel,resume,store,align,canvas,dusk,rainy,insideScene,say:announce,look:()=>look,active:()=>active,project:view.project,openSite,atSite,routeSite,
+  goHome:()=>startWalk(game.life.home,false),face(a){look=a;tilt=.12},
+  unmute(){muted=false;store.set('silent','0')},
+  rain(on){rainy=on;store.set('rain',on?'on':'off');view.rain(on)},
+  light(on){dusk=on;view.lighting(on)}
+ })
  linkFunding(city.data,game.sites)
  stations=metroLine(city)
  city.passages=linkPassages(stations)
@@ -1629,7 +1733,11 @@ async function boot(){
  const target=layer&&mobility?.layers.find(l=>l.id===layer)?.points.find(p=>
   stop?p.ref===stop:point===layer+'-'+p.url.split('/').at(-1))
  const permit=params.get('permit'),line=params.get('line')
- if(params.has('missions')||params.has('records')){
+ if(params.has('phone')){
+  const tab=params.get('phone')
+  muted=true;enterCity()
+  panel('phone',{tab:['watch','payments','desk','mail','car','tools','photos','home','radio','work'].includes(tab)?tab:'phone'})
+ }else if(params.has('missions')||params.has('records')){
   if(!navigator.userActivation?.isActive)muted=true
   enterCity()
   markProject(null,params.has('missions')?'missions=1':'records=1')

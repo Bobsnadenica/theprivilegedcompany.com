@@ -45,7 +45,7 @@ export function toggleBike(game){
   return false
  }
  if(spot===game.parkedBike)game.parkedBike=null
- game.bike={kind:'bike',speed:0,turn:0,lean:0,lift:0,manual:0,spoke:0,crank:Math.PI*.5,age:0,stopping:false}
+ game.bike={variant:spot.variant||0,kind:'bike',speed:0,turn:0,lean:0,lift:0,manual:0,spoke:0,crank:Math.PI*.5,age:0,stopping:false}
  p.speed=p.run=p.pace=p.pivot=p.bank=p.landing=0
  game.sound('bell')
  return true
@@ -56,7 +56,7 @@ function parkBike(game){
  for(const side of [1,-1,0]){
   const q=walk(p,p.yaw,0,side*.78)
   if(fits(game,q,p.yaw)&&game.clearPath(p,q)){
-   game.parkedBike={...q,yaw:p.yaw}
+   game.parkedBike={...q,yaw:p.yaw,variant:game.bike.variant}
    break
   }
  }
@@ -93,9 +93,9 @@ export function pedal(game,dt,key){
  const gas=brake?0:Math.max(0,key.go)
  const lane=game.city.data.park.lane(p.x,p.z)
  const onTrack=lane.d<lane.w*.5+.35||game.city.street(p.x,p.z).d<6
- const top=(key.run?12.4:9.1)*(onTrack?1:.69)
+ const top=([key.run?12.4:9.1,7,23,14][b.variant||0])*(onTrack?1:.69)
  const pace=gas*top
- if(floor)b.speed=chase(b.speed,pace,dt*(brake?10.4:gas&&b.speed<pace?4.7:1.55+(onTrack?0:2)))
+ if(floor)b.speed=chase(b.speed,pace,dt*(brake?10.4:gas&&b.speed<pace?(b.variant===2?7.2:4.7):1.55+(onTrack?0:2)))
  const lift=key.manual&&b.speed>2.6&&!brake&&Math.abs(b.turn)<.66
  b.lift=chase(b.lift,lift?1:0,dt*(lift?2.45:3.85))
  b.turn+=(key.steer-b.turn)*(1-Math.exp(-dt*10))

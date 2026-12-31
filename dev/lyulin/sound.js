@@ -69,10 +69,12 @@ export function createSound(){
   for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1
   return true
  }
- function voice(kind,hz,q=1){
+ function voice(kind,hz,q=1,spatial=false){
   const level=ctx.createGain()
   level.gain.value=0
-  level.connect(master)
+  const pan=spatial&&ctx.createStereoPanner?.()
+  if(pan)level.connect(pan).connect(master)
+  else level.connect(master)
   let src,pitch
   if(kind==='noise'){
    src=ctx.createBufferSource()
@@ -90,7 +92,7 @@ export function createSound(){
    pitch=src.frequency
   }
   pitch.value=hz
-  return {src,pitch,volume:level.gain}
+  return {src,pitch,volume:level.gain,pan:pan?.pan}
  }
  function enable(on){
   if(!!on===enabled)return enabled
@@ -116,7 +118,8 @@ export function createSound(){
    master.connect(ctx.destination)
    master.gain.setTargetAtTime(.42,ctx.currentTime,.025)
    ambient=[voice('noise',370,.64),voice('triangle',47),voice('sine',96),
-    voice('noise',160,.88),voice('noise',1340,9),voice('sine',197),voice('noise',2840,.61)]
+    voice('noise',160,.88),voice('noise',1340,9),voice('sine',197),voice('noise',2840,.61),
+    voice('noise',330,1.5,true),voice('triangle',725,1,true),voice('noise',810,1.28,true)]
    ambient[6].src.playbackRate.value=.833
    for(const v of ambient)v.src.start()
    cooldown.clear()
@@ -304,7 +307,7 @@ export function createSound(){
   }
  }
 
- function update(dt,type,speed,throttle,nearTram,rain=false,gait){
+ function update(dt,type,speed,throttle,nearTram,rain=false,gait,rpm,game,look=0){
   if(!enabled)return
   const now=ctx.currentTime,v=Math.abs(speed||0)
   if(type==='foot'&&v>.35){
@@ -330,7 +333,7 @@ export function createSound(){
   const car=type==='car'||type==='van',tram=type==='tram',gas=clamp(throttle)
   const rail=tram?clamp(v/7):clamp(nearTram)*.56
   const move=clamp(v/22),wind=.5+.5*Math.sin(now*.63)
-  const hz=(type==='van'?35:41)+v*2.2+gas*15+Math.sin(now*6)*.68
+  const hz=(car&&rpm?23+rpm*.018:(type==='van'?35:41)+v*2.2+gas*15)+Math.sin(now*6)*.68
   function adjust(i,pitch,level,tau=.076){
    ambient[i].pitch.setTargetAtTime(pitch,now,tau)
    ambient[i].volume.setTargetAtTime(level,now,tau)
@@ -345,6 +348,30 @@ export function createSound(){
   // texture above the steady wash without a repeating sample of raindrops.
   const outside=type==='foot'||type==='bike'
   adjust(6,(outside?2840:1270)+wind*198+move*420,rain?.026+.007*wind+.018*move:0,.14)
+  // Keep the spatial mix constant in cost. Rotate the stereo image with
+  // the camera, letting distance and the car cabin attenuate each source.
+  let traffic,patrol,walker,td=32,pd=86,wd=6
+  const p=game?.player
+  if(p&&!game.passage&&!game.lens?.deck){
+   for(const t of game.traffic){
+    const d=Math.hypot(p.x-t.x,p.z-t.z)
+    if(t.speed>1&&d<td){traffic=t;td=d}
+    if(d<pd&&(t.service==='линейка'||t.service==='патрул'&&game.encounter.wanted)){patrol=t;pd=d}
+   }
+   if(outside)for(const a of game.encounter.actors){
+    if(!a.model.visible||a.dead||a.hit||a.pace<.4)continue
+    const d=Math.hypot(p.x-a.x,p.z-a.z)
+    if(d<wd){walker=a;wd=d}
+   }
+  }
+  function pan(i,q,d,pitch,level){
+   const side=q?((q.z-p.z)*Math.sin(look)-(q.x-p.x)*Math.cos(look))/Math.max(.5,d):0
+   ambient[i].pan?.setTargetAtTime(Math.max(-1,Math.min(1,side)),now,.087)
+   adjust(i,pitch,level*(outside?1:.56),.073)
+  }
+  pan(7,traffic,td,190+(traffic?.speed||0)*25,.089*(1-td/32)**2)
+  pan(8,patrol,pd,810+225*Math.sin(now*6.2),.061*(1-pd/86)**2)
+  pan(9,walker,wd,930,.058*(1-wd/6)**2*Math.max(0,Math.sin(now*14))**4)
   if(rain&&now>=nextDrop){
    nextDrop=now+.096+Math.random()*.38
    const pitch=(outside?3400:1770)*(.8+Math.random()*.62)

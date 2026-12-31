@@ -2,6 +2,24 @@
 
 [Explore public finances in Lyulin](https://www.theprivilegedcompany.com/share/lyulin/) on foot, by car, by metro, on tram 8 or as a bus and trolleybus passenger. The game covers a stylized 3.94 × 3.13 km section of Sofia in a WebGL 2 browser. It needs no sign-in, API key, location permission or installation. The game is in Bulgarian, including links opened with older language parameters. Camera, weather, lighting, graphics and sound settings are stored on this device when available. Viewed locations are tracked only during the current session.
 
+## Reporter’s phone
+
+Open [Разходи](https://www.theprivilegedcompany.com/share/lyulin/?phone=payments), [Следя](https://www.theprivilegedcompany.com/share/lyulin/?phone=watch) or [Сигнали](https://www.theprivilegedcompany.com/share/lyulin/?phone=mail) directly. During play use **Y** or the phone icon. **U** toggles the nearest investigation marker. Select the amount to see the records at the site. Select **Следи всички преводи на района** for an ongoing watch across years. Use **Без точка** to include the part of the register that cannot be placed on a map by itself.
+
+- The phone reads the [public register](../public-money/README.md) already loaded by the game. [SEBRA’s published series](https://data.egov.bg/data/view/57f1e2e7-b235-45e8-94c4-4d69f0b1a690) currently covers through 30 September 2026. The default 2026 view shows the 97 published outgoing transfers of the district administration through that date, gross €2,174,936.55. Of these, 76 transfers for €1,836,872.89 have no mapped location. Other public bodies have separate filters. The all-payer view can contain internal transfers. Neither view is a complete municipal budget.
+- Each settlement ID contributes once. Plans, contracts, grants, amendments, incoming payments and annual reports stay separate. Contract totals use only explicit links in the register to identify individual transfers. Similarity of a supplier name, location or title is a research lead. Check scope, quantities and VAT in the linked documents. Month totals compare like periods through the published quarter. A source change requires re-running the public register checks and refreshing the reconciliation tests.
+- Watches compare a local snapshot with the next published dataset when the game opens. New, changed and missing records remain flagged until acknowledged. There is no background polling, browser push service or server account. The same browser profile and origin are required. Clearing site data removes the notebook, saved images, achievements and bank. A storage error is shown in the phone. Contacts open an email draft for the player to review and send.
+- Choose **Действия → Теренен репортаж**, select a transfer, save a note, visit the site, and use **Кадри → Фото режим** near the marker. Finish in **Редакция**. The printable report is a local HTML file with escaped notes, original source links and a labelled game illustration. Only a source document can verify a payment. The game image and fictional interviews cannot verify construction, completion or wrongdoing. Other exports include an individual record PNG, payments CSV, text notebook and JPEG frames. Nothing is posted to a social network.
+- The eight original field missions and twelve document questions award local progress. The virtual bank is separate from all real amounts. Take driving jobs, change clothes or go home from the phone. The apartment has a walkable desk and an interactive board. The tower terrace is a bounded photo scene over the home block, available on suitable flat roofs. The two market locations use the existing OSM pins. Stalls, traders, rooms, police, incidents, prices and services are fictional.
+
+## Street controls and simulation
+
+- Use **K** to crouch, **L** to roll and **O** to guard. The same actions and additional interactions are in **Действия**. Use **Гараж** to save an automobile or choose a bicycle, electric scooter, motorcycle or scooter. In a car the garage controls the cabin camera, lights, indicators, wipers, service and wash.
+- **Радио** includes the clock, weather and optional radio. The two instrumental cues [casework](casework.mp3) and [pursuit](pursuit.mp3) were generated for this game with OpenAI Sound. Playback requires opt-in. The existing speech system is separate. Local rolling video capture uses MediaRecorder on supported devices, records only the game canvas and stops when the page is hidden.
+- Four wheel springs, steering, grip and surface responses are tuned game approximations. Falls use constrained joints, contact and impulse response. Damage and weather effects use bounded pools. Parking reserves room beside existing traffic, works on suitable edges and yields to transit. Assistance uses vehicles already passing nearby. Safety and availability can prevent dispatch or parking. Automatic graphics quality, staged detail and short-range physics remain active.
+- Further work includes full rigid-body ragdolls, independently detachable body panels, door-to-door pedestrian schedules, emergency vehicle pathfinding, a new night bus network, street closures with rerouting and device testing on physical phones. Expand real-world before and after comparisons only with documented, reusable imagery.
+
+
 ## Follow the money
 
 - Each address offers **3D модел** and **Сателит**. The first opens a reconstruction from the register map, the second opens Google Maps at the original coordinates. Additional links go to the publisher of a photograph, gallery or proposal. On phones the receipt folds for a clear view on arrival from the address screen. Move two metres or tap the arrow to restore it.
@@ -214,6 +232,7 @@ python3 dev/public-money/tools/check.py
 python3 dev/public-money/tools/sync_share.py --check
 node dev/lyulin/tools/browser.cjs
 node dev/lyulin/tools/fieldwork.cjs
+SITE=http://127.0.0.1:5393 node dev/lyulin/tools/newsroom.cjs
 node dev/lyulin/tools/park.cjs
 node dev/lyulin/tools/bmx.cjs
 node dev/lyulin/tools/district.cjs

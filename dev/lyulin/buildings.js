@@ -721,6 +721,9 @@ function address(g,ref,center,middle,size,d){
 // Sofia council's BS-69-Sf section 42–3112–223 drawings use a 3.60 m
 // structural bay and 1.20 m loggias. Apply those proportions only to likely
 // panel sections. Storeys, overall heights and access points prefer map data.
+export function roofStructure(data,index){
+  if(data.blocks[index])return profile(data.blocks[index],data.facts?.[index]||{})
+}
 function profile(block,fact,shops){
   const [kind,estimated,seed]=block
   const floors=Math.max(1,Math.min(45,Math.round(Number(fact.levels)||estimated)))
@@ -1478,15 +1481,16 @@ function surface() {
   // Reuse the standard roughness sample for emissive lighting. Opaque
   // vertex alpha varies the lit flats by wall section across repeated tiles.
   mat.onBeforeCompile=shader=>{
+    shader.uniforms.streetLight=mat.userData.streetLight??={value:1}
     shader.vertexShader='varying vec3 districtPoint;\n'+shader.vertexShader.replace(
       '#include <begin_vertex>', '#include <begin_vertex>\n districtPoint=position;')
-    shader.fragmentShader='varying vec3 districtPoint;\n'+shader.fragmentShader.replace(
+    shader.fragmentShader='uniform float streetLight; varying vec3 districtPoint;\n'+shader.fragmentShader.replace(
       '#include <emissivemap_fragment>',`
       float roomLight=texelRoughness.b;
       float lamp=smoothstep(.35,.8,roomLight);
       float occupancy=smoothstep(.28,.65,vColor.a);
       vec3 warmth=mix(vec3(1.,.51,.19),vec3(1.,.79,.52),lamp);
-      totalEmissiveRadiance=warmth*occupancy*roomLight*(.98+1.62*lamp);
+      totalEmissiveRadiance=warmth*occupancy*roomLight*(.42+.86*streetLight)*(.98+1.62*lamp);
       `).replace('#include <opaque_fragment>',`
       vec3 eye = cameraPosition-districtPoint;
       float rangeToWall = length(eye);
@@ -1538,6 +1542,8 @@ export function createBuildings(scene,blocks,facts={},shops=[],shells,cut) {
     shells.get(key).push(s)
   }
   const mat=surface()
+  mat.userData.streetLight={value:1}
+  mat.onBeforeRender=()=>{mat.userData.streetLight.value=scene.userData.streetLight??1}
   cut?.(mat)
   for(const [id,block] of blocks.entries()) {
     let cx=0,cz=0,n=0

@@ -194,6 +194,14 @@ export function navigator(game,mini){
    spot(loc,colors[s.level],size,s.level==='check'?'!':large?'':'€')
    c.shadowBlur=0
   }
+  const police=game.encounter
+  if(police.wanted&&police.where){
+   const pos=police.where
+   c.save()
+   c.fillStyle='#fe675529';c.strokeStyle='#ff9586';c.lineWidth=2*unit;c.setLineDash([6*unit,4*unit])
+   c.beginPath();c.arc(pos.x,pos.z,police.response.range,0,Math.PI*2);c.fill();c.stroke()
+   c.restore()
+  }
   if(!large&&!game.passage)for(const a of game.encounter.actors){
    if(a.officer&&a.model.visible&&!a.hit&&!a.dead&&!a.fight?.down)spot(a,a.fight?'#ff8b82':'#82c4ff',12,'П')
   }

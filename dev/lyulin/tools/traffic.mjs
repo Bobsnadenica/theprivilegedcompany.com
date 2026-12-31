@@ -32,9 +32,13 @@ fleet.park(curbRows(city,fleet.cars.concat(fleet.traffic)))
 fleet.park(slivnitsaParking(city,fleet.cars.concat(fleet.traffic)))
 const spots=fleet.cars.slice(initial).map(c=>c.initial)
 assert.equal(city.lines.length,16)
+let parkedDrivers=0
 for(let i=0;i<city.lines.length;i++){
  connect(city,feed)
  const g=new Game(city),route=city.lines[i]
+ g.district={night:0,energy:100,weather:0}
+ const release=g.releaseDriver.bind(g)
+ g.releaseDriver=(t,exit)=>{if(exit?.parked)parkedDrivers++;return release(t,exit)}
  g.park(spots)
  g.carIndex=new CarIndex(g.cars)
  assert.ok(board(g,route,0))
@@ -52,3 +56,4 @@ for(let i=0;i<city.lines.length;i++){
  assert.ok(!g.ride&&bus.next===route.stops.length,route.id+' did not reach its terminus')
  console.log(route.id,'stops',bus.next,'minimum car clearance (m)',minGap.toFixed(2))
 }
+console.log('Completed parking manoeuvres',parkedDrivers)

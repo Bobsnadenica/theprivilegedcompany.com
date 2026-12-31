@@ -291,6 +291,13 @@ function atCar(root,spine,head,joints,action){
 // Pose the body around its pelvis. A handful of contact spheres at the
 // joints support the animated body on the ground, including bent knees,
 // elbows and the carried bag. Only a falling character pays this cost.
+// Bounded angular response about the authored fall pose. The floor
+// contact gives the limbs a second, smaller impulse. Evaluate analytically
+// so a distant rig can skip frames without spiking when it returns.
+export function recoil(age,land,power,freq){
+ const impulse=t=>t<=0||t>1.3?0:Math.sin(freq*t)*Math.exp(-5*t)
+ return Math.min(1,Math.max(0,power))*(impulse(age)-.74*impulse(age-land))
+}
 function stumble(hit,model,root,chest,head,legs,scale){
   const {age,power,land,side,forward,rise}=hit
   const ease=(a,b)=>Number.isFinite(a)?smooth((age-a)/(b-a)):0
@@ -309,6 +316,8 @@ function stumble(hit,model,root,chest,head,legs,scale){
   )
   chest.rotation.set(.21*reach+.46*crouch-.14*body,side*(.32*body-.15*crouch),-.12*side*reach)
   head.rotation.set(forward*reach*.19-.27*crouch,side*.36*body,.11*reach)
+  head.rotation.x+=.21*forward*recoil(age,land,power,14)
+  chest.rotation.z+=.17*side*recoil(age,land,power,9)
   for(const limb of legs){
     const {hip,knee,foot,arm,elbow,bag}=limb
     const k=limb.k??limb.side,high=k===side,crumple=fold*(1-tuck)
@@ -319,7 +328,11 @@ function stumble(hit,model,root,chest,head,legs,scale){
     foot.rotation.x=mix(foot.rotation.x,high?-thigh-bend:.25,reach)
     arm.rotation.set(mix(arm.rotation.x,-1.23+.62*brace-.76*crouch,reach),0,
       k*(.12+reach*(.85-.73*brace)+crouch*.18))
-    elbow.rotation.x-=reach*(.34+.49*brace)
+    const kick=recoil(age,land,power,high?13:10.4),swing=recoil(age,land,power,high?17:12)
+    hip.rotation.x+=forward*.53*kick
+    knee.rotation.x=Math.max(0,Math.min(2.28,knee.rotation.x-.74*kick))
+    arm.rotation.z+=k*.6*swing
+    elbow.rotation.x-=reach*(.34+.49*brace)+.41*swing
     if(bag){
       bag.rotation.x=-chest.rotation.x-arm.rotation.x-elbow.rotation.x-.29*forward*body
       bag.rotation.z=-arm.rotation.z
@@ -880,9 +893,48 @@ export function createPerson(seed=0,shopping=false,officer=false,role=null){
       stumble(fight.down,model,root,spine,head,joints,1)
       eyes.scale.y=1-smooth(fight.down.age/.37)
     }else if(story?.kind==='vault')overFence(root,spine,head,joints,story.t)
-    else if(story?.kind==='bike')cyclePose(root,spine,head,joints,story,air,landing)
+    else if(story?.kind==='bike'){
+      if(story.variant===1){
+        root.position.y=1.106
+        for(const {k,hip,knee,arm,elbow} of joints){
+          hip.rotation.x=k*.17-.08;knee.rotation.x=.175;arm.rotation.x=-.8;elbow.rotation.x=-.44
+        }
+      }else cyclePose(root,spine,head,joints,story.variant?{...story,crank:Math.PI*.5}:story,air,landing)
+    }
     else if(story?.seat!=null)atCar(root,spine,head,joints,story)
     else if(fight)upperBody(spine,head,joints,fight)
+    const d=body?.district
+    if(!d||story||fight?.down||pet>.1||fight?.swing)return
+    if(!fight?.engaged)head.rotation.y+=d.gaze||0
+    const crouch=d.poseWeight||0,seat=d.pose===3
+    if(crouch>.01){
+      root.position.y-=(seat?.41:.275)*crouch
+      spine.rotation.x+=crouch*(seat?.12:.35)
+      for(const {hip,knee,foot} of joints){
+        hip.rotation.x-=crouch*(seat?1.47:.86)
+        knee.rotation.x+=crouch*(seat?1.54:1.69)
+        foot.rotation.x-=crouch*(seat?.07:.83)
+      }
+    }
+    if(d.limp){root.position.y-=.088*walking*Math.max(0,swing);spine.rotation.z+=walking*.15}
+    if(d.block>0||d.pose>=4){
+      for(const {k,arm,elbow} of joints)if(k>0||d.block>0){
+        arm.rotation.x=-.83;elbow.rotation.x=-1.98+.15*sin(time*4)
+        arm.rotation.z=k*.26;arm.rotation.y=-k*.22
+      }
+    }
+    if(d.roll||d.swim){
+      const flip=d.roll?1-d.roll/.62:0
+      root.rotation.x=d.swim?1.19:TAU*flip
+      root.position.y=d.swim?.05+.035*sin(4*time):.52+.42*Math.abs(cos(PI*flip))
+      head.rotation.x=d.swim?-.94:.6
+      for(const {k,arm,hip,knee,elbow} of joints){
+        arm.rotation.x=d.swim?time*3.3+k*PI/2:-1.64
+        elbow.rotation.x=-.64
+        hip.rotation.x=d.swim?k*.32*sin(4*time):-1.9
+        knee.rotation.x=d.swim?.26:2.4
+      }
+    }
   }
   const model=finish(animate,'Investigator')
   // Bind at full scale. Hiding accessories before binding makes their inverse

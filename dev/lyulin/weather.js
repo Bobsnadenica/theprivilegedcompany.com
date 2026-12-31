@@ -135,7 +135,7 @@ function windshield(camera,clock){
   if(!cabin.visible)return
   beads.visible=enabled
   const aspect=span.value=camera.aspect
-  const phase=sweep.value=enabled?clock.value%1.69:0
+  const phase=sweep.value=(camera.userData.wipe??enabled)?clock.value%1.69:0
   const angle=.04+.71*(1.-Math.cos(Math.PI*2*Math.min(1,phase)))
   base.scale.x=Math.min(1,aspect)
   arm.position.set(-.73,-.39,-.773)
@@ -157,7 +157,7 @@ export function weather(camera,scene,low,sunPosition){
   const dt=time-last,active=wet.value>0&&!reduced.matches&&!sheltered
   last=time
   motion.value=active?1:0
-  dusk.value=sunPosition.y<.3?1:0
+  dusk.value=scene.userData.streetLight??(sunPosition.y<.3?1:0)
   scene.fog.density=baseFog*(wet.value?1.32:1)
   step.subVectors(camera.position,previous)
   if(dt>0&&dt<.2&&step.lengthSq()<1800*dt*dt){
@@ -168,5 +168,5 @@ export function weather(camera,scene,low,sunPosition){
   streaks(active,height,economy)
   glass(active&&!economy)
  }
- return {clock,wet,motion,dusk,frame}
+ return {clock,wet,motion,dusk,frame,snow:{value:0}}
 }

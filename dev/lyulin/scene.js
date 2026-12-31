@@ -1,5 +1,7 @@
+import {createCabin} from './cabin.js'
+import {streetEffects} from './street-effects.js?v=city4'
 import {flock} from './park-birds.js'
-import {bikes} from './bike-model.js'
+import {bikes} from './bike-model.js?v=city4'
 import {facades} from './facades.js'
 import {underpass,followStairs} from './underpass.js?v=walk3'
 import * as T from '../wreckshift/vendor/three.module.min.js'
@@ -19,22 +21,22 @@ import {parked,curbPose,curbRows,slivnitsaParking,CarIndex} from './parking.js?v
 import {parkedFleet} from './park-fleet.js'
 import {debris} from './car-debris.js'
 import {barriers} from './barriers.js?v=metro2'
-import {wreckage} from './wreckage.js'
+import {wreckage} from './wreckage.js?v=city4'
 import {architecture} from './streetscape.js?v=metro2'
 import {forecourts} from './forecourts.js'
 import {localShops} from './local-shops.js'
 import {shopfronts} from './shopfronts.js'
-import {createBuildings} from './buildings.js'
-import {createVehicle,busDisplay} from './vehicles.js'
-import {createPerson,createDog} from './people.js?v=walk3'
-import {createCrowd} from './crowd.js?v=walk3'
+import {createBuildings} from './buildings.js?v=city4'
+import {createVehicle,busDisplay} from './vehicles.js?v=city4'
+import {createPerson,createDog} from './people.js?v=city4'
+import {createCrowd} from './crowd.js?v=city4'
 import {landmarks} from './landmarks.js'
-import {streets} from './streets.js?v=metro2'
+import {streets} from './streets.js?v=city4'
 import {clamp,walk,dist,turn} from './world.js'
 
-import {effects} from './effects.js'
+import {effects} from './effects.js?v=city4'
 import {frameBudget,renderRatio} from './quality.js'
-import {panorama,daylight,sunset} from './horizon.js'
+import {panorama,daylight,sunset} from './horizon.js?v=city4'
 
 function shadeTexture(){
  const canvas=document.createElement('canvas');canvas.width=canvas.height=64
@@ -132,6 +134,8 @@ export function graphics(canvas,game,low,photo=null){
  scene.fog=new T.FogExp2(0xcfdbe3,.00405)
  const sunPosition=daylight.clone()
  const sky=panorama(scene,game.city.data.relief,photo,low,sunPosition)
+ const dashboard=createCabin(camera)
+ const props=streetEffects(scene,game,low)
  const fx=effects(renderer,scene,camera,low,sunPosition)
  const sun=new T.DirectionalLight(0xfff1d8,2.12)
  sun.shadow.mapSize.setScalar(low?1024:2048)
@@ -274,6 +278,11 @@ export function graphics(canvas,game,low,photo=null){
    model.userData.damage(v.damage)
    model.rotation.z=(occupied?v.lean||0:0)+clamp((v.slide||0)*.009,-.092,.092)
    model.rotation.x=(v.pitch||0)+(v.rattle||0)*.027*Math.sin(game.time*57)
+   if(v.springs){
+    model.rotation.x+=v.bumpPitch
+    model.rotation.z+=v.bumpRoll
+    model.position.y+=v.lift
+   }
    if(v.curb)curbPose(v,model)
    if(action||game.ride===v)cabin=model
    if(swing)model.userData.door(action?action.door*action.angle:0)
@@ -283,7 +292,7 @@ export function graphics(canvas,game,low,photo=null){
     if(action?.side===-1)model.userData.wipers(first,second)
     else model.userData.wipers(second,first)
    }
-   model.userData.tick(v.speed*dt,bus||traffic&&!v.taken?v.braking:brake&&v===p,v.wheelAngle||0)
+   model.userData.tick(v.speed*dt,bus||traffic&&!v.taken?v.braking:brake&&v===p,v.wheelAngle||0,v)
   }
   draw.remove=()=>{model?.userData.damage(null);position?.detach()}
   return draw
@@ -334,7 +343,8 @@ export function graphics(canvas,game,low,photo=null){
   showRider(!!pickup)
   for(const dog of dogs)dog(time,p)
   const action=game.carAction,driving=!!game.ride?.brokenWindow
-  showHero(onFoot||driving||!!action,floor+game.jumped,floor+(game.support?game.jumped:0),onFoot)
+  const deck=game.lens?.deck
+  showHero(onFoot||driving||!!action,floor+game.jumped,floor+(game.support?game.jumped:0),onFoot&&!deck)
   hero.userData.dress(game.life)
   const reach=clamp((elapsed-.56)/.86,0,1)
   const story=intro?{kind:'message',hold:reduced?1:reach*reach*(3-2*reach)}:
@@ -367,7 +377,14 @@ export function graphics(canvas,game,low,photo=null){
   }
   showBike(hero)
   birds(p,time)
-  hero.userData.tick(time,game.person.speed,game.airborne,game.petTime>0,p.bank||0,incline,game.person,game.encounter.hero,story)
+  const district=game.district
+  game.person.district=district
+  if(story?.kind==='bike')story.variant=game.bike.variant
+  if(district?.seat&&onFoot&&!trip)hero.position.set(district.seat.x,0,district.seat.z)
+  if(deck){
+   hero.position.set(deck.x,deck.y,deck.z);hero.rotation.y=deck.yaw
+   hero.userData.tick(time,deck.speed,false,false,0,0)
+  }else hero.userData.tick(time,game.person.speed,game.airborne,game.petTime>0,p.bank||0,incline,game.person,game.encounter.hero,story)
   phone(story)
   post(!trip&&!tram&&!game.nav?.site&&!game.nav?.scanned?game.target:null,time)
   const speed=Math.abs(p.speed)
@@ -457,12 +474,36 @@ export function graphics(canvas,game,low,photo=null){
    target.y+=bounce*.55-jolt*.08
   }
   // The look heading is already damped. Follow the subject at full speed.
+  const driver=district?.cockpit&&!intro&&!trip&&!tram&&!onFoot&&!game.lens
+  if(driver){
+   const from=walk(p,p.yaw,.42,.34)
+   pos.set(from.x,p.type==='van'?1.58:1.21,from.z)
+   target.set(pos.x+Math.sin(look)*14,pos.y-.46+tilt*7,pos.z+Math.cos(look)*14)
+   fov=portrait?82:73
+   if(cabin)cabin.visible=false
+   hero.visible=false
+  }
+  if(deck){
+   const eye=walk(deck,look,-4.18),aim=walk(deck,look,1.3)
+   pos.set(eye.x,deck.y+2.35+tilt*2.35,eye.z)
+   target.set(aim.x,deck.y+1.11-tilt*.92,aim.z)
+   fov=57
+  }
+  if(game.lens){
+   pos.y+=game.lens.up
+   target.y+=game.lens.up*.69
+   fov/=game.lens.zoom
+  }
   camera.position.copy(pos);camera.lookAt(target)
   tunnels(p,trip,camera.position,game.time)
   clearView.value=pos.distanceTo(target)+.75
   if(jolt)camera.rotateZ(.023*jolt)
   camera.fov+=(fov-camera.fov)*(snap?1:1-Math.exp(-dt*5))
-  camera.updateProjectionMatrix();sky(camera,time)
+  camera.updateProjectionMatrix()
+  camera.userData.wipe=p.wipe
+  dashboard(driver?p.type:null,p.speed,p.steering||0,dt,camera.aspect)
+  props({dt,time,p,low:low||quality==='light'||level>=2,driver,cabin,trip,reduced,sun,sunPosition,daylight,sunset,fill,braking})
+  sky(camera,time,district?.night||0)
   if(time-lastShadow>(low?.095:.043)||snap){
    sun.target.position.set(p.x,0,p.z)
    sun.position.copy(sunPosition).multiplyScalar(118).add(sun.target.position)
@@ -473,9 +514,11 @@ export function graphics(canvas,game,low,photo=null){
   const visibleSites=intro||trip||game.nav?.field?[]:game.sites||[]
   funding.draw(visibleSites,p,time)
   lights(visibleSites,p,camera,time,game.nav?.field&&game.nav)
+  fx.reflect.storm.snow.value=!trip&&district?.weather===3?1:0
   fx.draw(sun,time,snap,floor<-.52)
-  if(story?.capture){
-   story.capture=false
+  if(story?.capture||game.captureRequest){
+   if(story)story.capture=false
+   if(game.captureRequest)game.captureRequest=false
    try{game.stories.photo=streetPhoto(canvas)}
    catch{game.notify('noPicture')}
   }

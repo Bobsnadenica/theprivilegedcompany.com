@@ -1,7 +1,7 @@
 import * as T from '../wreckshift/vendor/three.module.min.js'
-import {createPerson} from './people.js?v=walk3'
-import {rand,turn,clamp} from './world.js'
-import {maxReserves} from './encounter.js'
+import {createPerson} from './people.js?v=city4'
+import {rand,turn,clamp,dist} from './world.js'
+import {maxReserves} from './encounter.js?v=city4'
 
 // The pool is recycled beyond the player’s immediate neighbourhood. Sampling
 // mapped footways and both sides of wide roads avoids random walks over lawns.
@@ -114,6 +114,7 @@ export function createCrowd(scene,city,low,encounter){
   // The pool reuses rigs for new residents only once their party leaves
   // the neighbourhood. A fallen resident stays on the ground until then.
   function recycle(a){
+    a.chatUntil=a.grudge=a.filming=0
     a.model.visible=false;a.fight=null;a.hit=null;a.dead=null;a.health=100
     a.alert=0;a.cooldown=0;a.nextPose=0;a.notice=a.heardUntil=0;a.pace=0;a.yieldSide=0
   }
@@ -137,6 +138,9 @@ export function createCrowd(scene,city,low,encounter){
       actors.push(person)
     }
     parties.push({members,pair,shopping,active:false,retry:0})
+  }
+  for(const g of parties)if(g.pair&&g.members.length===2){
+    g.members[0].friend=g.members[1];g.members[1].friend=g.members[0]
   }
   if(encounter){encounter.actors=actors;encounter.dispatch=dispatch}
   // At the start of a walk, put one passer-by and one beat officer on
@@ -223,7 +227,7 @@ export function createCrowd(scene,city,low,encounter){
   }
   // Dispatch from mapped pavements, favouring different approaches and
   // a clear run to the reported location. Reuse the same reserve rigs.
-  function dispatch(p,number){
+  function dispatch(p,number,landing){
     const game=encounter.game,vehicles=[...game.cars,...game.traffic,game.tram,...(city.buses||[])]
     const points=[]
     const open=q=>!actors.some(a=>a.model.visible&&
@@ -261,7 +265,10 @@ export function createCrowd(scene,city,low,encounter){
     for(let i=0;i<Math.min(number,maxReserves);i++){
       let group=reserves[i]
       if(group?.active)continue
-      const start=points.find(open)||courtyard()
+      const fromCar=landing&&open(landing)&&clear(landing)&&safe(landing.x,landing.z)&&
+        {x:landing.x,z:landing.z,s:2,lane:{x:landing.x-2,z:landing.z,dx:1,dz:0,len:4}}
+      const start=fromCar||points.find(open)||courtyard()
+      landing=null
       if(!start)break
       if(!group){
         const model=createPerson(101+i,false,true)
@@ -275,6 +282,7 @@ export function createCrowd(scene,city,low,encounter){
       Object.assign(a,{x,z,hit:null,alert:0,cooldown:0,rejoining:false})
       a.model.rotation.y=Math.atan2(p.x-x,p.z-z)
       a.model.visible=true
+      if(fromCar)encounter.alert(a,encounter.where||p,.47)
     }
   }
   function placeShopper(g,p){
@@ -457,6 +465,7 @@ export function createCrowd(scene,city,low,encounter){
     if(!g)g=drivers.filter(d=>!d.members[0].hit&&!d.members[0].dead)
       .sort((a,b)=>a.started-b.started)[0]
     if(!g)return
+    g.route=g.shop=null;g.stage=0
     g.started=encounter?.game.time||0
     const a=g.members[0]
     let best=24
@@ -482,7 +491,18 @@ export function createCrowd(scene,city,low,encounter){
     Object.assign(a,{x:p.x,z:p.z,hit:null,health:100,fight:null,cooldown:0,alert:0,nextPose:0,rejoining:true})
     a.model.rotation.y=p.yaw
     a.model.visible=true
-    if(p.action&&encounter)encounter.displaced(a,p.action)
+    if(p.parked){
+      g.reacting=false;g.wait=.64
+      if(p.destination){
+       const x=p.destination.x-p.x,z=p.destination.z-p.z,len=Math.hypot(x,z)
+       let clear=len>1
+       for(let d=0;d<len&&clear;d+=.42)clear=safe(p.x+x*d/len,p.z+z*d/len)
+       if(clear){
+        g.lane={x:p.x,z:p.z,dx:x/len,dz:z/len,len}
+        g.route=[g.lane];g.s=0;g.dir=1
+       }
+      }
+    }else if(p.action&&encounter)encounter.displaced(a,p.action)
   }
   // Give each part a single reusable pedestrian. After a scene, residents
   // walk back out along their approach and rejoin the regular simulation.
@@ -559,6 +579,7 @@ export function createCrowd(scene,city,low,encounter){
           encounter?.vehicleHit(a,a.hit.severity)
         }
       }
+      if(g.members.some(a=>a.chatUntil>encounter?.game.time))g.wait=Math.max(.4,g.wait)
       if(g.members.some(a=>a.hit||a.fight))g.wait=Math.max(.56,g.wait)
       const {len}=g.lane
       g.wait=Math.max(0,g.wait-dt)
@@ -636,7 +657,10 @@ export function createCrowd(scene,city,low,encounter){
         const side=g.route?0:a.lateral
         a.baseX=x+g.s*dx-side*dz
         a.baseZ=z+g.s*dz+side*dx
-        if(g.reacting){a.baseX=a.x;a.baseZ=a.z}
+        const filing=a.filming>encounter?.game.time||a.chatUntil>encounter?.game.time
+        if(filing)a.notice=time+1
+        if(a.grudge>encounter?.game.time&&dist(a,player)<6){a.notice=time+.5;a.rejoining=true}
+        if(g.reacting||filing){a.baseX=a.x;a.baseZ=a.z}
         a.offsetX=a.offsetZ=0
         if(vehicle||bicycle)avoid(a,player,vehicle||bicycle,dt)
         else{
@@ -700,14 +724,14 @@ export function createCrowd(scene,city,low,encounter){
         if(a.rejoining&&!g.reacting&&vx*vx+vz*vz<.12)a.rejoining=false
         if((dodge||a.rejoining)&&distance>.12)yaw=heading
         if(a.notice>time&&!dodge&&g.wait)yaw+=clamp(turn(yaw,Math.atan2(player.x-a.x,player.z-a.z)),-1.15,1.15)
-        if(g.reacting)yaw=Math.atan2(player.x-a.x,player.z-a.z)
+        if(g.reacting||filing)yaw=Math.atan2(player.x-a.x,player.z-a.z)
         const model=a.model
         model.rotation.y+=clamp(turn(model.rotation.y,yaw)*(1-Math.exp(-dt*7)),-dt*5.5,dt*5.5)
         const deck=city.data.park?.deckHeight(a.x,a.z)||0
         model.position.set(a.x,deck,a.z)
         const near=(a.x-player.x)**2+(a.z-player.z)**2
         if(near<(low?22:34)**2||time>=(a.nextPose||0)){
-          const talking=g.reacting||g.pair&&g.wait>0&&!(a.notice>time)&&Math.sin(2*time+g.members[0].noise)*a.lateral>0
+          const talking=filing||g.reacting||g.pair&&g.wait>0&&!(a.notice>time)&&Math.sin(2*time+g.members[0].noise)*a.lateral>0
           let gaze=g.pair&&!g.wait?Math.sign(a.lateral)*g.dir*.54*Math.max(0,Math.sin(time*.72+a.noise)):0
           if(a.notice>time||near<4.2**2&&!g.wait){
             const glance=turn(model.rotation.y,Math.atan2(player.x-a.x,player.z-a.z))

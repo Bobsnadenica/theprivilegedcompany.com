@@ -1,6 +1,6 @@
 import * as T from '../wreckshift/vendor/three.module.min.js'
 import {dist,walk,rand,start,signalAt} from './world.js'
-import {paving} from './paving.js'
+import {paving} from './paving.js?v=city4'
 import {sidewalkPlan,stampWalks,crossingEdges,tileIndex} from './sidewalks.js?v=metro2'
 import {pavementDetails} from './pavement-details.js'
 import {paintYard} from './school56.js'
@@ -8,7 +8,7 @@ import {paintPasteur} from './pasteur.js'
 import {paintBays} from './metro-parking.js'
 import {paintForecourt} from './vladigerov.js'
 
-import {streetLife} from './street-life.js'
+import {streetLife} from './street-life.js?v=city4'
 import {forest} from './canopy.js'
 import {gardenSites,gardens} from './gardens.js'
 
@@ -597,10 +597,12 @@ export function streets(scene,city,low,reflection,clearView){
  const lamps=batch(new T.PlaneGeometry(1,1),low?174:300,false,sodium(reflection?.storm))
  function object(x,z,r=160){
   const part={x,z,r,instances:[]};parts.push(part)
-  return (g,color,dx,y,dz,w,h,d,yaw=0,roll=0)=>{
+  const add=(g,color,dx,y,dz,w,h,d,yaw=0,roll=0)=>{
    const m=new T.Matrix4().compose(new T.Vector3(x+dx,y,z+dz),new T.Quaternion().setFromEuler(new T.Euler(0,yaw,roll)),new T.Vector3(w,h,d))
    part.instances.push([g,m,new T.Color(color)])
   }
+  add.part=part
+  return add
  }
  const foliage=['#91a45a','#819261','#6c914f','#9da84a','#a5ac54','#63805b','#bc9852','#739454']
  // Clear sightlines through the last few metres of each shop approach.
@@ -686,6 +688,7 @@ export function streets(scene,city,low,reflection,clearView){
  }
  function bench(p,yaw,side){
   if(nearShop(p.x,p.z,3))return
+  ;(city.seats??=[]).push({...p,yaw:yaw+side*Math.PI/2})
   const a=walk(p,yaw,-.87),b=walk(p,yaw,1.56)
   city.addBarrier(a.x,a.z,b.x,b.z,.26,'metal')
   const add=object(p.x,p.z,82)
@@ -992,7 +995,7 @@ export function streets(scene,city,low,reflection,clearView){
   if(!cells.has(key))cells.set(key,[])
   cells.get(key).push(part)
  }
- let last={x:Infinity,z:Infinity},phase=-1
+ let last={x:Infinity,z:Infinity},phase=-1,revision=-1
  const bright=[0xff3820,0xffb521,0x56f78b].map(c=>new T.Color(c).multiplyScalar(3.55)),dark=new T.Color(0x282926)
  function updateSignal(seconds){
   const time=Math.floor(seconds)%24
@@ -1006,7 +1009,8 @@ export function streets(scene,city,low,reflection,clearView){
  }
  return (x,z,time=0,snap=false)=>{
   ground(x,z,snap)
-  if(dist(last,{x,z})<10){updateSignal(time);return}
+  if(revision===city.damage.revision&&dist(last,{x,z})<10){updateSignal(time);return}
+  revision=city.damage.revision
   last={x,z};phase=-1;lights.length=0
   for(const mesh of batches)mesh.count=0
   for(let a=Math.floor((x-190)/84);a<=Math.floor((x+190)/84);a++)
@@ -1015,7 +1019,7 @@ export function streets(scene,city,low,reflection,clearView){
     if(!bucket)continue
     for(const part of bucket){
      const distance2=(x-part.x)**2+(z-part.z)**2
-     if(distance2>part.r**2)continue
+     if(distance2>part.r**2||part.barrier?.broken)continue
      if(part.bed){plant(part,distance2<(low?35:53)**2);continue}
      if(part.grove){woods.draw(part.x,part.z,part.seed,distance2);continue}
      for(const [id,m,c,d,k] of part.instances){

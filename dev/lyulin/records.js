@@ -260,7 +260,7 @@ export function mountFiles(root,data,game,page,api){
     dom('[role=status]').textContent=task.hint
     return
    }
-   done.add(task.id);api.store.set('fieldwork',[...done].join(','))
+   done.add(task.id);api.award?.(task);api.store.set('fieldwork',[...done].join(','))
    game.nav=null
    const next=tours.find(t=>!done.has(t.id))
    const f=findings(r)

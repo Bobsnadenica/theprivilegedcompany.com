@@ -4,6 +4,7 @@ import {walk,rand,dist} from './world.js'
 // are illustrative. Use the existing near-cell batches, no per-prop draws.
 export function streetLife(city,object,{shapes,poles,shade,grass,paint}){
  const rng=rand(610)
+ city.bins=[]
  for(const [x,z,kind,material] of city.data.fixtures||[]){
   const p={x,z},road=city.street(x,z)
   if(city.blocks(x,z,.1)||city.nearShop(x,z,.9))continue
@@ -19,11 +20,11 @@ export function streetLife(city,object,{shapes,poles,shade,grass,paint}){
    add(type,color,q.x,y,q.z,w,h,l,yaw+angle)
   }
   const rect=(...args)=>piece(shapes,...args),tube=(...args)=>piece(poles,...args)
-  const block=(r,w)=>{
+  const block=(r,w,surface)=>{
    // The road mesh slightly overestimates width on some parallel service lanes.
    if(road.d<road.w/2+.24)return
    const a=walk(p,yaw,-w),b=walk(p,yaw,w)
-   city.addBarrier(a.x,a.z,b.x,b.z,r,'metal')
+   return city.addBarrier(a.x,a.z,b.x,b.z,r,'metal',surface)
   }
   if(kind==='carpet_hanger'){
    const steel=rng()<.5?0x467972:0x9b6244
@@ -76,7 +77,12 @@ export function streetLife(city,object,{shapes,poles,shade,grass,paint}){
     for(let j=-1;j<2;j++)rect(0x657370,-.42,.545,j*.288,.034,.45,.054)
    }
    piece(shade,0x646554,0,.026,0,1.791,1,2.284)
-   block(.47,.23)
+   const bin=block(.47,.23,'bin')
+   if(bin){
+    bin.tint=c
+    add.part.barrier=bin
+    city.bins.push({x,z,yaw,bin})
+   }
   }else{
    tube(0x424e56,0,.47,0,.078,.94,.078)
    tube(0x5d7453,0,.572,0,.471,.631,.471)

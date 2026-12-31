@@ -55,7 +55,7 @@ export class Encounter{
   this.hero=fresh()
   this.guardTime=this.arrest=this.lost=this.range=0
   this.level=this.pin=this.pursuers=0
-  this.previous=null
+  this.previous=this.where=this.suspect=null
   this.wanted=false
   this.returning=false;this.captor=null
  }
@@ -119,6 +119,14 @@ export class Encounter{
   const s=this.involve(a)
   a.health=Math.max(0,(a.health??100)-(a.officer?20:25))
   this.lastTarget=a;this.displayTime=1.65
+  if(g.district){
+   a.grudge=g.time+50
+   if(g.district.push){s.timer=1.35;this.move(a,bearing(g.person,a),3,.14)}
+   if(a.friend&&!a.friend.fight&&visible(a.friend)&&dist(a,a.friend)<3.2&&!a.friend.officer&&!a.friend.shopping){
+    const mate=this.involve(a.friend)
+    mate.timer=.88;mate.hits=0
+   }
+  }
   s.hits++;s.recoil=.39;s.swing=null;s.timer=.78
   if(a.officer){
    s.reaction=0
@@ -163,7 +171,9 @@ export class Encounter{
  }
  report(a,down){
   const g=this.game,p=g.player,previous=this.level
-  const witness=this.actors.some(b=>b.officer&&visible(b)&&dist(b,p)<=sight&&this.sees(b,p))
+  const caller=g.district&&this.actors.find(b=>b!==a&&!b.officer&&b.noise>3.7&&visible(b)&&!b.fight&&dist(b,p)<15&&this.sees(b,p))
+  if(caller){caller.filming=g.time+5;this.where=point(p)}
+  const witness=caller||this.actors.some(b=>b.officer&&visible(b)&&dist(b,p)<=sight&&this.sees(b,p))
   if(a.officer){
    // A fallen officer's last radio report counts even if no patrol is
    // left standing. A second loss during the same chase adds a fifth star.
@@ -171,6 +181,7 @@ export class Encounter{
    else this.level=Math.max(previous,down?2:1)
   }else if(a.dead&&(this.wanted||witness))this.level=Math.max(previous,2)
   const call=this.level>previous
+  if(caller&&!this.wanted&&!call)this.dispatch?.(p,1)
   if(call){
    this.dispatch?.(p,this.response.reserves)
    g.sound('radio')
@@ -182,7 +193,7 @@ export class Encounter{
   this.wanted=true;this.lost=0
   for(const cop of this.actors){
    if(!cop.officer||!visible(cop))continue
-   const radio=(call||a.officer)&&(cop.reserve||dist(cop,p)<this.response.range)
+   const radio=(caller||call||a.officer)&&(cop.reserve||dist(cop,p)<this.response.range)
    if(cop!==a&&!radio&&(dist(cop,p)>sight||!this.sees(cop,p)))continue
    this.alert(cop,p,cop===a?0:radio ? .25 : .65)
   }
@@ -264,6 +275,13 @@ export class Encounter{
   f.swing.done=true
   if(this.over||g.ride||g.vault||g.passage||g.jumped>.32||this.impact>.18||dist(p,a)>reach||
      Math.abs(turn(a.yaw,bearing(a,p)))>.86||!g.clearPath(p,a))return
+  if(g.district?.roll)return
+  if(g.district?.block>0&&g.district.energy>=8&&Math.abs(turn(p.yaw,bearing(p,a)))<1.6){
+   g.district.energy-=8
+   f.recoil=.23;f.timer=.57
+   g.sound('thud')
+   return
+  }
   this.health=Math.max(0,this.health-(a.officer?20:12))
   this.recover=10;this.impact=.5
   g.sound('thud')
@@ -333,7 +351,7 @@ export class Encounter{
   const g=this.game,p=g.person,f=a.fight,d=dist(p,a)
   if(g.ride||g.passage||g.petTime>0||d>4.5||f.timer< -1.35){release(a);return}
   f.timer-=dt
-  const flee=f.hits>=3||a.shopping
+  const flee=f.hits>=3||a.shopping||a.health<30
   tickPose(f,dt,!flee)
   if(f.recoil>.19){
    face(a,p,dt)
@@ -381,8 +399,8 @@ export class Encounter{
   f.scan-=dt
   if(f.scan<=0){
    f.scan=.12
-   f.seen=d<this.response.range&&this.sees(a,p)
-   if(f.seen)f.last=point(p)
+   f.seen=d<this.response.range*(g.district?.low?.56:1)&&this.sees(a,p)
+   if(f.seen){this.where=f.last=point(p);if(g.ride)this.suspect=g.ride}
   }
   const seen=f.seen&&!g.passage
   const goal=seen?p:f.last
