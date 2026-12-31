@@ -6,7 +6,7 @@ const skyDay=new T.Color(0xe1eeff),skyDusk=new T.Color(0xb0c3f4),ground=new T.Co
 const ease=x=>{x=clamp(x,0,1);return x*x*(3-2*x)}
 // Bounded pools shared by the player and the nearest actors. Never create
 // geometry inside a frame or run an extra shadow pass for accessories.
-export function streetEffects(scene,game,small){
+export function streetEffects(scene,game,small,soften){
  const obj=new T.Object3D(),tint=new T.Color(),random=rand(3892)
  function pool(geo,material,size){
   const m=new T.InstancedMesh(geo,material,size)
@@ -17,7 +17,13 @@ export function streetEffects(scene,game,small){
  const shells=pool(new T.BoxGeometry(),new T.MeshStandardMaterial({roughness:.65}),140)
  const light=pool(new T.BoxGeometry(),new T.MeshBasicMaterial(),36)
  const smoke=pool(new T.IcosahedronGeometry(1,0),new T.MeshBasicMaterial({transparent:true,opacity:.22,depthWrite:false}),24)
- const shades=pool(new T.ConeGeometry(1,1,9,1,false),new T.MeshStandardMaterial({side:T.DoubleSide}),small?6:15)
+ // One instanced silhouette, including the handle. Fading the canopy
+ // alone would leave a stick floating over the player's shoulder.
+ const profile=[[.011,-.73],[.011,.088],[.27,.04],[.58,-.12],[.48,-.01],[.28,.092],[.025,.137],[.014,.18]]
+ const fabric=new T.LatheGeometry(profile.map(([r,y])=>new T.Vector2(r,y)),10)
+ const shades=pool(fabric,new T.MeshStandardMaterial({side:T.DoubleSide,roughness:.7}),small?6:15)
+ soften?.(shades.material)
+ const colors=[0x1d526c,0x992d21,0x404552,0xd78f32]
  const parts=[shells,light,smoke,shades]
  const flurry=new T.BufferGeometry(),points=new Float32Array((small?520:1600)*3)
  for(let i=0;i<points.length;i++)points[i]=(random()-.5)*53
@@ -118,17 +124,15 @@ export function streetEffects(scene,game,small){
     }
    }else alley(p,time,reduced)
    const c=game.encounter
-   let umbrellas=0
    for(const a of c.actors){
     if(a.dead||a.hit||a.fight||!a.model.visible||dist(a,p)>(low?29:44))continue
     if(a.filming>game.time){
      const phone=walk(a,a.model.rotation.y,.36,.19)
      put(shells,phone,1.44,.106,.192,.032,0x141d2e,a.model.rotation.y)
      put(light,phone,1.45,.07,.095,.034,0x5cd2c2,a.model.rotation.y)
-    }else if(game.rainy&&!a.officer&&Math.abs(a.noise%3)<1.12&&umbrellas<shades.instanceMatrix.count){
+    }else if(game.rainy&&!a.officer&&!a.resident&&Math.abs(a.noise%3)<1.12&&shades.count<shades.instanceMatrix.count){
      const q=walk(a,a.model.rotation.y,.13,.117)
-     put(shades,q,2.02,.58,.295,.58,[0x1d526c,0x992d21,0x404552,0xd78f32][umbrellas++%4])
-     put(shells,q,1.69,.019,.84,.019,0x242227)
+     put(shades,q,2.02,1,1,1,colors[Math.floor(a.noise*10)%colors.length],a.model.rotation.y)
     }
    }
    if(!game.ride&&d.rest&&[4,5,6].includes(d.pose)){

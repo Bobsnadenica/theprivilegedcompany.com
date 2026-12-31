@@ -1,4 +1,5 @@
 import {designDetails} from './designs.js'
+import {trailNote} from './trace.js'
 import {siteView} from './site-view.js'
 import {badge,issueBox,ask} from './audit.js'
 import {breakdown,paidStatus,bills,projectEvidence} from './projects.js'
@@ -252,7 +253,7 @@ function update(){
   if(contract&&clean(r.dossier?.local||r.contract||'')!==code)return false
   if(q&&!terms.every(t=>r.normalized.includes(t)))return false
   if(f.micro.value&&f.micro.value!==(r.micro||'unknown'))return false
-  for(const k of ['category','company','type','month'])if(k==='company'&&f.company.value==='hidden'?!!r.company:f[k].value&&f[k].value!==r[k])return false
+  for(const k of ['category','company','type','month'])if(k==='company'&&f.company.value==='hidden'?!!r.company&&!r.partialName:f[k].value&&f[k].value!==r[k])return false
   if(m&&r[m]==null)return false
   if(f.min.value||f.max.value){
    const amount=val(r)
@@ -327,6 +328,7 @@ export function detail(id){
  ${summary?'':'<p class="work-kind">'+esc(r.status)+' · '+esc(r.category)+'</p>'}
  ${summary?'':values}
  ${breakdown(r)}
+ ${trailNote(r,lead=>jump(lead.id,lead.title))}
  ${(r.flags||[]).map(issue=>issueBox(issue,true)).join('')}
  ${r.type==='shared'?'<p class="note">Общ обхват на няколко района. Отделната сума за „Люлин“ е неизвестна.</p>':''}
  ${summary&&!r.month?values:''}
@@ -376,7 +378,7 @@ export function register(){
  for(const [,pt] of Object.entries(p.sites))if(pt[3])positions.set(pt[3],pt)
  for(const permit of data.permits.sources)if(permit.landmark)positions.set(permit.landmark[3],permit.landmark)
  $('#addresses').innerHTML=[...positions.keys()].map(k=>`<option value="${esc(k)}"></option>`).join('')
- f.company.add(new Option('Без показано име','hidden'),1)
+ f.company.add(new Option('Липсващо или непълно име','hidden'),1)
  $('#near').onsubmit=e=>{
   e.preventDefault()
   const name=near.address.value.trim(), matches=[...positions].filter(([k])=>clean(k).includes(clean(name)))

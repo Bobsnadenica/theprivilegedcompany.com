@@ -1,5 +1,5 @@
 import {createCabin} from './cabin.js'
-import {streetEffects} from './street-effects.js?v=city4'
+import {streetEffects} from './street-effects.js?v=civic5'
 import {flock} from './park-birds.js'
 import {bikes} from './bike-model.js?v=city4'
 import {facades} from './facades.js'
@@ -18,7 +18,7 @@ import {carShot} from './car-shot.js'
 import {glassBurst} from './glass.js'
 import {stationCars} from './yoanna.js?v=metro2'
 import {parked,curbPose,curbRows,slivnitsaParking,CarIndex} from './parking.js?v=metro2'
-import {parkedFleet} from './park-fleet.js'
+import {parkedFleet} from './park-fleet.js?v=civic5'
 import {debris} from './car-debris.js'
 import {barriers} from './barriers.js?v=metro2'
 import {wreckage} from './wreckage.js?v=city4'
@@ -27,11 +27,11 @@ import {forecourts} from './forecourts.js'
 import {localShops} from './local-shops.js'
 import {shopfronts} from './shopfronts.js'
 import {createBuildings} from './buildings.js?v=city4'
-import {createVehicle,busDisplay} from './vehicles.js?v=city4'
+import {createVehicle,busDisplay} from './vehicles.js?v=civic5'
 import {createPerson,createDog} from './people.js?v=city4'
-import {createCrowd} from './crowd.js?v=city4'
+import {createCrowd} from './crowd.js?v=civic5'
 import {landmarks} from './landmarks.js'
-import {streets} from './streets.js?v=city4'
+import {streets,softenForeground} from './streets.js?v=civic5'
 import {clamp,walk,dist,turn} from './world.js'
 
 import {effects} from './effects.js?v=city4'
@@ -135,7 +135,8 @@ export function graphics(canvas,game,low,photo=null){
  const sunPosition=daylight.clone()
  const sky=panorama(scene,game.city.data.relief,photo,low,sunPosition)
  const dashboard=createCabin(camera)
- const props=streetEffects(scene,game,low)
+ const passers={value:0},rainCover={value:0}
+ const props=streetEffects(scene,game,low,mat=>softenForeground(mat,'umbrella-view',rainCover))
  const fx=effects(renderer,scene,camera,low,sunPosition)
  const sun=new T.DirectionalLight(0xfff1d8,2.12)
  sun.shadow.mapSize.setScalar(low?1024:2048)
@@ -217,7 +218,7 @@ export function graphics(canvas,game,low,photo=null){
  }
  const funding=facades(scene,city,reduced)
  const lights=beacons(scene,low,reduced)
- const crowd=createCrowd(scene,city,low,game.encounter)
+ const crowd=createCrowd(scene,city,low,game.encounter,mat=>softenForeground(mat,'passer-view',passers))
  const post=goalPost(scene,reduced)
  const shadow=new T.MeshBasicMaterial({map:shadeTexture(),transparent:true,depthWrite:false})
  function add(obj,mesh,w,l){
@@ -288,7 +289,8 @@ export function graphics(canvas,game,low,photo=null){
    if(swing)model.userData.door(action?action.door*action.angle:0)
    if(raised){
     const t=action?.kind==='wipers'?action.t:1
-    const first=ease((t-.32)/.28),second=ease((t-.51)/.28)
+    const first=action?.lowering?1-ease((t-.32)/.28):ease((t-.32)/.28)
+    const second=action?.lowering?1-ease((t-.51)/.28):ease((t-.51)/.28)
     if(action?.side===-1)model.userData.wipers(first,second)
     else model.userData.wipers(second,first)
    }
@@ -497,6 +499,9 @@ export function graphics(canvas,game,low,photo=null){
   camera.position.copy(pos);camera.lookAt(target)
   tunnels(p,trip,camera.position,game.time)
   clearView.value=pos.distanceTo(target)+.75
+  const following=onFoot&&!trip&&!intro&&!highView&&!game.lens?.deck
+  passers.value=following?Math.max(0,clearView.value-1.6):0
+  rainCover.value=following?clearView.value:0
   if(jolt)camera.rotateZ(.023*jolt)
   camera.fov+=(fov-camera.fov)*(snap?1:1-Math.exp(-dt*5))
   camera.updateProjectionMatrix()

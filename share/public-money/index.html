@@ -33,7 +33,8 @@
 <link rel="stylesheet" href="/dev/public-money/pulse.css">
 <link rel="stylesheet" href="/dev/public-money/site-view.css">
 <script defer src="/dev/public-money/vendor/leaflet.js"></script>
-<script type="module" src="/dev/public-money/app.js"></script>
+<link rel="stylesheet" href="/dev/public-money/trace.css">
+<script type="module" src="/dev/public-money/app.js?v=trace1"></script>
 </head>
 <body>
 <a class="skip" href="#main">Към съдържанието</a>
@@ -53,7 +54,10 @@
 <noscript>Включи JavaScript за графиките. <a href="https://lyulin.sofia.bg/">Сайт на район „Люлин“</a></noscript>
 <div id="content" hidden>
 <div id="home"><div class="line"><div class="switch" role="group" aria-label="Година"><button data-year="2025" aria-pressed="true">2025</button><button data-year="2026" aria-pressed="false">2026</button></div><span id="period"></span><a class="alertMark" href="#checks" id="notice"></a></div>
+<a class="tr-launch" href="#trace">Проследи преводите на района през 2026 г. <span>На кого, за какво и къде →</span></a>
 <div id="overview"></div></div>
+<section id="trace" hidden><a href="#tablo?year=2026">‹ Обратно към 2026 г.</a>
+<h2>Кой получава парите?</h2><div class="tr-ledger"></div></section>
 <section id="numbers" hidden><h2>Люлин с един поглед</h2><div id="pulse"></div></section>
 <section id="explore" hidden>
 <div class="heading"><h2 id="viewTitle">Регистър</h2><a id="alternate" href="#map">Към картата →</a></div>

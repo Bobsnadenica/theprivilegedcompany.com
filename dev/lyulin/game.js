@@ -3,8 +3,8 @@ import {carSurface} from './fleet.js'
 import {curbPose} from './parking.js?v=metro2'
 import {Encounter} from './encounter.js?v=city4'
 import {crumple} from './bodywork.js'
-import {StreetStories} from './street-stories.js?v=walk3'
-import {approachCar,advanceCarAction,leaveCar} from './car-actions.js'
+import {StreetStories} from './street-stories.js?v=civic5'
+import {approachCar,advanceCarAction,leaveCar} from './car-actions.js?v=civic5'
 import {rideHeight,handling} from './ride-dynamics.js?v=city4'
 import {taxiStep} from './rides.js'
 import {raceStep} from './west-park.js?v=park1'
@@ -177,14 +177,16 @@ export class Game{
   this.sound(item===this.tram?'bell':'enter')
   if(item===this.tram)this.notify('driveTram')
  }
- takeCar(){
-  const car=this.nearbyCar
+ takeCar(car=this.nearbyCar){
   if(!car)return
   if(!approachCar(this,car))this.notify('blockedCar')
  }
+ adjustWipers(car=this.stories.wiperTarget){
+  if(car&&!approachCar(this,car,true))this.notify('blockedWipers')
+ }
  liftWipers(){
   const car=this.stories.liftable
-  if(car&&!approachCar(this,car,true))this.notify('blockedCar')
+  if(car)this.adjustWipers(car)
  }
  clearPath(from,to){
   const steps=Math.ceil(dist(from,to)/.35)

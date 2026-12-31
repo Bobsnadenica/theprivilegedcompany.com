@@ -8,6 +8,7 @@ async function verify(browser,touch){
  const errors=[]
  const snap=async label=>{if(process.env.SHOTS)await page.screenshot({path:process.env.SHOTS+'/'+label+'.png'})}
  const click=selector=>page.locator(selector)[touch?'tap':'click']()
+ const blade='#action.lift-wipers:visible, #otherWipers:visible'
  const line=async words=>page.getByRole('status').filter({hasText:words}).waitFor()
  page.setDefaultTimeout(75000)
  page.on('pageerror',err=>errors.push(err.message))
@@ -16,10 +17,30 @@ async function verify(browser,touch){
  try{
   await page.goto(site+(touch?'/dev/lyulin/':'/share/lyulin/')+'?place=metro-Lyulin',{waitUntil:'domcontentloaded'})
   await page.waitForSelector('#snap:visible')
-  assert.equal(await page.innerText('#task'),'Метро · Люлин')
+  assert.equal(await page.innerText('#task'),'Метро · Люлин · Изход 1')
   assert.equal(await page.isVisible('#lastShot'),false)
   await snap(touch?'arrival-phone':'arrival')
   if(touch){
+   // Use actual touch events on the joystick to reach a parked vehicle.
+   const session=await page.context().newCDPSession(page)
+   const box=await page.locator('#stick').boundingBox()
+   const point={x:box.x+box.width/2,y:box.y+box.height/2}
+   await session.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[point]})
+   try{
+    await session.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:point.x-21,y:point.y-21}]})
+    await page.waitForSelector(blade,{timeout:24000})
+   }finally{await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})}
+   assert.ok(await page.isVisible('#takeCar'))
+   await snap('wiper-choice')
+   await click(blade)
+   await line('НЯМАШ ПРАВО ДА МИ ПИПАШ КОЛАТА УЕ')
+   await page.getByRole('button',{name:/Свали чистачките/}).waitFor()
+   await snap('wiper-lifted')
+   await click(blade)
+   await page.getByRole('button',{name:/Вдигни чистачките/}).waitFor()
+   assert.equal(await page.getAttribute('body','data-ride'),'foot')
+   await page.reload({waitUntil:'domcontentloaded'})
+   await page.waitForSelector('#snap:visible')
    await click('#snap')
    await line('Кво снимаш бе, папарак')
    await page.waitForSelector('#lastShot canvas')
@@ -44,15 +65,19 @@ async function verify(browser,touch){
    assert.equal(await page.isVisible('#dialogue'),false)
   }else{
    await page.keyboard.down('w');await page.keyboard.down('a')
-   await page.waitForSelector('#action.lift-wipers:visible,body[data-story]')
+   await page.waitForSelector(blade+',body[data-story]')
    await page.keyboard.up('w');await page.keyboard.up('a')
-   if(await page.isVisible('#action.lift-wipers'))await page.keyboard.press('z')
+   if(await page.isVisible(blade))await page.keyboard.press('z')
    await line('НЯМАШ ПРАВО ДА МИ ПИПАШ КОЛАТА УЕ')
    await line('ПОСЕГАТЕЛСТВО НАД ЛИЧНА СОБСТВЕНОСТ')
    await snap('owner')
    await line('ЩЕ ТЕ ОСЪДЯ')
    await line('правата')
    await page.waitForSelector('#snap:visible')
+   await page.getByRole('button',{name:/Свали чистачките/}).waitFor()
+   await page.keyboard.press('z')
+   await page.getByRole('button',{name:/Вдигни чистачките/}).waitFor()
+   assert.equal(await page.isVisible('#dialogue'),false)
    await page.keyboard.press('x')
    await page.waitForSelector('#lastShot canvas')
   }
@@ -60,7 +85,7 @@ async function verify(browser,touch){
   assert.equal(await page.isVisible('#pursuit'),false)
   assert.equal(await page.evaluate(()=>document.querySelector('#city').getContext('webgl2').getError()),0)
   assert.deepEqual(errors,[])
-  console.log(site,touch?'touch · spectator, kick, local JPEG, cooldown':'keyboard · curb car, owner, camera and photo OK')
+  console.log(site,touch?'touch · wipers, spectator, kick, local JPEG, cooldown':'keyboard · curb car, owner, camera and photo OK')
  }finally{await page.close()}
 }
 ;(async()=>{

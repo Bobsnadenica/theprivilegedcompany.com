@@ -35,7 +35,7 @@ async function check(browser,touch){
   const csv=(await save('Свали CSV')).toString('utf8')
   assert.equal(csv.trim().split('\r\n').length,98)
   await button('Без точка')
-  assert.match(await page.innerText('.nd-tile'),/76 изходящи/)
+  assert.match(await page.innerText('.nd-tile'),/67 изходящи/)
   await button('Изчисти филтрите')
   assert.match(await page.innerText('.nd-tile'),/677 изходящи/)
   await page.selectOption('#nd-filter [name=sector]','district')

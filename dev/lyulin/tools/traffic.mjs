@@ -4,7 +4,8 @@
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {Scene} from '../../wreckshift/vendor/three.module.min.js'
-import {world} from '../world.js'
+import {world,walk} from '../world.js'
+import {advanceCarAction} from '../car-actions.js'
 import {Game} from '../game.js'
 import {barriers} from '../barriers.js'
 import {planting} from '../woodland.js'
@@ -31,6 +32,31 @@ fleet.park(stationCars(city,fleet.cars.concat(fleet.traffic)))
 fleet.park(curbRows(city,fleet.cars.concat(fleet.traffic)))
 fleet.park(slivnitsaParking(city,fleet.cars.concat(fleet.traffic)))
 const spots=fleet.cars.slice(initial).map(c=>c.initial)
+// Exercise the real proximity selector, walk-up path and both animations
+// at each parking pose. Owner dialogue has separate behavioural tests.
+fleet.carIndex=new CarIndex(fleet.cars)
+fleet.stories.nextCar=Infinity
+const cars=fleet.cars.filter(c=>c.type==='car')
+assert.ok(cars.length>5000)
+for(const car of cars){
+ const vehicles=fleet.nearCars(car).concat(fleet.traffic,city.buses||[],fleet.tram)
+ approach:for(const d of [1.32,1.52,1.19,1.95,2.1])for(const x of [-d,d])for(const z of [1.18,.88,1.6,.2]){
+  const p=walk(car,car.yaw,z,x)
+  if(!city.inside(p,.3)||city.obstacle(p.x,p.z,.28)||city.blocks(p.x,p.z,.28)||
+     vehicles.some(v=>fleet.vehicleGap(v,p)<.27))continue
+  Object.assign(fleet.person,p,{yaw:Math.atan2(car.x-p.x,car.z-p.z)})
+  if(fleet.stories.wiperTarget!==car)continue
+  fleet.adjustWipers()
+  if(fleet.carAction)break approach
+ }
+ for(const raised of [true,false]){
+  if(!raised)fleet.adjustWipers()
+  assert.ok(fleet.carAction?.car===car,'Could not reach wipers at '+car.x+', '+car.z)
+  for(let i=0;i<130&&fleet.carAction;i++)advanceCarAction(fleet,1/30)
+  assert.ok(!fleet.carAction&&car.wipers===raised&&!car.claimed&&!fleet.ride)
+ }
+}
+console.log(cars.length,'parked cars · raised and lowered both wipers')
 assert.equal(city.lines.length,16)
 let parkedDrivers=0
 for(let i=0;i<city.lines.length;i++){

@@ -49,17 +49,23 @@ export function approachCar(g,car,wipers=false){
  }
  let best
  for(const sign of [side,-side]){
-  if(!car.claimed&&car.brokenWindow&&car.brokenWindow!==sign)continue
+  if(!wipers&&!car.claimed&&car.brokenWindow&&car.brokenWindow!==sign)continue
   const at=(z,x)=>walk(car,car.yaw,z,-sign*x)
   const door=at(wipers?1.18:.09,wipers?1.26:1.47)
   // Prefer a little room to pull the door open, but still let a player
   // standing between two parked cars use the narrower gap.
-  for(const end of [door,at(wipers?1:.04,1.22)]){
+  const ends=wipers?[door,at(1,1.22),at(.91,1.17),at(1.46,1.19)]:[door,at(.04,1.22)]
+  for(const end of ends){
    let path=route([end])
    if(!path){
     const z=along>0?2.45:-2.45
-    const corner=at(z,1.31)
-    path=route([corner,end])||route([at(z,-1.31),corner,end])
+    // Test a closer corner too, so another parked car just behind the
+    // bumper doesn't force us to walk through the bonnet.
+    for(const [depth,width] of wipers?[[z,1.31],[Math.sign(z)*2.32,1.18],[-z,1.21]]:[[z,1.31]]){
+     const corner=at(depth,width)
+     path=route([corner,end])||route([at(depth,-width),corner,end])
+     if(path)break
+    }
    }
    if(!path)continue
    if(!best||path.length<best.length)best={...path,side:sign}
@@ -89,7 +95,7 @@ export function approachCar(g,car,wipers=false){
  g.jumped=g.vy=0
  const strike=!wipers&&!car.brokenWindow
  g.carAction={points:best.points,side:best.side,car,exit,angle,kind:wipers?'wipers':car.claimed?'enter':'steal',age:0,t:-best.length/3.45,
-  strike,hit:false,drag:0,tug:0,door:0,seat:0,slide:0,pull:0,load:0,blow:0,reach:0}
+  lowering:wipers&&!!car.wipers,strike,hit:false,drag:0,tug:0,door:0,seat:0,slide:0,pull:0,load:0,blow:0,reach:0}
  return true
 }
 
@@ -137,12 +143,12 @@ export function advanceCarAction(g,dt){
  p.yaw+=turn(p.yaw,face)*clamp(dt*17,0,1)
  if(wipers){
   a.reach=ease(t/.31)*(1-ease((t-.75)/.32))
-  if(t>=.32&&!car.wipers){
-   car.wipers=true;g.sound('wiper')
+  if(!a.hit&&t>=(a.lowering?.8:.32)){
+   a.hit=true;car.wipers=!a.lowering;g.sound('wiper')
   }
   if(t>=1.07){
    g.resetWalk()
-   g.stories.wipersRaised(car)
+   if(!a.lowering)g.stories.wipersRaised(car)
   }
   return
  }

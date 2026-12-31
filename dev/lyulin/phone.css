@@ -18,6 +18,7 @@
 .nd .nd-hero,.nd button.nd-hero:hover{background:linear-gradient(117deg,#106562,#144955);border-color:#67f2df89;box-shadow:inset 0 1px 0 #ffffff17}
 .nd .nd-hero small{font-weight:800;letter-spacing:.065em;color:#a6f9e9}
 .nd .nd-hero .nd-sub{color:#e2faf7}
+.nd button.nd-trace{display:block;width:100%;margin:8px 0 12px;color:#ffe099;background:#3c3527;border:1px solid #ffc95e66;text-align:left;font-weight:690}
 .nd .nd-number{font-size:clamp(24px,6.6vw,32px);font-weight:830;letter-spacing:-.045em;line-height:1.25;color:#ffdd7d;margin:6px 0}
 .nd .nd-hero .nd-number{color:#fffce6}
 .nd .nd-fact{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;justify-content:space-between;border-top:1px solid #ffffff23;margin:8px 0;padding-top:7px;font-size:14px}

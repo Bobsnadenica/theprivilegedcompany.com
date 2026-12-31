@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {world,dist,walk,spawn} from './world.js'
+import {world,dist,walk,spawn,signalAt} from './world.js'
+import {walkLight,readyToCross,footRoute} from './crosswalk.js'
 import {barriers} from './barriers.js'
 import {createCrowd} from './crowd.js'
 import {Scene} from '../wreckshift/vendor/three.module.min.js'
@@ -202,6 +203,48 @@ test('landmark data, block search and terrain agree with the playable district',
  }
  assert.equal(city.street(-387.7,425.5).limit,50)
  assert.ok(find('zzzzzz').length===0)
+})
+
+test('both directions have a clearance interval and pedestrians wait for late traffic',()=>{
+ const mapped=city.junctions.filter(j=>j.cross&&j.signal&&j.w>=4.2)
+ assert.equal(mapped.length,117)
+ for(const phase of [0,1]){
+  for(let t=0;t<48;t+=.25)if(walkLight(t,phase)){
+   assert.equal(signalAt(t-1,phase),0)
+   assert.equal(signalAt(t+3,phase),0)
+  }
+ }
+ const j=mapped[0],green=(1-j.phase)*12
+ const late={...walk(j,j.yaw,-5),speed:4,yaw:j.yaw}
+ assert.ok(!readyToCross(j,green,8,[late]))
+ assert.ok(!readyToCross(j,green,8,[{...late,speed:0,type:'bus'}]))
+ assert.ok(readyToCross(j,green,8,[{...late,speed:0}]))
+ assert.ok(!readyToCross(j,green+8,8,[]))
+ assert.equal(footRoute({...j,signal:false},()=>true,()=>true),undefined)
+ assert.equal(footRoute(j,()=>true,()=>false),undefined)
+})
+
+test('a resident waits at the kerb, crosses a mapped street on green, then clears the carriageway',()=>{
+ const j=city.junctions.find(q=>q.x===-477.5&&q.z===580)
+ const g=new Game(city)
+ const route=footRoute(j,()=>true,()=>true)
+ Object.assign(g.person,walk(j,j.yaw,-14,6))
+ const step=createCrowd(new Scene(),city,true,g.encounter)
+ let person
+ for(let i=0;i<630;i++){
+  g.time=g.trafficTime=i/30
+  step(1/30,g.time,g.person,[])
+  if(i===0)person=g.encounter.actors.find(a=>dist(a,route)<.1)
+  if(i<360)assert.ok(dist(person,route)<.1)
+  if(i===450)assert.ok(dist(person,j)<1)
+ }
+ assert.ok(dist(person,route)>route.len)
+ const car={...walk(j,j.yaw,-6),yaw:j.yaw,speed:10}
+ assert.ok(!city.redAhead(car,24))
+ j.waitForWalker=24.4
+ assert.ok(city.redAhead(car,24))
+ assert.ok(!city.redAhead(car,24.5))
+ delete j.waitForWalker
 })
 
 test('approaching traffic reacts to the same phase as the signal lenses',()=>{

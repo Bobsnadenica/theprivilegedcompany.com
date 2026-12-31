@@ -132,7 +132,7 @@ test('Site totals count only located transfers or reviewed metro parcels, includ
  const all=sites.flatMap(siteTransfers)
  const mapped=rows.filter(t=>t.month&&t.paid!=null&&(t.point||t.metroParcel))
  assert.deepEqual(all.map(t=>t.id).sort(),mapped.map(t=>t.id).sort())
- assert.equal(new Set(all.map(t=>t.id)).size,1608)
+ assert.equal(new Set(all.map(t=>t.id)).size,1620)
  assert.ok(all.every(t=>purpose(t)&&t.date&&sources[t.source]?.url))
  assert.equal(sites.filter(s=>siteTransfers(s).length).length,39)
  const metro=siteTransfers(address(at('metro-extension').site))
@@ -157,7 +157,7 @@ test('Game geography mirrors every mapped project record and separately indexes 
  assert.equal(new Set(entries.map(p=>p.site)).size,87)
  assert.equal(projects.length,386)
  assert.equal(ledgers.length,38)
- assert.equal(all.length,1538)
+ assert.equal(all.length,1550)
  for(const p of entries){
   assert.ok(p.bg&&p.en&&p.place&&p.site&&p.year&&Number.isFinite(p.x)&&Number.isFinite(p.z),p.id)
   assert.ok(p.payments.every(t=>p.relatedIds.includes(t.id)),p.id)

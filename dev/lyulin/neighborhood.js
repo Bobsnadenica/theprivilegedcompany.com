@@ -228,8 +228,13 @@ export function district(game,api){
   d.gaze=(d.gaze||0)+((Math.abs(gaze)<1.55?gaze*.65:0)-(d.gaze||0))*(1-Math.exp(-dt*5))
   d.limp=c.health<32&&foot
   d.poseWeight=(d.poseWeight||0)+((d.low||d.pose===3?1:0)-(d.poseWeight||0))*(1-Math.exp(-dt*12))
-  if(foot&&d.jumpHeight>1.85&&!game.airborne&&!game.vault&&!game.support&&!game.passage)d.roll=.62
-  d.jumpHeight=game.jumped||0
+  // Compare the peak with the landing surface, not with the last frame
+  // before ground contact. A normal standing jump peaks at about 1.95 m.
+  if(foot&&game.airborne&&!game.vault&&!game.passage)d.jumpHeight=Math.max(d.jumpHeight||0,game.jumped)
+  else{
+   if(foot&&d.jumpHeight>2.25&&!game.support&&!game.passage&&!game.vault&&!c.locked&&!c.over&&!game.nav?.course)d.roll=.62
+   d.jumpHeight=0
+  }
   if(!priorWanted&&c.wanted){d.event=6;next=clock+55}
   if(priorWanted&&!c.wanted)d.event=null
   priorWanted=c.wanted

@@ -18,7 +18,9 @@ const snapshots=[[.78,grandpa,'Кво снимаш бе, папарак?!'],[2.5
 export const impactAt=3.92
 const face=(a,b)=>Math.atan2(b.x-a.x,b.z-a.z)
 export function ease(t){const u=clamp(t,0,1);return u*u*(3-2*u)}
-const freeCar=v=>v.type==='car'&&!v.claimed&&v.initial&&Math.abs(v.speed)<.08
+// The parked-car index also contains vehicles left by NPC drivers. They
+// have a traffic body number, not an initial parking pose.
+const parked=v=>v.type==='car'&&Math.abs(v.speed)<.08
 const busy=a=>a.dead||a.hit||a.fight
 
 // Choose a straight, walkable approach to a speaking position. Test the
@@ -81,27 +83,33 @@ export class StreetStories {
   const g=this.game,f=g.encounter
   return f.free&&!f.locked&&!f.wanted&&!f.guardTime&&!g.nav?.field&&!g.nav?.course
  }
- nearby(reach){
+ nearby(reach,adjust=false){
   const g=this.game,p=g.person
-  let best
+  let best,score=Infinity
   for(const car of g.nearCars(p)){
-   if(Math.abs(p.x-car.x)>reach+3||Math.abs(p.z-car.z)>reach+3||!freeCar(car))continue
+   if(Math.abs(p.x-car.x)>reach+3||Math.abs(p.z-car.z)>reach+3||!parked(car)||g.loose.has(car)||(!adjust&&car.claimed))continue
    const gap=g.vehicleGap(car,p)
-   if(gap>reach||!g.clearPath(p,car))continue
-   reach=gap;best=car
+   if(gap>reach)continue
+   // In a narrow row favour the car in front. A raised pair to the
+   // side shouldn't monopolise the prompt for an untouched neighbour.
+   const rank=adjust?gap+.12*dist(p,car)-.51*Math.cos(face(p,car)-p.yaw)+(car.wipers?.32:0):gap
+   if(rank>=score||!g.clearPath(p,car))continue
+   score=rank;best=car
   }
   return best
  }
+ get wiperTarget(){
+  const g=this.game
+  if(this.active||!g.encounter.free||g.encounter.locked||g.nav?.course)return
+  return this.nearby(2.25,true)
+ }
  get liftable(){
-  // An owner who recently yelled won't repeat the joke, but the car can
-  // still be reached once the conversation ends.
-  if(!this.available||this.active)return
-  const car=this.nearby(1.05)
-  if(car&&!car.wipers&&!this.game.loose.has(car))return car
+  const car=this.wiperTarget
+  if(car&&!car.wipers)return car
  }
  wipersRaised(car){
   const g=this.game
-  if(!car.wipers||!this.available||this.active||g.time<this.nextCar||!freeCar(car)||
+  if(!car.wipers||car.claimed||!this.available||this.active||g.time<this.nextCar||!parked(car)||
     g.time<(this.last.get(car)||0)||g.vehicleGap(car,g.person)>1.06||!g.clearPath(g.person,car))return
   const react=this.firstCar||this.random()<.8
   this.last.set(car,g.time+(react?30:6))

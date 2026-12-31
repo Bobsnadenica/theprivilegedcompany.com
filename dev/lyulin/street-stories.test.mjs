@@ -103,6 +103,46 @@ test('lifting the actual wipers is separate from theft and survives the owner sc
  assert.ok(!car.wipers&&!car.brokenWindow&&!g.carAction)
 })
 
+test('a commuter can park, walk away, and leave working wipers on the car',()=>{
+ const {g,s,car,advance,sounds}=setup()
+ const driver=g.traffic[0]
+ Object.assign(driver,{x:car.x,y:0,z:car.z,yaw:car.yaw,speed:0})
+ g.cars.splice(g.cars.indexOf(car),1)
+ Object.assign(g.person,walk(car,car.yaw,.2,2.4))
+ // A motorist waiting at the lights is not a parked car.
+ assert.notEqual(s.wiperTarget,driver)
+ g.releaseDriver(driver)
+ assert.equal(driver.initial,undefined)
+ assert.equal(s.liftable,driver)
+ g.liftWipers()
+ advance(3)
+ assert.ok(driver.wipers&&s.active?.owner)
+ advance(13)
+ assert.equal(s.wiperTarget,driver)
+ g.adjustWipers()
+ advance(2)
+ assert.ok(!driver.wipers&&!s.active&&!driver.claimed&&!g.ride)
+ assert.deepEqual(sounds.filter(x=>x==='wiper'),['wiper','wiper'])
+ assert.equal(sounds.filter(x=>x==='alarm').length,1)
+})
+
+test('raised or rolling cars do not block another parked pair, even after driving',()=>{
+ const {g,s,car,advance,sounds}=setup()
+ Object.assign(g.person,walk(car,car.yaw,.1,1.42))
+ const neighbour={...car,...walk(car,car.yaw,0,2.77),wipers:true}
+ g.cars.unshift(neighbour)
+ g.person.yaw=Math.atan2(car.x-g.person.x,car.z-g.person.z)
+ assert.equal(s.liftable,car)
+ g.loose.add(neighbour)
+ assert.equal(s.liftable,car)
+ g.cars.shift();g.loose.delete(neighbour)
+ car.claimed=true;car.brokenWindow=1
+ g.liftWipers()
+ advance(3)
+ assert.ok(car.wipers&&!s.active&&!sounds.includes('alarm'))
+ assert.equal(car.brokenWindow,1)
+})
+
 test('photograph precedes kick, subtitle, rebound and recovery. No loss of health or money',()=>{
  const {g,s,advance,sounds,lines}=setup()
  const crowd=createCrowd(new Scene(),city,true,g.encounter)

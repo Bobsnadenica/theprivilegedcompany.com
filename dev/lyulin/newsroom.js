@@ -3,12 +3,13 @@ import {rows,ids,sources,docs,esc,money,fields,date,labels,sum,months} from '../
 import {projectEvidence} from '../public-money/projects.js'
 import {execution,projectTerms} from "../public-money/execution.js"
 import {draft,mailURL} from '../public-money/audit.js'
+import {mountTrace,traceState,trailNote} from '../public-money/trace.js'
 import {sectors,rank as groupRank} from '../public-money/flows.js'
 import {assessment,residentLabel,populationSource} from './resident.js'
 import {activity,latestPeriod,notebook,rankAt,ranks,findRows,statement,watched,snapshot,changes,changeCount,earlierPayment,recordValue,euros,firm,isContract,isPayment,siteOf,comparable} from './notebook.js?v=city4'
 import {dist} from './world.js'
 import {tours,progress} from './fieldwork.js'
-import {clockText,weatherNames} from './neighborhood.js?v=city4'
+import {clockText,weatherNames} from './neighborhood.js?v=civic5'
 
 const base='https://www.theprivilegedcompany.com/share/public-money/'
 const url=r=>base+'?id='+encodeURIComponent(r.id)
@@ -34,6 +35,7 @@ export function reporter(game,api){
  try{storage=localStorage}catch{}
  const book=notebook(storage),{info}=book
  const local=game.district
+ const trace=traceState()
  const years=[...new Set(rows.filter(isPayment).map(r=>r.year))].sort((a,b)=>b-a)
  const latest=latestPeriod(rows)
  const picked=progress(api.store.get('fieldwork'))
@@ -117,6 +119,7 @@ export function reporter(game,api){
   const rank=rankAt(info.xp)
   const titles={phone:'Моят телефон',payments:'Поток на средствата',detail:'Документ',watch:'Следя',desk:'Редакция',photos:'Кадри',mail:'Съобщения',work:'Работа и сметка',car:'Гараж',home:'У дома',tools:'Действия',radio:'Радио Люлин',quiz:'По следите на превода',evidence:'Проверка на място'}
   let title=titles[tab],out='',attach=()=>{}
+  const traceLink=()=>btn('Преводи без точен адрес · Кой получава парите? →',()=>screen('trace'),'nd-trace')
   const challenge=(r)=>{
    const site=lookup(game,r),{shot,noted,ready}=dossier(info,r)
    if(!site?.visit)return ''
@@ -141,10 +144,15 @@ export function reporter(game,api){
    const recent=findRows(rows,{kind:'paid',year:years[0],sector:'district'})
    out=`<div class="nd-strip">${badge('Люлин · '+clockText(local.hour))}${note(weatherNames[local.weather]+' · '+Math.round(local.energy)+'% сили')}</div>`
    out+=recent.length?btn(`<small>РАЙОН „ЛЮЛИН“ · СЕБРА</small>${summary(recent)}${sub(coverage(years[0])+'   ›')}`,()=>filtered({kind:'paid',year:years[0],sector:'district'}),'nd-hero','id="nd-budget"'):sub('Няма заредени преводи. Презареди страницата за нов опит.')
+   out+=traceLink()
    if(alerts)out+=linkTab('Нови данни по '+alerts+' наблюдения →','watch','nd-go')
    out+=`<nav class="nd-apps">${apps.map(([k,label,fn])=>btn(icon(k)+esc(label),fn||(()=>screen(k)),'',`data-app="${k}"`)).join('')}</nav>`
    out+=btn(`<span>${rank+1} / 8 · ${info.xp} т.</span><strong>${ranks[rank]}</strong><progress value="${Math.min(700,info.xp)}" max="700"></progress>`,()=>screen('desk'),'nd-line')
    out+=actions(go('records','Осем мисии',{missions:true}),go('pause','Пауза'),btn('Как се играе',()=>api.panel('help')))
+  }else if(tab==='trace'){
+   title='Къде отиват парите?'
+   out+='<div class="tr-ledger"></div>'
+   attach=()=>mountTrace(root.querySelector('.tr-ledger'),rows,trace,id=>{returnView='trace';open(id)},saveCSV)
   }else if(tab==='payments'){
    const list=findRows(rows,board)
    const paid=board.kind==='paid'
@@ -185,7 +193,10 @@ export function reporter(game,api){
     const groups=groupRank(list,'paid','company')
     const top=groups.slice(0,5)
     out+=tile(badge('СЕБРА · '+coverage(board.year,board.month))+summary(list)+note('Сборът може да включва вътрешни преводи. Липсват малките плащания и ведомостите за заплати.'))
-    if(board.sector==='district'&&!board.site&&!board.party)out+=actions(watchDistrict())
+    if(board.sector==='district'&&!board.site&&!board.party){
+     if(+board.year===2026&&!board.month)out+=traceLink()
+     out+=actions(watchDistrict())
+    }
     const trend=activity(rows,board)
     if(trend){
      const peak=Math.max(1,...trend.series.map(s=>s.total))
@@ -212,7 +223,7 @@ export function reporter(game,api){
    const payments=isPayment(r)?[r]:direct||[]
    const reviewed=payments.length?{id:r.id,paid:sum(payments,'paid'),payments}:null
    const ref=draft(r)
-   out+=btn('‹ Назад',()=>screen(returnView),'nd-back')
+   out+=btn('‹ Назад',()=>page.transfer?open(page.transfer):screen(returnView),'nd-back')
    out+=tile(badge(when(r)+' · '+(labels[r.type]||'Документ'))+heading(r.title)+
     sub(kindText(r)+(r.vat?' · '+r.vat:''))+`<div class="nd-number">${valueText(r)}</div>`+
     (value==='amended'?fact('Първоначално',money(euros(r,'agreed'))):'')+
@@ -220,6 +231,7 @@ export function reporter(game,api){
     fact(isPayment(r)?'Наредител':'Възложител / институция',r.authority)+fact(isPayment(r)?'Получател':'Изпълнител',r.company)+
     fact('Категория',r.category)+fact('Договор',r.dossier?.local||r.contract)+fact('Фактура',r.invoice)+fact('Статус',r.status)+fact('Ориентир',locationName(r))+
     (reviewed?note(residentLabel(reviewed)+' · условен дял, ')+safe(populationSource,'НСИ 2025'):'')+siteCard(site))
+   out+=trailNote(r,lead=>btn(esc(lead.title)+' ›',()=>screen('detail',{id:lead.id,transfer:r.id})))
    if(!r.month)out+=projectTerms(execution(r,group))
    out+=actions(watch('row',r.id,r.title),watch('firm',firm(r),r.company),watch('site',siteOf(r),r.place))
    out+=actions(btn(info.clips.includes(id)?'✓ В редакцията':'Запази документа',()=>{book.remember(id);book.award('clip','Първи документ');screen(tab,page)},'nd-go'),
@@ -440,6 +452,9 @@ function exportRows(list){
  const cell=v=>'"'+String(v??'').replace(/^\s*[=+@-]/,"'$&").replaceAll('"','""')+'"'
  const text=[['Дата','Наредител','Получател','Предмет','Евро','Ориентир','Източник','Запис'],
   ...list.map(r=>[r.date,r.authority,r.company,r.title,euros(r).toFixed(2),r.place,sources[r.source].url,r.ref])].map(a=>a.map(cell).join(';')).join('\r\n')
+ saveCSV(text)
+}
+function saveCSV(text){
  const blob=URL.createObjectURL(new Blob(['\ufeff',text],{type:'text/csv;charset=utf-8'}))
  save(blob,'lyulin-sebra.csv');setTimeout(()=>URL.revokeObjectURL(blob),5000)
 }

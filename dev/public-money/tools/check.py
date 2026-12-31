@@ -78,6 +78,14 @@ for y,count,gross,sub,total in [(2025,1198,'32402555.69',186,'11089839.97'),(202
     assert (len(pp),amount(pp,'paid'))==(count,D(gross))
     district=[r for r in pp if r['scope']=='district']
     assert (len(district),amount(district,'paid'))==(sub,D(total))
+    if y==2026:
+        centre=[r for r in district if r.get('recipientSite')=='ЧИТАЛИЩЕ ПЛАМЪК 1984']
+        assert (len(centre),amount(centre,'paid'))==(9,D('44992.44'))
+        assert all(r['category']=='Субсидии' for r in centre)
+        assert sum(bool(r.get('partialName')) for r in district)==2
+        assert all(r['company'].endswith('…') for r in district if r.get('partialName'))
+        guards=[r for r in district if 'ЕГИДА' in r.get('company','')]
+        assert all(r['category']=='Охрана' for r in guards) and amount(guards,'paid')==D('23525.86')
     social=[r for r in pp if r['scope']=='social']
     assert (len(social),amount(social,'paid'))=={2025:(40,D('551559.93')),2026:(32,D('213143.94'))}[y]
     other=[r for r in district if r['category']=='Други плащания']

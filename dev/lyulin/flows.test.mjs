@@ -55,8 +55,8 @@ test('A school marker is only a payer reference and has both parcel and council 
   assert.equal(r.point[2],r.institution)
   assert.ok(docs(r).some(url=>url.includes('council.sofia.bg')))
  }
- assert.equal(list.length,1538)
- assert.equal(flows(rows,{period:'both',mapping:'no'}).length,337)
+ assert.equal(list.length,1550)
+ assert.equal(flows(rows,{period:'both',mapping:'no'}).length,325)
  assert.equal(fundsLayer().points.length,38)
  assert.equal(group(list,r=>r.place).size,38)
  const areas=neighborhoods().points

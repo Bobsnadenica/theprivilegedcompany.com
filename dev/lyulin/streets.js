@@ -1,5 +1,6 @@
 import * as T from '../wreckshift/vendor/three.module.min.js'
 import {dist,walk,rand,start,signalAt} from './world.js'
+import {walkLight} from './crosswalk.js'
 import {paving} from './paving.js?v=city4'
 import {sidewalkPlan,stampWalks,crossingEdges,tileIndex} from './sidewalks.js?v=metro2'
 import {pavementDetails} from './pavement-details.js'
@@ -542,6 +543,25 @@ function sodium(storm){
  return material
 }
 
+// Fade only foreground fragments between the camera and its subject.
+// Keep the original shadow and collision geometry.
+export function softenForeground(mat,key,clearView){
+  const setup=mat.onBeforeCompile
+  mat.onBeforeCompile=function(shader,renderer){
+   setup.call(this,shader,renderer)
+   shader.uniforms.clearView=clearView
+   shader.vertexShader='varying vec3 sight;\n'+shader.vertexShader.replace('#include <project_vertex>',
+    '#include <project_vertex>\n sight=-mvPosition.xyz;')
+   shader.fragmentShader='varying vec3 sight; uniform float clearView;\n'+shader.fragmentShader.replace('#include <clipping_planes_fragment>',`#include <clipping_planes_fragment>
+    if(sight.z<clearView){
+     float radius=length(sight.xy)/max(1.0,sight.z);
+     float mask=(1.-smoothstep(.26,.57,radius))*smoothstep(0.,1.,clearView-sight.z);
+     if(mask>fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584)))))discard;
+    }`)
+  }
+  mat.customProgramCacheKey=()=>key
+ }
+
 export function streets(scene,city,low,reflection,clearView){
  const points=city.junctions,ground=terrain(scene,city,low,points,reflection),random=rand(123)
  const group=new T.Group();scene.add(group)
@@ -571,29 +591,34 @@ export function streets(scene,city,low,reflection,clearView){
  // The canopy hides the fine twigs from across the street. Keep the two
  // main trunk segments in the same position, without a second shadow pass.
  const distantTrunk=low?batch(branches(true),300,false,batches[trunk].material):trunk
- // Fade foreground foliage only where it masks the third-person camera.
- // Keep the original shadow and collision geometry.
- function soften(mat,key){
-  const setup=mat.onBeforeCompile
-  mat.onBeforeCompile=function(shader,renderer){
-   setup.call(this,shader,renderer)
-   shader.uniforms.clearView=clearView
-   shader.vertexShader='varying vec3 sight;\n'+shader.vertexShader.replace('#include <project_vertex>',
-    '#include <project_vertex>\n sight=-mvPosition.xyz;')
-   shader.fragmentShader='varying vec3 sight; uniform float clearView;\n'+shader.fragmentShader.replace('#include <clipping_planes_fragment>',`#include <clipping_planes_fragment>
-    if(sight.z<clearView){
-     float radius=length(sight.xy)/max(1.0,sight.z);
-     float mask=(1.-smoothstep(.26,.57,radius))*smoothstep(0.,1.,clearView-sight.z);
-     if(mask>fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584)))))discard;
-    }`)
-  }
-  mat.customProgramCacheKey=()=>key
- }
- for(const i of [canopy,conifer,trunk])soften(batches[i].material,i===trunk?'trunk-view':'foliage-view')
+ for(const i of [canopy,conifer,trunk])softenForeground(batches[i].material,i===trunk?'trunk-view':'foliage-view',clearView)
  const shade=batch(new T.PlaneGeometry(1,1).rotateX(-Math.PI/2),low?480:920,false,new T.MeshBasicMaterial({map:shadeMap(),transparent:true,depthWrite:false}))
  const poles=batch(new T.CylinderGeometry(.41,.5,1,8),low?620:990)
  const sign=batch(new T.PlaneGeometry(),180,false,new T.MeshLambertMaterial({map:crossingSign()}))
  const lens=batch(new T.CircleGeometry(.5,14),470,false,new T.MeshBasicMaterial())
+ // The two symbols share a pair of small textures across the whole city.
+ // Their silhouettes are readable without relying on colour.
+ const people=[false,true].map(move=>{
+  const map=texture(64,c=>{
+   c.fillStyle=c.strokeStyle='#fff';c.lineCap=c.lineJoin='round'
+   c.beginPath();c.arc(move?38:32,10,7,0,tau);c.fill()
+   const stroke=(w,...v)=>{
+    c.beginPath();c.lineWidth=w
+    for(let i=0;i<v.length;i+=2)c.lineTo(v[i],v[i+1])
+    c.stroke()
+   }
+   if(move){
+    stroke(7,12,34,21,24,34,20,43,32,54,33)
+    stroke(12,34,22,28,37)
+    stroke(8,10,55,22,49,28,37,43,45,47,59)
+   }else{
+    stroke(7,19,39,19,23,32,21,45,23,45,39)
+    stroke(14,32,22,32,36)
+    stroke(8,25,58,27,37,37,37,39,58)
+   }
+  })
+  return batch(new T.PlaneGeometry(),96,false,new T.MeshBasicMaterial({map,alphaTest:.35}))
+ })
  const lamps=batch(new T.PlaneGeometry(1,1),low?174:300,false,sodium(reflection?.storm))
  function object(x,z,r=160){
   const part={x,z,r,instances:[]};parts.push(part)
@@ -729,15 +754,30 @@ export function streets(scene,city,low,reflection,clearView){
     add(details.dots,0xf8ebd3,end.x-p.x,.016,end.z-p.z,1.98,1,.66,yaw+Math.PI/2)
    }
   }
-  for(const d of p.one?[1]:[-1,1]){
+  for(const d of p.one&&!(p.cross&&signal)?[1]:[-1,1]){
    const a=yaw+(d===1?Math.PI:0)
    const site=walk(p,yaw,-d*(p.cross?2.3:.38),d*(w/2+.62))
    if(city.blocks(site.x,site.z,.18))continue
    city.addBarrier(site.x,site.z,site.x,site.z,.12,'metal')
    const add=object(site.x,site.z,130),dx=Math.sin(a),dz=Math.cos(a)
-   const h=signal?4.13:3.18
+   const walkOnly=p.one&&d===-1
+   const h=walkOnly?3.04:signal?4.13:3.18
    add(poles,0x505c62,0,h/2,0,.129,h,.129)
    add(poles,0x2d3e48,0,.266,0,.24,.53,.24)
+   if(p.cross&&signal){
+    const facing=yaw+d*Math.PI/2,sx=Math.sin(facing),sz=Math.cos(facing)
+    // Turn the two walk heads towards each other across the pavement.
+    // A one-way street still needs a head on the far side.
+    add(shapes,0x3e4548,.265*sx,2.81,.265*sz,.081,.078,.55,facing)
+    add(shapes,0x243139,.618*sx,2.52,.618*sz,.42,.84,.21,facing)
+    for(const k of [0,1]){
+     const y=2.715-k*.386
+     add(shapes,0x10191c,.738*sx,y,.738*sz,.362,.358,.055,facing)
+     add(people[k],0x293137,.771*sx,y,.771*sz,.266,.304,1,facing)
+     add.part.instances.at(-1).push(p.phase,k)
+    }
+    if(walkOnly)continue
+   }
    if(marked)add(sign,0xffffff,.136*dx,signal?2.47:2.79,.136*dz,.751,.751,1,a)
    if(signal){
     add(shapes,0x161b22,.114*dx,3.584,.114*dz,.454,1.298,.274,a)
@@ -984,7 +1024,7 @@ export function streets(scene,city,low,reflection,clearView){
   add(poles,0x45535d,u.x,1.48,u.z,.096,2.96,.096)
  }
  // Share the street grid and its update cadence with the garden layer.
- const plant=gardens(batch,low,batches,tuft,soften)
+ const plant=gardens(batch,low,batches,tuft,(mat,key)=>softenForeground(mat,key,clearView))
  gardenSites(city.data.gardens||[],low,parts)
  if(city.data.school)gardenSites(city.data.school.beds,low,parts)
  // Bucket by location. Moving ten metres only refreshes nearby instances.
@@ -1001,11 +1041,12 @@ export function streets(scene,city,low,reflection,clearView){
   const time=Math.floor(seconds)%24
   if(phase===time)return
   phase=time
-  for(const [i,d,k] of lights){
-   const active=signalAt(time,d)
-   batches[lens].setColorAt(i,active===k?bright[k]:dark)
+  for(const [mesh,i,d,k] of lights){
+   const cars=mesh===batches[lens]
+   const active=cars?signalAt(time,d):Number(walkLight(time,d))
+   mesh.setColorAt(i,active===k?bright[cars?k:2*k]:dark)
   }
-  if(lights.length)batches[lens].instanceColor.needsUpdate=true
+  for(const id of [lens,...people])if(batches[id].count)batches[id].instanceColor.needsUpdate=true
  }
  return (x,z,time=0,snap=false)=>{
   ground(x,z,snap)
@@ -1025,7 +1066,7 @@ export function streets(scene,city,low,reflection,clearView){
      for(const [id,m,c,d,k] of part.instances){
       const mesh=batches[id===trunk&&distance2>48**2?distantTrunk:id]
       if(mesh.count>=mesh.instanceMatrix.count)continue
-      if(d!==undefined)lights.push([mesh.count,d,k])
+      if(d!==undefined)lights.push([mesh,mesh.count,d,k])
       mesh.setMatrixAt(mesh.count,m);mesh.setColorAt(mesh.count++,c)
      }
     }

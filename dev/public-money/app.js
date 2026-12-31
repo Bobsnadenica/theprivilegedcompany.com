@@ -1,6 +1,7 @@
 import {mountPulse,registerList} from './pulse.js'
 import {$,esc,link,jump,load,state,ids,rows,data,sources,page,date,group,num,money,sum,fx,shareURL,docs,euroRow} from './model.js'
-import {register,showRegister,detail,download} from './register.js'
+import {register,showRegister,detail,download} from './register.js?v=trace1'
+import {mountTrace,traceState} from './trace.js'
 import {audit,flags,issueBox,draft,mailURL,addressInfo,badge} from './audit.js'
 import {initProjects,paidStatus} from './projects.js'
 import {investigation} from './research.js'
@@ -13,7 +14,7 @@ function editorial(){
  const from2025=x=>money(x,'BGN')
  const paid=rows.filter(r=>r.type==='district')
  const without=(year,key)=>{
-  const items=paid.filter(r=>r.year===year&&(key==='company'?!r.company:r.category==='Други плащания'))
+  const items=paid.filter(r=>r.year===year&&(key==='company'?!r.company||r.partialName:r.category==='Други плащания'))
   const query=new URLSearchParams({year,type:'district',[key]:key==='company'?'hidden':'Други плащания'})
   return `<a href="#records?${esc(query)}">${items.length} превода · ${money(sum(items,'paid'))} →</a>`
  }
@@ -43,10 +44,11 @@ function editorial(){
  <p>${[...group(awards.filter(r=>r.eik),r=>r.eik)].filter(([,rr])=>rr.length>1).map(([eik,rr])=>`${esc(rr[0].company)} (ЕИК ${eik}) · ${rr.length} от ${awards.length} договора с обща цена за двете години. ${rr.map(r=>jump(r.id,r.order)).join(' ')}`).join('<br>')} Отделно има договор без обща цена за ${jump('c-517814','доставка на ток')}. Включително с него районът има 16 установени договора с 14 различни изпълнители по наименование. Това е брой в извадката. Не включва пазарен дял или участия чрез обединения.</p></details>
  <details><summary>Колко струва квадратен метър?</summary><p>${jump('c-546188','Игрова зона')} · 52 663,06 € без ДДС ÷ 100 м² ≈ 526,63 €/м². Средната цена включва целия предмет. За сравнение на настилки трябват еднакви материали и обхват. За ${jump('r-loan','6 700 м² тротоари')} не е доказана точна сума за площта.</p></details>
  <details><summary>Общи услуги без разбивка за „Люлин“</summary><p>За ${rows.filter(r=>r.type==='shared').length} записа от общи поръчки, включително сметосъбиране, сумите са за няколко района. Показваме ги само при изрично избран вид. Не включваме общата цена в разходите за „Люлин“. <a href="#records?type=shared">Виж общите поръчки →</a></p></details>
+ <a href="#trace" class="tr-launch">Кои преводи нямат точен адрес? <span>По получател и основание · 2026 →</span></a>
  <h3>Какво все още не знаем?</h3>
  <p>При част от преводите на районната администрация липсва ясно наименование на получателя или конкретна дейност. Отвори сумата, за да видиш кои записи влизат в нея.</p>
- <div class="gaps">${[2025,2026].map(y=>`<div><b>${y===2025?'2025 г.':'Януари – септември 2026 г.'}</b><small>Без показано име на получателя</small>${without(y,'company')}<small>Без уточнена дейност в регистъра</small>${without(y,'category')}</div>`).join('')}</div>
- <small>Двете групи може да се застъпват. Липсващото име може да се дължи на заличаване в източника или на неясна правна форма. Категорията „Други плащания“ е наша преценка за конкретността на описанието.</small>
+ <div class="gaps">${[2025,2026].map(y=>`<div><b>${y===2025?'2025 г.':'Януари – септември 2026 г.'}</b><small>Липсващо или непълно име</small>${without(y,'company')}<small>Без уточнена дейност в регистъра</small>${without(y,'category')}</div>`).join('')}</div>
+ <small>Двете групи може да се застъпват. Непълните имена завършват с многоточие. Някои имена са заличени или са с неясна правна форма. Категорията „Други плащания“ е наша преценка за конкретността на описанието.</small>
  <p>Няма единна връзка между бюджетен ред, договор, фактура и превод. Затова не можем да изчислим надеждно процент на проследимост или сума без разбивка. Липсват отделни плащания под прага, пълни данни за заплати, гаранции и приемане на обектите. Изтекъл срок без протокол не доказва закъснение.</p>
  <details id="letter"><summary>Преглед на запитването</summary>
  <p id="recipient"></p>
@@ -128,6 +130,7 @@ function refresh(){
  for(const b of document.querySelectorAll('[data-year]'))b.setAttribute('aria-pressed',String(b.dataset.year)===String(state.year))
 }
 let unmount
+const trace=traceState()
 function route(hash=location.hash){
  unmount?.();unmount=null
  const [target,query]=hash.slice(1).split('?')
@@ -139,16 +142,17 @@ function route(hash=location.hash){
   state.base=params.get('base')||''
   refresh()
  }
- const tab=['numbers','records','map','contracts','checks','sources'].includes(view)?view:'tablo'
+ const tab=['numbers','records','map','contracts','checks','sources','trace'].includes(view)?view:'tablo'
  const explore=tab==='records'||tab==='map'
  for(const el of document.querySelectorAll('nav a')){
   if(el.hash==='#'+tab)el.setAttribute('aria-current','page')
   else el.removeAttribute('aria-current')
  }
- for(const id of ['numbers','tablo','home','explore','contracts','checks','sources','method']){
+ for(const id of ['numbers','tablo','home','explore','contracts','checks','sources','method','trace']){
   $('#'+id).hidden=!(id===tab||id==='home'&&tab==='tablo'||id==='explore'&&explore||id==='method'&&tab==='sources')
  }
  if(tab==='numbers')unmount=mountPulse($('#pulse'),new URLSearchParams(query))
+ if(tab==='trace'&&!$('#trace .tr-hero'))mountTrace($('#trace .tr-ledger'),rows,trace,openDocument,text=>download('lyulin-2026.csv',text,'text/csv'))
  if(tab==='contracts')investigation(query)
  if(explore)showRegister(tab,query)
  if(tab==='tablo')saveView()
@@ -167,6 +171,10 @@ async function share(){
   $('#share span').textContent='Копирано'
   setTimeout(()=>$('#share span').textContent='Сподели',2200)
  }catch{window.prompt('Копирай връзката',url)}
+}
+function openDocument(id){
+ const u=new URL(location.href)
+ u.searchParams.set('id',id);history.replaceState(null,'',u);detail(id)
 }
 async function start(){
  $('#share').onclick=share
@@ -189,8 +197,7 @@ async function start(){
    if(location.hash==='#letter')route()
    else location.hash='letter'
   }else if(d.id){
-   const u=new URL(location.href)
-   u.searchParams.set('id',d.id);history.replaceState(null,'',u);detail(d.id)
+   openDocument(d.id)
   }else if(d.filter){
    location.hash='records?'+new URLSearchParams({year:state.year,...JSON.parse(d.filter)})
   }else if(d.year){

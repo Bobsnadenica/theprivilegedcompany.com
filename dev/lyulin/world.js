@@ -275,7 +275,8 @@ export function world(data){
   const c=Math.cos(car.yaw),s=Math.sin(car.yaw)
   const ahead=4.4+car.speed*car.speed/28
   return lights.at(car.x,car.z).some(j=>{
-   if(signalAt(time,j.phase)===2||Math.abs(Math.cos(j.yaw-car.yaw))<.8)return false
+   const finishing=j.waitForWalker>time&&j.waitForWalker<=time+.41
+   if((!finishing&&signalAt(time,j.phase)===2)||Math.abs(Math.cos(j.yaw-car.yaw))<.8)return false
    const x=j.x-car.x,z=j.z-car.z,forward=x*s+z*c
    return forward>2.7&&forward<ahead&&Math.abs(x*c-z*s)<j.w/2+.5
   })

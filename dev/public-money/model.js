@@ -53,7 +53,7 @@ const institutions=new Map()
 function locate(r){
  const {blocks,sites}=data.places
  let site=landmarks[r.id]
- if(r.company==='ЧИТАЛИЩЕ ПЛАМЪК 1984')site='Пламък'
+ if((r.recipientSite||r.company)==='ЧИТАЛИЩЕ ПЛАМЪК 1984')site='Пламък'
  if(r.company==='ЧИТАЛИЩЕ КОНСТАНТИН ВЕЛИЧКОВ')site='Величков'
  if(r.company==='КУЛТУРЕН ЦЕНТЪР ЛЮЛИН')site='Култура'
  if(r.authority.includes('детска ясла № 128'))site='128Я'
@@ -78,7 +78,7 @@ function locate(r){
 }
 export async function load(){
  await Promise.all(['capital','contracts','report','payments','places','directory','inboxes','eu','decisions','dossiers','evidence','permits','research','grants','matches','metro','civic','institutions','registers','areas'].map(async name=>{
-  const res=await fetch(new URL('data/'+name+'.json',import.meta.url))
+  const res=await fetch(new URL('data/'+name+'.json',import.meta.url),name==='payments'?{cache:'no-cache'}:undefined)
   if(!res.ok)throw Error(name)
   data[name]=JSON.parse(await res.text(),euroText)
  }))

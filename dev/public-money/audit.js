@@ -1,4 +1,5 @@
 import {ids,data,sources,page,money,sum,docs,esc,link,jump,date,curFor,fields} from './model.js'
+import {evidence} from './trace.js'
 
 // A flag must have two published values and a question that can be answered.
 // Missing prices, tender revisions and disagreements about scope stay separate.
@@ -82,14 +83,18 @@ export function draft(r,issue){
  const to=recipient(r)
  const ref=r?[r.dossier?.local,r.invoice&&'Фактура № '+r.invoice,r.order,r.contract,r.projectId,r.ref.split(/ · (?:наредител|ред |BT-|УНП)| \(заглавията/)[0].slice(0,50)].filter(Boolean).join(' · '):''
  const subject='Люлин · '+(issue?'Въпрос по документи':r?.title||'Справка').slice(0,35)
- const question=issue?.question||(r?.paid!=null?'Моля за основанието, фактурата и разбивка по дейности.':'Моля за разбивка на плащанията по дати и получатели, договори, фактури и протоколи.')
+ const question=issue?.question||evidence(r)?.question||(r?.paid!=null?'Моля за основанието, фактурата и разбивка по дейности.':'Моля за разбивка на плащанията по дати и получатели, договори, фактури и протоколи.')
  const proof=issue?.proof.map(([url])=>url).join('\n')||(r?docs(r)[0]:page('r-2025',31))
  const amount=r?.key?fields[r.key]+' · '+money(r[r.key],curFor(r,r.key)):''
  const title=r?.title||''
  const compact=t=>t.length>70?t.slice(0,69)+'…':t
- const details=issue||!r?'':[compact(title),r.date?date(r.date):r.year+' г.',ref,amount].filter(Boolean).join(' · ')
+ const details=issue||!r?'':[r.date?date(r.date):r.year+' г.',ref,amount,r.month&&r.company].filter(Boolean).join(' · ')
  const forward=to.fallback?'Моля, препратете до '+r.authority+'.':''
- const body=[forward,details,question,proof,'Моля за отговор без лични данни.','Име и адрес [попълнете]'].filter(Boolean).join('\n')
+ const compose=heading=>[forward,[heading,details].filter(Boolean).join(' · '),question,proof,'Моля за отговор без лични данни.','Име и адрес [попълнете]'].filter(Boolean).join('\n')
+ // On long encoded mailto links omit only the title already present in
+ // the subject. Preserve the row, recipient, amount and source URL.
+ let body=compose(details&&compact(title))
+ if(r?.month&&mailURL(to,subject,body).length>2000)body=compose('')
  return {to,subject,body}
 }
 export const mailURL=(to,subject,body)=>'mailto:'+to.email+'?subject='+encodeURIComponent(subject)+'&body='+encodeURIComponent(body.replace(/\r?\n/g,'\r\n'))

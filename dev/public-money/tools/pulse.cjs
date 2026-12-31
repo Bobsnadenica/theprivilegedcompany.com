@@ -49,7 +49,7 @@ async function check(browser,game){
  await p.waitForSelector('.p-item')
  await click('[data-p-clear]')
  await select('mapping','no')
- await total('€88бр.')
+ await total('5759459,07€79бр.')
  await p.fill('[data-p-query]','софекострой')
  await total('3915039,94€8бр.')
  await tab('people')

@@ -1,6 +1,6 @@
 import {arcade} from './market.js?v=city4'
 import {roomAtHome} from './flat.js?v=city4'
-import {newsroom} from './pocket.js?v=city4'
+import {newsroom} from './pocket.js?v=civic5'
 import {linkFunding} from './funding.js'
 import {linkPassages,fromPlatform,nearStall,passageGuide} from './passage.js?v=walk3'
 import {mapping} from './coordinates.js'
@@ -15,7 +15,7 @@ import {retailScene} from './retail-scene.js?v=city4'
 import {locateSites,lookup,colors} from './sites.js'
 import {nearbySite,streetCard} from './walk-money.js'
 import {spending,siteLabels,atlasURL} from './spending.js'
-import {world,dist,turn,clamp} from './world.js?v=metro2'
+import {world,dist,turn,clamp,walk} from './world.js?v=civic5'
 import {planting} from './woodland.js'
 import {Pedals} from './pedals.js'
 import {nearbyBike,toggleBike} from './bmx.js?v=city4'
@@ -24,9 +24,9 @@ import {withPark,startSprint,canSprint,gates} from './west-park.js?v=park1'
 import {laneVisits} from './metro-parking.js'
 import {cityData,approach} from './streetscape.js?v=metro2'
 import {makeIndex,metroViews,shopTerms,shopMatcher,categoryOf,categories,streetView,satellite} from './places.js'
-import {Game} from './game.js?v=city4'
+import {Game} from './game.js?v=civic5'
 import {castLife} from './life.js?v=home1'
-import {graphics,loadSky} from './scene.js?v=city4'
+import {graphics,loadSky} from './scene.js?v=civic5'
 import {navigator as mapUI} from './map.js?v=city4'
 import {createSound} from './sound.js?v=city4'
 import {connect,board} from './service.js'
@@ -70,7 +70,7 @@ const labels={
  here:'Пристигна на мястото',impact:'Сблъсък · Огледай се',
  driveTram:'W / S за движение · H за звънец',
  keys:'Чужда кола. Твоя грижа.',steal:'Открадни колата',spotted:'Патрулът видя кражбата',
- wipers:'Вдигни чистачките',noPicture:'Снимката не се запази. Пробвай отново.',
+ wipers:'Вдигни чистачките',lowerWipers:'Свали чистачките',blockedWipers:'Приближи предното стъкло от свободната страна.',noPicture:'Снимката не се запази. Пробвай отново.',
  blockedCar:'Няма място тук. Опитай от другата страна.',
  driverChase:'Шофьорът те гони!',driverPull:'Шофьорът дърпа вратата! Потегли!',
  blockedExit:'Няма място за слизане',
@@ -879,7 +879,7 @@ function panel(which,page={}){
    ${controls.join('')}${row('Висок или близък изглед от трето лице',touch.matches?'Камера':'V')}<p>Кликни върху картата за телепорт или избери „Маршрут“. Качи се на трамвай 8, погали куче или разгледай магазините и блоковете. Отвори запис за сумите, участниците и източниците.</p>
    ${row('Мисии „На терен“',touch.matches?'Карта → Мисии':'N')}
    ${row('Направи снимка в „Разходка“',touch.matches?'Бутонът с фотоапарат':'X')}
-   ${row('Вдигни чистачките',touch.matches?'Бутон до колата':'Z')}
+   ${row('Вдигни или свали чистачките',touch.matches?'Бутон до паркирана кола':'Z')}
    <p>До метрото се огледай за кола върху тротоара. Приближи се и избери „Вдигни чистачките“. Собственикът може да те снима с телефона си в играта. При кражба героят чупи страничното стъкло, отваря вратата и сяда зад волана.</p>
    <p>За снимка натисни фотоапарата и изчакай. Ако някой се засили към телефона, можеш да отстъпиш. Докосни миниатюрата, за да свалиш последната снимка. Сценките са измислени. Репликите се озвучават на устройството с мъжки глас или със синтезатор.</p>
    <p><b>Репортер</b> · Влез пеша в синия кръг. Когато спреш, играта заснема изгледа пред теб. Провери договора и отчета, отговори на въпроса и свали репортажа с кадъра. Можеш да повториш снимката. Камерата на телефона не се използва.</p>
@@ -1068,8 +1068,6 @@ function currentAction(shop=streetEntrance()){
   }
   return null
  }
- const parked=game.stories.liftable
- if(parked)return {key:'wipers',item:parked}
  if(!game.ride&&destination?.plan&&dist(destination,game.person)<16)return {key:destination.plan.parcel?'plan':'works',item:destination.plan}
  if(shop)return {key:'shop',item:shop.door}
  if(canSprint(game))return {key:'sprint'}
@@ -1091,16 +1089,24 @@ function currentAction(shop=streetEntrance()){
 // crowded spot keep E on the closest vehicle and expose the other action
 // independently. A sprint cannot steal the dismount key mid-race.
 function bindings(shop){
- const action=currentAction(shop),act=action?.key
+ let action=currentAction(shop)
  const available=!game.carAction&&!game.jumped&&!game.vault&&!game.encounter.locked
- const car=available&&game.stories.active?.kind!=='photo'&&game.nearbyCar
+ const parked=available&&game.stories.wiperTarget
+ // Preserve a shop entrance, stop or other interaction beside a parked
+ // car. These use Enter while E and Z act on the same selected car.
+ if(parked&&(!action||action.key==='car'||action.key==='steal')){
+  action={key:parked.wipers?'lowerWipers':'wipers',item:parked}
+ }
+ const act=action?.key
+ const wipers=act==='wipers'||act==='lowerWipers'
+ const car=parked||available&&game.stories.active?.kind!=='photo'&&game.nearbyCar
  const spot=available&&nearbyBike(game)
  const bike=!!game.bike||!!(spot&&(!car||dist(spot,game.person)<game.vehicleGap(car,game.person)))
  const take=!bike&&car
  const primary=act==='car'||act==='steal'
  const secondary=act==='sprint'||act==='bikeRace'||(take||bike)&&!primary
- const key=act==='wipers'?'KeyZ':secondary?'Enter':'KeyE'
- return {action:bike&&primary?null:action,key,bike,take,alternate:(!primary||game.stories.active)&&take}
+ const key=wipers?'KeyZ':secondary?'Enter':'KeyE'
+ return {action:bike&&primary?null:action,key,bike,take,parked,alternate:(!primary||game.stories.active)&&take}
 }
 function interact(code){
  if(game.carAction)return
@@ -1112,13 +1118,17 @@ function interact(code){
   panel('train')
   return
  }
- const {action:act,key,bike,take}=bindings()
+ const {action:act,key,bike,take,parked}=bindings()
+ if(code==='KeyZ'){
+  if(parked){game.adjustWipers(parked);if(game.carAction)clear()}
+  return
+ }
  if(code==='KeyE'&&bike){
   if(toggleBike(game)){clear();align();$('bmx').blur()}
   return
  }
  if(code==='KeyE'&&take){
-  game.takeCar()
+  game.takeCar(take)
   if(game.carAction)clear()
   return
  }
@@ -1133,7 +1143,6 @@ function interact(code){
   notify(act.key==='bakery'?'snack':'espresso',Math.ceil(f.health)-before)
   return
  }
- if(act?.key==='wipers'){game.liftWipers();return}
  if(act?.key==='sprint'||act?.key==='bikeRace'){startSprint(game);return}
  if(act?.key==='shop'){enterShop(act.item);return}
  if(act?.key==='metro'){enterStation(act.item);return}
@@ -1149,7 +1158,8 @@ function interact(code){
   align()
  }
 }
-$('action').onclick=()=>interact()
+$('action').onclick=()=>interact($('action').classList.contains('lift-wipers')?'KeyZ':undefined)
+$('otherWipers').onclick=()=>press('KeyZ')
 $('takeCar').onclick=()=>press('KeyE')
 $('bmx').onclick=()=>press('KeyE')
 $('ring').onclick=()=>press('KeyH')
@@ -1365,6 +1375,19 @@ function fightHUD(){
   text('alertValue',Math.ceil(f.range)+' м')
  }
 }
+function wiperCue(car,primary){
+ const arrow=$('wiperAim'),button=$('otherWipers')
+ button.hidden=!car||primary
+ if(!button.hidden){
+  const label=say(car.wipers?'lowerWipers':'wipers')
+  if(button.lastElementChild.textContent!==label)button.lastElementChild.textContent=label
+ }
+ if(!car){arrow.hidden=true;return}
+ // Mark the windscreen, especially in densely parked rows.
+ const point=view.project(walk(car,car.yaw,.92),1.55)
+ arrow.hidden=!point.visible||point.x<11||point.x>innerWidth-11||point.y<74||point.y>innerHeight*.83
+ if(!arrow.hidden)arrow.style.transform='translate3d('+Math.round(point.x-12)+'px,'+Math.round(point.y-12)+'px,0)'
+}
 function doorCue(p,act){
  const cue=$('entranceCue')
  const selected=game.nav?game.nav.place:destination
@@ -1426,7 +1449,8 @@ function hud(shop){
   control.title=bike?'Слез от колелото (E)':'Качи се на BMX (E)'
   dirty=true
  }
- const {action,key,bike:showBike,alternate}=bindings(shop),act=action?.key||''
+ const {action,key,bike:showBike,alternate,parked}=bindings(shop),act=action?.key||''
+ wiperCue(parked,key==='KeyZ')
  control.hidden=!showBike
  const take=$('takeCar')
  take.hidden=!alternate
@@ -1441,7 +1465,7 @@ function hud(shop){
   $('action').setAttribute('aria-keyshortcuts',shortcut)
   document.body.toggleAttribute('data-metro-door',act==='metro'&&!trip)
   $('action').classList.toggle('sprint',act==='sprint'||act==='bikeRace')
-  $('action').classList.toggle('lift-wipers',act==='wipers')
+  $('action').classList.toggle('lift-wipers',key==='KeyZ')
   previousAction=label
   $('action').hidden=!act
   if(act){
@@ -1546,7 +1570,7 @@ function hud(shop){
  }
  if(act==='metro'){
   hint='Слез по стълбите, за да пресечеш'
-  if(!game.nav)name='Метро · '+nearEntrance(stations,p).station.name
+  if(!game.nav)name='Метро · '+action.item.station.name+' · Изход '+action.item.ref
  }
  if(financeError)hint='Няма данни · Опитай пак'
  if(race){
@@ -1736,7 +1760,7 @@ async function boot(){
  if(params.has('phone')){
   const tab=params.get('phone')
   muted=true;enterCity()
-  panel('phone',{tab:['watch','payments','desk','mail','car','tools','photos','home','radio','work'].includes(tab)?tab:'phone'})
+  panel('phone',{tab:['watch','payments','trace','desk','mail','car','tools','photos','home','radio','work'].includes(tab)?tab:'phone'})
  }else if(params.has('missions')||params.has('records')){
   if(!navigator.userActivation?.isActive)muted=true
   enterCity()

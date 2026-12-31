@@ -36,8 +36,9 @@
 <link rel="stylesheet" href="/dev/public-money/vendor/leaflet.css">
 <link rel="stylesheet" href="/dev/public-money/pulse.css">
 <link rel="stylesheet" href="./records.css">
-<link rel="stylesheet" href="./phone.css?v=city4">
-<link rel="stylesheet" href="./street-camera.css">
+<link rel="stylesheet" href="./phone.css?v=civic5">
+<link rel="stylesheet" href="/dev/public-money/trace.css">
+<link rel="stylesheet" href="./street-camera.css?v=civic5">
 <link rel="stylesheet" href="./prologue.css?v=home1">
 <link rel="stylesheet" href="./bmx.css?v=park2">
 <link rel="stylesheet" href="/dev/public-money/site-view.css">
@@ -154,6 +155,7 @@
  </div>
  <div id="aim"><span></span><i></i></div>
  <div id="entranceCue" aria-hidden="true" hidden>Вход ↓</div>
+ <div id="wiperAim" aria-hidden="true" hidden><svg width="24" height="24" viewBox="0 0 24 24"><path d="M3 6l9 6 9-6v6l-9 7-9-7z" fill="#ffdd65" stroke="#182338" stroke-width="1.7" stroke-linejoin="round"/></svg></div>
  <div id="targetCue" hidden>
   <b id="strikeLabel"></b><i class="life"><i></i></i>
  </div>
@@ -171,10 +173,15 @@
  <div id="message" role="status"></div>
  <div id="hint" class="glass"></div>
  <button id="action" class="primary" hidden></button>
+ <div id="vehicleActions">
+ <button id="otherWipers" class="pill" aria-keyshortcuts="Z" hidden>
+  <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 7Q12 1 22 7l-4 12q-6-2-12 0zM9 17l7-9M12 9l5 4"/></svg>
+  <kbd>Z</kbd><span>Вдигни чистачките</span></button>
  <button id="takeCar" class="pill" aria-keyshortcuts="E" hidden>
   <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 11l2-6h14l2 6 1 1v6H2v-6Zm0 0h18M5 14h2m10 0h2M4 19v1m16-1v1"/></svg>
   <kbd>E</kbd><span>Открадни колата</span>
  </button>
+ </div>
  <div id="retail" hidden>
   <div class="station-title glass"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v11h16V10M2 10l3-7h14l3 7M9 21v-7h6v7M2 10h20"/></svg></span><div><b id="storeName"></b><small id="storeInfo"></small></div></div>
   <div class="station-buttons">
@@ -210,5 +217,5 @@
 </dialog>
 <a id="osm" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© Сътрудници на OpenStreetMap</a>
 <noscript>За играта е нужен JavaScript.</noscript>
-<script type="module" src="./main.js?v=city4"></script>
+<script type="module" src="./main.js?v=civic5"></script>
 </body></html>

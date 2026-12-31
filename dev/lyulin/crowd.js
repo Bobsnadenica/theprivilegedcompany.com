@@ -2,6 +2,7 @@ import * as T from '../wreckshift/vendor/three.module.min.js'
 import {createPerson} from './people.js?v=city4'
 import {rand,turn,clamp,dist} from './world.js'
 import {maxReserves} from './encounter.js?v=city4'
+import {footRoute,readyToCross} from './crosswalk.js'
 
 // The pool is recycled beyond the player’s immediate neighbourhood. Sampling
 // mapped footways and both sides of wide roads avoids random walks over lawns.
@@ -110,7 +111,21 @@ function shoppingRoute(shop,choices,safe){
   return null
 }
 
-export function createCrowd(scene,city,low,encounter){
+export function createCrowd(scene,city,low,encounter,soften){
+  // Keep the player and named actors solid. Ordinary passers-by share
+  // one material that clears the camera when someone walks in front.
+  let streetCloth
+  function resident(seed,shopping,officer){
+    const model=createPerson(seed,shopping,officer)
+    if(soften&&!officer){
+      const body=model.children.find(m=>m.isSkinnedMesh)
+      if(body){
+        if(!streetCloth){streetCloth=body.material.clone();soften(streetCloth)}
+        body.material=streetCloth
+      }
+    }
+    return model
+  }
   // The pool reuses rigs for new residents only once their party leaves
   // the neighbourhood. A fallen resident stays on the ground until then.
   function recycle(a){
@@ -130,7 +145,7 @@ export function createCrowd(scene,city,low,encounter){
     const members=[],pair=i%6===1&&i+1<count
     const shopping=!officer&&i%6===3
     for(let k=0;k<(pair?2:1);k++){
-      const model=createPerson(++i,shopping,officer)
+      const model=resident(++i,shopping,officer)
       model.visible=false
       scene.add(model)
       const person={model,officer,shopping,x:0,z:0,lateral:pair?(k?-.51:.51):random()*.34-.17,noise:random()*6.28}
@@ -309,10 +324,53 @@ export function createCrowd(scene,city,low,encounter){
     }
     return false
   }
+  // Give one of the ordinary walkers a route over a nearby, clear
+  // crossing. Use the existing pool and rejoin the pavement afterwards.
+  const signals=(city.junctions||[]).filter(j=>j.signal&&j.cross&&j.w>=4.2&&j.w<=14)
+  function placeCrossing(g,p,traffic){
+    const game=encounter?.game
+    if(!game||g.pair||g.shopping||g.near||g.members[0].officer||parties.some(h=>h.active&&h.crossing))return false
+    const clear=(x,z)=>!blocked(x,z,.45)&&city.track.closest(x,z).d>3.5&&
+      !(game.carIndex&&game.nearCars({x,z}).some(c=>Math.abs(c.x-x)<4&&Math.abs(c.z-z)<4&&game.vehicleGap(c,{x,z})<.47))
+    for(const j of signals.filter(q=>dist(p,q)<86).sort((a,b)=>dist(p,a)-dist(p,b))){
+      if(dist(p,j)<(first?9:60))continue
+      const lane=footRoute(j,safe,clear)
+      if(!lane||actors.some(a=>a.model.visible&&dist(a,lane)<2)||traffic.some(t=>dist(t,lane)<3))continue
+      const a=g.members[0]
+      Object.assign(g,{lane,s:0,dir:1,active:true,pace:1.69,wait:.35,until:20,reverse:false,crossing:j,walking:false})
+      Object.assign(a,{x:lane.x,z:lane.z,lateral:0,rejoining:false})
+      a.model.rotation.y=Math.atan2(lane.dx,lane.dz)
+      a.model.visible=true
+      return true
+    }
+    return false
+  }
+  function advanceCrossing(g,dt,player,traffic){
+    const j=g.crossing,t=encounter.game.trafficTime,a=g.members[0],{len}=g.lane
+    if(a.hit||a.dead||a.fight)return
+    if(!g.walking){
+      if(g.wait||!readyToCross(j,t,len,traffic)||!readyToCross(j,t,len,city.buses||[]))return
+      if(player.type!=='foot'&&!readyToCross(j,t,len,[player]))return
+      g.walking=true
+    }
+    // Let a walker finish if they had to dodge an obstruction. The bus
+    // and car controllers both observe the short extension via redAhead.
+    j.waitForWalker=t+.4
+    g.s=clamp(g.s+g.dir*g.pace*dt,0,len)
+    if(g.s!==0&&g.s!==len)return
+    const {x,z,dx,dz}=g.lane
+    if(Math.hypot(x+dx*g.s-a.x,z+dz*g.s-a.z)>.4)return
+    g.walking=false
+    g.wait=.82
+    if(continueWalk(g)){g.crossing=null;g.pace=1.23}
+    else g.dir*=-1
+  }
   function place(g,p,traffic){
     g.shop=null;g.route=null
+    g.crossing=null
     if(first&&g.near&&nearbyLane(g,p,traffic))return true
     if(g.shopping&&placeShopper(g,p))return true
+    if(placeCrossing(g,p,traffic))return true
     const close=first&&!parties[2].active?choices.filter(({lane,s})=>{
       const x=lane.x+lane.dx*s-p.x,z=lane.z+lane.dz*s-p.z
       return x*x+z*z<22**2&&x*Math.sin(p.yaw)+z*Math.cos(p.yaw)>7
@@ -595,7 +653,8 @@ export function createCrowd(scene,city,low,encounter){
           if(d<9)g.wait=Math.max(g.wait,.39+.16*Math.cos(a.noise))
         }
       }
-      if(!g.wait&&!g.part){
+      if(g.crossing)advanceCrossing(g,dt,player,traffic)
+      else if(!g.wait&&!g.part){
         g.reacting=false
         if(g.reverse){g.dir*=-1;g.reverse=false}
         const pace=g.pace*(1+.055*Math.sin(.93*time+g.members[0].noise))

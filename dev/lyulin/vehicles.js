@@ -277,7 +277,7 @@ function builder(){
   for(let i=1;i<7;i+=2)quad(cap[0],cap[i],cap[i+1],cap[i+2],color)
  }
  function end(s,x,y,z,w,h,color,tex,dz=0,dw=0){
-  if(tex==='driver')Object.assign(windshield,{y,z})
+  if(tex==='driver')Object.assign(windshield,{y,z,slope:dz/h})
   const p=(j,k)=>[x+s*j*(w+k*dw)/2,y+k*h,z+k*dz]
   quad(p(-1,0),p(1,0),p(1,1),p(-1,1),color,tex)
  }
@@ -600,8 +600,24 @@ function template(type,cheap,broken,raised,swing){
   else{
    if(type==='hatch')compact(m,cheap)
    else passengerCar(m,type,cheap,wheelArch)
-   if(!cheap){
-    const {y,z}=m.windshield
+   const {y,z,slope}=m.windshield
+   if(cheap){
+    // The parked fleet draws a shared, single-piece body. Three strips
+    // per side follow the angle of this model's windscreen, with a bright
+    // edge on the blade. No extra meshes or per-frame updates.
+    for(const s of sides){
+     const point=(u,h)=>[s*(.655-u),y+h,z+.024+h*slope]
+     const strip=(a,b,h,k,w,color)=>{
+      const q=[point(a,h),point(b,k),point(b,k+w),point(a,h+w)]
+      if(s>0)q.reverse()
+      m.quad(...q,color)
+     }
+     const h=s>0?.108:.062
+     strip(0,.4,.017,h,.023,0x29323a)
+     strip(.165,.686,h-.025,h+.012,.032,0x101a24)
+     strip(.165,.686,h+.007,h+.044,.011,0x96a6b0)
+    }
+   }else{
     pivots=sides.map(s=>[s*.655,y+.024+(s>0?.038:0),z+.033])
     if(raised){
      const wiper=builder()

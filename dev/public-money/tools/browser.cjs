@@ -289,7 +289,7 @@ const base=site+'/dev/public-money/index.html'
  assert(!/лв\.|BGN/.test(raw))
  const rows=JSON.parse(raw)
  assert.equal(rows.length,2455)
- assert(rows.filter(r=>r.type!=='shared'&&r.point).length===1924)
+ assert(rows.filter(r=>r.type!=='shared'&&r.point).length===1936)
  assert(rows.filter(r=>r.signed).every(r=>!r.point))
  assert(rows.filter(r=>r.type==='schoolDeal').every(r=>r.point))
  assert(rows.every(r=>r.urls.length>0&&r.currency==='EUR'&&r.ref))

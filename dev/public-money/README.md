@@ -4,6 +4,8 @@
 
 Публичен адрес за споделяне [Люлин в числа](https://www.theprivilegedcompany.com/share/public-money/). Същото приложение се отваря и от [проектите](https://www.theprivilegedcompany.com/dev/public-money/index.html). Всяка статична страница има собствен адрес в `canonical` и `og:url`. И двете използват обща картина за споделяне и се отварят без пренасочване. Примерни връзки са [карта](https://www.theprivilegedcompany.com/share/public-money/#map), [училищни договори](https://www.theprivilegedcompany.com/share/public-money/#records?type=schoolDeal) и [договор със свързани преводи](https://www.theprivilegedcompany.com/share/public-money/?id=c-388081). Адресът и филтрите се обработват в браузъра. Провери какво включва връзката, преди да я споделиш.
 
+[Преводи на района от януари до септември 2026 г.](https://www.theprivilegedcompany.com/share/public-money/#trace) показва 97 превода. За 3 е известен конкретен обект, за 27 субсидии е отбелязан адресът на получателя, а за 67 липсва потвърдена точка. [Справочникът на района](https://lyulin.sofia.bg/dokumenti/chitalishta-i-biblioteki/) помага за сверка на адресите на читалищата. Възможните връзки с договори са отделни от потвърдените. Проверката на справката и телефона е в `dev/lyulin/tools/trace.cjs`.
+
 ## Анализ и тематични карти
 
 ### Как да сравниш мястото с картата

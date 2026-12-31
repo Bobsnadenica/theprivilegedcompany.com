@@ -6,6 +6,7 @@ import {rows,ids,sources,docs} from '../public-money/model.js'
 import {projectEvidence} from '../public-money/projects.js'
 import {execution,projectTerms} from '../public-money/execution.js'
 import {draft} from '../public-money/audit.js'
+import {evidence,traceGroups,recipients} from '../public-money/trace.js'
 import {statement,findRows,firm,euros,comparable,rankAt,isPayment,notebook,watched,changes,siteOf} from './notebook.js'
 import {rideHeight,handling} from './ride-dynamics.js'
 import {clockText,district} from './neighborhood.js'
@@ -25,14 +26,38 @@ try{
 }finally{globalThis.fetch=original}
 const recent=findRows(rows,{year:2026,sector:'district',kind:'paid'})
 const storage=()=>{let value;return {setItem(_,data){value=data},getItem(){return value}}}
+test('a recipient address is distinct from a worksite and a proposed lead never allocates a payment',()=>{
+ const {all,groups,missing,total,unplaced}=traceGroups([...rows,...rows])
+ assert.deepEqual([all.length,total,missing.length,unplaced],[97,2174936.55,67,1791880.45])
+ assert.equal(recipients(missing).length,32)
+ assert.equal(new Set(groups.flatMap(g=>g.items)).size,all.length)
+ for(const [key,n,amount] of [['site',3,240891.59],['recipient',27,142164.51],['area',3,30672.11]]){
+  const g=groups.find(g=>g.key===key)
+  assert.deepEqual([g.items.length,g.total],[n,amount])
+ }
+ const links=[]
+ for(const r of all){
+  const {key,question,lead}=evidence(r)
+  assert.equal(!!r.point,key==='site'||key==='recipient')
+  assert.ok(draft(r).body.includes(question))
+  if(lead){
+   assert.ok(ids[lead]&&!r.point)
+   assert.ok(!projectEvidence(ids[lead]).direct?.includes(r))
+   links.push(lead)
+  }
+ }
+ assert.equal(links.length,4)
+ assert.equal(evidence({...all[0],month:'10'}),undefined)
+ assert.equal(evidence({...all[0],year:2025}),undefined)
+})
 test('payers, unplaced transfers and overlapping map records reconcile in euro cents for Q1–Q3',()=>{
  const until=rows.filter(r=>!r.month||r.date<'2026-10-01')
  const all=findRows(until,{year:2026,kind:'paid'})
  const district=all.filter(r=>r.type==='district')
  assert.equal(statement(all).count,677)
  assert.equal(statement(all).total,1067043618)
- assert.deepEqual(statement(district.concat(district)),{count:97,total:217493655,unplaced:183687289,missing:76})
- assert.equal(statement(findRows(district,{unplaced:true})).total,183687289)
+ assert.deepEqual(statement(district.concat(district)),{count:97,total:217493655,unplaced:179188045,missing:67})
+ assert.equal(statement(findRows(district,{unplaced:true})).total,179188045)
  assert.equal(statement(findRows(district,{month:'12'})).count,0)
  const seen=new Set(sites.map(s=>s.site))
  for(const item of all.filter(siteOf))assert.ok(seen.has(siteOf(item)))
@@ -112,6 +137,17 @@ test('courier, tram and street action rewards require gameplay',()=>{
  game.ride=tram
  d.step(.02,{});d.step(.02,{});tram.s=25;d.step(.02,{});d.step(.02,{})
  assert.equal(book.info.cash,57)
+ game.ride=null
+ // At landing the previous frame is only a few cm above the ground.
+ for(const y of [1.5,2.9,1.4,.07,0]){
+  game.jumped=y;game.airborne=!!y;d.step(.02,{})
+ }
+ assert.equal(d.roll,.62)
+ for(let i=0;i<60;i++)d.step(.02,{})
+ for(const y of [1.93,.03,0]){
+  game.jumped=y;game.airborne=!!y;d.step(.02,{})
+ }
+ assert.equal(d.roll,0)
 })
 test('a witness must see an assault, and a timed block requires energy and facing the attacker',()=>{
  const person={x:0,z:0,yaw:0},game={person,player:person,district:{energy:60,block:2},time:0,city:{blocks:()=>false,obstacle:()=>null},clearPath:()=>true,notify(){},sound(){}}
@@ -143,7 +179,7 @@ test('a payer watch spans every year, including unmapped transfers, and keeps th
  book.follow('payer','district','Район „Люлин“',rows)
  const w=notebook(cache).info.watches[0], matches=watched(w,rows)
  assert.ok(matches.length>97&&matches.every(r=>isPayment(r)&&r.type==='district'))
- assert.equal(matches.filter(r=>!siteOf(r)&&r.year===2026).length,76)
+ assert.equal(matches.filter(r=>!siteOf(r)&&r.year===2026).length,67)
  const item=matches.find(r=>r.company&&r.date),next={...item,id:'next',year:2027}
  const fresh=matches.map(r=>r===item?{...r,paid:r.paid+15}:r).concat(next,{...next,id:'school',type:'school'})
  assert.deepEqual(changes(w,watched(w,fresh)),{added:['next'],modified:[item.id],removed:[]})

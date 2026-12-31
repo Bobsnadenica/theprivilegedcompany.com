@@ -231,8 +231,8 @@ PURPOSES=[
  ('ЕЛ\\.?ЕНЕРГ|ЕЛЕКТРОЕНЕРГ','Енергия','Електроенергия'),
  ('ТОПЛОЕНЕРГ|ТОПЛИННАЕНЕРГ|ТОПЛ[.]ЕНЕРГ','Енергия','Топлинна енергия'),
  ('ЗАКУСКИ|ЗАКУСКА','Хранене','Закуски'),
- ('ХРАНИТЕЛН|ХР.ПРОД|ХРАНА','Хранене','Храна и хранителни продукти'),
  ('ОХРАНА','Охрана','Охрана'),
+ ('ХРАНИТЕЛН|ХР.ПРОД|(?<!О)ХРАНА','Хранене','Храна и хранителни продукти'),
  ('ОБЛЕКЛО','Облекло','Облекло'),
  ('ЕЛ.ДНЕВНИК','Образование','Електронен дневник'),
  ('ОБУЧЕНИЕ|СЕМИНАР','Обучение','Обучение или семинар'),
@@ -257,6 +257,29 @@ def describe(text,code):
             if cat=='ВиК' and 'ШАХТ' in purpose and 'ПОЧИСТ' not in purpose:title='Шахти'
             return cat,title
     return 'Други плащания',{'50':'Капиталов разход','10':'Издръжка','30':'Субсидия или трансфер'}.get(code,'Плащане по СЕБРА')
+
+# Public summaries checked against both purpose columns. Keep private
+# fields out of the webroot. A matching supplier is not a contract link.
+DISTRICT_DETAILS={
+ 'p-261-95751':('БЪЛГАРСКИ ПОЩИ ЕАД','ЗАУСЛУГИ','Услуги по фактури без посочен вид'),
+ 'p-261-95754':('ФОЛКЛОРЕН АНСАМБЪЛ ЛЮЛИН СДРУЖЕНИЕ','ВОЕННААКАДЕМИЯ','Ползване на Военната академия · без уточнена услуга'),
+ 'p-262-100986':('ТРАВЕЛ ЕНД ХОУМ ЕООД','ВАРНА','МКБППМН · Варна · без уточнена услуга'),
+ 'p-262-100988':('КОМТЕХСИС ЕООД','ОКАБЕЛЯВАНЕНАСГРАДА','Окабеляване на сграда'),
+ 'p-262-100998':('КОМТЕХСИС ЕООД','ПОДДРЪЖКАКОМПЮТРИ','Абонаментна поддръжка на компютри'),
+ 'p-262-101002':('НИВЕЛ СТРОЙ ЕООД','СМРСЪГЛАСНОДОГОВОР','Строителни и монтажни работи по договор · няколко фактури'),
+ 'p-262-101006':('НОЕЛ ИНЖЕНЕРИНГ ЕООД','ИЗПЪЛНЕНИЕНАИНЖЕНЕРИНГ','Инженеринг по фактура № 132'),
+ 'p-262-101007':('ХЕПИ УПЛС ЕООД','АВТОРСКИПРОЕКТ','Авторски проект'),
+ 'p-262-101015':('ТРАВЕЛ ЕНД ХОУМ ЕООД','АХЕЛОЙ','Ахелой · без уточнена услуга'),
+ 'p-262-101016':('КОЛЕДНА МАГИЯ М ЕООД','Ф.201918','Плащане по фактури без уточнена дейност'),
+ 'p-262-101028':('ЦЕНТЪР ЗА ПРОФЕСИОНАЛНО ОБУЧЕНИЕ И','СЕМИНАРАЛБЕНА','Участие в семинар в Албена'),
+ 'p-262-101029':('ТРИКИ ИВЕНТС ЕООД','ТЕХНИЧЕСКООБЕЗПЕЧАВАНЕ','Техническо обезпечаване на празника на „Люлин“'),
+ 'p-263-77378':('ДДД 1 ООД','Ф.1-305984','Плащане по няколко фактури без посочена дейност'),
+ 'p-263-77384':('ЦЕНТЪР ЗА ЕНЕРГИЙНО И ТЕХНИЧЕСКО ОБ','ОБСАДРЕС','Капиталов разход · проформа № 872 без уточнена покупка'),
+ 'p-263-77394':('БУЛАВТО БЪЛГАРИЯ АД','АВТОМОБИЛСКРАНИЩИПКА','Автомобил с кран и щипка'),
+ 'p-263-77401':('ПРО ЛЕГИС ООД','У-ГИПОДОГОВОР','Услуги по договор без посочен вид'),
+ 'p-263-77404':('КОМТЕХСИС ЕООД','ОКАБЕЛЯВАНЕНАСГРАДА','Окабеляване на сграда'),
+ 'p-263-77405':('НИВЕЛ СТРОЙ ЕООД','СМРУЛИЦИИТРОТОАРИ','Строителни работи по улици и тротоари')
+}
 
 def payment(q,i,r):
     code=r['FIN_CODE'].strip()
@@ -367,11 +390,27 @@ def payment(q,i,r):
     if scope=='district' and result['id']=='p-254-142764' and 'ХОРИЗОНТАЛЕНСТЕНОИС96-ТОСОУ' in reason:
         result.update(category='Култура',title='Аванс за хоризонтален стенопис',micro='4')
     if scope=='city' and service and 'СОА25-ДГ56-772' in reason:result['contract']='СОА25-ДГ56-772'
-    if scope=='district' and who in CENTRES:
-        zone,location=CENTRES[who]
+    centre=who
+    if scope=='district' and category=='Субсидии':
+        centre={'ЧИТАЛИЩЕ ПЛАМЪК':'ЧИТАЛИЩЕ ПЛАМЪК 1984',
+                'ЧИТАЛИЩЕ ПРОСВЕТА':'ЧИТАЛИЩЕ ПРОСВЕТА-1925'}.get(who,who)
+    if scope=='district' and centre in CENTRES:
+        zone,location=CENTRES[centre]
         if zone:result['micro']=zone
-        result.update(address=location,url=CENTRES_URL)
-        note.append('Адрес на читалището по районния справочник. Възможно е дейността да е на друго място.')
+        if centre=='ЧИТАЛИЩЕ ПРОСВЕТА-1925':
+            location='кв. „Филиповци“, ул. „3-ти март“ № 58'
+        result.update(address=location,url=CENTRES_URL,recipientSite=centre)
+        if centre!=who:note.append('Съкратено име в СЕБРА. Ориентир по районния справочник за '+centre+'.')
+        note.append('Посочен е адресът на читалището. Субсидията може да покрива дейности и на други места.')
+    if scope=='district' and result['id'] in DISTRICT_DETAILS:
+        expected,part,title=DISTRICT_DETAILS[result['id']]
+        assert who==expected and part in reason, result['id']
+        result['title']=title
+    if result['id'] in {'p-262-101005','p-262-101027','p-263-77382'}:
+        assert who=='СЪНИ ГРУП-ЖАН ЕООД' and 'Ф.32/31.10.2025' in reason and 'РЕМОНТНАНАСТИЛКАЖК.ФИЛИПОВЦИ' in reason
+        phase='Окончателно' if 'ОКОНЧАТЕЛНО' in reason else 'Частично'
+        result.update(title=phase+' плащане за ремонт на настилка в кв. „Филиповци“',address='кв. „Филиповци“')
+        note.append('Фактура № 32 от 31.10.2025 г. Не са посочени улица или отсечка.')
     contract=re.search(r'РЛН\d{2}-ДГ55-\d{1,4}\b',reason)
     if scope=='district' and not contract:
         # Keep a word separator before the following Cyrillic description.
@@ -464,10 +503,15 @@ def payment(q,i,r):
             if number and re.search(r'\b'+number[0]+r'\b',who):
                 note.append('Номерът на институцията съвпада при наредителя и получателя. Възможен вътрешен превод.')
         result['company']=who
+    elif result['id'] in {'p-262-101028','p-263-77384'}:
+        # Preserve these two verified public organisation prefixes only.
+        assert who==DISTRICT_DETAILS[result['id']][0]
+        result.update(company=who+'…',partialName=True)
+        note.append('В СЕБРА името на организацията е прекъснато. Не са установени пълното име и ЕИК.')
     else:note.append('Името на получателя е скрито или правната му форма не е установена.')
     # Only printed invoice numbers immediately followed by a validated
     # date, for named legal entities. Do not recover masked or split digits.
-    if ('company' in result and invoice_number
+    if ('company' in result and not result.get('partialName') and invoice_number
         and re.fullmatch(r'\d{1,10}|\d{1,3}-\d{1,6}',invoice_number)
         and not re.search(r'ЕГН|ЕИК|БУЛСТАТ|ФИЗИЧЕСКО|ТЕЛЕФОН|АДРЕС|ЛНЧ|BG\d{2}[A-Z]{4}',full.upper())
         and not re.fullmatch(r'0[89]\d{8}',invoice_number)):
