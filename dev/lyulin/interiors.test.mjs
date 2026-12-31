@@ -84,14 +84,16 @@ test('Platforms have clear routes across the island and solid furniture and acce
   assert.equal(station.furniture.some(f=>f.kind==='pillar'),station.name==='Люлин')
   for(const d of station.doors){
    const hall=enterMetro(d)
+   assert.ok(stairRise(station,hall.z)>4.7)
+   for(let i=0;i<55;i++)moveMetro(hall,forward,.1)
    assert.equal(stairRise(station,hall.z),0)
    hall.look+=Math.PI
-   for(let i=0;i<25;i++)moveMetro(hall,forward,.1)
+   for(let i=0;i<58;i++)moveMetro(hall,forward,.1)
    assert.ok(platformEnd(hall)===d.end&&stairRise(station,hall.z)>1.5)
   }
   for(const f of station.furniture){
    assert.ok(blockedPlatform(station,f.x,f.z))
-   const hall={...enterMetro(station.doors[0]),look:Math.PI/2,z:f.z}
+   const hall={...enterMetro(station.doors[0]),look:Math.PI/2,z:f.z,x:f.x-f.w/2-1.0}
    for(let i=0;i<18;i++)moveMetro(hall,forward,.1)
    assert.ok(hall.x<f.x-f.w/2)
   }

@@ -1,6 +1,6 @@
 import * as T from '../wreckshift/vendor/three.module.min.js'
 import {clamp,walk,rand} from './world.js'
-import {createPerson} from './people.js'
+import {createPerson} from './people.js?v=inside1'
 
 export function texture(w,h,draw){
  const canvas=document.createElement('canvas')
@@ -38,6 +38,7 @@ export function signs(parent){
  }
  add.end=()=>{
   const rows=Math.ceil(entries.size/2)
+  if(!rows)return
   const map=texture(1024,80*rows,c=>{
    c.textAlign='center';c.textBaseline='middle'
    c.font='bold 48px Arial'
@@ -126,8 +127,8 @@ export function tileFloor(scene,x,z,w,d,base,spacing=.75,fixtures=[]){
  floor.rotation.x=-Math.PI/2;floor.position.set(x,0,z);scene.add(floor)
 }
 
-export function walker(seed=0,bag=false,person){
- const model=createPerson(seed,bag)
+export function walker(seed=0,bag=false,person,role){
+ const model=createPerson(seed,bag,false,role)
  const map=texture(64,64,c=>{
   const g=c.createRadialGradient(32,32,1,32,32,32)
   g.addColorStop(0,'#141521b0');g.addColorStop(1,'#14152100')
@@ -135,13 +136,13 @@ export function walker(seed=0,bag=false,person){
  })
  const shadow=new T.Mesh(new T.PlaneGeometry(1.75,1.62),new T.MeshBasicMaterial({map,transparent:true,depthWrite:false}))
  shadow.rotation.x=-Math.PI/2
- return (scene,x,y,z,yaw,t,speed=0,visible=true)=>{
+ return (scene,x,y,z,yaw,t,speed=0,visible=true,talking=false)=>{
   if(model.parent!==scene)scene.add(model,shadow)
   if(person)model.userData.dress(person.life)
   model.visible=shadow.visible=visible
   if(!visible)return
   model.position.set(x,y+.033,z);model.rotation.y=yaw
-  model.userData.tick(t,speed)
+  model.userData.tick(t,speed,false,talking)
   shadow.position.set(x,y+.046,z)
  }
 }
@@ -154,7 +155,7 @@ export function follow(camera,p,blocked,rise=0){
   if(blocked(q.x,q.z)){len=Math.max(.29,i-.15);break}
  }
  const eye=walk(p,p.look,-len),focus=walk(p,p.look,.82)
- camera.position.set(eye.x,Math.min(3.82,2.38+rise+Math.max(0,2.05-len)*.64),eye.z)
+ camera.position.set(eye.x,rise+Math.min(3.82,2.38+Math.max(0,2.05-len)*.64),eye.z)
  camera.lookAt(focus.x,1.24+rise,focus.z)
  camera.fov=(camera.aspect<.94?76:62)+clamp((2.3-len)*6,0,12)
 }

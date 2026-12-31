@@ -32,7 +32,13 @@ const different=(list,last,rng)=>pick(list.filter(v=>v!==last),rng)
 function clearShot(game,home){
  if(game.city.blocks(home.x,home.z,.46)||game.city.obstacle(home.x,home.z,.46))return false
  const yaw=Math.atan2(home.door[0]-home.x,home.door[1]-home.z)
- const cars=game.nearCars(home,8)
+ const d=Math.hypot(home.x-home.door[0],home.z-home.door[1])
+ const cars=game.nearCars(home,d+5)
+ // Make the entrance reachable along the line shown by the opening camera.
+ for(let n=.3;n<d-1.42;n+=.3){
+  const q=walk(home,yaw,n)
+  if(game.city.blocks(q.x,q.z,.49)||game.city.obstacle(q.x,q.z,.49)||cars.some(v=>game.vehicleGap(v,q)<.52))return false
+ }
  for(const side of [-.24,0,.24])for(let n=0;n<3.1;n+=.35){
   const q=walk(home,yaw+side,-n)
   if(game.city.obstacle(q.x,q.z,.44)||cars.some(v=>game.vehicleGap(v,q)<.46))return false
@@ -57,7 +63,7 @@ export function nextLife(city,last={},rng=Math.random,game){
   return true
  })
  let home=pick(options,rng)
- // Check the dolly path only at the selected location. Parked cars can
+ // Check the camera and footpath only at the selected location. Parked cars can
  // move between lives. A fallback keeps the game playable on sparse maps.
  while(home&&game&&options.length>1&&!clearShot(game,home)){
   options.splice(options.indexOf(home),1)

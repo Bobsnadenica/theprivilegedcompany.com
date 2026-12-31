@@ -5,7 +5,7 @@ import {Scene} from '../wreckshift/vendor/three.module.min.js'
 import {mapping} from './coordinates.js'
 import {dist,world,walk,turn} from './world.js'
 import {Game} from './game.js'
-import {metroLine,nearEntrance,exitPoint,enterMetro,boardMetro,moveMetro,closestDoor,bay} from './metro.js'
+import {metroLine,nearEntrance,exitPoint,enterMetro,boardMetro,moveMetro,closestDoor,metroZone,axis,gate,blockedPlatform,stairRise} from './metro.js'
 import {cityData} from './streetscape.js'
 import {transitData,placeTransit,arrive} from './transit.js'
 import {makeIndex} from './places.js'
@@ -100,23 +100,34 @@ test('Walk through a hall, climb its stairs and take the metro in both direction
  const line=metroLine(city)
  for(const s of line){
   const first=s.doors[0],hall=enterMetro(first)
-  assert.equal(closestDoor(hall),first)
   const move=(go,steer,time)=>{
    for(let i=0;i<Math.round(time*60);i++)moveMetro(hall,{go,steer,run:false},1/60)
   }
-  move(1,0,bay/2.6)
-  assert.equal(closestDoor(hall),s.doors[1])
-  move(0,1,3)
-  assert.ok(hall.x< -6)
-  move(1,0,2)
-  assert.equal(closestDoor(hall),s.doors[2])
-  move(0,-1,8)
-  assert.ok(hall.x<0) // bench between the bays
-  move(1,0,2)
-  move(0,-1,8)
-  assert.equal(hall.x,3.8)
-  move(1,0,40)
-  assert.equal(closestDoor(hall),s.doors.at(-1))
+  assert.equal(metroZone(hall),'tickets')
+  assert.equal(hall.ticket,'outside')
+  move(1,0,1.7)
+  assert.equal(hall.ticket,'issued')
+  move(1,0,1.4)
+  assert.equal(metroZone(hall),'barrier')
+  assert.equal(hall.ticket,'inside')
+  const stairs={...hall,x:axis+3}
+  assert.ok(blockedPlatform(s,axis+.75,s.edge+gate))
+  move(1,0,1.7)
+  assert.equal(metroZone(hall),'escalator')
+  const high=stairRise(s,hall.z)
+  move(0,0,2)
+  assert.ok(stairRise(s,hall.z)<high)
+  move(0,0,6)
+  assert.equal(metroZone(hall),'platform')
+  for(let i=0;i<17;i++)moveMetro(stairs,{go:1,steer:0},.1)
+  assert.equal(metroZone(stairs),'stairs')
+  const standing=stairs.z
+  moveMetro(stairs,{go:0,steer:0},.5)
+  assert.equal(stairs.z,standing)
+  for(let i=0;i<40;i++)moveMetro(stairs,{go:1,steer:0},.1)
+  assert.equal(metroZone(stairs),'platform')
+  move(1,0,3)
+  assert.ok(s.bays.includes(closestDoor(hall)))
   assert.equal(boardMetro(hall,s),false)
   for(const dest of line.filter(d=>d!==s)){
    assert.equal(boardMetro(hall,dest),true)
@@ -125,7 +136,7 @@ test('Walk through a hall, climb its stairs and take the metro in both direction
    move(0,1,.4)
    assert.equal(before,hall.x)
    assert.equal(hall.station,s)
-   move(0,0,3.5)
+   move(0,0,4)
    assert.equal(hall.station,dest)
    assert.equal(hall.ride,null)
    assert.equal(closestDoor(hall).station,dest)

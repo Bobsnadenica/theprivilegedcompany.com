@@ -1,15 +1,16 @@
+import {entranceHall} from './station-hall.js?v=inside1'
 import * as T from '../wreckshift/vendor/three.module.min.js'
 import {clamp} from './world.js'
-import {bay,stairRise,closestDoor,blockedPlatform} from './metro.js?v=walk3'
-import {interior,batch,tileFloor,walker,follow,signs} from './indoor-kit.js'
+import {axis,bay,stairRise,closestDoor,blockedPlatform} from './metro.js?v=inside1'
+import {interior,batch,tileFloor,walker,follow,signs} from './indoor-kit.js?v=inside1'
 
 const steel=0x9ca9ab,dark=0x152636,cream=0xefeede,gold=0xffbd36
 const graphite=0x383d43,marble=0xebe2d2,pi=Math.PI
 const names=['Сливница','Люлин','Западен парк']
 const finishes=[
  {accent:0xb45d40,seat:0xcb5a32,roof:4.7,stone:[175,163,147]},
- {accent:0x326284,seat:0x76419b,roof:4.55,stone:[146,145,143]},
- {accent:0x248461,seat:0x287359,roof:6.25,stone:[177,179,174]}
+ {accent:0x697279,seat:0x76419b,roof:4.55,stone:[146,145,143]},
+ {accent:0x739f8b,seat:0x287359,roof:6.25,stone:[177,179,174]}
 ]
 
 function furniture({box,lit,sign},station,style){
@@ -56,7 +57,7 @@ function furniture({box,lit,sign},station,style){
 
 function architecture(kit,station,style){
  const {scene,box,lit,sign,tube}=kit
- const {end,doors,name}=station,{roof,accent}=style,park=name===names[2]
+ const {edge:end,bays:doors,name}=station,{roof,accent}=style,park=name===names[2]
  const length=2*end
  tileFloor(scene,-2,0,12.5,length,style.stone,.75,station.furniture)
  box(0x807d73,-2,-.48,0,12.5,.95,length)
@@ -64,7 +65,19 @@ function architecture(kit,station,style){
  // Slatted soffit with recessed lighting and transverse seams.
  for(let x=-11.75;x<8;x+=.5)box(park?cream:0xc9c9c1,x,roof-.045,0,.47,.078,length)
  for(let z=-end;z<=end;z+=bay/5)box(steel,-2,roof-.09,z,20,.034,.048)
- for(const x of [-7.34,-3.69,-1.37,2.92]){
+ if(park){
+  box(0x413b3b,axis,.014,0,2.66,.018,length)
+  for(const x of [axis-4.25,axis+4.25]){
+   box(steel,x,roof-.41,0,.4,.22,length)
+   for(let z=-end;z<end;z+=3)lit(0xf1fffa,x,roof-.54,z+1.5,.36,.19,2.97)
+  }
+ }else if(name==='Люлин'){
+  for(let z=-end;z<end;z+=2.5)for(const x of [-7.03,axis,3.03]){
+   box(0x363435,x,roof-.14,z+1.25,1.22,.13,1.23)
+   lit(0xffffef,x,roof-.214,z+1.25,1.14,.033,1.14)
+  }
+  for(const x of [-5.35,1.35])box(0xcfcaba,x,roof-.17,0,.68,.28,length)
+ }else for(const x of [-7.34,2.92]){
   box(graphite,x,roof-.13,0,.56,.14,length)
   for(const s of [-1,1])lit(0xfff9df,x+s*.107,roof-.206,0,.13,.025,length)
   for(const d of doors)box(steel,x,roof-.211,d.at,.57,.03,.13)
@@ -79,18 +92,22 @@ function architecture(kit,station,style){
   }
   box(marble,wall,roof/2-.5,0,.2,roof+1,length)
   box(0x605e57,wall-side*.13,.09,0,.11,1.18,length)
-  for(const h of park?[1.23,1.52]:[1.46])box(accent,wall-side*.14,h,0,.12,park?.14:.41,length)
+  if(park)box(accent,wall-side*.14,1.46,0,.12,1.48,length)
+  else box(0x76736b,wall-side*.14,.83,0,.12,.08,length)
   for(let z=-end;z<end;z+=.75){
    box(0xaaa99f,wall-side*.107,roof/2,z,.02,roof,.018)
    if(park){
-    const green=Math.round((z+end)/.75)%4===0
-    box(green?accent:0xe9ebe6,wall-side*.126,3.66,z,.06,.735,.735)
-    tube(green?0x5ea985:0xd9dcd5,wall-side*.165,3.66,z,.56,.027,.56,pi/2)
+    const green=Math.round((z+end)/.75)%12<4
+    for(const y of [2.57,3.32,4.07,4.82]){
+    box(green?accent:0xe9ebe6,wall-side*.126,y,z,.06,.735,.735)
+    tube(green?0x5ea985:0xd9dcd5,wall-side*.165,y,z,.56,.027,.56,pi/2)
+    }
    }
   }
   for(const d of doors){
-   sign('М   '+name.toUpperCase(),wall-side*.233,2.44,d.at,4.2,.72,-side*pi/2)
-   for(let i=0;i<30;i++)box(0xb98022,edge-side*.61,.029,d.at-bay/2+i*.35,.32,.014,.042)
+   sign(name.toUpperCase(),wall-side*.233,2.44,d.at,4.2,.58,-side*pi/2,park?'#bfd6ba':'#444746',park?'#273830':'#f5f2e7')
+   if(!park)for(const i of [-1,1])box(steel,wall-side*.17,2.41,d.at+i*2.7,.1,4.1,.088)
+   for(let i=0;i<29;i++)box(0xb98022,edge-side*.61,.029,d.at-bay/2+i*.35,.32,.014,.042)
   }
   box(cream,edge-side*.081,.013,0,.14,.02,length)
   box(gold,edge-side*.61,.015,0,.34,.02,length)
@@ -109,45 +126,27 @@ function architecture(kit,station,style){
     lit(c,rail+side*1.7,2.8-i*.22,z-endSide*.12,.11,.11,.04)
    }
   }
-  // The island has one open staircase at either end. The numbers
-  // correspond to the same branches as the signs in the passage above.
   const exit=station.ends.find(e=>e.sign===side)
   const angle=side>0?pi:0
-  for(let i=0;i<14;i++){
-   const h=(i+1)*.1225,z=side*(end-4.9+(i+.5)*.35)
-   box(i%2?0xa4a09a:0xbab5a8,-2,h/2,z,12.46,h,.35)
-   box(i===0||i===13?gold:0x555a58,-2,h+.004,z-side*.145,12.44,.008,.047)
+  // A deep header over a clear view of the escalator, with an original
+  // relief in the station colours. Both tracks continue either side.
+  const top=roof+1.98
+  box(graphite,axis,top,side*end,12.44,4.16,.27)
+  sign('М    '+name.toUpperCase(),axis,roof+.66,side*(end+.146),5.18,.79,angle+pi,'#105282')
+  for(let i=-6;i<=6;i++)box(i%2?steel:accent,axis+i*.79,roof+2.46,side*(end+.15),.47,1.45,.04)
+  for(let j=0;j<20;j++){
+   const h=Math.sin(j*1.65)*.27,off=side*(end-.151)
+   box(j%4===0?accent:0xb6aca0,X(j),roof+.46+h,off,.52,.62,.084,j%2?.24:-.24)
   }
-  for(const x of [-8.05,4.05]){
-   for(let i=0;i<=6;i++){
-    const z=side*(end-4.9+i*.8)
-    box(steel,x,stairRise(station,z)+.48,z,.06,.96,.06)
-   }
-   box(steel,x,1.81,side*(end-2.45),.09,.09,5.2,-side*Math.atan(.35))
-  }
-  // The landing beyond the top step is visible before the player
-  // reaches the crossing. Repeat its stripes and pavement directions.
-  const floor=stairRise(station,end)
-  const crossing=exit.paths[0]
-  box(0xa6a59f,-2,floor-.06,side*(end+1.95),12.5,.12,3.9)
-  box(graphite,-2,roof+.05,side*(end+1.95),12.5,.1,3.9)
-  box(marble,-2,roof/2,side*(end+3.9),12.5,roof,.2)
-  box(accent,-2,floor+1.11,side*(end+3.78),12.45,.32,.03)
-  for(const x of [-8.19,4.19])box(marble,x,roof/2,side*(end+1.95),.12,roof,3.9)
-  for(const off of [.39,3.39])box(gold,-2,floor+.008,side*(end+off),12.35,.014,.1)
-  for(const x of [-5,1])lit(0xfff9df,x,roof-.12,side*(end+1.95),.2,.1,3.85)
-  sign('← №'+crossing.a.ref+'          №'+crossing.b.ref+' →',-2,floor+1.69,side*(end+3.75),5.2,.68,angle)
-
-  lit(0xfff1d2,-2,roof-.29,side*(end-.35),11,.12,.19)
+  function X(j){return axis+(j-9.5)*.59}
+  for(const x of [axis-5.12,axis+5.12])box(0xbab9ad,x,roof*.5,side*end,2.07,roof,.36)
   for(const z of [end-3.1,end*.39]){
-   const h=z>end*.5?3.77:3.1
+   const h=3.35
    const label='↑  № '+exit.label+'   ·   '+exit.toward
-   for(const x of [-4.6,1.45]){
-    box(graphite,x,h,z*side,5.54,.7,.1)
-    for(const i of [-1,1])box(steel,x+i*2.39,(roof+h)/2,z*side,.043,roof-h,.043)
-    sign(label,x,h,side*(z-.055),5.48,.65,angle,'#ffcb48','#112538')
-    sign('М   '+name.toUpperCase(),x,h,side*(z+.055),5.48,.65,angle+pi)
-   }
+   box(graphite,axis,h,z*side,5.54,.7,.1)
+   for(const i of [-1,1])box(steel,axis+i*2.39,(roof+h)/2,z*side,.043,roof-h,.043)
+   sign(label,axis,h,side*(z-.055),5.48,.65,angle,'#ffcb48','#112538')
+   sign('М   '+name.toUpperCase(),axis,h,side*(z+.055),5.48,.65,angle+pi)
   }
  }
  furniture(kit,station,style)
@@ -161,7 +160,7 @@ function carriage(scene,station){
   const group=new T.Group();train.add(group)
   return {group,side,add:batch(group)}
  })
- const {end}=station,L=end*2
+ const end=station.edge,L=end*2
  car(0x686b72,5.95,.025,0,2.86,.24,L)
  car(cream,5.95,2.91,0,2.87,.15,L)
  for(const s of [-1,1]){
@@ -169,7 +168,7 @@ function carriage(scene,station){
   glow(0xfff6dc,x,2.817,0,.19,.04,L)
   car(gold,x,2.26,0,.043,.043,L)
  }
- for(const d of station.doors){
+ for(const d of station.bays){
   for(const off of [-bay/2,0]){
    const z=d.at+off,mid=z+bay*.25
    car(cream,7.36,1.46,mid,.13,2.86,bay/2)
@@ -238,8 +237,9 @@ function build(station){
  const style=finishes[names.indexOf(station.name)]||finishes[1]
  const kit=interior()
  architecture(kit,station,style)
+ const vestibules=station.ends.map(end=>entranceHall(kit,station,style,end))
  kit.end()
- return {scene:kit.scene,...carriage(kit.scene,station)}
+ return {scene:kit.scene,vestibules,...carriage(kit.scene,station)}
 }
 
 // All three stations share one renderer and one cast. No surface draw calls underground.
@@ -254,29 +254,30 @@ export function underground(renderer,reduced,person){
  return (hall,t)=>{
   const {ride,station,look}=hall
   camera.aspect=innerWidth/innerHeight
-  const {scene,train,other,doors}=prepared(station)
+  const {scene,train,other,doors,vestibules}=prepared(station)
+  for(const update of vestibules)update(hall,t,reduced)
   const progress=ride?ride.elapsed/ride.duration:0
   if(ride&&progress>.48)prepared(ride.to)
   const run=clamp((progress-.2)/.8,0,1)
-  train.position.z=ride&&!reduced?ride.dir*run*run*station.end*2.4:0
-  other.position.z=reduced?-9:((t+4)%18)*12-station.end-25
+  train.position.z=ride&&!reduced?ride.dir*run*run*station.edge*2.4:0
+  other.position.z=reduced?-9:((t+4)%18)*12-station.edge-25
   const door=closestDoor(hall)
   const rise=stairRise(station,hall.z)
   hero(scene,hall.x,rise,hall.z,hall.yaw,t,hall.speed,!ride)
   for(const [i,draw] of riders.entries()){
-   const z=station.doors[(i+2)%station.doors.length].at
+   const z=station.bays[1+(i*3)%10].at
    if(i<3)draw(train,6.51,.145,z+.52,-1.42,reduced?0:t)
    else{
-    const x=i%2?2.45:-3.24
-    const at=i===4&&!reduced?Math.sin(t*.074)*station.end*.59:clamp(z+2.94,5.7-station.end,station.end-5.7)
-    const speed=i===4&&!reduced?Math.cos(t*.074)*station.end*.0437:0
+    const x=i%2?2.65:-3.84
+    const at=i===4&&!reduced?Math.sin(t*.074)*station.edge*.59:clamp(z+2.94,5.7-station.edge,station.edge-5.7)
+    const speed=i===4&&!reduced?Math.cos(t*.074)*station.edge*.0437:0
     draw(scene,x,0,at,speed?speed<0?pi:0:i%2?1.26:-1.45,reduced?0:t,Math.abs(speed),
      Math.hypot(x-hall.x,at-hall.z)>1.24&&Math.abs(at-hall.z)<32)
    }
   }
   if(ride&&!reduced){
    arrivedAt=t
-   const z=clamp(door.at,-station.end+8,station.end-8)
+   const z=clamp(door.at,-station.edge+8,station.edge-8)
    camera.fov=70
    if(progress<.23){
     camera.position.set(1.05,1.57,z-ride.dir*2.74)
@@ -287,7 +288,11 @@ export function underground(renderer,reduced,person){
     camera.lookAt(4.46,1.66,q+ride.dir*(1.9+run))
    }
   }else{
-   follow(camera,hall,(x,z)=>x>4.06||Math.abs(z)>station.end-.28||x< -7.98||blockedPlatform(station,x,z,.15),rise)
+   follow(camera,hall,(x,z)=>x>4.06||Math.abs(z)>station.end+2.42||x< -7.98||blockedPlatform(station,x,z,.11),rise)
+   const z=camera.position.z
+   const slope=stairRise(station,z)-rise
+   camera.position.y=Math.min(stairRise(station,z)+3.36,camera.position.y+slope)
+   camera.lookAt(hall.x+Math.sin(look)*.89,rise+1.26,hall.z+Math.cos(look)*.89)
    if(camera.aspect<.94)camera.rotateY(.102*Math.cos(look))
   }
   const open=ride?1-clamp(progress*6,0,1):clamp((t-arrivedAt)*1.62,0,1)

@@ -7,6 +7,7 @@ import {placeTransit,transitData} from './transit.js'
 import {Game} from './game.js'
 import {advanceCarAction} from './car-actions.js'
 import {castLife,nextLife} from './life.js'
+import {walkingHome} from './residence.js'
 import {createPerson} from './people.js'
 import {stationCars} from './yoanna.js'
 import {parked,curbRows,CarIndex} from './parking.js'
@@ -58,6 +59,9 @@ test('a new life starts on foot at its own mapped block, facing its facade',()=>
   assert.deepEqual([game.player.x,game.player.z],[home.x,home.z])
   assert.equal(game.player.yaw,Math.atan2(home.door[0]-home.x,home.door[1]-home.z))
   assert.equal(city.data.facts[home.block].ref,home.brand)
+  const keys={go:1,steer:0,run:true},look=game.person.yaw
+  for(let n=0;n<850&&!walkingHome(game.person,home,keys,look);n++)game.foot(1/60,keys,look)
+  assert.ok(walkingHome(game.person,home,keys,look),'Cannot reach '+home.brand+' from spawn')
  }
 })
 

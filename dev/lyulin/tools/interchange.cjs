@@ -19,7 +19,7 @@ const url=(process.env.SITE||'http://127.0.0.1:5393')+'/share/lyulin/'
   await kb.down('Shift')
   await kb.down('w')
   await p.waitForSelector('body[data-passage=crossing]')
-  await p.waitForFunction(()=>parseInt(document.querySelector('#task').textContent.split(' · ').pop())<=48)
+  await p.waitForFunction(()=>document.body.hasAttribute('data-junction'))
   await kb.up('w')
   await snap('junction')
   await kb.down('a')

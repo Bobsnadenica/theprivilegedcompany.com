@@ -1,9 +1,10 @@
 import {createCabin} from './cabin.js'
+import {porch} from './residence-scene.js?v=inside1'
 import {streetEffects} from './street-effects.js?v=civic5'
 import {flock} from './park-birds.js'
 import {bikes} from './bike-model.js?v=city4'
 import {facades} from './facades.js'
-import {underpass,followStairs} from './underpass.js?v=walk3'
+import {underpass,followStairs} from './underpass.js?v=inside1'
 import * as T from '../wreckshift/vendor/three.module.min.js'
 import {blueprint} from './planning.js'
 import {tyreMarks} from './tyre-marks.js'
@@ -28,7 +29,7 @@ import {localShops} from './local-shops.js'
 import {shopfronts} from './shopfronts.js'
 import {createBuildings} from './buildings.js?v=city4'
 import {createVehicle,busDisplay} from './vehicles.js?v=civic5'
-import {createPerson,createDog} from './people.js?v=city4'
+import {createPerson,createDog} from './people.js?v=inside1'
 import {createCrowd} from './crowd.js?v=civic5'
 import {landmarks} from './landmarks.js'
 import {streets,softenForeground} from './streets.js?v=civic5'
@@ -170,6 +171,7 @@ export function graphics(canvas,game,low,photo=null){
  const clearView={value:0}
  const ground=streets(scene,city,low,fx.reflect,clearView)
  const signs=landmarks(scene,city,low)
+ const homeEntrance=porch(scene)
  const tunnels=underpass(scene,city,low,reduced)
  const fences=barriers(scene,city,low)
  const parks=playparks(scene,city,low),west=parkScene(scene,city,low)
@@ -317,6 +319,7 @@ export function graphics(canvas,game,low,photo=null){
   const intro=mode==='prologue'
   const p=game.player,tram=p===game.tram||p.type==='bus',onFoot=!game.ride,portrait=camera.aspect<.95
   const trip=game.passage
+  homeEntrance(game.life?.home,p,!!trip)
   const surface=trip?.path.sample(trip.s)
   const step=onFoot&&!trip?city.data.school?.stairHeight(p)||city.data.park?.deckHeight(p.x,p.z)||0:0
   const floor=surface?.y??step

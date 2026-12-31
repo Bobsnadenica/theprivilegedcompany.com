@@ -282,6 +282,17 @@ export function reporter(game,api){
       btn('Спри следенето',()=>{info.watches.splice(i,1);book.save();mark();screen(tab)})))
    })
 
+  }else if(tab==='board'){
+   title='Моите разследвания'
+   out+=tile(badge('Редакция · у дома')+heading('Проверки на място · '+progress(api.store.get('fieldwork')).size+' / '+tours.length)+
+    sub(info.clips.length?'Запазени документи · '+info.clips.length:'Запази документ от „Разходи“ в телефона, за да го видиш тук.'))
+   for(const k of info.clips){
+    if(!Object.hasOwn(ids,k))continue
+    const r=ids[k]
+    out+=tile(badge(when(r))+heading(r.title)+sub(kindText(r)+' · '+valueText(r))+
+     (info.notes[k]?sub(info.notes[k]):'')+safe(url(r),'Виж документа ↗'))
+   }
+   out+=btn('Стани от бюрото',api.resume,'nd-go')
   }else if(tab==='desk'){
    const done=progress(api.store.get('fieldwork'))
    out+=tile(badge('Ниво '+(rank+1)+' · '+info.xp+' т.')+heading(ranks[rank])+sub('Проверки на място · '+done.size+' / '+tours.length)+
@@ -342,20 +353,13 @@ export function reporter(game,api){
    out+=sub('За куриерска поръчка занеси документи до посоченото място. С трамвая спирай на различни спирки за възнаграждение.')
    out+=heading('Последни операции')+info.bank.map(b=>fact(b.label,(b.value>0?'+':'')+money(b.value))).join('')
   }else if(tab==='home'){
-   out+=tile(badge('Блок '+game.life.home.brand)+heading(game.life.address)+sub('Мама · „Събуй се. Ако си дошъл с документи, сложи ги на бюрото.“'))
-   out+=actions(btn('Прибери се',run(api.apartment),'nd-go'),linkTab('Табло с документи','desk'),btn('Позвъни на мама',run(()=>local.call('mum'))),btn('Повикай такси · 5 €',run(api.callTaxi)))
+   out+=tile(badge('Блок '+game.life.home.brand)+heading(game.life.address)+sub('Прибери се до входа. На третия етаж те чака мама. Влез в асансьора или тръгни по стълбите вляво.'))
+   out+=actions(btn('Прибери се',run(api.apartment),'nd-go'),btn('Маршрут до дома',run(api.routeHome)),btn('Покрив · панорама',run(api.roof)),linkTab('Табло с документи','desk'),btn('Позвъни на мама',run(()=>local.call('mum'))),btn('Повикай такси · 5 €',run(api.callTaxi)))
    out+=heading('Указател · игрови сцени')+actions(btn('Районно управление',run(()=>api.insideScene('station'))),btn('Лекарски кабинет',run(()=>api.insideScene('clinic'))))
    out+=heading('Пазар · вземи хляб за мама')
    const markets=game.city.data.businesses.filter(s=>s.category==='marketplace'&&s.pinOnly&&s.door)
    out+=actions(...markets.map(m=>btn(esc(m.name),run(()=>api.insideScene('bazaar',m)))))
-   if(info.bread)out+=btn('Занеси хляба на мама',run(()=>{
-    if(game.encounter.wanted||game.passage||game.carAction)return 'Прибери се на спокойствие.'
-    api.goHome()
-    info.bread=false
-    book.award('bread','И един хляб на връщане',25,5)
-    book.save()
-    local.say('Мама · „Браво! А кисело мляко?“')
-   }),'nd-go')
+   if(info.bread)out+=btn('Занеси хляба на мама',run(api.apartment),'nd-go')
    out+=heading('Гардероб')+actions(...['Мастило','Кехлибар','Гора','Бордо','Лед'].map((t,i)=>pick(t,()=>local.dress(i))))
    out+=heading('Коса')+actions(...['Черна','Кестенява','Сребриста'].map((t,i)=>pick(t,()=>local.hair(i))))
    out+=heading('Обекти наблизо')+nearby(game).slice(0,3).map(s=>tile(sub(s.place)+siteCard(s))).join('')
@@ -366,14 +370,6 @@ export function reporter(game,api){
      if(!book.credit('Хляб',-1))return toast('Недостатъчна сума.')
      info.bread=true;book.save();screen('home')
     },'nd-go')))+linkTab('Прибери се','home')
-  }else if(tab==='room'){
-   title='У дома · бл. '+game.life.home.brand
-   const floor=page.floor??0
-   if(floor)out+=actions(btn('Влез в апартамента',run(()=>api.insideScene('flat')),'nd-go'),btn('Покрив · панорама',run(api.roof)))
-   out+=tile(badge(floor?'Етаж 3':'Вход · партер')+heading(game.life.address)+(floor?
-    '<div class="nd-flat">'+linkTab('Бюро · редакция','desk')+linkTab('Гардероб','home')+btn('Мама',()=>{local.call('mum');screen('mail')})+btn('Почини до сутринта',run(()=>{local.energy=100;local.setHour(7)}))+'</div>':
-    sub('Мама е на третия. Съседите са заседнали между втория и ремонта на асансьора.')))+
-    actions(btn(floor?'Слез по стълбите':'Качи се по стълбите',()=>{local.energy=Math.max(0,local.energy-4);screen(tab,{floor:floor?0:3})}),btn(floor?'Асансьор ↓':'Асансьор ↑',()=>screen(tab,{floor:floor?0:3})),btn('На улицата',api.resume,'nd-go'))
   }else if(tab==='clinic'){
    title='Игрова амбулатория'
    out+=tile(heading('Здраве · '+Math.ceil(game.encounter.health)+' / 100')+btn('Преглед и възстановяване',run(()=>{game.encounter.health=100;local.energy=100;local.say('Вече си на крака!')}),'nd-go'))
@@ -424,7 +420,7 @@ export function reporter(game,api){
    title=e[0]
    out+=tile(badge('Случка в играта')+heading(e[1])+sub(e[2]))+actions(...e.slice(3).map(([answer,reply,action])=>btn(esc(answer),()=>local.resolve(page.i,reply,action,api))))
   }
-  root.innerHTML=`<div class="nd">${tab==='phone'?'':actions(linkTab('‹ Телефон','phone'),linkTab('Разходи','payments'),linkTab('Следя','watch'))}${warn()}<div role="status" data-news></div>${out}</div>`
+  root.innerHTML=`<div class="nd">${tab==='phone'||tab==='board'?'':actions(linkTab('‹ Телефон','phone'),linkTab('Разходи','payments'),linkTab('Следя','watch'))}${warn()}<div role="status" data-news></div>${out}</div>`
   document.getElementById('heading').textContent=title
   for(const b of root.querySelectorAll('[data-nd]'))b.onclick=()=>{if(token===serial)commands[b.dataset.nd]()}
   attach()

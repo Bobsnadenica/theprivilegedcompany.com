@@ -2,7 +2,7 @@ import {terrace,pace} from './rooftop.js?v=city4'
 import {roofStructure} from './buildings.js?v=city4'
 import {neighbour} from './street-leads.js?v=city4'
 import {cityWatch} from './city-watch.js?v=city4'
-import {reporter} from './newsroom.js?v=pedal2'
+import {reporter} from './newsroom.js?v=inside1'
 import {district,drives,chassis,clockText} from './neighborhood.js?v=civic5'
 import {dist,walk} from './world.js'
 import {money,ids} from '../public-money/model.js'
@@ -122,8 +122,7 @@ export function newsroom(game,api){
   },
   apartment(){
    if(blocked())return blocked()
-   api.goHome()
-   queueMicrotask(()=>panel('phone',{tab:'room'}))
+   api.arriveHome()
   },
   radio(){
    phone.book.info.radio=!phone.book.info.radio

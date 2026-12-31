@@ -3,7 +3,15 @@ import {arrange} from './concourse.js?v=walk3'
 
 // Mapped doors and game-only stairs keep separate sources. The hall is
 // compressed for play, and its layout is not a survey of Sofia's tunnels.
-export const bay=10.5
+// Dimensions shared by geometry, movement and signs. z runs along the line.
+// The two forecourts are above the tracks, beyond opposite ends of the island.
+export const bay=10, axis=-2, run=10.4, rise=4.8, gate=15, booth=20, hallLength=24
+export const beltSpeed=1.44
+export const onIsland=h=>!h.ride&&Math.abs(h.z)<h.station.edge-.3
+export function metroZone(h){
+ const v=Math.abs(h.z)-h.station.edge
+ return h.ride?'ride':v>gate?'tickets':v>=run?'barrier':v>0?Math.abs(h.x-axis)<1.17?'escalator':'stairs':'platform'
+}
 export function metroLine(city){
  const line=city.data.metro.map(([x,z,name])=>({x,z,name,doors:[]})).sort((a,b)=>a.z-b.z)
  for(const [x,z,ref,source] of city.data.stairways||city.data.entrances){
@@ -19,18 +27,19 @@ export function metroLine(city){
    const twins=s.doors.filter(d=>d.ref===door.ref)
    const suffix=twins.length<2?'':door===twins[0]?' · запад':' · изток'
    door.label='Изход №'+door.ref+suffix
-   door.at=((s.doors.length-1)/2-i)*bay
   })
   s.ends=arrange(s)
-  s.end=bay*s.doors.length/2
-  // Leave the transverse paths from the stairs to the train completely clear.
+  s.edge=60
+  s.end=s.edge+hallLength
+  // The number of street exits does not determine train length or seat positions.
+  s.bays=Array.from({length:12},(_,i)=>({at:(5.5-i)*bay,station:s}))
   s.furniture=[]
-  for(const [i,d] of s.doors.slice(1).entries()){
-   const z=d.at+bay/2
-   s.furniture.push({kind:'bench',x:.1,z,w:1.04,d:2.86})
+  for(let z=-50;z<=50;z+=10){
    if(s.name==='Люлин'){
-    for(const side of [-1,1])s.furniture.push({kind:'pillar',x:.1,z:z+side*2.48,w:.68,d:.72})
-   }else if(i%2===0)s.furniture.push({kind:'board',x:.1,z:z-2.33,w:1.75,d:.18})
+    for(const side of [-1,1])s.furniture.push({kind:'pillar',x:axis+side*3.35,z,w:.68,d:.72})
+   }
+   if(z%20===0)s.furniture.push({kind:'bench',x:axis+1.57,z,w:1.04,d:3.34})
+   else if(Math.abs(z)===30)s.furniture.push({kind:'board',x:axis+1.69,z,w:1.75,d:.18})
   }
  }
  return line.filter(s=>s.doors.length)
@@ -61,36 +70,53 @@ export function exitPoint(game,door){
  return best
 }
 
-export function enterMetro(door){
- const station=door.station
- const yaw=door.end.sign>0?Math.PI:0
- return {station,x:-1.55,z:door.end.sign*(station.end-5.7),yaw,look:yaw,speed:0,ride:null}
+export function enterMetro(door,offset=0){
+ const {station,end:{sign}}=door
+ const yaw=sign>0?Math.PI:0
+ return {station,x:axis-sign*clamp(offset,-.21,.21),z:sign*(station.end-.84),yaw,look:yaw,speed:0,
+  ride:null,belt:0,ticket:'outside',gateTime:0}
 }
 export function platformEnd(hall){
  return hall.station.ends[hall.z>=0?0:1]
 }
 export function platformGuide(hall){
+ const end=platformEnd(hall),h=Math.abs(hall.z)-hall.station.edge,u=Math.abs(hall.x-axis)
+ if(h>0){
+  if(h<run)return (u<1.17?'Ескалатор':'Стълби')+(hall.belt>0||!hall.belt&&hall.ticket==='inside'?' ↑ Изходи '+end.label:' ↓ Перон')
+  if(hall.ticket==='outside')return 'Каса · вземи билет, като минеш покрай нея'
+  if(hall.ticket==='issued')return 'Билет ✓ · продължи през турникета'
+  if(hall.ticket==='out')return 'Към подлеза · № '+end.label
+  return hall.gateTime>0?'Валидиран билет ✓ · надолу към влаковете':'↑ Изходи · № '+end.label
+ }
  if(Math.abs(Math.cos(hall.look))<.6){
   const [a,b]=hall.station.ends
   return Math.sin(hall.look)>0?'← '+b.toward+'   ·   '+a.toward+' →':'← '+a.toward+'   ·   '+b.toward+' →'
  }
- const end=hall.station.ends[Math.cos(hall.look)>=0?0:1]
- const meters=Math.ceil(hall.station.end-.52-hall.z*end.sign)
- return '↑ '+end.toward+' · № '+end.label+' · '+meters+' м'
+ const face=hall.station.ends[Math.cos(hall.look)>=0?0:1]
+ return '↑ '+face.toward+' · изходи '+face.label+' · '+Math.ceil(hall.station.edge-hall.z*face.sign)+' м'
 }
 export function closestDoor(hall){
- return hall.station.doors.reduce((a,b)=>Math.abs(a.at-hall.z)<Math.abs(b.at-hall.z)?a:b)
+ return hall.station.bays.reduce((a,b)=>Math.abs(a.at-hall.z)<Math.abs(b.at-hall.z)?a:b)
 }
 export function boardMetro(hall,to,reduced=false){
- if(!to||to===hall.station||hall.ride)return false
+ if(!to||to===hall.station||!onIsland(hall))return false
  hall.ride={to,elapsed:0,duration:reduced?.35:3.8,dir:Math.sign(hall.station.z-to.z)}
  hall.speed=0
  return true
 }
 export function stairRise(station,z){
- return clamp((Math.abs(z)-station.end+4.9)*.35,0,1.715)
+ return clamp((Math.abs(z)-station.edge)/run,0,1)*rise
 }
 export function blockedPlatform(station,x,z,pad=.32){
+ const v=Math.abs(z)-station.edge,u=Math.abs(x-axis)
+ if(v>hallLength-2.5&&u>1.55-pad)return true
+ if(v>run){
+  if(u>5.52-pad)return true
+  if(v>booth-1.6-pad&&u>2.32-pad)return true
+  // Five usable lanes between six physical readers. No walk around the ends.
+  if(Math.abs(v-gate)<.83+pad&&(u>3.75||Math.abs(u%1.5-.75)<.15+pad))return true
+ }
+ if(v>-.08&&v<run+.18&&(u>4.18-pad||Math.abs(u-1.39)<.13+pad))return true
  return station.furniture.some(f=>Math.abs(f.x-x)<f.w/2+pad&&Math.abs(f.z-z)<f.d/2+pad)
 }
 export function moveMetro(hall,key,dt){
@@ -99,30 +125,38 @@ export function moveMetro(hall,key,dt){
   ride.elapsed+=dt
   if(ride.elapsed>=ride.duration){
    const station=ride.to
-   Object.assign(hall,{ride:null,station,x:1.75,z:0,look:0,yaw:0})
+   Object.assign(hall,{ride:null,station,x:axis,z:0,look:0,yaw:0,ticket:'inside',belt:0,gateTime:0})
    return true
   }
   return false
  }
+ hall.gateTime=Math.max(0,hall.gateTime-dt)
  const move=Math.min(1,Math.hypot(key.go,key.steer))
  const direction=hall.look+Math.atan2(key.steer,key.go)
  if(move>.01)hall.yaw+=turn(hall.yaw,direction)*Math.min(1,dt*15)
- const q=walk(hall,direction,move*(key.run?5.8:2.6)*dt)
- const end=hall.station.end-.52
- const valid=(x,z)=>!blockedPlatform(hall.station,x,z)
- const z=clamp(q.z,-end,end),x=clamp(q.x,-7.35,3.8)
- const oldX=hall.x,oldZ=hall.z
- // Short substeps keep a sprint from passing through furniture.
- const steps=Math.max(1,Math.ceil(Math.hypot(x-oldX,z-oldZ)/.16))
- for(let i=1;i<=steps;i++){
-  const u=oldX+(x-oldX)*i/steps,v=oldZ+(z-oldZ)*i/steps
-  if(valid(hall.x,v))hall.z=v
-  if(valid(u,hall.z))hall.x=u
+ const speed=move*(key.run?5.8:2.86)
+ const steps=Math.max(1,Math.ceil(dt*(speed+beltSpeed)/.1)),sub=dt/steps
+ const oldX=hall.x,oldZ=hall.z,{station}=hall
+ for(let i=0;i<steps;i++){
+  const q=walk(hall,direction,speed*sub)
+  const v=Math.abs(hall.z)-station.edge
+  if(v>0&&v<run&&Math.abs(hall.x-axis)<1.17){
+   hall.belt||=v<run/2?1:-1
+   q.z+=Math.sign(hall.z)*hall.belt*beltSpeed*sub
+  }else hall.belt=0
+  const z=clamp(q.z,.52-station.end,station.end-.52),x=clamp(q.x,-7.76,3.8)
+  if(!blockedPlatform(station,hall.x,z))hall.z=z
+  if(!blockedPlatform(station,x,hall.z))hall.x=x
+  const after=Math.abs(hall.z)-station.edge
+  if(v>booth-.7&&after<=booth-.7&&hall.ticket!=='inside')hall.ticket='issued'
+  if((v>gate&&after<=gate)||(v<=gate&&after>gate)){
+   hall.ticket=after<=gate?'inside':'out'
+   hall.gateTime=1.6
+  }
  }
- hall.speed=Math.hypot(hall.x-oldX,hall.z-oldZ)/dt
+ hall.speed=dt>0&&(!hall.belt||move>.01)?Math.hypot(hall.x-oldX,hall.z-oldZ)/dt:0
  return false
 }
-
 export function stationMenu(root,hall,line,ride,showMoney){
  const append=(tag,label,css,parent=root)=>{
   const el=document.createElement(tag)
@@ -139,5 +173,5 @@ export function stationMenu(root,hall,line,ride,showMoney){
   if(!here)b.onclick=()=>ride(station)
  }
  if(showMoney)append('button','€  Терени за разширението от „Люлин“','pill metro-evidence').onclick=showMoney
- append('p','Подлезите са свързани пеша. Подземното разположение и две от стълбищата на „Сливница“ са игрова възстановка.')
+ append('p','Касите, ескалаторите, тунелите и две от стълбищата на „Сливница“ са игрова възстановка. Билетът е виртуален и безплатен.')
 }

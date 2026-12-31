@@ -31,7 +31,7 @@ export function corridor({path,ground,flat,side,sign}){
   const at=d=>reverse?d:length-d,angle=reverse?0:Math.PI
   sign(at(4.5),0,ground+2.71,angle,'← №'+left.ref+'       №'+right.ref+' →',
    reverse?'↑ М':next.outward?'↑ още':'')
-  const label=reverse?'М    Перон':next.label
+  const label=reverse?'М    Каси':next.label
   for(let d=length-6;d>11;d-=23)sign(at(d),0,ground+2.78,angle,label,'↑')
  }
 }

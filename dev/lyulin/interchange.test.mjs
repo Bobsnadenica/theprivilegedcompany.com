@@ -74,12 +74,19 @@ test('walk the island from either end and board a train from a clear aisle',()=>
   for(const start of station.ends){
    const h=enterMetro(start.doors[0])
    const finish=station.ends.find(e=>e!==start)
+   const dest=line.find(s=>s!==station)
+   assert.equal(boardMetro(h,dest,true),false)
+   const forward={go:1,steer:0,run:true}
+   for(let j=0;j<142;j++)moveMetro(h,forward,.1)
    assert.ok(platformGuide(h).includes(finish.toward))
-   for(let j=0;j<230;j++)moveMetro(h,{go:1,steer:0,run:true},.1)
+   const rider={...h}
+   assert.ok(boardMetro(rider,dest,true))
+   assert.ok(moveMetro(rider,{},.5))
+   assert.ok(!rider.ride&&rider.station===dest&&rider.z===0)
+   for(let j=0;j<158;j++)moveMetro(h,forward,.1)
    assert.ok(Math.abs(h.z)>station.end-.61&&platformEnd(h)===finish)
-   assert.ok(boardMetro(h,line.find(s=>s!==station),true))
-   assert.ok(moveMetro(h,{},.5))
-   assert.ok(!h.ride&&h.station!==station&&h.z===0)
+   assert.equal(h.ticket,'out')
+   assert.equal(boardMetro(h,dest,true),false)
   }
  }
 })

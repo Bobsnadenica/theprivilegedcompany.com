@@ -44,15 +44,19 @@ export const floorY=along=>-clamp((along-lip)/tread,0,steps)*riser
 export function crossing(a,b){
  const lead=flight+1.25
  const start=walk(a,a.yaw,lead),end=walk(b,b.yaw,lead)
- const reach=Math.min(19,dist(start,end)*.41)
- const c=walk(start,a.yaw,reach),d=walk(end,b.yaw,reach)
- const path=[{...start,s:lead,yaw:a.yaw}]
- for(let i=1;i<=100;i++){
-  const t=i/100,v=1-t,at=k=>v**3*start[k]+3*v*v*t*c[k]+3*v*t*t*d[k]+t**3*end[k]
-  const tangent=k=>v*v*(c[k]-start[k])+2*v*t*(d[k]-c[k])+t*t*(end[k]-d[k])
-  const p={x:at('x'),z:at('z'),yaw:Math.atan2(tangent('x'),tangent('z'))}
-  p.s=path.at(-1).s+dist(p,path.at(-1))
-  path.push(p)
+ // The transverse corridor is straight, with two quarter-circle bends.
+ // Both stairs are perpendicular to the same pavement-to-pavement axis.
+ const span=dist(start,end),radius=Math.min(5.6,span*.24)
+ const across=bearing(start,end),delta=turn(a.yaw,across)
+ const path=[]
+ const add=(point,yaw)=>{
+  const prior=path.at(-1)
+  path.push({...point,yaw,s:prior?prior.s+dist(point,prior):lead})
+ }
+ for(const reverse of [false,true])for(let i=0;i<=36;i++){
+  const t=(reverse?36-i:i)*Math.PI/72
+  const p=walk(reverse?end:start,across,(reverse?-1:1)*radius*(1-Math.cos(t)))
+  add(walk(p,a.yaw,radius*Math.sin(t)),a.yaw+delta*(reverse?2-2*t/Math.PI:2*t/Math.PI))
  }
  const length=path.at(-1).s+lead
  function sample(s,side=0){
@@ -139,8 +143,8 @@ export function advancePassage(trip,person,angle,distance){
 
 // The two stairs at the ends of the island open back into the very
 // same junctions that lead down from the street.
-export function fromPlatform(end){
- const path=end.paths[0],trip=beginPassage(path.a,path.length/2,.94)
+export function fromPlatform(end,offset=0){
+ const path=end.paths[0],trip=beginPassage(path.a,path.length/2+clamp(offset,-.95,.95),.94)
  const p=path.sample(trip.s,trip.side)
  return {trip,x:p.x,z:p.z,yaw:p.yaw+Math.PI/2}
 }
@@ -154,12 +158,13 @@ export function passageGuide(trip,look){
  if(path.inner){
   const next=forward?path.outer:path.inner,distance=forward?path.length-s:s
   return {task:'До разклона · '+Math.ceil(distance)+' м',
-   hint:next.label+(forward?'':' · М Перон'),street:next.a.station.name,station:next.a.station}
+   hint:next.label+(forward?'':' · М · Каси'),street:next.a.station.name,station:next.a.station}
  }
  const door=forward?path.b:path.a
  let task=door.label+' · '+Math.ceil(forward?path.length-s:s)+' м'
  const delta=s-path.length/2,yaw=path.sample(path.length/2).yaw
  let hint='Напред до отсрещния тротоар'
+ if(forward?delta<0:delta>0)hint='М · Каси '+arrow(yaw-Math.PI/2)+' след '+Math.ceil(Math.abs(delta))+' м'
  if(Math.abs(delta)<5){
   const signs=[]
   if(path.outward)signs.push(arrow(yaw+Math.PI/2)+' '+path.outward.outer.label)
@@ -168,7 +173,7 @@ export function passageGuide(trip,look){
    const right=left===path.a?path.b:path.a
    task='← №'+left.ref+'   ·   №'+right.ref+' →'
   }
-  signs.push(arrow(yaw-Math.PI/2)+' М Перон')
+  signs.push(arrow(yaw-Math.PI/2)+' М · Каси')
   hint=signs.join('   ·   ')
  }
  return {task,hint,street:door.street,station:door.station}

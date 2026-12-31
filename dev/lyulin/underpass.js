@@ -1,9 +1,9 @@
 import * as T from '../wreckshift/vendor/three.module.min.js'
 import {dist,clamp,walk,rand} from './world.js'
-import {interiorKit} from './indoor-kit.js'
+import {interiorKit} from './indoor-kit.js?v=inside1'
 import {kiosk,commuters} from './arcade.js'
-import {corridor} from './vestibule.js?v=walk3'
-import {depth,lip,steps,tread,riser,flight} from './passage.js?v=walk3'
+import {corridor} from './vestibule.js?v=inside1'
+import {depth,lip,steps,tread,riser,flight} from './passage.js?v=inside1'
 
 // One greyscale tile for the stone and paving. Flecks, saw marks and
 // mineral veins vary at the scale of a slab, including on the stairs.
@@ -140,17 +140,17 @@ function build(path){
       side(a,b,k*1.45,ground+.12,ground+.15,0xedc074,lit)
      }
     }else if(!shop&&k>0&&!path.inward){
-     // Down flight at the platform. All other openings meet a real path.
-     side(a,b,3.8,ground-.9,ground+2.65,0x14293a)
-     for(let n=0;n<7;n++){
-      const x=1.46+n*.33
-      flat(a,b,ground-.13*n,x,x+.33,0x526272)
-      flat(a,b,ground-.13*n+.009,x,x+.055,0xfac450)
-     }
-     flat(a,b,ground+2.56,1.45,3.81,0x1e5478)
+     // Level threshold to the ticket hall. A short flared vestibule
+     // continues at this height before the descent to the island.
+     flat(a,b,ground,1.45,7.6,0xb7b8ae)
+     flat(a,b,ground+.006,2.1,2.19,0xe4c078)
+     flat(a,b,ground+2.56,1.45,7.6,0x596165)
+     flat(a,b,ground+2.54,2.9,3.54,0xfff6d2,1.35)
+     side(a,b,7.55,ground,ground+2.56,0x709aa2)
+     side(a,b,7.53,ground+.4,ground+1.25,0x15699c)
      if(Math.abs(mid-gate)>1.05){
       const u=mid<gate?a:b
-      quad(0x235378,point(u,1.45,ground-.98),point(u,3.82,ground-.98),point(u,3.82,ground+2.6),point(u,1.45,ground+2.6))
+      quad(0xc9c6bf,point(u,1.45,ground),point(u,7.57,ground),point(u,7.57,ground+2.6),point(u,1.45,ground+2.6))
      }
     }
    }
@@ -172,7 +172,7 @@ function build(path){
    if(Math.abs(mid-gate)<.51)flat(s,t,ground+.013,-1.43,1.43,0xfac450)
   }
   const more=path.outward?.outer
-  sign(gate,1.355,ground+2.725,Math.PI*.5,'М    Перон','↓')
+  sign(gate,1.355,ground+2.725,Math.PI*.5,path.inward?'М    Каси  →':'М    Каси','↓')
   if(more)sign(gate,-1.355,ground+2.725,-Math.PI*.5,more.label,'↓')
   else sign(gate,-1.35,ground+1.98,-Math.PI*.5,'← №'+path.a.ref+'      №'+path.b.ref+' →','',2.24)
   const branch=more?'№'+more.a.ref+' / №'+more.b.ref:''

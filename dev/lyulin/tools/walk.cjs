@@ -9,7 +9,7 @@ const node=p=>p.url.split('/').pop()
 async function check(browser,width,height,touch){
  const p=await browser.newPage({viewport:{width,height},isMobile:touch,hasTouch:touch,reducedMotion:touch?'reduce':'no-preference'})
  const errors=[]
- p.setDefaultTimeout(25000)
+ p.setDefaultTimeout(85000)
  p.on('pageerror',err=>errors.push(err.message))
  p.on('console',e=>{if(e.type()==='error'&&/WebGL|shader|GL_INVALID/i.test(e.text()))errors.push(e.text().slice(-300))})
  p.on('response',r=>{if(r.status()>=400&&r.url().includes('/dev/lyulin/'))errors.push(r.status()+' '+r.url())})
@@ -25,14 +25,25 @@ async function check(browser,width,height,touch){
   assert.ok(ok,width+' unreachable '+selector)
  }
  const enter=async()=>{
-  await wait('body[data-ride=foot] #action:has-text("Към перона")')
-  if(touch)await click('#action')
-  else{
-   assert.equal(await p.getAttribute('#takeCar','aria-keyshortcuts'),'E')
-   assert.equal(await p.getAttribute('#action','aria-keyshortcuts'),'Enter')
-   await p.keyboard.press('Enter')
-  }
-  await wait('body[data-ride=metro] #stationInfo:not(:empty)')
+  await wait('body[data-metro-door]')
+  await p.keyboard.down('Shift')
+  await p.keyboard.down('w')
+  await p.waitForFunction(()=>document.body.hasAttribute('data-junction'))
+  await p.keyboard.up('w')
+  await p.keyboard.down('d')
+  await wait('body[data-metro-zone=tickets]')
+  await p.keyboard.up('d')
+  assert.equal(await p.isVisible('#train'),false)
+  await p.keyboard.down('w')
+  await p.waitForFunction(()=>document.querySelector('#stationInfo').textContent.includes('Билет ✓'))
+  await wait('body[data-metro-zone=escalator]')
+  await p.keyboard.up('w')
+  await p.keyboard.up('Shift')
+  await snap('escalator')
+  await wait('body[data-metro-zone=platform]')
+  await p.keyboard.down('w')
+  await wait('#train:visible')
+  await p.keyboard.up('w')
   assert.ok(!await p.isVisible('#receipt'))
  }
  try{
@@ -86,7 +97,7 @@ async function check(browser,width,height,touch){
    await wait('#stationName:has-text("'+name+'")')
    await wait('#train:visible')
    await reachable('#train')
-   assert.match(await p.textContent('#stationInfo'),/№/)
+   assert.match(await p.textContent('#stationInfo'),/изходи/)
   }
   await p.keyboard.down('Shift')
   await p.keyboard.down('w')

@@ -72,25 +72,48 @@ async function check(browser,touch){
   await click('[data-doc-id]')
   await fit();await shot('contract')
   await home();await app('home');await button('Прибери се')
-  await button('Асансьор ↑')
-  await button('Влез в апартамента')
-  await page.waitForSelector('body[data-ride=shop] #retailExit')
-  await page.waitForTimeout(630);await shot('apartment')
+  const enterFlat=async()=>{
+   await page.waitForSelector('#handset:visible')
+   const pad=await page.locator('#stick').boundingBox()
+   const cdp=touch?await page.context().newCDPSession(page):null
+   if(touch)await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:pad.x+pad.width/2,y:pad.y+pad.height/2-39}]})
+   else await page.keyboard.down('w')
+   try{
+    await page.waitForSelector('body[data-residence=lobby]')
+    assert.ok(!await page.isVisible('#retailExit'))
+    await page.waitForSelector('body[data-residence=lift]')
+    await shot('lift')
+    await page.waitForSelector('body[data-residence=flat] #action:visible')
+   }finally{
+    if(touch){await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await cdp.detach()}
+    else await page.keyboard.up('w')
+   }
+  }
+  const goOut=async()=>{
+   await page.keyboard.down('s')
+   try{
+    await page.waitForSelector('body[data-residence=lift]')
+    await page.waitForSelector('body:not([data-residence]) #handset:visible')
+   }finally{await page.keyboard.up('s')}
+  }
+  await enterFlat()
+  await click('#action:has-text("Говори с мама")')
+  await page.waitForSelector('#message.on:has-text("Мама")')
+  await page.waitForTimeout(540);await shot('apartment')
   await page.keyboard.down('w')
   try{await page.waitForSelector('#action:has-text("Моите разследвания")')}finally{await page.keyboard.up('w')}
   if(touch)await click('#action')
   else await page.keyboard.press('e')
   await page.waitForSelector('.nd .nd-tile')
-  await home();await app('home');await button('Прибери се')
-  await button('Асансьор ↑');await button('Покрив · панорама')
+  await button('Стани от бюрото')
+  await goOut()
+  await open();await app('home');await button('Покрив · панорама')
   await page.waitForSelector('body[data-photo=roof] #focusDone')
   if(touch)await page.waitForSelector('#stick:visible')
   await page.waitForTimeout(430);await shot('roof')
   await page.keyboard.down('w')
   try{await page.waitForFunction(()=>JSON.parse(localStorage.getItem('lyulin.newsdesk.1')).trophies.some(t=>t.id==='press'),null,{timeout:8500})}finally{await page.keyboard.up('w')}
   await click('#focusDone')
-  await open();await app('home');await button('Прибери се')
-  await button('Асансьор ↑');await button('Почини до сутринта')
   await open();await app('home');await button('Пазар Люлин 3')
   await page.waitForSelector('body[data-ride=shop] #retailExit')
   await page.waitForTimeout(650);await shot('bazaar')
@@ -98,6 +121,11 @@ async function check(browser,touch){
   try{await page.waitForSelector('#action:has-text("хлебаря")')}finally{await page.keyboard.up('w')}
   await click('#action');await button('Вземи хляб · 1 €')
   await button('Занеси хляба на мама')
+  assert.ok(!(await logs()).trophies.some(t=>t.id==='bread'))
+  await enterFlat()
+  await click('#action:has-text("Дай хляба на мама")')
+  await page.waitForSelector('#message.on:has-text("хляб")')
+  await goOut()
   assert.ok((await logs()).trophies.some(t=>t.id==='bread'))
   await page.waitForSelector('#handset:visible')
   await open();await app('tools');await button('Режим „Разследване“')

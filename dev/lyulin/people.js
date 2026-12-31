@@ -406,14 +406,15 @@ function resident(seed,shopping,officer,role){
   }
   const shade=(c,k)=>new T.Color(c).multiplyScalar(k)
   const skin=pick(0xffc19b,0xf1ad79,0xc17a52,0xa45d3f,0xebaa81)
-  const grandpa=role==='grandpa'
-  const hair=grandpa?0xd4d0c3:pick(0x51332a,0x29232a,0x763825,0x302320,0xc58b45,0x403436,0xb7b2ac)
+  const grandpa=role==='grandpa',mother=role==='mother'
+  const hair=grandpa?0xd4d0c3:mother?0x81706a:pick(0x51332a,0x29232a,0x763825,0x302320,0xc58b45,0x403436,0xb7b2ac)
   let coat=pick(0x326e6c,0xcc8b38,0x475573,0xbd4542,0xdfc79c,0x754764,0x30546c,0xab553d,0x647552)
   if(shopping)coat=[0xc48736,0x336d73,0x834354][Math.floor(seed/6)%3]
   if(officer)coat=0x203758
   if(grandpa)coat=0xb76131
+  if(mother)coat=0x9c4052
   if(role==='owner')coat=0x385b88
-  const denim=officer?0x182940:pick(0x42617a,0x343546,0x443738,0x243144,0x4e5153,0x786952)
+  const denim=officer?0x182940:mother?0x38334a:pick(0x42617a,0x343546,0x443738,0x243144,0x4e5153,0x786952)
   const trim=officer?0x152744:pick(0xefe9dd,0x8c3641,0x213748,0xd3a255)
   const leather=pick(0x663b28,0x303743,0x463030)
   const cut=officer?5:seed%7,style=officer||grandpa?1:seed%5
@@ -469,6 +470,18 @@ function resident(seed,shopping,officer,role){
     }
   }
 
+  if(mother){
+    // A linen apron, burgundy binding and fine metal frames.
+    const linen=0xf5dfb6,edge=0x91334a
+    form(chest,linen,0,0,.135,[[-.094,.171,.041],[.103,.139,.032],[.36,.108,.021]],10,.63)
+    for(const k of [-1,1]){
+      line(chest,linen,.016,[[k*.083,.33,.15],[k*.127,.445,.113],[k*.108,.48,.001]])
+      line(head,0x593b35,.004,[[0,.121,.113],[k*.013,.132,.113],[k*.058,.135,.11],[k*.07,.117,.103],[k*.06,.097,.106],[k*.022,.095,.113],[k*.013,.132,.113]])
+      line(head,0x593b35,.004,[[k*.068,.123,.103],[k*.091,.126,-.019]])
+      line(head,0xcdbeb0,.0055,[[k*.091,.155,.037],[k*.096,.176,-.04],[k*.06,.191,-.086]])
+    }
+    for(const y of [.054,.074])line(chest,edge,.006,[[-.148,y,.143],[0,y,.178],[.148,y,.143]])
+  }
   // Rounded jaw, brow and bridge of the nose keep faces legible in profile.
   form(head,skin,0,0,0,[[.006,.03,.044,.052],[.036,.068,.075,.025],[.085,.087,.095,.006],
     [.135,.09,.102],[.199,.087,.098,-.005],[.236,.059,.067,-.007]],10,.91)
