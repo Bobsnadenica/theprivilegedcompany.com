@@ -85,6 +85,9 @@ export function yieldToService(game,t,body,dt){
  const next={type:'car',yaw:t.yaw}
  const conflict=q=>q!==t&&Math.abs(q.x-t.x)<14&&Math.abs(q.z-t.z)<14&&obstructed(t,next,q)
  const shifts=tail?[[-1,.1],[-.65,.7],[-.4,1]]:[[1,.65],[.45,1],[-.58,1],[0,1],[1,0]]
+ // A crosswise car can be boxed in by a queue behind it and the
+ // bus nose ahead. Allow a shallow slide past the corner of the bus.
+ if(!tail&&t.idle>2&&Math.abs(facing)<.6)shifts.push([-1,.25])
  // An occupied shoulder can otherwise leave two vehicles waiting for
  // each other. Commit to the alternative side until the manoeuvre ends.
  const options=!tail&&!chosen&&t.idle>2?[direction,-direction]:[direction]

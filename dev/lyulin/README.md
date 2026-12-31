@@ -137,9 +137,15 @@ Original procedural scenery, characters, vehicles and synthesized sound effects.
 
 The play equipment at mapped playgrounds is illustrative. Regenerate its candidate locations with `python3 dev/lyulin/tools/parks.py /path/to/Sofia.osm.pbf`. The loader also checks clearance against game objects.
 
-### Metro and Tsaritsa Yoanna
+### Metro approaches and Tsaritsa Yoanna
 
 The [service lane](https://www.openstreetmap.org/way/88525240), [tower](https://www.openstreetmap.org/way/477866726) and [mixed-use building](https://www.openstreetmap.org/way/1241685528) follow mapped positions. Compare the [street panorama near exit 1](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=42.71824,23.25718&heading=140&pitch=12&fov=90), the [building description at 65 Tsaritsa Yoanna](https://polarisbuilding-a.com/project/%D0%BE%D0%B1%D0%B5%D0%BA%D1%82-%D1%86%D0%B0%D1%80%D0%B8%D1%86%D0%B0-%D0%B9%D0%BE%D0%B0%D0%BD%D0%B0/) and the [shop address](https://www.sportdepot.bg/shops/sport_depot_lyulin-12.html). The street scene uses original geometry and locally drawn surfaces. The arched roofs, balconies, windows, retail displays and parked cars are illustrative. No photo tiles or remote mapping service are needed to play.
+
+In **Места → Метро**, each station has a stair entrance and a separate **Улична гледка**. The street views use the mapped service roads and original parking layouts in [metro-parking.js](metro-parking.js). The references are June 2025 street panoramas. Vehicle positions, bay widths and occupancy are simulated. The game loads no panorama imagery.
+
+- [Люлин](https://www.theprivilegedcompany.com/share/lyulin/?place=lane-lyulin) has perpendicular spaces facing the boulevard and parallel parking along the metro side. Compare [exit 1](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=42.71824,23.25718&heading=140&pitch=0&fov=90).
+- [Западен парк](https://www.theprivilegedcompany.com/share/lyulin/?place=lane-zapaden-park) has two parallel rows and a narrow traffic lane [near the mall](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=42.71181,23.26986&heading=305&pitch=0&fov=90). The other exits have shorter parking aisles.
+- [Сливница](https://www.theprivilegedcompany.com/share/lyulin/?place=lane-slivnitsa) has angled parking on the [unpaved western approach](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=42.72684,23.26078&heading=148&pitch=0&fov=90) and two different rows on the [northeast side](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=42.72762,23.26274&heading=221&pitch=0&fov=90).
 
 ### School 40
 

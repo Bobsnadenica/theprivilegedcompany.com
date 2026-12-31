@@ -1,6 +1,6 @@
-import {blockedTransit,givePriority,obstructed,separation,yieldToService} from './transit-traffic.js'
+import {blockedTransit,givePriority,obstructed,separation,yieldToService} from './transit-traffic.js?v=metro2'
 import {carSurface} from './fleet.js'
-import {curbPose} from './parking.js'
+import {curbPose} from './parking.js?v=metro2'
 import {Encounter} from './encounter.js?v=park1'
 import {crumple} from './bodywork.js'
 import {StreetStories} from './street-stories.js'
@@ -16,6 +16,7 @@ import {moveCar,settle,stop} from './physics.js'
 import {servicesStep,connections,alight} from './service.js'
 const palette=[0xa92925,0x1d395a,0x9ca5a7,0x393e42,0xf5f2e7,0x49666c,0x71333a,0xc1c5c6,0x252731,0xb6aba1,0x556676]
 const approach=(v,t,step)=>v+clamp(t-v,-step,step)
+const trafficOffset=(e,right=false)=>e.laneOffset??(e.one?(right?1.35:-1.35):1.55)
 const fixed=(type,at,yaw=0)=>({...at,type,yaw,speed:0})
 // Signed distance to an oriented vehicle. Rounded corners let the player
 // brush past a bumper, and an overlapping vehicle never traps the walker.
@@ -392,7 +393,7 @@ export class Game{
    const d=dist(p,candidate.from)
    if(d<(initial?22:78)||d>189||this.traffic.some(v=>v!==car&&dist(v,candidate.from)<10))continue
    const yaw=candidate.yaw
-   const pose={...walk(candidate.from,yaw,0,candidate.one?-1.35:1.55),type:'car',yaw}
+   const pose={...walk(candidate.from,yaw,0,trafficOffset(candidate)),type:'car',yaw}
    const overlaps=q=>q!==car&&Math.abs(q.x-pose.x)<11&&Math.abs(q.z-pose.z)<11&&separation(pose,q)<.4
    if(this.city.transitLane?.(pose,yaw)||this.city.track.closest(pose.x,pose.z).d<4.2)continue
    if(overlaps(this.tram)||this.city.buses?.some(overlaps)||this.nearCars(pose).some(overlaps))continue
@@ -406,7 +407,7 @@ export class Game{
   stop(car);car.crashed=null;car.damage=null;car.wear=0;this.loose.delete(car)
   car.idle=car.retry=0;car.right=car.braking=false
   car.edge=e;car.offset=0;car.yaw=e.yaw
-  Object.assign(car,walk(e.from,e.yaw,0,e.one?-1.35:1.55))
+  Object.assign(car,walk(e.from,e.yaw,0,trafficOffset(e)))
   car.speed=car.limit
  }
  flow(dt){
@@ -447,7 +448,7 @@ export class Game{
    if(!t.speed)continue
    const before=t.offset
    t.offset+=t.speed*dt
-   const p=walk(e.from,e.yaw,t.offset,e.one?(t.right?1.35:-1.35):1.55)
+   const p=walk(e.from,e.yaw,t.offset,trafficOffset(e,t.right))
    const yaw=t.yaw+turn(t.yaw,e.yaw)*Math.min(1,dt*6)
    const limit=dt*(t.speed+3),error=dist(t,p)
    const m=error>limit?limit/error:1

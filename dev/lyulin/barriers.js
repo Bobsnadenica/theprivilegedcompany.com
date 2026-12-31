@@ -205,13 +205,15 @@ function plan(city,register){
  for(const [kind,...xy] of data.fences||[]){
   for(let j=2;j<xy.length;j+=2)section(xy[j-2],xy[j-1],xy[j],xy[j+1],kind)
  }
- for(const [w,one,id,...xy] of data.roads){
+ for(const road of data.roads){
+  const [w,one,id,...xy]=road
   if(w<6.5||(!id&&w<7.5))continue
   for(let j=2;j<xy.length;j+=2){
    const a=xy[j-2],b=xy[j-1],x=xy[j],z=xy[j+1]
    if(Math.hypot(x-a,z-b)<6)continue
    const yaw=Math.atan2(x-a,z-b)
    for(const side of [-1,1]){
+    if(data.metroLanes?.get(road)?.sections.get(j)?.[side])continue
     const edge=walk({x:0,z:0},yaw,0,(w/2+.44)*side)
     section(a+edge.x,b+edge.z,x+edge.x,z+edge.z,'',one&&side===-1&&w>=7.5)
    }

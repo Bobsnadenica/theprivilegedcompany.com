@@ -89,11 +89,12 @@ export function sidewalkPlan(city,shape){
    const tag=both?.[side>0?'right':'left']
    if(tag==='no')continue
    const kind=material(tag,typical)
-   const inset=(w+width)/2
+   const sections=city.data.metroLanes?.get(row)?.sections
    for(let j=2;j<xy.length;j+=2){
+    const inset=(sections?.get(j)?.[side]?.edge??w/2)+width/2
     const x=xy[j-2],z=xy[j-1],u=xy[j],v=xy[j+1]
     band(x,z,u,v,width,kind+8,side,inset)
-    if(both){
+    if(both||sections?.get(j)?.[side]){
      const scale=side*inset/(Math.hypot(x-u,z-v)||1)
      const dx=(z-v)*scale,dz=(u-x)*scale
      shape([x+dx,z+dz,u+dx,v+dz],null,tint[kind],width)

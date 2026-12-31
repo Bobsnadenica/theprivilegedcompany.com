@@ -5,17 +5,19 @@ import {maxReserves} from './encounter.js'
 
 // The pool is recycled beyond the player’s immediate neighbourhood. Sampling
 // mapped footways and both sides of wide roads avoids random walks over lawns.
-function paths(roads){
+function paths(roads,layouts){
   const cells=new Map()
   const key=(x,z)=>Math.floor(x/64)*1000+Math.floor(z/64)
-  for(const [w,,, ...xy] of roads){
+  for(const road of roads){
+    const [w,,, ...xy]=road
     if(w>3&&w<=6)continue
     for(let i=2;i<xy.length;i+=2){
       const x=xy[i-2],z=xy[i-1],u=xy[i]-x,v=xy[i+1]-z,len=Math.hypot(u,v)
       if(len<10)continue
       const dx=u/len,dz=v/len
+      const section=layouts?.get(road)?.sections.get(i)
       for(const side of w>6?[-1,1]:[0]){
-        const shift=side*(w*.5+1.78)
+        const shift=side*((section?.[side]?.edge??w*.5)+1.78)
         const lane={x:x-shift*dz,z:z+shift*dx,dx,dz,len,wide:side!==0||w>2}
         const count=Math.ceil(len/13)
         for(let j=0;j<count;j++){
@@ -115,7 +117,7 @@ export function createCrowd(scene,city,low,encounter){
     a.model.visible=false;a.fight=null;a.hit=null;a.dead=null;a.health=100
     a.alert=0;a.cooldown=0;a.nextPose=0;a.notice=a.heardUntil=0;a.pace=0;a.yieldSide=0
   }
-  const random=rand(82415),nearby=paths(city.data.roads.concat((city.data.park?.trails||[]).map(([,,w,...xy])=>[Math.min(3,w),0,0,...xy])))
+  const random=rand(82415),nearby=paths(city.data.roads.concat((city.data.park?.trails||[]).map(([,,w,...xy])=>[Math.min(3,w),0,0,...xy])),city.data.metroLanes)
   const parties=[],actors=[],count=low?10:19
   const stores=(city.data.shops||[]).filter(s=>s.door&&s.outside),mapped=new Map()
   const maxDrivers=3,patrols=2,reserves=[]

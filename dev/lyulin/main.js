@@ -13,17 +13,18 @@ import {retailScene} from './retail-scene.js'
 import {locateSites,lookup,colors} from './sites.js'
 import {nearbySite,streetCard} from './walk-money.js'
 import {spending,siteLabels,atlasURL} from './spending.js'
-import {world,dist,turn,clamp} from './world.js?v=park1'
+import {world,dist,turn,clamp} from './world.js?v=metro2'
 import {planting} from './woodland.js'
 import {Pedals} from './pedals.js'
 import {nearbyBike,toggleBike} from './bmx.js'
 import {taxiToggle} from './rides.js'
 import {withPark,startSprint,canSprint,gates} from './west-park.js?v=park1'
-import {cityData,approach} from './streetscape.js'
+import {laneVisits} from './metro-parking.js'
+import {cityData,approach} from './streetscape.js?v=metro2'
 import {makeIndex,metroViews,shopTerms,shopMatcher,categoryOf,categories,streetView,satellite} from './places.js'
-import {Game} from './game.js?v=park1'
+import {Game} from './game.js?v=metro2'
 import {castLife} from './life.js?v=home1'
-import {graphics,loadSky} from './scene.js?v=park1'
+import {graphics,loadSky} from './scene.js?v=metro2'
 import {navigator as mapUI} from './map.js'
 import {createSound} from './sound.js?v=park1'
 import {connect,board} from './service.js'
@@ -427,6 +428,15 @@ function startWalk(shop,share=true){
  align();tilt=destination.tilt??-.135
  if(destination.heading!=null)look=game.person.yaw=destination.heading
  if(shop.brand==='Metro')tilt=0
+ // Open the street panorama unobstructed. The live sums return on the
+ // first few steps, or immediately if the player unfolds the receipt.
+ if(shop.category==='street'){
+  const receipt=$('receipt')
+  if(!receipt.classList.contains('folded')){
+   receipt.querySelector('[data-fold]').click()
+   viewingFacade={x:game.person.x,z:game.person.z}
+  }
+ }
  $('message').classList.remove('on')
  resume()
 }
@@ -484,7 +494,7 @@ function directory(html,gameOn){
    kind.className='representation'
    kind.textContent=s.category==='park'?(s.id==='west-park'?'Спринт пеша или с BMX':s.id==='park-lake'?'BMX · Има участък през тревата':'Разходка и BMX'):s.category==='block'?'Жилищен блок':s.pinOnly?'Само на картата':
     s.indoor||s.mall?'Общ вход':
-    s.category==='school'?'Училищен двор':s.brand==='Metro'?'Вход на метрото':
+    s.category==='school'?'Училищен двор':s.category==='street'?'Улична гледка':s.brand==='Metro'?'Вход на метрото':
     s.canopy?'Бензиностанция':'Моделирана фасада'
    title.append(kind)
    const actions=document.createElement('div')
@@ -1441,7 +1451,7 @@ function hud(shop){
   if(viewingFacade){
    const receipt=$('receipt')
    if(!receipt.classList.contains('folded'))viewingFacade=null
-   else if(viewingFacade.site!==nearest||dist(p,viewingFacade)>2||ride||mission){
+   else if((viewingFacade.site&&viewingFacade.site!==nearest)||dist(p,viewingFacade)>2||ride||mission){
     viewingFacade=null
     receipt.querySelector('[data-fold]').click()
    }
@@ -1470,7 +1480,7 @@ function hud(shop){
   const stop=game.city.stops.reduce((a,b)=>Math.abs(a.s-p.s)<Math.abs(b.s-p.s)?a:b)
   name='Трамвай 8 · '+stop.name+(stop.source?.ref?' · '+stop.source.ref:'')
  }else if(destination&&dist(destination,p)<18){
-  name=destination.bg
+  name=destination.category==='street'?destination.bg.split(' · ')[0]:destination.bg
   if(destination.stop&&!destination.stop.station){
    name=destination.stop.ref+' · '+destination.stop.name
    const lines=game.city.poles.find(p=>p.source===destination.stop)?.lines
@@ -1632,7 +1642,7 @@ async function boot(){
  map=mapUI(game,$('radar').firstElementChild)
  view=graphics(canvas,game,matchMedia('(pointer:coarse)').matches||innerWidth<750,photo)
  destination=castLife(game).home
- walks=[...game.city.data.shops,...game.city.data.businesses,...game.city.data.blockViews,...metroViews(game.city),...raw.park.visits]
+ walks=[...game.city.data.shops,...game.city.data.businesses,...game.city.data.blockViews,...metroViews(game.city),...laneVisits,...raw.park.visits]
  if(city.data.school)walks.push(city.data.school.visit)
  if(city.data.pasteur)walks.push(city.data.pasteur.visit)
  if(city.data.corner)walks.push(city.data.corner.visit)

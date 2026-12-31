@@ -9,7 +9,8 @@ import {world,walk,dist,turn,line as track} from './world.js'
 import {cityData} from './streetscape.js'
 import {transitData,placeTransit} from './transit.js'
 import {connect,position,servicesStep} from './service.js'
-import {separation} from './transit-traffic.js'
+import {separation,yieldToService} from './transit-traffic.js'
+import {laneVisits} from './metro-parking.js'
 import {parked,curbRows,slivnitsaParking,CarIndex} from './parking.js'
 import {barriers} from './barriers.js'
 import {createCrowd} from './crowd.js'
@@ -159,7 +160,20 @@ test('tram and cross traffic cannot advance through each other in either directi
  for(let j=0;j<36;j++){g.flow(.05);assert.ok(separation(bus,t)>.12)}
 })
 
-test('Slivnitsa parking has accessible doors and leaves metro entrances and all service corridors clear',()=>{
+test('a queued car can clear the nose of a crossing service without hitting the car behind it',()=>{
+ // Traffic at the A2387 crossing on the TB1083 trip, translated to the test road.
+ const g=road(),t=g.cars.pop()
+ const bus={type:'bus',x:4.159,z:4.264,yaw:2.797,speed:0}
+ const rear={type:'car',x:-1.74,z:-3.87,yaw:.927,speed:0}
+ Object.assign(t,{x:2.385,z:-1.905,yaw:.9273,idle:3})
+ g.traffic=[t,rear]
+ const gap=separation(t,bus)
+ assert.ok(gap<.15)
+ assert.ok(yieldToService(g,t,bus,.05))
+ assert.ok(separation(t,bus)>gap&&separation(t,rear)>.12)
+})
+
+test('all three metro stations have dense accessible car rows, clear exits and through lanes',()=>{
  const city=world(transitData(cityData(data,read('features'),null,read('shops'),read('streetscape')),read('../public-money/data/mobility')))
  placeTransit(city);connect(city,read('../public-money/data/services'))
  const g=new Game(city)
@@ -173,8 +187,30 @@ test('Slivnitsa parking has accessible doors and leaves metro entrances and all 
  const extra=g.cars.slice(before)
  assert.ok(extra.filter(c=>dist(c,{x:642,z:-979.5})<100).length>=25)
  assert.ok(g.cars.every(c=>!city.transitLane(c,c.yaw)))
- for(const v of extra){
-  assert.ok(city.data.stairways.every(([x,z])=>dist(v,{x,z})>10))
+ const station=g.cars.filter(v=>v.station)
+ for(const [name,parallel,cross] of [['Люлин',24,54],['Западен парк',63,14],['Сливница',5,24]]){
+  const at=station.filter(v=>v.station===name)
+  assert.ok(at.filter(v=>!v.across).length>=parallel,name+' parallel')
+  assert.ok(at.filter(v=>v.across).length>=cross,name+' across')
+  assert.ok(at.every(v=>v.batch&&variant(v.batch)!=='taxi'))
+ }
+ assert.equal(laneVisits.length,3)
+ for(const view of laneVisits){
+  g.visit(view)
+  assert.ok(dist(g.person,view)<.1,view.id)
+  assert.ok(station.some(v=>dist(v,view)<14))
+ }
+ for(const [road,{name,sections,offset}] of city.data.metroLanes){
+  if(road[0]<6)continue
+  for(const {start,yaw,len} of sections.values()){
+   for(const shift of offset==null?[-1.55,1.55]:[offset])for(let n=0;n<len;n+=.8){
+    const pose={...walk(start,yaw,n,shift),type:'car',yaw}
+    assert.ok(g.nearCars(pose).every(v=>separation(pose,v)>.35),name+' through lane')
+   }
+  }
+ }
+ for(const v of [...extra,...station]){
+  assert.ok(city.data.stairways.every(([x,z])=>dist(v,{x,z})>(v.station?3.59:10)))
   assert.ok(!g.nearCars(v).some(b=>b!==v&&separation(v,b)<.44))
   const door=g.exitPoint(v)
   assert.ok(door)

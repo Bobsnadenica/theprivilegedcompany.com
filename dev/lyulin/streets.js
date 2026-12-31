@@ -1,11 +1,11 @@
 import * as T from '../wreckshift/vendor/three.module.min.js'
 import {dist,walk,rand,start,signalAt} from './world.js'
 import {paving} from './paving.js'
-import {sidewalkPlan,stampWalks,crossingEdges,tileIndex} from './sidewalks.js'
+import {sidewalkPlan,stampWalks,crossingEdges,tileIndex} from './sidewalks.js?v=metro2'
 import {pavementDetails} from './pavement-details.js'
 import {paintYard} from './school56.js'
 import {paintPasteur} from './pasteur.js'
-import {paintParking} from './yoanna.js'
+import {paintBays} from './metro-parking.js'
 import {paintForecourt} from './vladigerov.js'
 
 import {streetLife} from './street-life.js'
@@ -158,7 +158,6 @@ function terrain(scene,city,low,points,reflection){
  for(const k of [9,8,2,3,7,5,4,6,1])for(const [kind,...xy] of ground)if(k===kind)shape(xy,palette[k])
  if(city.data.school)paintYard(city.data.school,shape)
  if(city.data.pasteur)paintPasteur(city.data.pasteur,shape)
- if(city.data.yoanna)paintParking(shape)
  const park=city.data.park
  if(park){
   for(const xy of park.rings)shape(xy,'#76914b')
@@ -207,6 +206,7 @@ function terrain(scene,city,low,points,reflection){
   const [w,,, ...xy]=row
   shape(xy,null,surfaceColors[coating(row)]||(w<6?'#727475':'#54575b'),w-.52)
  }
+ if(city.data.metroLanes)paintBays(city.data.metroLanes,shape)
  // Saw-cut utility repairs in the tarmac. Draw under all lane paint.
  const aged=rand(1108)
  for(const road of paved){
@@ -224,8 +224,9 @@ function terrain(scene,city,low,points,reflection){
    }
   }
  }
- for(const [w,one,, ...xy] of paved)if(w>=6){
-  const n=Math.max(2,Math.round(w/3.5))
+ for(const road of paved)if(road[0]>=6){
+  const [w,one,, ...xy]=road,offsetLane=city.data.metroLanes?.get(road)?.offset
+  const n=offsetLane!=null?1:Math.max(2,Math.round(w/3.5))
   const offset=k=>{
    const path=[]
    for(let i=0;i<xy.length;i+=2){
@@ -236,7 +237,7 @@ function terrain(scene,city,low,points,reflection){
    return path
   }
   for(let j=0;j<n;j++){
-   const lane=w*((j+.5)/n-.5)
+   const lane=offsetLane??w*((j+.5)/n-.5)
    for(const dx of [-.78,.78])shape(offset(lane+dx),null,'#19213228',.48)
   }
   for(let j=1;j<n;j++){
@@ -789,12 +790,16 @@ export function streets(scene,city,low,reflection,clearView){
    }
   }
  }
- for(const [w,one,, ...xy] of city.data.roads){
+ for(const road of city.data.roads){
+  const [w,one,, ...xy]=road
   if(w<6)continue
+  const layout=city.data.metroLanes?.get(road)
   let travel=0
-  const lanes=Math.max(2,Math.round(w/3.5))
+  const lanes=layout?.offset!=null?1:Math.max(2,Math.round(w/3.5))
   for(let i=2;i<xy.length;i+=2){
    const p={x:xy[i-2],z:xy[i-1]},len=Math.hypot(xy[i]-p.x,xy[i+1]-p.z),yaw=Math.atan2(xy[i]-p.x,xy[i+1]-p.z)
+   const section=layout?.sections.get(i)
+   const edge=side=>section?.[side]?.edge??w/2
    // Preserve the dash phase across segments, matching the distant map.
    for(let j=-(travel%7.8);j<len;j+=7.8){
     const a=Math.max(0,j),b=Math.min(len,j+3.2)
@@ -810,7 +815,7 @@ export function streets(scene,city,low,reflection,clearView){
    // Leave the curb open across junctions and pedestrian crossings.
    const count=Math.ceil(len/5.5),step=len/count
    for(const side of [-1,1])for(let j=0;j<count;j++){
-    const curb=walk(p,yaw,(j+.5)*step,side*(w/2+.083)),r=city.street(curb.x,curb.z)
+    const curb=walk(p,yaw,(j+.5)*step,side*(edge(side)+.083)),r=city.street(curb.x,curb.z)
     if(r.d<r.w/2||crossings.near(curb).some(t=>dist(t,curb)<w/2+.88))continue
     const add=object(curb.x,curb.z,86)
     const edging=rand(78+i+Math.floor(curb.x*13+curb.z))
@@ -876,14 +881,14 @@ export function streets(scene,city,low,reflection,clearView){
    if(len<18)continue
    for(let j=9;j<len-4;j+=30){
     const side=one?1:random()<.5?-1:1
-    const l=walk(p,yaw,j,side*(w/2+.44))
+    const l=walk(p,yaw,j,side*(edge(side)+.44))
     if(city.street(l.x,l.z).d>w/2&&dist(l,start)>8)lamp(l,yaw,side)
-    const b=walk(p,yaw,j+5,side*(w/2+2.42))
+    const b=walk(p,yaw,j+5,side*(edge(side)+2.42))
     if(w>6.5&&random()<.32&&city.street(b.x,b.z).d>w/2+2&&!city.blocks(b.x,b.z,1.3)&&city.track.closest(b.x,b.z).d>4.5)bench(b,yaw,side)
    }
    for(let j=7;j<len-3;j+=12+random()*5){
     for(const side of one?[1]:[-1,1]){
-     const t=walk(p,yaw,j,side*(w/2+3.1+random()*1.7))
+     const t=walk(p,yaw,j,side*(edge(side)+3.1+random()*1.7))
      tree(t.x,t.z)
     }
    }

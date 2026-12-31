@@ -159,7 +159,8 @@ export function curbRows(city,existing){
  for(const q of [...(data.blockViews||[]),...(data.park?.visits||[])])reserve(q,6)
  for(const [x,z] of data.trees)reserve({x,z},2.94)
  for(const f of Object.values(data.facts||{}))for(const [x,z] of f.entrances||[])reserve({x,z},4.75)
- for(const [w,one,id,...xy] of data.roads){
+ for(const road of data.roads){
+  const [w,one,id,...xy]=road
   if(w<4){
    // A through path or side entrance needs a gap where it meets the kerb.
    for(let i=0;i<xy.length;i+=2)reserve({x:xy[i],z:xy[i+1]},3.55)
@@ -167,7 +168,7 @@ export function curbRows(city,existing){
   if(w<6.5||w>9.75||data.streets[id]?.includes('Околовръстен'))continue
   for(let i=2;i<xy.length;i+=2){
    const x=xy[i-2],z=xy[i-1],dx=xy[i]-x,dz=xy[i+1]-z,len=Math.hypot(dx,dz)
-   if(len<14)continue
+   if(len<14||data.metroLanes?.get(road)?.sections.has(i))continue
    const middle={x:x+dx/2,z:z+dz/2}
    const yaw=Math.atan2(dx,dz)
    for(const side of one?[1]:[-1,1]){
@@ -268,12 +269,13 @@ export function slivnitsaParking(city,existing){
    }
   }
  }
- for(const [width,,, ...path] of city.data.roads){
+ for(const road of city.data.roads){
+  const [width,,, ...path]=road
   if(width!==4.5)continue
   for(let i=2;i<path.length;i+=2){
    const a={x:path[i-2],z:path[i-1]},dx=path[i]-a.x,dz=path[i+1]-a.z
    const len=Math.hypot(dx,dz),yaw=Math.atan2(dx,dz)
-   if(range(a.x,a.z)>164)continue
+   if(range(a.x,a.z)>164||city.data.metroLanes?.get(road)?.sections.has(i))continue
    for(let d=4;d<len-3.1;d+=6.23){
     for(const dir of [yaw,yaw+Math.PI]){
      const p=walk(walk(a,yaw,d),dir,0,width/2+1.26+random()*.24)

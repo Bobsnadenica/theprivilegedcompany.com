@@ -1,3 +1,4 @@
+import {metroRows} from './metro-parking.js'
 // The service lane beside Lyulin metro. OSM ways 88525240, 477866726
 // and 1241685528, public building description and references in README.
 import {walk,dist} from './world.js'
@@ -14,43 +15,17 @@ export function yoanna(district,facts){
  return true
 }
 
-export function paintParking(shape){
- const xy=(d,u)=>{const p=strip(d,u);return [p.x,p.z]}
- for(const [a,b] of [[-69,-27],[-23,20],[27,74]]){
-  shape([...xy(a,-11.31),...xy(b,-11.31)],null,'#717577',3.65,[],'butt')
-  for(let d=a+1;d<b;d+=5.82)
-   shape([...xy(d,-12.7),...xy(d,-11.12),...xy(d+.48,-11.12)],null,'#e5e3cf98',.115)
- }
-}
-
-// Avoid the access lane, metro approaches, lamp posts and passenger stops.
+// The crooked car is the landmark for the wiper encounter. Give it
+// priority over the adjacent parallel row and keep the stair approach open.
 export function stationCars(city,existing){
- if(!city.data.yoanna)return []
  const result=[]
- const reserve=[...city.poles||[],...city.stops,...city.data.entrances.map(([x,z])=>({x,z}))]
- for(const [side,ds] of [[-10.95,[6.7,13,18.55,29,35,41.2,46.6,52.4,64,-1.7,-8,-14,-20,-31,-37.4,-43.1,-48.9,-59]],
-  [-4.25,[16,9,-14,-22,-39,-48,42,49,57,64]]]){
-  for(const d of ds){
-   const p=strip(d,side+.13*Math.cos(d))
-   const yaw=axis+Math.sin(d*1.67)*.055
-   if(reserve.some(q=>dist(q,p)<6.2)||existing.some(q=>dist(p,q)<5.35)||result.some(q=>dist(p,q)<5.35))continue
-   const unsafe=[-1.42,0,1.42].some(v=>{
-    const t=walk(p,yaw,v),r=city.street(t.x,t.z)
-    return city.obstacle(t.x,t.z,1.19)||city.blocks(t.x,t.z,1.2)||
-     Math.abs(Math.sin(r.yaw-axis))>.35||r.d<1.88||r.w<5
-   })
-   if(!unsafe)result.push({...p,yaw})
-  }
- }
- // One crooked car at the near kerb. Keep the centre of the tiled path
- // open for the walk from the spawn point to the stairwell.
  const curb=strip(3.65,-2.82),p=strip(3.65,-2.31)
- if(![...existing,...result].some(q=>dist(q,p)<5.5)&&
+ if(city.data.yoanna&&!existing.some(q=>dist(q,p)<5.5)&&
   [-2.26,0,2.26].every(d=>{
    const q=walk(p,axis-.065,d)
    return !city.obstacle(q.x,q.z,1.03)&&!city.blocks(q.x,q.z,1.03)
-  }))result.push({...p,yaw:axis-.065,curb:{...curb,yaw:axis},row:true,color:0xa92925})
- return result
+  }))result.push({...p,type:'car',batch:23,yaw:axis-.065,curb:{...curb,yaw:axis},row:true,color:0xa92925})
+ return result.concat(metroRows(city,existing.concat(result)))
 }
 
 // Alternating pale frames, rust-coloured window aprons and shaded loggias.

@@ -1,6 +1,7 @@
 import {school56} from './school56.js'
 import {pasteur} from './pasteur.js'
-import {yoanna} from './yoanna.js'
+import {yoanna} from './yoanna.js?v=metro2'
+import {metroLanes} from './metro-parking.js'
 import {cornerBuilding} from './vladigerov.js'
 import {additionalBuildings,reference} from '../public-money/landmarks.js'
 
@@ -29,7 +30,7 @@ export function cityData(district,features,relief,shops,detail){
   facts[blocks.length]={kind:look.number==='96'?'school':'kindergarten',look}
   blocks.push(block)
  }
- return {...district,...features,blocks,relief,shops,facts,businesses,blockViews,fronts,canopies,school,corner,
+ return {...district,...features,metroLanes:metroLanes(district.roads),blocks,relief,shops,facts,businesses,blockViews,fronts,canopies,school,corner,
   pasteur:pasteur(district,facts),yoanna:yoanna(district,facts),sections:detail.sections,gardens:detail.gardens||[],courtyards:detail.courtyards||[]}
 }
 
