@@ -1,3 +1,4 @@
+import {connectWalkways,junction} from './concourse.js?v=walk3'
 import {clamp,dist,turn,walk} from './world.js'
 
 // Pairs of mapped OSM nodes on opposite sides. The connections, street-level
@@ -92,6 +93,7 @@ export function linkPassages(line){
    a.passage=b.passage=route
    routes.push(route)
   }
+  for(const end of station.ends)connectWalkways(end,routes)
  }
  return routes
 }
@@ -121,18 +123,53 @@ export function advancePassage(trip,person,angle,distance){
  const {path}=trip
  const prev=path.sample(trip.s)
  const along=Math.cos(angle-prev.yaw)*distance,side=-Math.sin(angle-prev.yaw)*distance
- trip.side=clamp(trip.side+side,-1.035,1.035)
  trip.s+=along
- // Facing from A, the train is on the right and the arcade on the left.
- // Stay on the through path until the player deliberately turns off it.
- const gate=Math.abs(trip.s-path.length/2)<1.3&&Math.abs(side)>Math.abs(along)*.8
- trip.platform=gate&&trip.side>=1.03&&side>0
- trip.lobby=gate&&trip.side<=-1.03&&side<0
+ trip.side+=side
  if(Math.abs(along)>.0005)trip.forward=along>0
- const point=path.sample(trip.s,trip.side)
+ const point=path.sample(trip.s)
  const delta=turn(prev.yaw,point.yaw)
- person.x=point.x;person.z=point.z
+ junction(trip,along,side)
+ trip.side=clamp(trip.side,-1.035,1.035)
+ const next=trip.path.sample(trip.s,trip.side)
+ person.x=next.x;person.z=next.z
  person.yaw+=delta
- const exit=trip.s<0?path.a:trip.s>path.length?path.b:null
+ const exit=path.inner?null:trip.s<0?path.a:trip.s>trip.path.length?path.b:null
  return {delta,exit}
+}
+
+// The two stairs at the ends of the island open back into the very
+// same junctions that lead down from the street.
+export function fromPlatform(end){
+ const path=end.paths[0],trip=beginPassage(path.a,path.length/2,.94)
+ const p=path.sample(trip.s,trip.side)
+ return {trip,x:p.x,z:p.z,yaw:p.yaw+Math.PI/2}
+}
+
+export function passageGuide(trip,look){
+ const {path,s,forward}=trip
+ const arrow=direction=>{
+  const angle=direction-look
+  return Math.abs(Math.sin(angle))>.707?Math.sin(angle)>0?'←':'→':Math.cos(angle)>0?'↑':'↓'
+ }
+ if(path.inner){
+  const next=forward?path.outer:path.inner,distance=forward?path.length-s:s
+  return {task:'До разклона · '+Math.ceil(distance)+' м',
+   hint:next.label+(forward?'':' · М Перон'),street:next.a.station.name,station:next.a.station}
+ }
+ const door=forward?path.b:path.a
+ let task=door.label+' · '+Math.ceil(forward?path.length-s:s)+' м'
+ const delta=s-path.length/2,yaw=path.sample(path.length/2).yaw
+ let hint='Напред до отсрещния тротоар'
+ if(Math.abs(delta)<5){
+  const signs=[]
+  if(path.outward)signs.push(arrow(yaw+Math.PI/2)+' '+path.outward.outer.label)
+  if(Math.abs(delta)<1.9&&Math.abs(Math.sin(yaw-look))>.7){
+   const left=Math.sin(look-yaw)>0?path.a:path.b
+   const right=left===path.a?path.b:path.a
+   task='← №'+left.ref+'   ·   №'+right.ref+' →'
+  }
+  signs.push(arrow(yaw-Math.PI/2)+' М Перон')
+  hint=signs.join('   ·   ')
+ }
+ return {task,hint,street:door.street,station:door.station}
 }

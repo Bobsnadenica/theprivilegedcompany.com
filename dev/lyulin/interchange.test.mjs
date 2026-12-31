@@ -2,11 +2,10 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {cityData} from './streetscape.js'
-import {world} from './world.js'
+import {world,dist} from './world.js'
 import {transitData,placeTransit} from './transit.js'
-import {metroLine,enterMetro,boardMetro,moveMetro} from './metro.js'
-import {wing,startLobby,moveLobby,aisle,backToTrain} from './concourse.js'
-import {linkPassages,stairAxes,beginPassage,advancePassage,nearStall} from './passage.js'
+import {metroLine,enterMetro,boardMetro,moveMetro,platformEnd,platformGuide} from './metro.js'
+import {linkPassages,stairAxes,beginPassage,advancePassage,nearStall,fromPlatform,passageGuide} from './passage.js'
 import {CarIndex} from './parking.js'
 import {Game} from './game.js'
 import {crumple} from './bodywork.js'
@@ -21,52 +20,68 @@ const line=metroLine(city),axis=stairAxes(city.data.stairways)
 for(const d of line.flatMap(s=>s.doors))d.yaw=axis(d.source)
 city.passages=linkPassages(line)
 
-test('walk both ends of all platforms through every fork to the correct OSM pavement',()=>{
- const seen=new Set()
+// Drive the same movement functions as the game, including each seam.
+// A transition must not skip the space between neighbouring pavements.
+function through(trip,angle,until){
+ const person=trip.path.sample(trip.s,trip.side)
+ for(let i=0;i<1800;i++){
+  const before={...person}
+  const {exit,delta}=advancePassage(trip,person,angle,.08)
+  angle+=delta
+  assert.ok(dist(before,person)<.14,'jump at '+trip.path.end.toward+' '+trip.s)
+  if(exit||until())return exit
+ }
+ assert.fail('blocked near '+trip.path.end.toward+' '+trip.s)
+}
+test('walk from each platform end to every street and back through all seven physical links',()=>{
+ const seen=new Set(),links=new Set()
  for(const station of line){
   assert.equal(station.ends.length,2)
-  assert.deepEqual(station.ends.map(e=>e.wings.map(w=>w.primary.length)),[[2,2],[2,2]])
   for(const end of station.ends)for(const d of end.doors){
-   const h=enterMetro(end.doors[0])
-   startLobby(h,h.origin)
-   const p=h.lobby,b=d.route
-   function go(x,z){
-    for(let i=0;i<240;i++){
-     if(Math.hypot(x-p.x,z-p.z)<.071)return
-     const m=Math.hypot(x-p.x,z-p.z)
-     const result=moveLobby(p,{go:(z-p.z)/m,steer:(x-p.x)/m,run:true},1/60)
-     assert.ok(aisle(end,p.x,p.z))
-     if(result)return result
-    }
-    assert.fail('Blocked on approach to '+d.label)
+   const {trip,yaw}=fromPlatform(end)
+   assert.equal(trip.path,end.paths[0])
+   while(trip.path!==d.passage){
+    const link=trip.path.outward
+    assert.ok(link)
+    links.add(link)
+    const angle=trip.path.sample(trip.s).yaw+Math.PI/2
+    through(trip,angle,()=>trip.path===link)
+    const guide=passageGuide(trip,angle)
+    assert.equal(guide.station,station)
+    assert.ok(guide.hint.includes(link.outer.label))
+    through(trip,angle,()=>trip.path===link.outer)
    }
-   go(0,0)
-   go(wing*b.area.side,0)
-   assert.equal(go(b.x,b.z),d)
-   const trip=beginPassage(d,7.2)
-   let exit
-   for(let j=0;j<82&&!exit;j++)exit=advancePassage(trip,{yaw:d.yaw+Math.PI},d.yaw+Math.PI,.1).exit
-   assert.equal(exit,d)
-   if(!d.source.model)seen.add(d.source.url)
-   else assert.equal(d.station.name,'Сливница')
+   const out=trip.path.sample(trip.s).yaw+(d===trip.path.a?Math.PI:0)
+   assert.ok(through(trip,out,()=>false)===d,d.label)
+   const back=beginPassage(d,.2)
+   through(back,d.yaw,()=>Math.abs(back.s-back.path.length/2)<.05)
+   while(back.path.inward){
+    const link=back.path.inward
+    const angle=back.path.sample(back.s).yaw-Math.PI/2
+    through(back,angle,()=>back.path===link)
+    through(back,angle,()=>back.path===link.inner)
+   }
+   through(back,yaw+Math.PI,()=>back.platform)
+   assert.ok(back.path.end===end)
+   seen.add(d.source.model||d.source.url)
   }
  }
- assert.equal(seen.size,24)
+ assert.equal(links.size,7)
+ assert.equal(seen.size,26)
 })
-test('concourse walls, return to the same platform and travelling from a lobby',()=>{
- const h=enterMetro(line[1].doors[0])
- startLobby(h,h.origin)
- const p=h.lobby
- for(let j=0;j<45;j++)moveLobby(p,{go:0,steer:1},.1)
- assert.ok(p.x<2&&aisle(p.end,p.x,p.z))
- assert.ok(!aisle(p.end,4,-3))
- assert.equal(moveLobby(p,{go:-1,steer:0,run:true},.2),'train')
- backToTrain(h)
- assert.ok(!h.lobby&&h.z===h.origin.at)
- startLobby(h,h.origin)
- assert.ok(boardMetro(h,line[2],true))
- moveMetro(h,{},.5)
- assert.ok(!h.lobby&&h.station===line[2])
+test('walk the island from either end and board a train from a clear aisle',()=>{
+ for(const station of line){
+  for(const start of station.ends){
+   const h=enterMetro(start.doors[0])
+   const finish=station.ends.find(e=>e!==start)
+   assert.ok(platformGuide(h).includes(finish.toward))
+   for(let j=0;j<230;j++)moveMetro(h,{go:1,steer:0,run:true},.1)
+   assert.ok(Math.abs(h.z)>station.end-.61&&platformEnd(h)===finish)
+   assert.ok(boardMetro(h,line.find(s=>s!==station),true))
+   assert.ok(moveMetro(h,{},.5))
+   assert.ok(!h.ride&&h.station!==station&&h.z===0)
+  }
+ }
 })
 test('spatial queries follow mobile vehicles, reset, and removal across cell boundaries',()=>{
  const a={x:1,z:0},b={x:49,z:0},idx=new CarIndex([a,b])
@@ -104,22 +119,21 @@ test('progressive front deformation, one bumper per end, reduced power and a cle
 test('the owner and grandpa never fall back to Daria and each offline line fits its cue',()=>{
  const female={name:'Daria',lang:'bg-BG',localService:true},male={name:'Borislav',lang:'bg_BG',localService:true}
  assert.equal(localVoice([female,male],'Собственикът'),male)
- assert.equal(localVoice([female,male],'Съседката'),female)
+ assert.equal(localVoice([female,male],'Съседката'),undefined)
  assert.equal(localVoice([female,{...male,localService:false}],'Дядо Гошо'),undefined)
- for(const [key,limit] of [['НЯМАШ ПРАВО',2.72],['ТОВА Е ПОСЕГАТЕЛСТВО',3.35],['ЩЕ ТЕ ОСЪДЯ',2.73],['Аз съм за',2.24],['Тук си',3.57],['Я дай',2.86]]){
+ for(const [key,limit] of [['Кво снимаш',1.72],['Снимам те',3.1],['Знам си',3.85],['НЯМАШ ПРАВО',2.72],['ТОВА Е ПОСЕГАТЕЛСТВО',3.35],['ЩЕ ТЕ ОСЪДЯ',2.73],['Аз съм за',2.24],['Тук си',3.57],['Я дай',2.86]]){
   const voice=shout(key)
   assert.ok(voice.length>rate&&voice.length/rate<limit,key)
   assert.ok(voice.every(x=>Number.isFinite(x)&&Math.abs(x)<.93)&&voice.some(x=>x>.25))
  }
 })
 
-test('both directions of every tunnel have two side links, a clear through route and four distinct counters',()=>{
+test('each crossing has four distinct counters, a clear through route and no phantom exits',()=>{
  assert.equal(city.passages.length,13)
  assert.equal(city.data.entrances.length,24)
  assert.equal(city.data.stairways.filter(d=>d[3].model).length,2)
  for(const path of city.passages){
-  assert.equal(path.a.route.end,path.b.route.end)
-  assert.equal(path.a.route.area.side,-path.b.route.area.side)
+  assert.ok(path.a.end===path.b.end&&path.a.end===path.end)
   assert.deepEqual(path.stalls.map(s=>s.index).sort(),[0,1,2,3])
   for(const origin of [path.a,path.b]){
    const trip=beginPassage(origin,path.length/2)
@@ -134,12 +148,13 @@ test('both directions of every tunnel have two side links, a clear through route
     assert.ok(Math.abs(trip.s-center)>shop.width/2+3)
    }
    for(const dir of [-1,1]){
-    trip.s=center;trip.side=0
-    advancePassage(trip,{yaw},yaw+(trip.forward?0:Math.PI),.14)
-    assert.ok(!trip.platform&&!trip.lobby)
-    advancePassage(trip,{yaw},yaw+dir*Math.PI/2,1.12)
-    assert.equal(trip.platform,dir<0)
-    assert.equal(trip.lobby,dir>0)
+    const turn=beginPassage(origin,center)
+    advancePassage(turn,{yaw},yaw+(turn.forward?0:Math.PI),.14)
+    assert.ok(!turn.platform&&turn.path===path)
+    advancePassage(turn,{yaw},yaw+dir*Math.PI/2,1.12)
+    const link=dir<0?path.inward:path.outward
+    assert.ok(turn.path===(link||path))
+    assert.equal(!!turn.platform,!link&&dir<0)
    }
   }
  }

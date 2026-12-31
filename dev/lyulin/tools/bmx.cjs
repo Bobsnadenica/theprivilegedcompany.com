@@ -20,7 +20,7 @@ async function tour(browser,touch){
  page.on('pageerror',e=>errors.push(e.message))
  page.on('console',e=>{if(e.type()==='error'&&/NaN|WebGL|shader|GL_INVALID|THREE/i.test(e.text()))errors.push(e.text().slice(0,200))})
  page.on('response',r=>{if(r.status()>=400&&r.url().includes('/lyulin/'))errors.push(r.url())})
- const mount=()=>touch?click('#bmx'):kb.press('z')
+ const mount=()=>touch?click('#bmx'):kb.press('e')
  const checkControls=async(...extra)=>{
   const covered=await page.evaluate(ids=>ids.filter(id=>{
    const el=document.getElementById(id)
@@ -32,6 +32,7 @@ async function tour(browser,touch){
  try{
   await page.goto(url+'?place=west-park')
   await show('#bmx')
+  assert.equal(await page.getAttribute('#bmx','aria-keyshortcuts'),'E')
   if(touch)await checkControls('snap')
   await snap('bike-stand')
   await mount()
@@ -45,7 +46,7 @@ async function tour(browser,touch){
    await click('#action')
   }else{
    await kb.press('h')
-   await kb.press('e')
+   await kb.press('Enter')
   }
   await show('#task:has-text("BMX 1/8")')
   const go=touch&&await point('#stick',1,true)

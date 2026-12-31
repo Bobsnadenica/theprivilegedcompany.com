@@ -24,7 +24,7 @@ async function tour(browser,touch){
   assert.equal(await page.isVisible('#receipt'),false)
   await shot('bridge')
   if(touch)await click('#action')
-  else await page.keyboard.press('e')
+  else await page.keyboard.press('Enter')
   await page.waitForSelector('#task:has-text("1/8")')
   const session=await page.context().newCDPSession(page)
   if(touch){

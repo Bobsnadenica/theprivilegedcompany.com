@@ -27,15 +27,6 @@ body[data-ride=metro] #message {top:30%}
 .metro-option b {flex-shrink:0;font-size:14px}
 .metro-option span {text-align:right;color:#c5e1f3;font-size:13px}
 .metro-option.current,.metro-option:hover {background:#133251;color:var(--yellow)}
-.metro-end {padding:8px 0}
-.metro-end h3 {margin:0 0 8px;font-size:16px}
-.metro-end.nearby h3 {color:#ffd365}
-.metro-wings {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-.metro-wings>div {display:grid;align-content:start;gap:6px}
-.metro-wings strong {font-size:13px;color:#c5e1f3}
-.metro-wings .metro-option {display:grid;gap:3px;justify-content:stretch;overflow-wrap:anywhere}
-.metro-wings .metro-option span {text-align:left;font-size:12px}
-.metro-wings small {color:#ffdc76}
 .metro-evidence {margin-top:16px;color:#ffd675}
 @media(max-width:500px){
  body[data-ride=metro] #mute {position:static}

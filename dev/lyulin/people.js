@@ -348,6 +348,40 @@ function stumble(hit,model,root,chest,head,legs,scale){
   root.position.y=mix(Math.max(flight,floor+.054*jolt),standing,stand)
 }
 
+// A prop fixed to the owner's palm. Only the owner has this mesh. The
+// lenses face local +Z, with the screen turned toward the speaker.
+function recordingPhone(elbow){
+  const prop=new T.Group(),box=new T.BoxGeometry()
+  const slab=(color,x,y,z,w,h,d)=>{
+    const part=new T.Mesh(box,new T.MeshBasicMaterial({color}))
+    part.scale.set(w,h,d);part.position.set(x,y,z);prop.add(part)
+    return part
+  }
+  slab(0xee782d,0,0,0,.108,.202,.021)
+  slab(0x202c3b,0,0,.011,.1,.194,.006)
+  slab(0x7dc7d7,0,0,-.011,.095,.186,.004)
+  slab(0x050b16,-.013,.051,.017,.066,.079,.011)
+  for(const [x,y] of [[-.028,.068],[-.028,.034],[.002,.051]]){
+    slab(0x69899d,x,y,.024,.026,.026,.005)
+    slab(0x132339,x,y,.027,.016,.016,.004)
+  }
+  const lamp=slab(0xff3529,.032,.075,.016,.012,.012,.006)
+  prop.position.set(0,-.36,.018)
+  elbow.add(prop)
+  const aim=new T.Quaternion(),angle=new T.Euler()
+  return (amount,time)=>{
+    prop.visible=amount>.02
+    if(!prop.visible)return
+    lamp.visible=time%1.1<.83
+    // Compensate for gait, torso sway and the raising elbow, leaving
+    // the camera upright as the character turns to follow the player.
+    prop.quaternion.identity()
+    for(let b=elbow;b?.isBone;b=b.parent)prop.quaternion.premultiply(b.quaternion)
+    aim.setFromEuler(angle.set(.16*(1-amount)-.05,-.13,.025*sin(time*3)))
+    prop.quaternion.invert().multiply(aim)
+  }
+}
+
 // Neighbours share the player's skin builder, but have adult proportions,
 // individually tailored clothes and a weight-bearing, distance-driven gait.
 function resident(seed,shopping,officer,role){
@@ -510,6 +544,7 @@ function resident(seed,shopping,officer,role){
     band(chest,shade(leather,1.3),.14,.087,.119,.099,.044,.056)
     band(chest,0xe0ba69,.14,.045,.174,.017,.012,.007)
   }
+  const film=role==='owner'&&recordingPhone(legs[1].elbow)
   const temperament=pick(.93,1,1.055),age=grandpa||hair===0xb7b2ac
   let phase=seed*.531%1,last=0,walk=0,pace=0,look=0,talk=0
   function tick(time,speed=0,air=false,chat=false,gaze=0,hit=null,fight=null,part=null){
@@ -605,6 +640,17 @@ function resident(seed,shopping,officer,role){
         arm.arm.rotation.x+=1.24*lift
         for(const j of legs)j.arm.rotation.z+=j.side*.8*weight
       }
+    }
+    if(film){
+      const amount=hit||fight?0:part?.film||0
+      if(amount){
+        const {arm,elbow}=legs[1]
+        arm.rotation.x=mix(arm.rotation.x,-1.16+.038*sin(4*t),amount)
+        arm.rotation.z=mix(arm.rotation.z,-.12,amount)
+        elbow.rotation.x=mix(elbow.rotation.x,-1.56,amount)
+        head.rotation.y=mix(head.rotation.y,.05,amount)
+      }
+      film(amount,time)
     }
   }
   const model=finish(tick,officer?'Patrol':shopping?'Shopper':'Resident')

@@ -1,8 +1,8 @@
-import {shout,rate} from './shout.js'
+import {shout,rate} from './shout.js?v=walk3'
 const maleName=/(?:\b(?:male|borislav|ivan|georgi|stefan|nikolay|dimitar)\b|мъжки|борислав|иван|георги|стефан|николай|димитър)/iu
 export function localVoice(voices,name){
  const bg=voices.filter(v=>/^bg([_-]|$)/i.test(v.lang)&&v.localService)
- if(name==='Съседката')return bg.find(v=>!maleName.test(v.name))
+ if(name!=='Собственикът'&&name!=='Дядо Гошо')return
  return bg.find(v=>v.gender==='male'||maleName.test(v.name))
 }
 
@@ -37,24 +37,24 @@ export function createSound(){
   if(speaking){try{globalThis.speechSynthesis.cancel()}catch{}speaking=null}
   if(!line)return
   const [,name,words]=line
-  const older=name==='Дядо Гошо',woman=name==='Съседката'
+  const older=name==='Дядо Гошо'
   try{
    const synth=globalThis.speechSynthesis
    const voice=localVoice(synth?.getVoices()||[],name)
    if(!voice||!globalThis.SpeechSynthesisUtterance){
-    if(!woman)perform(words)
+    perform(words)
     return
    }
-   const speech=new SpeechSynthesisUtterance(woman?words:words.replaceAll('!','! ').trim())
+   const speech=new SpeechSynthesisUtterance(words.replaceAll('!','! ').trim())
    speech.lang='bg-BG'
    speech.voice=voice
-   speech.pitch=older?.76:woman?1.11:.93
-   speech.rate=older?1:woman?1.08:1.24
-   speech.volume=woman?.86:1
+   speech.pitch=older?.76:.93
+   speech.rate=older?1:1.24
+   speech.volume=1
    speech.onend=speech.onerror=()=>{if(speaking===speech)speaking=null}
    speaking=speech
    synth.speak(speech)
-  }catch{if(!woman&&!actor)perform(words)}
+  }catch{if(!actor)perform(words)}
  }
  let lastFoot,step=0,left=false,nextUpdate=0,nextDrop=0
  const cooldown=new Map()

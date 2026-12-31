@@ -2,6 +2,9 @@
 // Hand-timed Bulgarian sounds, a pulsed larynx and resonant cavities. Upper
 // case marks the stressed vowels. No audio files, microphone or network.
 const scripts=[
+ ['Знам си',[['знАм си',178,147],['правАта!',185,132],['тротоАрът',160,187],['да си',153,134],['тЪрси',184,135],['нЕговите!',165,89]]],
+ ['Снимам те',[['снИмам те!',176,126],['ньАмаш',155,184],['прАво',174,122],['да ми',141,134],['пИпаш',181,149],['колАта!',176,96]]],
+ ['Кво снимаш',[['квО',147,123],['снИмаш бе',149,111],['папарАк!',134,76]]],
  ['НЯМАШ ПРАВО',[['ньАмаш',161,191],['прАво',181,128],['да ми',143,134],['пИпаш',197,151],['колАта',183,130],['уЕ!',202,84]]],
  ['ТОВА Е ПОСЕГАТЕЛСТВО',[['товА е',148,178],['посегАтелство',165,137],['нат',146,132],['лИчна',180,138],['сОпственост!',182,96]]],
  ['ЩЕ ТЕ ОСЪДЯ',[['ште те',142,133],['осЪдьа!',192,112],['Искаш ли',194,143],['да',140,137],['вИдиш?',180,117]]],
@@ -41,7 +44,7 @@ export function shout(text){
   segments.push({hz:[330,1120,2350],ms:28,loud:0,pitch:to,endPitch:to})
  }
  const seconds=segments.reduce((n,s)=>n+s.ms,0)/1000
- const speed=Math.min(1,Math.max(.77,(text.startsWith('Я дай')?2.54:text.startsWith('ТОВА')?3.16:2.55)/seconds))
+ const speed=Math.min(1,Math.max(.77,(text.startsWith('Кво снимаш')?1.57:text.startsWith('Я дай')?2.54:/^(ТОВА|Знам си)/.test(text)?3.16:2.55)/seconds))
  const out=new Float32Array(Math.ceil(seconds*rate*speed)+1)
  const tail=new Float64Array(8),r=[77,106,154,270].map(b=>Math.exp(-Math.PI*b/rate))
  let phase=0,gate=1,prev=0,breath=0,seed=82,idx=0,peak=.001,noise1=0,noise2=0,shake=0

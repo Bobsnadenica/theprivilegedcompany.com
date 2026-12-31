@@ -2,22 +2,19 @@
 // attached to the city's registers, owners, addresses or financial records.
 import {walk,dist,turn,clamp} from './world.js'
 
-const owner='Собственикът',neighbour='Съседката',grandpa='Дядо Гошо'
+const owner='Собственикът',grandpa='Дядо Гошо'
 const complaints=[
  [[.38,owner,'НЯМАШ ПРАВО ДА МИ ПИПАШ КОЛАТА УЕ!'],
   [3.1,owner,'ТОВА Е ПОСЕГАТЕЛСТВО НАД ЛИЧНА СОБСТВЕНОСТ!'],
   [6.45,owner,'ЩЕ ТЕ ОСЪДЯ! ИСКАШ ЛИ ДА ВИДИШ?'],
-  [9.18,neighbour,'А тротоара на лизинг ли го взе?']],
- [[.38,owner,'Аз съм за пет минути, бе!'],[2.62,neighbour,'От коя година?']],
+  [9.18,owner,'Знам си правата! Тротоарът да си търси неговите!']],
+ [[.38,owner,'Аз съм за пет минути, бе!'],[2.62,owner,'Снимам те! Нямаш право да ми пипаш колата!'],
+  [5.74,owner,'Знам си правата! Тротоарът да си търси неговите!']],
  [[.38,owner,'Тук си паркирах още преди да има тротоар!'],
-  [3.95,neighbour,'То и сега няма. От тебе.']]
+  [3.95,owner,'Снимам те! Нямаш право да ми пипаш колата!'],
+  [7.05,owner,'Знам си правата! Тротоарът да си търси неговите!']]
 ]
-const snapshots=[
- [[.78,neighbour,'Кво снимаш бе, папарак?!'],[2.5,grandpa,'Я дай да ти пусна самолетен режим!'],
-  [5.36,neighbour,'Браво, Гошо. Сега си и на забавен каданс.']],
- [[.78,neighbour,'Кво снимаш бе, папарак?!'],[2.68,neighbour,'Поне ми прати тая, дето съм слаба.']],
- [[.78,neighbour,'Я снимай и дупката до блока!'],[3.12,neighbour,'Вече е пълнолетна. Има право на лична карта.']]
-]
+const snapshots=[[.78,grandpa,'Кво снимаш бе, папарак?!'],[2.5,grandpa,'Я дай да ти пусна самолетен режим!']]
 export const impactAt=3.92
 const face=(a,b)=>Math.atan2(b.x-a.x,b.z-a.z)
 export function ease(t){const u=clamp(t,0,1);return u*u*(3-2*u)}
@@ -29,28 +26,31 @@ const busy=a=>a.dead||a.hit||a.fight
 function stage(g,scene,name,side,arrive){
  const h=scene.origin,angle=scene.yaw,c=g.city
  const kicks=name===grandpa
- const role=kicks?'grandpa':name===owner?'owner':'witness'
+ const role=kicks?'grandpa':'owner'
  // The actor may still be recovering from a previous street incident.
  if(g.encounter.actors.some(a=>a.resident===role&&busy(a)))return
  const occupied=[...g.nearCars(h),...g.traffic,g.tram,...(c.buses||[])].filter(v=>dist(v,h)<14)
- function free(p){
+ function free(p,parking=false){
   if(!c.inside(p,1)||c.obstacle(p.x,p.z,.37)||c.blocks(p.x,p.z,.37))return false
   if(scene.cast.some(a=>dist(a.end,p)<.77)||occupied.some(v=>g.vehicleGap(v,p)<.41))return false
   const road=c.street(p.x,p.z)
-  return road.d>road.w/2-.65
+  return road.d>road.w/2-.65||parking
  }
- for(const offset of kicks?[0,.14,-.14]:[.78*side,1.3*side,-.86*side,.22,-1.48*side,1.82*side]){
-  const end=kicks?walk(h,angle,1.44,-.08+offset):walk(h,angle+offset,name===owner?1.85:2.33)
-  if(!free(end))continue
-  for(const bend of [1.32,1.92,.76,2.42,.19,-.88,-1.68,-2.14]){
+ // Favour the pavement and a clear sightline along the car. A narrow
+ // gap between parked cars can still take a short approach from either end.
+ for(const parking of kicks?[false]:[false,true])for(const offset of kicks?[0,.14,-.14]:[.21*side,.55*side,.96*side,0,1.45*side,-.4*side,2.31*side,Math.PI]){
+  const end=kicks?walk(h,angle,1.44,-.08+offset):walk(h,angle+offset,1.78)
+  if(!free(end,parking))continue
+  if(!kicks&&[.25,.5,.75].some(k=>!free(walk(h,angle+offset,1.78*k),true)))continue
+  for(const bend of kicks?[1.32,1.92,.76,2.42,.19,-.88,-1.68,-2.14]:[.45,0,1.05,1.68,-.68,2.48,-1.5,Math.PI]){
    const yaw=angle+side*bend
    let length=0
    for(let j=1;j<=16;j++){
     const p=walk(end,yaw,j*.29)
-    if(dist(p,h)<1||!free(p))break
+    if(dist(p,h)<1||!free(p,parking))break
     length=j*.29
    }
-   if(length<1.73)continue
+   if(length<(parking?.85:1.73))continue
    const start=walk(end,yaw,length)
    const part={role,name,start,end,length,arrive,from:kicks?.58:0,...start,yaw:face(start,end)}
    if(kicks)part.offset=offset
@@ -114,11 +114,14 @@ export class StreetStories {
   s.car=car;s.reach=face(p,car)
   if(!react){s.end=.72;return}
   const index=this.firstCar?0:Math.floor(this.random()*complaints.length)
+  const speaker=stage(g,s,owner,side,1.83)
+  if(!speaker){s.end=.72;return}
   this.firstCar=false
+  s.owner=speaker
+  s.yaw=face(p,speaker.end)
+  s.side=side
   s.lines=complaints[index]
-  stage(g,s,owner,side,1.83)
-  stage(g,s,neighbour,-side,3.8)
-  s.end=s.lines.at(-1)[0]+2.85
+  s.end=s.lines.at(-1)[0]+3.85
   g.sound('alarm')
  }
  start(kind,yaw){
@@ -137,10 +140,9 @@ export class StreetStories {
   if(!debut&&this.random()>(car?.57:.33))return
   const grand=debut||this.random()<.42
   if(grand)s.kicker=stage(g,s,grandpa,1,3.22)
-  const witness=stage(g,s,neighbour,-1,2.31)
-  if(!s.kicker&&!witness)return
-  s.lines=snapshots[s.kicker?0:1+Math.floor(this.random()*2)]
-  s.end=s.lines.at(-1)[0]+3.15
+  if(!s.kicker)return
+  s.lines=snapshots
+  s.end=impactAt+2.6
   this.nextPicture=g.time+19
   if(s.kicker)this.firstPicture=false
  }
@@ -167,7 +169,8 @@ export class StreetStories {
   }
   const elapsed=t-impactAt
   if(s.kicked&&!s.clacked&&elapsed>=.94){s.clacked=true;g.sound('clack')}
-  const cue=s.lines.findLast(row=>row[0]<=t)
+  if(s.owner&&busy(s.owner.actor||{})){this.reset();return}
+  const cue=s.kicked&&elapsed>1.2?null:s.lines.findLast(row=>row[0]<=t)
   this.line=cue||null
   for(const a of s.cast){
    // Arrive with a gentle deceleration. The same pose drives the foot
@@ -177,7 +180,11 @@ export class StreetStories {
    const x=a.start.x+(a.end.x-a.start.x)*u,z=a.start.z+(a.end.z-a.start.z)*u
    a.speed=dt>0?Math.hypot(x-a.x,z-a.z)/dt:0
    a.x=x;a.z=z
-   const target=face(a,fraction<.86?a.end:p)
+   if(a===s.owner){
+    a.film=ease((t-.18)/.77)*ease((s.end-t)/.55)
+    if(d<.3&&p.speed<.1)p.yaw+=turn(p.yaw,s.yaw)*(1-Math.exp(-dt*7))
+   }
+   const target=face(a,fraction<(a===s.owner?.68:.86)?a.end:p)
    a.yaw+=turn(a.yaw,target)*(1-Math.exp(-dt*12))
    a.talk=cue?.[1]===a.name
    a.point=ease((t-a.arrive+.3)*3)*ease((s.end-t)*2)*(a.talk?1:.27)

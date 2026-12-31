@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs'
 import {world} from './world.js'
 import {cityData} from './streetscape.js'
 import {retailDirectory,nearStore,walkingIn,roomFor,blocked,moveInside,nearGate} from './interiors.js'
-import {metroLine,atStairs,blockedPlatform,enterMetro,moveMetro} from './metro.js'
+import {metroLine,stairRise,platformEnd,blockedPlatform,enterMetro,moveMetro} from './metro.js'
 
 const read=k=>JSON.parse(readFileSync(new URL(k+'.json',import.meta.url)))
 const data=cityData(read('district'),read('features'),null,read('shops'),read('streetscape'))
@@ -79,16 +79,15 @@ test('The main aisle stays open and a sprint cannot clip through a display, rece
   }
  }
 })
-test('Platforms have clear routes across the island and solid furniture and stair dividers',()=>{
+test('Platforms have clear routes across the island and solid furniture and accessible end stairs',()=>{
  for(const station of metroLine(city)){
   assert.equal(station.furniture.some(f=>f.kind==='pillar'),station.name==='Люлин')
   for(const d of station.doors){
    const hall=enterMetro(d)
-   hall.look=-Math.PI/2
-   for(let i=0;i<15;i++)moveMetro(hall,forward,.1)
-   assert.ok(hall.x< -7.18&&atStairs(hall))
-   for(let i=0;i<18;i++)moveMetro(hall,{go:0,steer:1,run:true},.1)
-   assert.ok(atStairs(hall))
+   assert.equal(stairRise(station,hall.z),0)
+   hall.look+=Math.PI
+   for(let i=0;i<25;i++)moveMetro(hall,forward,.1)
+   assert.ok(platformEnd(hall)===d.end&&stairRise(station,hall.z)>1.5)
   }
   for(const f of station.furniture){
    assert.ok(blockedPlatform(station,f.x,f.z))

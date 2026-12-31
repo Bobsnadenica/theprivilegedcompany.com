@@ -1,5 +1,5 @@
 import {dist,walk,turn,clamp} from './world.js'
-import {arrange,arrow,sideName,backToTrain} from './concourse.js'
+import {arrange} from './concourse.js?v=walk3'
 
 // Mapped doors and game-only stairs keep separate sources. The hall is
 // compressed for play, and its layout is not a survey of Sofia's tunnels.
@@ -63,28 +63,34 @@ export function exitPoint(game,door){
 
 export function enterMetro(door){
  const station=door.station
- // Face the longer stretch of platform when entering from either end.
- const yaw=door.at>=0?Math.PI:0
- return {station,origin:door,x:-1.55,z:door.at,yaw,look:yaw,speed:0,ride:null}
+ const yaw=door.end.sign>0?Math.PI:0
+ return {station,x:-1.55,z:door.end.sign*(station.end-5.7),yaw,look:yaw,speed:0,ride:null}
+}
+export function platformEnd(hall){
+ return hall.station.ends[hall.z>=0?0:1]
+}
+export function platformGuide(hall){
+ if(Math.abs(Math.cos(hall.look))<.6){
+  const [a,b]=hall.station.ends
+  return Math.sin(hall.look)>0?'← '+b.toward+'   ·   '+a.toward+' →':'← '+a.toward+'   ·   '+b.toward+' →'
+ }
+ const end=hall.station.ends[Math.cos(hall.look)>=0?0:1]
+ const meters=Math.ceil(hall.station.end-.52-hall.z*end.sign)
+ return '↑ '+end.toward+' · № '+end.label+' · '+meters+' м'
 }
 export function closestDoor(hall){
  return hall.station.doors.reduce((a,b)=>Math.abs(a.at-hall.z)<Math.abs(b.at-hall.z)?a:b)
 }
 export function boardMetro(hall,to,reduced=false){
  if(!to||to===hall.station||hall.ride)return false
- if(hall.lobby)backToTrain(hall)
  hall.ride={to,elapsed:0,duration:reduced?.35:3.8,dir:Math.sign(hall.station.z-to.z)}
  hall.speed=0
  return true
 }
-export function atStairs(hall){
- return Math.abs(closestDoor(hall).at-hall.z)<1.24
+export function stairRise(station,z){
+ return clamp((Math.abs(z)-station.end+4.9)*.35,0,1.715)
 }
 export function blockedPlatform(station,x,z,pad=.32){
- if(x< -4.46){
-  const gap=Math.min(...station.doors.map(d=>Math.abs(d.at-z)))
-  if(gap>1.55-pad&&gap<1.78+pad)return true
- }
  return station.furniture.some(f=>Math.abs(f.x-x)<f.w/2+pad&&Math.abs(f.z-z)<f.d/2+pad)
 }
 export function moveMetro(hall,key,dt){
@@ -93,8 +99,7 @@ export function moveMetro(hall,key,dt){
   ride.elapsed+=dt
   if(ride.elapsed>=ride.duration){
    const station=ride.to
-   Object.assign(hall,{origin:null,ride:null,station,x:1.75,z:station.doors[Math.floor(station.doors.length/2)].at,
-    look:Math.PI+.35,yaw:Math.PI+.35})
+   Object.assign(hall,{ride:null,station,x:1.75,z:0,look:0,yaw:0})
    return true
   }
   return false
@@ -107,7 +112,7 @@ export function moveMetro(hall,key,dt){
  const valid=(x,z)=>!blockedPlatform(hall.station,x,z)
  const z=clamp(q.z,-end,end),x=clamp(q.x,-7.35,3.8)
  const oldX=hall.x,oldZ=hall.z
- // Short substeps keep a sprint from passing through a narrow handrail.
+ // Short substeps keep a sprint from passing through furniture.
  const steps=Math.max(1,Math.ceil(Math.hypot(x-oldX,z-oldZ)/.16))
  for(let i=1;i<=steps;i++){
   const u=oldX+(x-oldX)*i/steps,v=oldZ+(z-oldZ)*i/steps
@@ -118,9 +123,7 @@ export function moveMetro(hall,key,dt){
  return false
 }
 
-// In the passage, the alternatives to walking are usable with a thumb or
-// keyboard. Repeated exit numbers retain their OSM node and own landing.
-export function stationMenu(root,hall,line,page,leave,ride,showMoney){
+export function stationMenu(root,hall,line,ride,showMoney){
  const append=(tag,label,css,parent=root)=>{
   const el=document.createElement(tag)
   el.textContent=label;el.className=css||'';parent.append(el)
@@ -128,38 +131,13 @@ export function stationMenu(root,hall,line,page,leave,ride,showMoney){
  }
  root.replaceChildren()
  const list=append('div','','metro-list')
- if(page==='exits'){
-  const near=hall.lobby?.door||closestDoor(hall)
-  for(const end of hall.station.ends){
-   const current=near.route.end===end
-   const card=append('section','','metro-end'+(current?' nearby':''),list)
-   append('h3','Към „'+end.toward+'“'+(current?'  ·  До теб':''),'',card)
-   const wings=append('div','','metro-wings',card)
-   for(const wing of end.wings){
-    const col=append('div','','',wings)
-    append('strong',arrow(wing.side)+' '+(wing.side>0?'Ляв тротоар':'Десен тротоар'),'',col)
-    for(const d of [...wing.primary,...wing.links]){
-     const b=append('button','','metro-option',col)
-     append('b',d.label,'',b)
-     append('span',arrow(d.route.branch)+' '+sideName(d.route.branch)+' · '+d.street,'',b)
-     if(d.source?.model){
-      b.dataset.model=d.source.model
-      append('small','Добавен за играта','',b)
-     }else if(!d.route.branch)append('small','Допълнителна връзка','',b)
-     if(d===hall.origin)append('small','Откъдето влезе','',b)
-     b.onclick=()=>leave(d)
-    }
-   }
-  }
- }else{
-  for(const station of line){
-   const here=station===hall.station
-   const b=append(here?'div':'button','','metro-option'+(here?' current':''),list)
-   append('b',station.name,'',b)
-   append('span',here?'Тук си':'Пътувай дотук →','',b)
-   if(!here)b.onclick=()=>ride(station)
-  }
+ for(const station of line){
+  const here=station===hall.station
+  const b=append(here?'div':'button','','metro-option'+(here?' current':''),list)
+  append('b',station.name,'',b)
+  append('span',here?'Тук си':'Пътувай дотук →','',b)
+  if(!here)b.onclick=()=>ride(station)
  }
  if(showMoney)append('button','€  Терени за разширението от „Люлин“','pill metro-evidence').onclick=showMoney
- append('p','Във всеки край на перона има по два основни изхода на тротоар. Картата следва OpenStreetMap. Двата добавени изхода на „Сливница“, магазините и подземните връзки са част от играта.')
+ append('p','Подлезите са свързани пеша. Подземното разположение и две от стълбищата на „Сливница“ са игрова възстановка.')
 }

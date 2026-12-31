@@ -109,7 +109,10 @@ test('Walk through a hall, climb its stairs and take the metro in both direction
   move(0,1,3)
   assert.ok(hall.x< -6)
   move(1,0,2)
-  assert.equal(closestDoor(hall),s.doors[1])
+  assert.equal(closestDoor(hall),s.doors[2])
+  move(0,-1,8)
+  assert.ok(hall.x<0) // bench between the bays
+  move(1,0,2)
   move(0,-1,8)
   assert.equal(hall.x,3.8)
   move(1,0,40)

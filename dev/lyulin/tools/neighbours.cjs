@@ -31,7 +31,7 @@ async function verify(browser,touch){
     return box('#dialogue').top<box('#job').bottom||box('#dialogue').right>box('#mute').left
    })
    assert.equal(overlaps,false)
-   await line('забавен каданс')
+   assert.match(await page.innerText('#dialogue'),/Дядо Гошо/i)
    const saved=page.waitForEvent('download')
    await click('#lastShot')
    const file=await saved
@@ -46,21 +46,21 @@ async function verify(browser,touch){
    await page.keyboard.down('w');await page.keyboard.down('a')
    await page.waitForSelector('#action.lift-wipers:visible,body[data-story]')
    await page.keyboard.up('w');await page.keyboard.up('a')
-   if(await page.isVisible('#action.lift-wipers'))await page.keyboard.press('e')
+   if(await page.isVisible('#action.lift-wipers'))await page.keyboard.press('z')
    await line('НЯМАШ ПРАВО ДА МИ ПИПАШ КОЛАТА УЕ')
    await line('ПОСЕГАТЕЛСТВО НАД ЛИЧНА СОБСТВЕНОСТ')
    await snap('owner')
    await line('ЩЕ ТЕ ОСЪДЯ')
-   await line('на лизинг')
+   await line('правата')
    await page.waitForSelector('#snap:visible')
-   await page.keyboard.press('k')
+   await page.keyboard.press('x')
    await page.waitForSelector('#lastShot canvas')
   }
   assert.equal(await page.getAttribute('body','data-ride'),'foot')
   assert.equal(await page.isVisible('#pursuit'),false)
   assert.equal(await page.evaluate(()=>document.querySelector('#city').getContext('webgl2').getError()),0)
   assert.deepEqual(errors,[])
-  console.log(site,touch?'touch · spectator, kick, local JPEG, cooldown':'keyboard · curb car, owner, bystander and photo OK')
+  console.log(site,touch?'touch · spectator, kick, local JPEG, cooldown':'keyboard · curb car, owner, camera and photo OK')
  }finally{await page.close()}
 }
 ;(async()=>{

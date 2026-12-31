@@ -1,7 +1,7 @@
 import {flock} from './park-birds.js'
 import {bikes} from './bike-model.js'
 import {facades} from './facades.js'
-import {underpass,followStairs} from './underpass.js'
+import {underpass,followStairs} from './underpass.js?v=walk3'
 import * as T from '../wreckshift/vendor/three.module.min.js'
 import {blueprint} from './planning.js'
 import {tyreMarks} from './tyre-marks.js'
@@ -11,7 +11,7 @@ import {beacons} from './beacons.js'
 import {fieldRadius} from './fieldwork.js'
 import {fieldPhoto} from './dispatch.js'
 import {handset,streetPhoto} from './handset.js'
-import {ease} from './street-stories.js'
+import {ease} from './street-stories.js?v=walk3'
 import {carShot} from './car-shot.js'
 import {glassBurst} from './glass.js'
 import {stationCars} from './yoanna.js?v=metro2'
@@ -26,8 +26,8 @@ import {localShops} from './local-shops.js'
 import {shopfronts} from './shopfronts.js'
 import {createBuildings} from './buildings.js'
 import {createVehicle,busDisplay} from './vehicles.js'
-import {createPerson,createDog} from './people.js?v=park1'
-import {createCrowd} from './crowd.js?v=metro2'
+import {createPerson,createDog} from './people.js?v=walk3'
+import {createCrowd} from './crowd.js?v=walk3'
 import {landmarks} from './landmarks.js'
 import {streets} from './streets.js?v=metro2'
 import {clamp,walk,dist,turn} from './world.js'
@@ -396,12 +396,12 @@ export function graphics(canvas,game,low,photo=null){
   // neighbours from the side. The player can leave at any time.
   const cut=!reduced&&!highView&&story?.focus||0
   orbit+=(cut-orbit)*(snap?1:1-Math.exp(-dt*11))
-  const partner=story?.kind==='car'&&story.cast.find(a=>a.role==='owner')?.end
+  const partner=story?.owner?.end
   const focus=partner?{x:p.x+(partner.x-p.x)*orbit*.48,z:p.z+(partner.z-p.z)*orbit*.48}:
    orbit>.001?walk(p,story?.yaw??look,.65*orbit):
    frame||duel>.001?walk(p,p.yaw,.58*frame+.42*duel):p
   const passenger=p.type==='bus'
-  const heading=look+duel*.94*(fight.flank||1)+(passenger?-.204:0)+frame*turn(look,p.yaw+(turn(p.yaw,look)>0?1.15:-1.15))+orbit*1.03
+  const heading=look+duel*.94*(fight.flank||1)+(passenger?-.204:0)+frame*turn(look,p.yaw+(turn(p.yaw,look)>0?1.15:-1.15))+orbit*(partner?turn(look,story.yaw-story.side*.75):1.03)
   const fallen=fight.down?clamp(fight.down.age/1.5,0,1):0
   const height=passenger?1.63:tram?2.55:onFoot?.92+step+(game.bike?.lift||0)*.26+game.jumped*.5-.31*frame-.57*fallen:1.34
   const nearStairs=highView&&onFoot&&city.metroViews.some(d=>dist(p,d)<5)

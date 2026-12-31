@@ -1,5 +1,5 @@
 import * as T from '../wreckshift/vendor/three.module.min.js'
-import {createPerson} from './people.js'
+import {createPerson} from './people.js?v=walk3'
 import {rand,turn,clamp} from './world.js'
 import {maxReserves} from './encounter.js'
 
@@ -496,8 +496,8 @@ export function createCrowd(scene,city,low,encounter){
       if(part.actor)continue
       let g=neighbours.get(part.role)
       if(!g){
-        const seed={grandpa:31,owner:36,witness:44}[part.role]
-        const model=createPerson(seed,part.role==='witness',false,part.role)
+        const seed={grandpa:31,owner:36}[part.role]
+        const model=createPerson(seed,false,false,part.role)
         const a={model,lateral:0,noise:seed,resident:part.role}
         scene.add(model);actors.push(a)
         g={members:[a],neighbour:true}

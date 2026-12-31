@@ -2,7 +2,8 @@ import * as T from '../wreckshift/vendor/three.module.min.js'
 import {dist,clamp,walk,rand} from './world.js'
 import {interiorKit} from './indoor-kit.js'
 import {kiosk,commuters} from './arcade.js'
-import {depth,lip,steps,tread,riser,flight} from './passage.js'
+import {corridor} from './vestibule.js?v=walk3'
+import {depth,lip,steps,tread,riser,flight} from './passage.js?v=walk3'
 
 // One greyscale tile for the stone and paving. Flecks, saw marks and
 // mineral veins vary at the scale of a slab, including on the stairs.
@@ -29,7 +30,7 @@ function build(path){
  const group=new T.Group()
  const vertices=[],colors=[],faces=[],uv=[]
  const {length:L,sample}=path,ground=-depth
- const lyulin=path.a.station.name==='Люлин'
+ const lyulin=(path.inner||path).a.station.name==='Люлин'
  const gate=L/2
  const color=new T.Color()
  const point=(s,x,y)=>{
@@ -56,12 +57,14 @@ function build(path){
  }
  function sign(s,x,y,angle,text,accent,width=2.6){
   const canvas=document.createElement('canvas')
-  canvas.width=1024;canvas.height=184
+  canvas.width=768;canvas.height=138
   const c=canvas.getContext('2d')
+  c.scale(.75,.75)
   c.fillStyle='#102f47';c.fillRect(0,0,1024,184)
   c.fillStyle='#f9b534';c.fillRect(0,172,1024,12)
   c.fillStyle='#f2faff';c.font='bold 86px Arial';c.textBaseline='middle'
-  c.fillText(text,42,91,664)
+  if(!accent)c.textAlign='center'
+  c.fillText(text,accent?42:512,91,accent?664:936)
   c.fillStyle='#ffcb54';c.font='bold 82px Arial';c.textAlign='right'
   c.fillText(accent,970,91,244)
   const map=new T.CanvasTexture(canvas)
@@ -73,96 +76,109 @@ function build(path){
   mesh.position.set(p.x,y,p.z)
   group.add(mesh)
  }
- for(const reverse of [false,true]){
-  const at=d=>reverse?L-d:d
-  for(let i=0;i<steps;i++){
-   const a=lip+i*tread,s=at(a),t=at(a+tread),h=-(i+1)*riser
-   const light=1-.48*clamp(i/19,0,1)
-   flat(s,t,h,-1.49,1.49,i%2?0xa9a89f:0xbab9ad,light)
-   quad(0x69757a,point(s,-1.49,h),point(s,1.49,h),point(s,1.49,h+riser+.004),point(s,-1.49,h+riser+.004),.44,light)
-   flat(s,at(a+.037),h+.003,-1.45,1.45,i%5===0||i===steps-1?0xffbe38:0xe9e1c4,light)
+ if(path.inner)corridor({path,ground,flat,side,sign})
+ else crossing()
+ function crossing(){
+  for(const reverse of [false,true]){
+   const at=d=>reverse?L-d:d
+   for(let i=0;i<steps;i++){
+    const a=lip+i*tread,s=at(a),t=at(a+tread),h=-(i+1)*riser
+    const light=1-.48*clamp(i/19,0,1)
+    flat(s,t,h,-1.49,1.49,i%2?0xa9a89f:0xbab9ad,light)
+    quad(0x69757a,point(s,-1.49,h),point(s,1.49,h),point(s,1.49,h+riser+.004),point(s,-1.49,h+riser+.004),.44,light)
+    flat(s,at(a+.037),h+.003,-1.45,1.45,i%5===0||i===steps-1?0xffbe38:0xe9e1c4,light)
+    for(const k of [-1,1]){
+     flat(s,t,h+.005,k*1.12,k*1.21,0xf5b934)
+     const x=k*1.315,u=h+.96
+     quad(lyulin?0x21577a:0xb5c4c6,point(s,x,u),point(t,x,u-riser),point(t,x,u-riser+.055),point(s,x,u+.055),.49,1.08)
+     quad(lyulin?0x6190a9:0xd0d5d2,point(s,x,u+.055),point(t,x,u-riser+.055),point(t,x+.053*k,u-riser+.055),point(s,x+.053*k,u+.055))
+     if(i%4===0)side(s,at(a+.046),x,h,u,0x6a8390)
+     if(i<17&&!lyulin)side(s,at(Math.min(6.035,a+tread)),1.44*k,h-.05,.016,0xb7b5a7,.5,i%2?.87:.96)
+    }
+   }
+   const top=at(6)
+   quad(0x4c5560,point(top,-1.48,-.11),point(top,1.48,-.11),point(top,1.48,.02),point(top,-1.48,.02))
+   for(const k of [-1,1])side(at(.61),at(6.02),k*1.457,-3.3,.014,0x8a8882)
+   if(lyulin){
+    // Veined grey stone in courses that continue below the parapets.
+    const slate=[0x8d99a3,0xaab5bb,0xb5babb,0x929fa9,0xc0c5bf,0x96a6b0,0x9ca5a6]
+    for(const k of [-1,1])for(let i=0;i<6;i++)for(let j=0;j<=i+1;j++){
+     const a=lip+i*.894,b=a+.884,y=-.427*j
+     const light=.84-j*.069
+     side(at(a),at(b),1.44*k,y-.419,y,slate[(3*i+5*j+k+1)%7],light*.78,light)
+    }
+   }
+   sign(at(flight+1),0,ground+2.775,reverse?Math.PI:0,'Изход №'+(reverse?path.b:path.a).ref,'↑')
+  }
+  // Keep the first metre of ceiling high enough for the ascending flight.
+  const roof=s=>Math.min(-.106,ground+3.45+Math.max(0,9.3-Math.min(s,L-s))*.315)
+  const {panels:n,stalls}=path
+  for(let i=0;i<n;i++){
+   const a=6+(L-12)*i/n,b=6+(L-12)*(i+1)/n,mid=(a+b)*.5
+   const lit=.8+.23*Math.cos((mid-gate)*1.46)
+   const h=roof(a),g=roof(b)
+   const opening=Math.abs(mid-gate)<1.53
    for(const k of [-1,1]){
-    flat(s,t,h+.005,k*1.12,k*1.21,0xf5b934)
-    const x=k*1.315,u=h+.96
-    quad(lyulin?0x21577a:0xb5c4c6,point(s,x,u),point(t,x,u-riser),point(t,x,u-riser+.055),point(s,x,u+.055),.49,1.08)
-    quad(lyulin?0x6190a9:0xd0d5d2,point(s,x,u+.055),point(t,x,u-riser+.055),point(t,x+.053*k,u-riser+.055),point(s,x+.053*k,u+.055))
-    if(i%4===0)side(s,at(a+.046),x,h,u,0x6a8390)
-    if(i<17&&!lyulin)side(s,at(Math.min(6.035,a+tread)),1.44*k,h-.05,.016,0xb7b5a7,.5,i%2?.87:.96)
-   }
-  }
-  const top=at(6)
-  quad(0x4c5560,point(top,-1.48,-.11),point(top,1.48,-.11),point(top,1.48,.02),point(top,-1.48,.02))
-  for(const k of [-1,1])side(at(.61),at(6.02),k*1.457,-3.3,.014,0x8a8882)
-  if(lyulin){
-   // Veined grey stone in courses that continue below the parapets.
-   const slate=[0x8d99a3,0xaab5bb,0xb5babb,0x929fa9,0xc0c5bf,0x96a6b0,0x9ca5a6]
-   for(const k of [-1,1])for(let i=0;i<6;i++)for(let j=0;j<=i+1;j++){
-    const a=lip+i*.894,b=a+.884,y=-.427*j
-    const light=.84-j*.069
-    side(at(a),at(b),1.44*k,y-.419,y,slate[(3*i+5*j+k+1)%7],light*.78,light)
-   }
-  }
-  sign(at(flight+1),0,ground+2.775,reverse?Math.PI:0,'Изход №'+(reverse?path.b:path.a).ref,'↑')
- }
- // Keep the first metre of ceiling high enough for the ascending flight.
- const roof=s=>Math.min(-.106,ground+3.45+Math.max(0,9.3-Math.min(s,L-s))*.315)
- const {panels:n,stalls}=path
- for(let i=0;i<n;i++){
-  const a=6+(L-12)*i/n,b=6+(L-12)*(i+1)/n,mid=(a+b)*.5
-  const lit=.8+.23*Math.cos((mid-gate)*1.46)
-  const h=roof(a),g=roof(b)
-  const opening=Math.abs(mid-gate)<1.53
-  for(const k of [-1,1]){
-   const x=k*1.465
-   const shop=stalls.some(w=>w.side===k&&i>=w.start&&i<w.start+7)
-   const low=shop?ground+2.59:opening?ground+2.53:ground
-   quad(0xbfc4bd,point(a,x,low),point(b,x,low),point(b,x,g+.055),point(a,x,h+.055),.36*lit,lit)
-   if(low===ground){
-    for(let j=0;j<7;j++){
-     const y=ground+.47*j
-     const stone=lyulin?[0x626066,0x736d68,0x746e6e,0x7d7772][(i+j*3)%4]:j===4?0x176186:0xd9d7c8
-     side(a+.006,b-.006,k*1.455,y,y+.46,j===0?0x4c5c6a:stone,lit*(j?.68:.4),lit*(j?.88:.58))
-    }
-    if(lyulin){
-     // Cladding on the piers flanking the walkway. Leave the gate clear.
-     if(i%8===0){
-      for(const s of [a,b])quad(0xc9bdab,point(s,1.457*k,ground),point(s,1.37*k,ground),point(s,1.37*k,h),point(s,1.457*k,h),.33,lit)
-      for(let j=0;j<7;j++)side(a,b,k*1.37,ground+j*.48,ground+(j+1)*.48-.012,0xf3ebdb,.69+.05*j,lit)
+    const x=k*1.465
+    const shop=stalls.some(w=>w.side===k&&i>=w.start&&i<w.start+7)
+    const low=shop?ground+2.59:opening&&(k>0||path.outward)?ground+2.53:ground
+    quad(0xbfc4bd,point(a,x,low),point(b,x,low),point(b,x,g+.055),point(a,x,h+.055),.36*lit,lit)
+    if(low===ground){
+     for(let j=0;j<7;j++){
+      const y=ground+.47*j
+      const stone=lyulin?[0x626066,0x736d68,0x746e6e,0x7d7772][(i+j*3)%4]:j===4?0x176186:0xd9d7c8
+      side(a+.006,b-.006,k*1.455,y,y+.46,j===0?0x4c5c6a:stone,lit*(j?.68:.4),lit*(j?.88:.58))
      }
-    }else{
-     side(a,b,k*1.45,ground+1.81,ground+1.855,0xeeb641,lit)
-     side(a,b,k*1.45,ground+.12,ground+.15,0xedc074,lit)
+     if(lyulin){
+      // Cladding on the piers flanking the walkway. Leave the gate clear.
+      if(i%8===0){
+       for(const s of [a,b])quad(0xc9bdab,point(s,1.457*k,ground),point(s,1.37*k,ground),point(s,1.37*k,h),point(s,1.457*k,h),.33,lit)
+       for(let j=0;j<7;j++)side(a,b,k*1.37,ground+j*.48,ground+(j+1)*.48-.012,0xf3ebdb,.69+.05*j,lit)
+      }
+     }else{
+      side(a,b,k*1.45,ground+1.81,ground+1.855,0xeeb641,lit)
+      side(a,b,k*1.45,ground+.12,ground+.15,0xedc074,lit)
+     }
+    }else if(!shop&&k>0&&!path.inward){
+     // Down flight at the platform. All other openings meet a real path.
+     side(a,b,3.8,ground-.9,ground+2.65,0x14293a)
+     for(let n=0;n<7;n++){
+      const x=1.46+n*.33
+      flat(a,b,ground-.13*n,x,x+.33,0x526272)
+      flat(a,b,ground-.13*n+.009,x,x+.055,0xfac450)
+     }
+     flat(a,b,ground+2.56,1.45,3.81,0x1e5478)
+     if(Math.abs(mid-gate)>1.05){
+      const u=mid<gate?a:b
+      quad(0x235378,point(u,1.45,ground-.98),point(u,3.82,ground-.98),point(u,3.82,ground+2.6),point(u,1.45,ground+2.6))
+     }
     }
-   }else if(!shop){
-    // Recessed links to the platform and the exit hall on opposite walls.
-    side(a,b,k*2.1,ground,ground+2.65,k>0?0x143245:0x493729)
-    if(Math.abs(mid-gate)>1)for(const edge of [a,b]){
-     quad(k>0?0x1e5478:0xda922c,point(edge,k*1.4,ground),point(edge,k*2.15,ground),point(edge,k*2.15,ground+2.56),point(edge,k*1.4,ground+2.56))
-    }
-    flat(a,b,ground,k*1.39,k*2.13,0x244662)
    }
+   quad(0x5d686e,point(a,-1.47,h),point(a,1.47,h),point(b,1.47,g),point(b,-1.47,g),lit*.7)
+   if(lyulin&&a>flight+.5&&b<L-flight-.5){
+    flat(a,b-.023,h-.018,-1.455,1.455,0x453e3a,lit)
+    if(i%4===0)flat(a,a+.463,h-.079,-.57,.57,0xfff5dc,1.36)
+    else for(let j=1;j<=6;j++)flat(a+j*.068,a+j*.068+.022,h-.031,-1.45,1.45,0x211d1a,.72)
+   }
+   const s=Math.max(flight,a),t=Math.min(L-flight,b)
+   if(s>=t)continue
+   flat(s,t,ground-.008,-1.47,1.47,0x41494c)
+   for(let j=-3;j<3;j++)flat(s,t-.007,ground,j*.49+.004,(j+1)*.49-.004,0x899396,lit*(.72+.08*Math.sin(i*3+j)))
+   for(const k of [-1,1]){
+    flat(s,t,ground+.009,k*1.16,k*1.235,0xf7b733,lit)
+    flat(s,t,ground+.009,k*1.26,k*1.28,0xffdb79,lit)
+    if(i%8<3)flat(s,t,ground+3.396,k*.96,k*1.09,0xfff9df,1.72)
+   }
+   if(Math.abs(mid-gate)<.51)flat(s,t,ground+.013,-1.43,1.43,0xfac450)
   }
-  quad(0x5d686e,point(a,-1.47,h),point(a,1.47,h),point(b,1.47,g),point(b,-1.47,g),lit*.7)
-  if(lyulin&&a>flight+.5&&b<L-flight-.5){
-   flat(a,b-.023,h-.018,-1.455,1.455,0x453e3a,lit)
-   if(i%4===0)flat(a,a+.463,h-.079,-.57,.57,0xfff5dc,1.36)
-   else for(let j=1;j<=6;j++)flat(a+j*.068,a+j*.068+.022,h-.031,-1.45,1.45,0x211d1a,.72)
-  }
-  const s=Math.max(flight,a),t=Math.min(L-flight,b)
-  if(s>=t)continue
-  flat(s,t,ground-.008,-1.47,1.47,0x41494c)
-  for(let j=-3;j<3;j++)flat(s,t-.007,ground,j*.49+.004,(j+1)*.49-.004,0x899396,lit*(.72+.08*Math.sin(i*3+j)))
-  for(const k of [-1,1]){
-   flat(s,t,ground+.009,k*1.16,k*1.235,0xf7b733,lit)
-   flat(s,t,ground+.009,k*1.26,k*1.28,0xffdb79,lit)
-   if(i%8<3)flat(s,t,ground+3.396,k*.96,k*1.09,0xfff9df,1.72)
-  }
-  if(Math.abs(mid-gate)<.51)flat(s,t,ground+.013,-1.43,1.43,0xfac450)
+  const more=path.outward?.outer
+  sign(gate,1.355,ground+2.725,Math.PI*.5,'М    Перон','↓')
+  if(more)sign(gate,-1.355,ground+2.725,-Math.PI*.5,more.label,'↓')
+  else sign(gate,-1.35,ground+1.98,-Math.PI*.5,'← №'+path.a.ref+'      №'+path.b.ref+' →','',2.24)
+  const branch=more?'№'+more.a.ref+' / №'+more.b.ref:''
+  sign(gate-2.85,0,ground+2.83,Math.PI,(more?'← '+branch+'   ':'')+'↑ №'+path.b.ref,'М →')
+  sign(gate+2.85,0,ground+2.83,0,'← М    ↑ №'+path.a.ref,more?branch+' →':'')
  }
- sign(gate,1.355,ground+2.725,Math.PI*.5,'М    Перон','↓')
- sign(gate,-1.355,ground+2.725,-Math.PI*.5,'Изходи','↓')
- sign(gate-2.85,0,ground+2.83,Math.PI,'← Изходи    ↑ Улица','M  →')
- sign(gate+2.85,0,ground+2.83,0,'← M    ↑ Улица','Изходи →')
  const geo=new T.BufferGeometry()
  geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
  geo.setAttribute('color',new T.Float32BufferAttribute(colors,3))
@@ -197,12 +213,14 @@ export function underpass(scene,city,low,reduced){
   // granite and flipping the ground mask as two entrances trade places.
   if(trip?.path!==lastPath||Math.abs(lastX-p.x)>2||Math.abs(lastZ-p.z)>2){
    lastX=p.x;lastZ=p.z;lastPath=trip?.path
+   const cluster=trip?.path.end
    const selected=[]
    for(const route of city.passages||[]){
-    const d=route===lastPath?-1:Math.min(dist(p,route.a),dist(p,route.b))
+    const d=cluster&&route.end===cluster?-1:Math.min(dist(p,route.a),dist(p,route.b))
     if(d<(active.has(route)?73:58))selected.push({route,d})
    }
    const keep=new Set(selected.sort((a,b)=>a.d-b.d).slice(0,cuts.length/2).map(item=>item.route))
+   for(const link of cluster?.links||[])keep.add(link)
    for(const [route,mesh] of active)if(!keep.has(route)){
     scene.remove(mesh);active.delete(route)
     for(const child of mesh.children){
@@ -215,14 +233,14 @@ export function underpass(scene,city,low,reduced){
      const mesh=build(path)
      active.set(path,mesh);scene.add(mesh)
     }
-    for(const d of [path.a,path.b])cuts[n++].set(d.x,d.z,Math.sin(d.yaw),Math.cos(d.yaw))
+    if(!path.inner)for(const d of [path.a,path.b])cuts[n++].set(d.x,d.z,Math.sin(d.yaw),Math.cos(d.yaw))
    }
    while(n<cuts.length)cuts[n++].set(1e6,1e6,0,1)
   }
   for(const [route,mesh] of active){
    const inside=trip?.path===route
-   mesh.visible=!trip||inside||eye.y>-.6
-   if(inside&&!mesh.userData.shops)furnish(mesh,route)
+   mesh.visible=!trip||trip.path.end===route.end||eye.y>-.6
+   if(inside&&!route.inner&&!mesh.userData.shops)furnish(mesh,route)
    if(mesh.userData.shops)for(const child of mesh.userData.shops)child.visible=inside
    for(const child of mesh.children)if(child.userData.sign)child.visible=child.position.distanceToSquared(eye)>1.95
   }
@@ -235,14 +253,23 @@ export function followStairs(trip,look,tilt,pos,target){
  const {path,s,side}=trip,here=path.sample(s,side)
  const angle=look-here.yaw
  const across=Math.sin(angle)
- const back=Math.min(3.47,Math.abs(across)<.01?10:(1.23-Math.sign(across)*side)/Math.abs(across))
- const t=s-Math.cos(angle)*back
- const eye=path.sample(t,clamp(side+across*back+.29*Math.cos(angle),-1.23,1.23))
- const near=Math.min(t,path.length-t)
+ // At a junction the camera can stay in the corridor behind you.
+ // Reeling it all the way in here hides one of the arrows on phones.
+ const along=Math.cos(angle)
+ const behind=across>0?path.inward:path.outward
+ const off=s-path.length/2
+ const opening=behind&&Math.abs(across)>.88
+ const reach=opening?clamp((1.17-Math.abs(off-along*2.35))/.5,0,1)*2.65:0
+ const back=Math.min(3.47,Math.abs(across)<.01?10:(1.23+reach-Math.sign(across)*side)/Math.abs(across))
+ const t=s-along*back,shift=side+across*back+.29*along
+ const eye=reach&&Math.abs(shift)>1.46?
+  behind.sample(across>0?behind.length-shift:-shift,clamp(t-path.length/2,-1.2,1.2)):
+  path.sample(t,clamp(shift,-1.23,1.23))
+ const near=path.inner?12:Math.min(t,path.length-t)
  // Start ducking under the lintel before the camera reaches it. Ease
  // the arm back to the outside shoulder position at the pavement.
  const roof=Math.min(2.36,-.23+Math.max(0,5.75-near)*.96,-depth+3.28+Math.max(0,9.3-near)*.315+Math.max(0,5.75-near)*.65)
- const ramp=clamp((Math.min(s,path.length-s)-.12)/1.62,0,1)
+ const ramp=path.inner?1:clamp((Math.min(s,path.length-s)-.12)/1.62,0,1)
  const mix=ramp*ramp*(3-2*ramp)
  const y=Math.min(roof,Math.max(here.y+1.53,eye.y+2.16+tilt*1.6))
  pos.x+=(eye.x-pos.x)*mix;pos.y+=(y-pos.y)*mix;pos.z+=(eye.z-pos.z)*mix

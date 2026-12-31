@@ -1,8 +1,7 @@
 import * as T from '../wreckshift/vendor/three.module.min.js'
 import {clamp} from './world.js'
-import {bay,atStairs,closestDoor,blockedPlatform} from './metro.js'
+import {bay,stairRise,closestDoor,blockedPlatform} from './metro.js?v=walk3'
 import {interior,batch,tileFloor,walker,follow,signs} from './indoor-kit.js'
-import {drawLobby,vestibule} from './vestibule.js'
 
 const steel=0x9ca9ab,dark=0x152636,cream=0xefeede,gold=0xffbd36
 const graphite=0x383d43,marble=0xebe2d2,pi=Math.PI
@@ -56,12 +55,10 @@ function furniture({box,lit,sign},station,style){
 }
 
 function architecture(kit,station,style){
- const {scene,box,lit,sign,tube,glass}=kit
+ const {scene,box,lit,sign,tube}=kit
  const {end,doors,name}=station,{roof,accent}=style,park=name===names[2]
  const length=2*end
- tileFloor(scene,-2,0,12.5,length,style.stone,.75,[
-  ...station.furniture,...doors.map(d=>({x:-6.47,z:d.at,w:3.85,d:3.41}))
- ])
+ tileFloor(scene,-2,0,12.5,length,style.stone,.75,station.furniture)
  box(0x807d73,-2,-.48,0,12.5,.95,length)
  box(0x454954,-2,roof+.1,0,22,.23,length)
  // Slatted soffit with recessed lighting and transverse seams.
@@ -112,43 +109,48 @@ function architecture(kit,station,style){
     lit(c,rail+side*1.7,2.8-i*.22,z-endSide*.12,.11,.11,.04)
    }
   }
-  box(0x565856,-2,roof/2,side*end,12.5,roof,.25)
-  sign('М    '+name.toUpperCase(),-.2,2.37,side*(end-.135),5.2,.85,side<0?0:pi)
+  // The island has one open staircase at either end. The numbers
+  // correspond to the same branches as the signs in the passage above.
+  const exit=station.ends.find(e=>e.sign===side)
+  const angle=side>0?pi:0
+  for(let i=0;i<14;i++){
+   const h=(i+1)*.1225,z=side*(end-4.9+(i+.5)*.35)
+   box(i%2?0xa4a09a:0xbab5a8,-2,h/2,z,12.46,h,.35)
+   box(i===0||i===13?gold:0x555a58,-2,h+.004,z-side*.145,12.44,.008,.047)
+  }
+  for(const x of [-8.05,4.05]){
+   for(let i=0;i<=6;i++){
+    const z=side*(end-4.9+i*.8)
+    box(steel,x,stairRise(station,z)+.48,z,.06,.96,.06)
+   }
+   box(steel,x,1.81,side*(end-2.45),.09,.09,5.2,-side*Math.atan(.35))
+  }
+  // The landing beyond the top step is visible before the player
+  // reaches the crossing. Repeat its stripes and pavement directions.
+  const floor=stairRise(station,end)
+  const crossing=exit.paths[0]
+  box(0xa6a59f,-2,floor-.06,side*(end+1.95),12.5,.12,3.9)
+  box(graphite,-2,roof+.05,side*(end+1.95),12.5,.1,3.9)
+  box(marble,-2,roof/2,side*(end+3.9),12.5,roof,.2)
+  box(accent,-2,floor+1.11,side*(end+3.78),12.45,.32,.03)
+  for(const x of [-8.19,4.19])box(marble,x,roof/2,side*(end+1.95),.12,roof,3.9)
+  for(const off of [.39,3.39])box(gold,-2,floor+.008,side*(end+off),12.35,.014,.1)
+  for(const x of [-5,1])lit(0xfff9df,x,roof-.12,side*(end+1.95),.2,.1,3.85)
+  sign('← №'+crossing.a.ref+'          №'+crossing.b.ref+' →',-2,floor+1.69,side*(end+3.75),5.2,.68,angle)
+
+  lit(0xfff1d2,-2,roof-.29,side*(end-.35),11,.12,.19)
+  for(const z of [end-3.1,end*.39]){
+   const h=z>end*.5?3.77:3.1
+   const label='↑  № '+exit.label+'   ·   '+exit.toward
+   for(const x of [-4.6,1.45]){
+    box(graphite,x,h,z*side,5.54,.7,.1)
+    for(const i of [-1,1])box(steel,x+i*2.39,(roof+h)/2,z*side,.043,roof-h,.043)
+    sign(label,x,h,side*(z-.055),5.48,.65,angle,'#ffcb48','#112538')
+    sign('М   '+name.toUpperCase(),x,h,side*(z+.055),5.48,.65,angle+pi)
+   }
+  }
  }
  furniture(kit,station,style)
- for(const door of doors){
-  const z=door.at
-  // Low stone stringers and glass guards keep the opposite track in view.
-  for(const side of [-1,1]){
-   const v=z+side*1.68
-   box(0x8c8980,-6.47,.53,v,3.87,1.06,.17)
-   glass(0x80c7dc,-6.47,1.99,v,3.86,1.85,.068)
-   for(let j=0;j<=4;j++)box(steel,-4.55-j*.94,1.48,v,.062,2.96,.07)
-   box(steel,-6.44,2.92,v,3.84,.075,.075)
-   box(steel,-6.51,1.92,z+side*1.44,4.15,.075,.073,-.47)
-  }
-  for(let k=0;k<12;k++){
-   const x=-4.86-.31*k,h=(k+1)*.153
-   box(0x827d73,x,h/2,z,.31,h,3.23)
-   box(k===0?gold:0xc3b7a4,x+.13,h,z,.05,.024,3.22)
-  }
-  box(marble,-8.41,2.02,z,.17,4.05,3.5)
-  lit(0xffecbc,-8.3,2.87,z,.09,2.2,3.05)
-  box(steel,-6.46,4.05,z,4.13,.14,3.52)
-  box(dark,-4.58,3.42,z,.21,.66,3.6)
-  sign('↖  '+door.route.end.wings.map(w=>w.label).join('  /  ')+'   ·   '+door.route.end.toward,-4.46,3.42,z,3.54,.59,pi/2,'#ffcb48','#112538')
-  box(gold,-1.55,.014,z,5.98,.018,.235)
-  // Hang the sign on the approach side so it doesn't fill the portrait
-  // camera just as the walker reaches the door.
-  const approach=z+Math.sign(z)*2.46
-  for(const i of [-1,1])box(steel,-1.55+i*1.59,(roof+3.78)/2,approach,.039,roof-3.78,.04)
-  box(dark,-1.55,3.8,approach,3.94,.56,.11)
-  for(const s of [-1,1]){
-   const exit='Изходи '+door.route.end.wings.map(w=>w.label).join(' / ')
-   sign(s===1?'← '+exit+'     М  '+name:'М  '+name+'     '+exit+' →',
-    -1.55,3.8,approach+s*.064,3.88,.54,s===1?0:pi)
-  }
- }
 }
 
 function carriage(scene,station){
@@ -242,7 +244,6 @@ function build(station){
 
 // All three stations share one renderer and one cast. No surface draw calls underground.
 export function underground(renderer,reduced,person){
- const lobbies=new Map()
  const halls=new Map(),camera=new T.PerspectiveCamera(60,1,.045,190)
  const hero=walker(0,false,person),riders=Array.from({length:7},(_,i)=>walker(i+16,i%3===0))
  const prepared=s=>{
@@ -253,11 +254,6 @@ export function underground(renderer,reduced,person){
  return (hall,t)=>{
   const {ride,station,look}=hall
   camera.aspect=innerWidth/innerHeight
-  if(hall.lobby){
-   const {end}=hall.lobby
-   if(!lobbies.has(end))lobbies.set(end,vestibule(end))
-   return drawLobby(renderer,camera,hero,lobbies.get(end),hall.lobby,t,riders,reduced)
-  }
   const {scene,train,other,doors}=prepared(station)
   const progress=ride?ride.elapsed/ride.duration:0
   if(ride&&progress>.48)prepared(ride.to)
@@ -265,14 +261,14 @@ export function underground(renderer,reduced,person){
   train.position.z=ride&&!reduced?ride.dir*run*run*station.end*2.4:0
   other.position.z=reduced?-9:((t+4)%18)*12-station.end-25
   const door=closestDoor(hall)
-  const rise=atStairs(hall)?clamp((-hall.x-4.64)*.5,0,1.4):0
+  const rise=stairRise(station,hall.z)
   hero(scene,hall.x,rise,hall.z,hall.yaw,t,hall.speed,!ride)
   for(const [i,draw] of riders.entries()){
    const z=station.doors[(i+2)%station.doors.length].at
    if(i<3)draw(train,6.51,.145,z+.52,-1.42,reduced?0:t)
    else{
     const x=i%2?2.45:-3.24
-    const at=i===4&&!reduced?Math.sin(t*.074)*station.end*.59:z+2.94
+    const at=i===4&&!reduced?Math.sin(t*.074)*station.end*.59:clamp(z+2.94,5.7-station.end,station.end-5.7)
     const speed=i===4&&!reduced?Math.cos(t*.074)*station.end*.0437:0
     draw(scene,x,0,at,speed?speed<0?pi:0:i%2?1.26:-1.45,reduced?0:t,Math.abs(speed),
      Math.hypot(x-hall.x,at-hall.z)>1.24&&Math.abs(at-hall.z)<32)
