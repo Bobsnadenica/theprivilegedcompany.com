@@ -63,7 +63,6 @@
         });
         translated.forEach(node => { node.textContent = node.dataset[lang]; });
         search.placeholder = lang === 'bg' ? 'Търси по име или тема…' : 'Search by name or topic…';
-        document.getElementById('theme-toggle').setAttribute('aria-label', lang === 'bg' ? 'Тъмна тема' : 'Dark theme');
         document.getElementById('map').setAttribute('aria-label', lang === 'bg' ? 'Позиция на Международната космическа станция' : 'International Space Station position');
         filter();
     }
@@ -89,19 +88,6 @@
     function clearSearch() { search.value = ''; filter(); search.focus(); }
     clear.addEventListener('click', clearSearch);
     search.addEventListener('keydown', event => { if (event.key === 'Escape') clearSearch(); });
-    const toggle = document.getElementById('theme-toggle');
-    function setTheme(dark) {
-        root.classList.toggle('dark', dark);
-        toggle.setAttribute('aria-pressed', String(dark));
-        document.getElementById('sun-icon').classList.toggle('hidden', !dark);
-        document.getElementById('moon-icon').classList.toggle('hidden', dark);
-        document.getElementById('theme-color-meta').content = dark ? '#10100f' : '#fb7e14';
-    }
-    // Honour the main site preference, with a fallback for older hub visits.
-    setTheme((read('tpc-theme') || read('theme')) !== 'light');
-    toggle.addEventListener('click', () => {
-        const dark = !root.classList.contains('dark'); setTheme(dark); save('tpc-theme', dark ? 'dark' : 'light');
-    });
     translate();
     document.getElementById('project-controls').hidden = false;
     // The hub no longer needs or retains precise location from the legacy map.

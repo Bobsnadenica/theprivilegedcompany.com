@@ -89,7 +89,7 @@ assert.ok(desktop.field.particles.length <= 220);
 const still = JSON.stringify(desktop.field.particles);
 desktop.events.get('pointermove')({ pointerType: 'mouse', clientX: 200, clientY: 400 });
 desktop.events.get('pointerdown')({ clientX: 200, clientY: 400 });
-desktop.events.get('themechange')();
+desktop.advance(12000);
 assert.equal(JSON.stringify(desktop.field.particles), still, 'Reduced motion freezes positions and pointer effects');
 assert.equal(desktop.field.ripples.length, 0);
 desktop.media.matches = false; desktop.events.get('motion')();

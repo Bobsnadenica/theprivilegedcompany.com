@@ -123,7 +123,7 @@ for (const key of Object.keys(pageMeta)) {
     const localized = replaceBlock(lang === 'bg' ? bulgarianPage(html) : html, 'search', searchHead(key, lang));
     const other = lang === 'bg' ? 'en' : 'bg';
     const page = replaceBlock(localized, 'language', `<noscript>
-    <style>.hud-actions .language-switcher, .hud-actions #theme-toggle { display: none; }</style>
+    <style>.hud-actions .language-switcher { display: none; }</style>
     <a class="btn-hud" lang="${other}" hreflang="${other}" href="${routePath(key, other)}">${other === 'bg' ? 'Български' : 'English'}</a>
 </noscript>`);
     await mkdir(path.join(root, route), { recursive: true });

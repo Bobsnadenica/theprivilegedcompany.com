@@ -141,7 +141,7 @@ document.events.visibilitychange();
 assert.equal(frames.size, 1);
 intersection([{ isIntersecting: false }]);
 const offscreenPaints = paints;
-document.events.themechange();
+document.events.visibilitychange();
 assert.equal(frames.size, 0, 'Offscreen and other routes stop work');
 assert.equal(paints, offscreenPaints);
 intersection([{ isIntersecting: true }]);

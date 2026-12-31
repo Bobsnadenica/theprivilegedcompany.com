@@ -213,7 +213,6 @@ export const translations = {
             "Business Engineering": "Инженерство за бизнеса",
             "Data & Intelligence": "Данни и анализи",
             "IT Solutions, App & Website Development": "IT решения, приложения и уебсайтове",
-            "Switch theme": "Сменете темата",
             "View services": "Вижте услугите",
             "Return home": "Към началото",
             "The link may be outdated or the address may be incorrect. Return home or explore our services to continue.": "Връзката може да е остаряла или адресът да е неточен. Върнете се в началото или разгледайте услугите ни.",

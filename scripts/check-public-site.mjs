@@ -457,6 +457,8 @@ for (const route of [...shells, '404.html']) {
     const file = route === '404.html' ? route : `${route}index.html`;
     const html = await readFile(new URL('../' + file, import.meta.url), 'utf8');
     if (route !== '404.html') {
+        assert.match(html, /<meta name="color-scheme" content="dark">/, file);
+        assert.doesNotMatch(html, /theme-toggle|tpc-theme|data-theme=/, file + ': retired theme selector');
         const nav = html.match(/<ul id="main-nav">([\s\S]*?)<\/ul>/)?.[1];
         const portalHref = route.startsWith('bg/') ? '/portal/?lang=bg' : '/portal/';
         const portal = nav?.match(/<a [^>]*href="\/portal\/(?:\?lang=bg)?"[^>]*>/)?.[0];
@@ -525,24 +527,20 @@ const luminance = hex => {
     const channels = hex.slice(1).match(/../g).map(pair => parseInt(pair, 16) / 255).map(c => c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
     return channels[0] * 0.2126 + channels[1] * 0.7152 + channels[2] * 0.0722;
 };
-for (const theme of [':root', ':root[data-theme="light"]']) {
-    const block = css.slice(css.indexOf(theme + ' {')).split('}')[0];
-    const tokens = Object.fromEntries([...block.matchAll(/(--c-[a-z-]+):\s*(#[a-f0-9]{6})/g)].map(([, key, value]) => [key, value]));
-    const surfaces = ['--c-bg', '--c-surface', '--c-surface-strong'];
-    const pairs = ['--c-fg', '--c-muted', '--c-accent', '--c-accent-strong'].flatMap(fg => surfaces.map(bg => [fg, bg]));
-    pairs.push(['--c-on-accent', '--c-accent'], ['--c-on-accent', '--c-accent-strong']);
-    if (theme !== ':root') {
-        for (const bg of surfaces) pairs.push(['--c-control-border', bg, 3]);
-        // The hero uses dark lettering on orange. The header reverses the pair.
-        pairs.push(['--c-fg', '--c-orange'], ['--c-fg', '--c-orange-hover'], ['--c-control-border', '--c-fg', 3]);
-    }
-    for (const [fg, bg, minimum = 4.5] of pairs) {
-        const a = luminance(tokens[fg]), b = luminance(tokens[bg]);
-        const ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
-        assert.ok(ratio >= minimum, `${theme}: ${fg}/${bg} contrast ${ratio.toFixed(2)}`);
-    }
+assert.doesNotMatch(source, /tpc-theme|theme-toggle/);
+assert.doesNotMatch(css, /\[data-theme|theme-toggle|prefers-color-scheme/);
+const palette = css.match(/:root\s*\{([^}]+)\}/)[1];
+assert.match(palette, /color-scheme:\s*dark;/);
+const tokens = Object.fromEntries([...palette.matchAll(/(--c-[a-z-]+):\s*(#[a-f0-9]{6})/g)].map(([, key, value]) => [key, value]));
+const surfaces = ['--c-bg', '--c-surface', '--c-surface-strong'];
+const pairs = ['--c-fg', '--c-muted', '--c-accent', '--c-accent-strong'].flatMap(fg => surfaces.map(bg => [fg, bg]));
+pairs.push(['--c-on-accent', '--c-accent'], ['--c-on-accent', '--c-accent-strong']);
+for (const [fg, bg] of pairs) {
+    const a = luminance(tokens[fg]), b = luminance(tokens[bg]);
+    const ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+    assert.ok(ratio >= 4.5, `${fg}/${bg} contrast ${ratio.toFixed(2)}`);
 }
-console.log('Form privacy defaults and palette contrast passed for text (4.5:1) and light-theme control edges (3:1).');
+console.log('Form privacy defaults, dark-only rendering and palette text contrast (4.5:1) passed.');
 
 // Service cards expose real, encoded links without nested interactive wrappers.
 const serviceCards = ['Licensed Market Intelligence', 'Learn Any Tech Topic'].map(name => ({

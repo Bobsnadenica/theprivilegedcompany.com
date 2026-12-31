@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-irGoY1c0IU9ICVxf0ib0bW9lPvdyx0wTjV/c8XX++Ko=' 'sha256-ZUJhLLxqmeCLmq4xv2cJgd2VLEZEOVAI8uZG+dYK/6o=' 'sha256-1gCLGiQPJzDw0FzxDxE6gLqlfmv1ZTd4PTdWaUUVja0='; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://cognito-identity.eu-west-1.amazonaws.com https://theprivilegedcompany-bucket.s3.eu-west-1.amazonaws.com; base-uri 'self'; form-action 'self' mailto:; object-src 'none'; upgrade-insecure-requests">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-irGoY1c0IU9ICVxf0ib0bW9lPvdyx0wTjV/c8XX++Ko=' 'sha256-1gCLGiQPJzDw0FzxDxE6gLqlfmv1ZTd4PTdWaUUVja0='; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://cognito-identity.eu-west-1.amazonaws.com https://theprivilegedcompany-bucket.s3.eu-west-1.amazonaws.com; base-uri 'self'; form-action 'self' mailto:; object-src 'none'; upgrade-insecure-requests">
     <base href="/">
     <script>
         // SPA fallback restore: 404.html redirects unknown paths to /?/orig-path
@@ -15,17 +15,6 @@
                 window.history.replaceState(null, null, l.pathname.slice(0, -1) + decoded + l.hash);
             }
         }(window.location));
-    </script>
-    <script>
-        // Apply the saved theme before first paint to avoid a flash of the wrong theme.
-        (function () {
-            try {
-                var t = localStorage.getItem('tpc-theme');
-                if (t === 'light' || t === 'dark') {
-                    document.documentElement.setAttribute('data-theme', t);
-                }
-            } catch (e) { /* storage blocked */ }
-        })();
     </script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <!-- search:start -->
@@ -67,7 +56,7 @@
     <!-- Typography -->
     <link rel="stylesheet" href="/assets/fonts/site.css">
 
-    <link rel="stylesheet" href="styles.css?v=site6">
+    <link rel="stylesheet" href="styles.css?v=site7">
     <link rel="modulepreload" href="site-seo.js?v=seo2">
     <link rel="modulepreload" href="service-pages.js?v=seo1">
 </head>
@@ -117,10 +106,6 @@
             </nav>
 
             <div class="hud-actions">
-                <button type="button" id="theme-toggle" class="theme-toggle" data-i18n-ignore aria-label="Switch theme" title="Switch theme">
-                    <svg class="theme-icon theme-icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
-                    <svg class="theme-icon theme-icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
-                </button>
                 <label class="language-switcher" data-i18n-ignore>
                     <svg class="language-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg>
                     <select id="language-select" aria-label="Language">
@@ -130,7 +115,7 @@
                 </label>
                 <!-- language:start -->
                 <noscript>
-                    <style>.hud-actions .language-switcher, .hud-actions #theme-toggle { display: none; }</style>
+                    <style>.hud-actions .language-switcher { display: none; }</style>
                     <a class="btn-hud" lang="bg" hreflang="bg" href="/bg/app-development/">Български</a>
                 </noscript>
                 <!-- language:end -->
@@ -368,6 +353,6 @@
         </footer>
     </div>
 
-    <script type="module" src="script.js?v=site4"></script>
+    <script type="module" src="script.js?v=site5"></script>
 </body>
 </html>

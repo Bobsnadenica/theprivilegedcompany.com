@@ -99,7 +99,6 @@ export class LightSculpture {
         this.stage.addEventListener('pointerleave', () => { this.pointer.x = this.pointer.y = 0; });
         this.motion.addEventListener('change', () => this.syncMotion());
         document.addEventListener('visibilitychange', () => this.syncMotion());
-        document.addEventListener('themechange', () => { this.readTheme(); this.syncMotion(); });
         this.resizeObserver = new ResizeObserver(() => this.resize());
         this.resizeObserver.observe(this.stage);
         this.intersectionObserver = new IntersectionObserver(entries => {
@@ -115,7 +114,6 @@ export class LightSculpture {
         this.accent = style.getPropertyValue('--c-accent-rgb').trim();
         this.highlight = style.getPropertyValue('--c-accent-strong-rgb').trim();
         this.starlight = style.getPropertyValue('--c-starlight-rgb').trim();
-        this.light = document.documentElement.dataset.theme === 'light';
     }
 
     resize() {
@@ -285,7 +283,7 @@ export class LightSculpture {
                 ctx.lineTo(threads[c], threads[c + 1]);
                 ctx.lineTo(threads[d], threads[d + 1]);
                 ctx.closePath();
-                ctx.fillStyle = `rgba(${this.light ? this.accent : this.starlight}, ${(this.light ? .05 + face.light * .24 : .025 + face.light * .38) * near * threadOpacity})`;
+                ctx.fillStyle = `rgba(${this.starlight}, ${(.025 + face.light * .38) * near * threadOpacity})`;
                 ctx.fill();
             }
         }
@@ -298,7 +296,7 @@ export class LightSculpture {
                 if (step === 0) ctx.moveTo(threads[i], threads[i + 1]);
                 else ctx.lineTo(threads[i], threads[i + 1]);
             }
-            if (!this.compact && !this.light) {
+            if (!this.compact) {
                 ctx.lineWidth = 3;
                 ctx.strokeStyle = `rgba(${this.accent}, ${near * .06 * threadOpacity})`;
                 ctx.stroke();

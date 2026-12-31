@@ -246,8 +246,8 @@ with the matching translation and script assets.
 
 The September 10 studio refresh adds a native SVG orbital hero, an illustrated
 three-step approach, quieter background composition, a compact header, visible
-showcase artwork, and editorial services/company layouts. Both languages and
-themes remain supported. No dependencies were added. Existing showcase artwork
+showcase artwork, and editorial services/company layouts. Both languages remain
+supported. No dependencies were added. Existing showcase artwork
 is reused; the atlas preview crops out outdated snapshot counts. New product
 screenshots and an approved portrait would be future content improvements.
 
@@ -293,7 +293,7 @@ The basic Python server serves existing route directories but does not reproduce
 | Location | Responsibility |
 | --- | --- |
 | `index.html` | Shared shell, inline home content, navigation/footer and SEO metadata |
-| `script.js` | SPA routing, translations, theme controls, contact delivery, service selection, animations and architecture interactions |
+| `script.js` | SPA routing, translations, contact delivery, service selection, animations and architecture interactions |
 | `styles.css` | Shared design tokens, layout, responsiveness, motion and accessibility styles |
 | `translations.js` | English/Bulgarian language metadata and Bulgarian text/attribute translations |
 | `site-seo.js` | Shared route metadata, canonical URLs, language pairs and structured data |
@@ -332,7 +332,7 @@ The main site uses vanilla JavaScript ES modules, CSS and the History API. The i
 
 Unknown paths use `views/not-found.html`. GitHub Pages routes them through `404.html` and the router marks them `noindex`. The separate `/dev/bg/` project keeps its original address.
 
-Theme and language preferences use `tpc-theme` and `tpc-language` in localStorage. Legacy `?lang=bg` and `?lang=en` links select the requested language and retain other parameters and fragments. Check `translations.js` when editing English text because the language switcher uses normalised English strings as lookup keys.
+The public site and project catalogue use the dark palette on every visit, regardless of earlier theme settings. The language switcher remembers the choice in `tpc-language` in localStorage. Legacy `?lang=bg` and `?lang=en` links select the requested language and retain other parameters and fragments. Check `translations.js` when editing English text because the language switcher uses normalised English strings as lookup keys.
 
 The public pages include a canvas background, animated text and cursor interactions, a service enquiry flow, and selectable architecture layers. They support keyboard focus, a skip link and reduced motion.
 
@@ -382,7 +382,7 @@ node --test dev/scripts/test-*.mjs
 
 Edit the shared `index.html` and source fragments outside the marked generated blocks. Add a route in `site-seo.js` with copy in both languages and link it from an existing page. For a dedicated service, edit `service-pages.js` and check the matching service key in `script.js`. Keep asset versions in sync across the shell, module imports and preload tags. Commit regenerated pages and the sitemap with their sources.
 
-For public-site changes, check direct route loading, navigation and Back/Forward, both languages, both themes, mobile layout, keyboard access, and reduced-motion behavior. There is no root package/test runner. Run each subproject's own checks when working in it.
+For public-site changes, check direct route loading, navigation and Back/Forward, both languages, mobile layout, keyboard access, and reduced-motion behavior. There is no root package/test runner. Run each subproject's own checks when working in it.
 
 The local reference check reads static HTML pages across the site. It uses exact Git filenames to catch broken links on case-sensitive hosts, checks IDs and anchors, and skips source templates and application-specific hash queries. Review new untracked files before publishing. The check includes them so it also works during development.
 

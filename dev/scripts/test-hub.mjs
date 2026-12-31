@@ -85,15 +85,16 @@ test('hub starts and switches EN/BG even when storage is denied', () => {
   assert.match(page.node('search-status').textContent,/2 от 2/);
   page.node('language').value='en';page.node('language').events.change();
   assert.equal(page.root.lang,'en');assert.equal(page.english.textContent,'Games');assert.match(page.urls[0],/lang=en/);
-  page.node('theme-toggle').events.click();assert.equal(page.root.classList.contains('dark'),false);assert.equal(page.node('theme-toggle').attributes['aria-pressed'],'false');
+  assert.equal(page.nodes.has('theme-toggle'),false);
   assert.equal(page.network.length,0);assert.equal(page.loaded.length,0);
 });
-test('hub keeps the site theme and ignores unsupported language overrides', () => {
-  const page = hub({search:'?lang=unknown', stored:{'tpc-language':'bg','tpc-theme':'light',theme:'dark'}});
+test('hub ignores retired light preferences and unsupported language overrides', () => {
+  const page = hub({search:'?lang=unknown', stored:{'tpc-language':'bg','tpc-theme':'light',theme:'light'}});
   assert.equal(page.root.lang, 'bg');
-  assert.equal(page.root.classList.contains('dark'), false);
-  page.node('theme-toggle').events.click();
-  assert.deepEqual(page.writes.at(-1), ['tpc-theme','dark']);
+  assert.match(source('../css/style.css'), /:root\{color-scheme:dark;/);
+  assert.doesNotMatch(source('../index.html'), /theme-toggle/);
+  assert.doesNotMatch(hubSource, /tpc-theme|theme-toggle|read\('theme'\)/);
+  assert.deepEqual(page.writes, []);
   assert.equal(hub({search:'?lang=en',stored:{'tpc-language':'bg'}}).root.lang, 'en');
 });
 test('category links keep language and referral context, but never copy the search text', () => {
@@ -127,11 +128,11 @@ test('hub search matches both languages, all words, sections and no-results stat
   search.value='игра браузъра';search.events.input();assert.deepEqual(page.cards.map(card=>card.hidden),[true,false]);
   search.value='<script>alert(1)</script>';search.events.input();assert.equal(page.node('no-results').hidden,false);assert.equal(page.node('clear-search').hidden,false);
   search.events.keydown({key:'Escape'});assert.equal(search.value,'');assert.equal(search.focused,true);assert.equal(page.node('no-results').hidden,true);assert.equal(page.node('clear-search').hidden,true);
-  assert.deepEqual(page.cards.map(card=>card.hidden),[false,false]);assert.equal(page.root.classList.contains('dark'),false);
+  assert.deepEqual(page.cards.map(card=>card.hidden),[false,false]);
 });
 
 function worker({networkResponse=new Response('fresh'),networkError=false,openError=false,cached=null,putError=false}={}) {
-  const listeners={};const puts=[];const additions=[];const deletions=[];const fetches=[];const cacheKeys=['tpc-dev-portal-v8','tpc-dev-portal-v9','other-project-cache'];let claimed=false;let skipped=false;
+  const listeners={};const puts=[];const additions=[];const deletions=[];const fetches=[];const cacheKeys=['tpc-dev-portal-v9','tpc-dev-portal-v10','other-project-cache'];let claimed=false;let skipped=false;
   const cache={addAll:async urls=>additions.push(...urls),put:async(url,response)=>{if(putError)throw new Error('full');puts.push([url,await response.text()]);},match:async()=>cached?.clone()};
   const context={URL,Response,self:{registration:{scope:'https://example.com/dev/'},addEventListener:(name,fn)=>listeners[name]=fn,skipWaiting:async()=>{skipped=true;},clients:{claim:async()=>{claimed=true;}}},
     caches:{open:async()=>{if(openError)throw new Error('storage denied');return cache;},keys:async()=>cacheKeys,delete:async key=>deletions.push(key)},
@@ -143,7 +144,7 @@ function worker({networkResponse=new Response('fresh'),networkError=false,openEr
 test('worker install owns only explicit hub files and activation preserves other apps', async () => {
   const sw=worker();assert.equal((await sw.lifecycle('install')).skipped,true);
   assert.ok(sw.additions.includes('https://example.com/dev/index.html'));assert.ok(sw.additions.every(url=>!url.includes('/password_game/')));
-  assert.equal((await sw.lifecycle('activate')).claimed,true);assert.deepEqual(sw.deletions,['tpc-dev-portal-v8']);
+  assert.equal((await sw.lifecycle('activate')).claimed,true);assert.deepEqual(sw.deletions,['tpc-dev-portal-v9']);
 });
 test('worker leaves project routes, cross-origin requests and writes untouched',async()=>{
   const sw=worker();for(const [url,method] of [['https://example.com/dev/password_game/index.html','GET'],['https://example.com/dev/cena/products.json','GET'],['https://other.example/dev/index.html','GET'],['https://example.com/dev/index.html','POST']]) assert.equal(await sw.request(url,method),undefined);

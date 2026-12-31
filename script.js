@@ -1,5 +1,5 @@
 // Shared navigation, language, contact and visual behaviour for the public site.
-import { languageMeta, translations } from './translations.js?v=site3';
+import { languageMeta, translations } from './translations.js?v=site4';
 import { getSeo, pageMeta, routePath, serviceText, siteOrigin } from './site-seo.js?v=seo2';
 
 Object.assign(translations.bg.text, serviceText);
@@ -304,32 +304,6 @@ const initLanguageSwitcher = () => {
     select.addEventListener('change', event => setLanguage(event.target.value));
     syncLanguagePath();
     applyTranslations();
-};
-
-const getTheme = () => (document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark');
-
-const applyTheme = (theme, persist) => {
-    document.documentElement.setAttribute('data-theme', theme);
-    const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute('content', getComputedStyle(document.documentElement).getPropertyValue('--c-bg').trim());
-    const scheme = document.querySelector('meta[name="color-scheme"]');
-    if (scheme) scheme.setAttribute('content', theme === 'light' ? 'light' : 'dark');
-    if (persist) {
-        try {
-            localStorage.setItem('tpc-theme', theme);
-        } catch {
-            // storage blocked; theme still applies for the session
-        }
-    }
-    document.dispatchEvent(new CustomEvent('themechange', { detail: { theme } }));
-};
-
-const initThemeSwitcher = () => {
-    const btn = document.getElementById('theme-toggle');
-    if (!btn || btn.dataset.bound) return;
-    btn.dataset.bound = 'true';
-    applyTheme(getTheme(), false);
-    btn.addEventListener('click', () => applyTheme(getTheme() === 'light' ? 'dark' : 'light', true));
 };
 
 /**
@@ -843,10 +817,6 @@ class QuantumWeb {
             this.lastFrame = null;
             if (this.isVisible) this.animate(performance.now());
         });
-        document.addEventListener('themechange', () => {
-            this.readTheme();
-            if (this.isReducedMotion) this.animate(performance.now());
-        });
         window.matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', () => {
             cancelAnimationFrame(this.animationFrame);
             this.init();
@@ -892,7 +862,6 @@ class QuantumWeb {
         const style = getComputedStyle(document.documentElement);
         this.accent = style.getPropertyValue('--c-accent-rgb').trim() || '216, 174, 105';
         this.starlight = style.getPropertyValue('--c-starlight-rgb').trim() || '246, 230, 201';
-        this.isLight = document.documentElement.dataset.theme === 'light';
         // Reuse a tiny soft glow instead of painting hard-edged circles behind every star.
         this.starGlow = document.createElement('canvas');
         this.starGlow.width = this.starGlow.height = 64;
@@ -1050,8 +1019,6 @@ class QuantumWeb {
             }
         }
         const spanX = this.width + 100, spanY = this.height + 100;
-        // Quiet the ambient stars on paper without dimming the cursor or its ripples.
-        const ambient = this.isLight ? .31 : 1;
         for (const star of this.particles) {
             star.x += (.04 + star.depth * .24) * step;
             star.y -= (.025 + star.depth * .1) * step;
@@ -1126,7 +1093,7 @@ class QuantumWeb {
                     light += lens * .25;
                 }
             }
-            const alpha = Math.min(1, (.62 + star.depth * .35) * shimmer * ambient + light) * star.life;
+            const alpha = Math.min(1, (.62 + star.depth * .35) * shimmer + light) * star.life;
             const color = star.layer === 0 ? this.accent : this.starlight;
             if (star.layer === 2 && this.starGlow) {
                 const radius = star.size * 8;
@@ -1243,7 +1210,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const observer = new IntersectionObserver(([entry]) => {
             if (!entry.isIntersecting) return;
             observer.disconnect();
-            import('./hero-sculpture.js?v=knot1')
+            import('./hero-sculpture.js?v=knot2')
                 .then(({ initHeroSculpture, initServiceLight }) => {
                     connectSculpture?.(initHeroSculpture());
                     initServiceLight();
@@ -1253,7 +1220,6 @@ document.addEventListener('DOMContentLoaded', () => {
         observer.observe(sculpture);
     }
     initCursor();
-    initThemeSwitcher();
     initLanguageSwitcher();
     initMagnetic();
     router();

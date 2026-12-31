@@ -1,6 +1,6 @@
 :root {
     color-scheme: dark;
-    /* Dark theme (default) — near-black / warm gold */
+    /* Near-black / warm gold */
     --c-bg: #080908;
     --c-bg-rgb: 8, 9, 8;
     --c-surface: #111310;
@@ -32,31 +32,6 @@
 
     --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
     --ease-in-out: cubic-bezier(0.76, 0, 0.24, 1);
-}
-
-/* Orange Box. Use orange for light, graphics and fills, graphite for type. */
-:root[data-theme="light"] {
-    color-scheme: light;
-    --c-bg: #f5f6f7;
-    --c-bg-rgb: 245, 246, 247;
-    --c-surface: #ffffff;
-    --c-surface-rgb: 255, 255, 255;
-    --c-surface-strong: #e7e9eb;
-    --c-fg: #181a1d;
-    --c-muted: #474c51;
-    --c-dim: #c9cdd0;
-    --c-orange: #fb7e14;
-    --c-orange-hover: #ff982e;
-    --c-accent: #303439;
-    --c-accent-strong: #181a1d;
-    /* The particle renderers and transparent highlights take RGB triples. */
-    --c-accent-rgb: 251, 126, 20;
-    --c-accent-strong-rgb: 24, 26, 29;
-    --c-starlight-rgb: 224, 85, 0;
-    --c-on-accent: #ffffff;
-    --c-control-border: #777e84;
-    --c-accent-soft: rgba(var(--c-accent-rgb), .14);
-    --border-soft: rgba(24, 26, 29, .18);
 }
 
 * {
@@ -154,12 +129,6 @@ body::before {
         var(--c-bg);
 }
 
-/* Keep the starfield visible without putting dark specks through the copy. */
-:root[data-theme="light"] #bg-canvas {
-    background: radial-gradient(ellipse at 86% 16%, rgba(var(--c-accent-rgb), .09), transparent 50%),
-                radial-gradient(ellipse at 8% 95%, #fff, transparent 50%);
-}
-
 /* Transition Mask */
 #transition-mask {
     position: fixed;
@@ -236,47 +205,6 @@ body.has-custom-cursor #cursor-follower {
     backdrop-filter: blur(18px);
     z-index: 1000;
 }
-
-:root[data-theme="light"] #main-hud {
-    --c-muted: #f1f2f3;
-    --c-accent: var(--c-orange);
-    --c-accent-strong: var(--c-orange);
-    background: var(--c-fg);
-    box-shadow: 0 5px 22px rgba(24, 26, 29, .07);
-}
-
-:root[data-theme="light"] .nav-idx { opacity: 1; }
-:root[data-theme="light"] .logo-icon { background: var(--c-surface); }
-:root[data-theme="light"] #main-hud :is(.logo-full,.portal-link) { color: var(--c-surface); }
-:root[data-theme="light"] :is(.theme-toggle, .language-switcher) {
-    border-color: rgba(var(--c-accent-rgb), .68);
-}
-:root[data-theme="light"] :is(.theme-toggle, .language-switcher):is(:hover, :focus-within) {
-    border-color: var(--c-accent);
-}
-
-:root[data-theme="light"] .hud-nav a:not(.btn-hud)::after,
-:root[data-theme="light"] .hero-intent-options span::after { background: var(--c-orange); }
-
-:root[data-theme="light"] :is(.hud-nav a.btn-hud, .btn-hud-primary, .hero-action-primary, .contact-submit, .tab-trigger.active) {
-    background: var(--c-orange);
-    border-color: transparent;
-    color: var(--c-fg);
-    box-shadow: none;
-}
-:root[data-theme="light"] :is(.hud-nav a.btn-hud, .btn-hud-primary, .hero-action-primary, .contact-submit):is(:hover, :focus-visible) {
-    background: var(--c-orange-hover);
-    color: var(--c-fg);
-}
-:root[data-theme="light"] #dynamic-view .btn-hud:not(.btn-hud-primary, .contact-submit):is(:hover, :focus-visible) {
-    background-color: var(--c-fg);
-    color: var(--c-orange);
-}
-:root[data-theme="light"] :is(.home-text-link, .pricing-note a, .contact-person a, .contact-email) {
-    text-decoration: underline var(--c-orange) 2px;
-    text-underline-offset: .26em;
-}
-:root[data-theme="light"] .service-art .beacon { fill: var(--c-orange); }
 
 .hud-logo a {
     text-decoration: none;
@@ -414,54 +342,6 @@ body.has-custom-cursor #cursor-follower {
     justify-content: flex-end;
     gap: 0.75rem;
     min-width: 0;
-}
-
-/* Theme toggle — matches the language switcher pill */
-.theme-toggle {
-    min-height: 2.45rem;
-    width: 2.45rem;
-    flex: 0 0 auto;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    border: 1px solid rgba(var(--c-accent-rgb), 0.28);
-    border-radius: 999px;
-    background: rgba(var(--c-accent-rgb), 0.06);
-    color: var(--c-accent-strong);
-    cursor: pointer;
-    padding: 0;
-    transition: border-color 0.25s var(--ease-out), background 0.25s var(--ease-out),
-        box-shadow 0.25s var(--ease-out), color 0.25s var(--ease-out);
-}
-
-.theme-toggle:hover,
-.theme-toggle:focus-visible {
-    outline: none;
-    border-color: var(--c-accent);
-    background: rgba(var(--c-accent-rgb), 0.13);
-    box-shadow: 0 0 16px rgba(var(--c-accent-rgb), 0.16);
-}
-
-.theme-toggle .theme-icon {
-    width: 1.05rem;
-    height: 1.05rem;
-}
-
-/* Show the icon for the theme you'll switch TO (sun in dark mode, moon in light) */
-.theme-toggle .theme-icon-sun {
-    display: block;
-}
-
-.theme-toggle .theme-icon-moon {
-    display: none;
-}
-
-:root[data-theme="light"] .theme-toggle .theme-icon-sun {
-    display: none;
-}
-
-:root[data-theme="light"] .theme-toggle .theme-icon-moon {
-    display: block;
 }
 
 .language-switcher {
@@ -924,12 +804,10 @@ body.has-custom-cursor #cursor-follower {
 
 .hud-nav a,
 .btn-hud,
-.theme-toggle,
 .language-switcher {
     min-height: var(--control-height);
 }
 
-.theme-toggle { width: var(--control-height); }
 .hud-nav a { letter-spacing: 0.1em; font-weight: 800; }
 .logo-full { letter-spacing: 0.24em; }
 .btn-hud { font-size: 0.85rem; font-weight: 800; }
@@ -943,7 +821,6 @@ button:disabled {
     box-shadow: none;
 }
 
-.theme-toggle:focus-visible,
 .language-switcher:focus-within {
     outline: 2px solid var(--c-accent);
     outline-offset: 3px;
@@ -1331,7 +1208,7 @@ body[data-route="contact"]::after { transform: translateX(-10%); }
 @media (max-width:359px) {
     .portal-link svg { display:none; }
 }
-.theme-toggle, .language-switcher { background: transparent; border-color: var(--border-soft); }
+.language-switcher { background: transparent; border-color: var(--border-soft); }
 .btn-hud, .hero-action { border-radius: 6px; }
 .hero-action-primary { box-shadow: none; }
 .hero-action-secondary { border-color: var(--border-soft); background: transparent; color: var(--c-fg); }
@@ -1424,15 +1301,6 @@ body[data-route="contact"]::after { transform: translateX(-10%); }
 .contact-person h2 { font: 700 1.6rem/1.2 var(--f-display); margin: 0 0 .4rem; }
 .contact-person p { font-size: .85rem; line-height: 1.55; color: var(--c-muted); margin-bottom: .5rem; }
 .contact-person a { display: inline-flex; align-items: center; min-height: 44px; color: var(--c-accent-strong); font-size: .85rem; text-underline-offset: .25em; }
-:root[data-theme="light"] .contact-shell {
-    border-color: var(--border-soft);
-    box-shadow: 0 12px 40px rgba(24, 26, 29, .07);
-}
-:root[data-theme="light"] .contact-form label span { color: var(--c-fg); }
-:root[data-theme="light"] .contact-view :is(input, select, textarea):not(:focus) {
-    border-color: var(--c-control-border);
-    background: var(--c-bg);
-}
 @media (max-width: 640px) {
     .contact-person { grid-template-columns: 64px minmax(0, 1fr); padding: 1rem; }
     .contact-person img { width: 64px; height: 80px; }
@@ -1696,87 +1564,6 @@ body[data-route="contact"]::after { transform: translateX(-10%); }
 }
 .mesh-index button, .chapter-number { transition:color .35s ease; }
 
-/* Keep the same orange field on WebGL, the frame sequence and the still
-   poster. Screen the highlights over orange, then fade the layer as a unit. */
-:root[data-theme="light"] .mesh-tour { color: var(--c-fg); }
-:root[data-theme="light"] .mesh-tour:not(.is-live) { background: var(--c-orange); }
-:root[data-theme="light"] .mesh-surface {
-    isolation: isolate;
-    background: var(--c-orange);
-}
-:root[data-theme="light"] .mesh-surface:empty::before,
-:root[data-theme="light"] .mesh-surface::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-}
-:root[data-theme="light"] .mesh-surface:empty::before,
-:root[data-theme="light"] .mesh-surface canvas {
-    background: var(--field-poster);
-    filter: grayscale(1) contrast(1.05) brightness(1.85);
-}
-:root[data-theme="light"] .mesh-surface::after {
-    background: linear-gradient(180deg, var(--c-orange-hover), var(--c-orange) 30% 60%, #ff8819);
-    mix-blend-mode: screen;
-}
-:root[data-theme="light"] .mesh-scene { background: rgba(var(--c-accent-rgb), .68); }
-:root[data-theme="light"] .is-live .mesh-scene { background: none; }
-/* Quiet the dots beneath the text. Leave the opposite side clear for the sculpture. */
-:root[data-theme="light"] .is-live .mesh-beat::before,
-:root[data-theme="light"] .mesh-controls::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    background: linear-gradient(0deg, var(--c-orange), rgba(var(--c-accent-rgb), .8) 28%, transparent 56%);
-    opacity: var(--field-opacity, 1);
-    pointer-events: none;
-}
-@media (min-width:761px) and (min-aspect-ratio:11/10) {
-    :root[data-theme="light"] .is-live .mesh-beat::before {
-        background: linear-gradient(90deg, var(--c-orange), rgba(var(--c-accent-rgb), .7) 33%, transparent 58%);
-    }
-}
-:root[data-theme="light"] .mesh-controls::before {
-    inset: -1.6rem calc(-1 * var(--gap)) calc(-1 * max(1rem,env(safe-area-inset-bottom)));
-    background: linear-gradient(transparent, var(--c-orange) 80%);
-}
-:root[data-theme="light"] .mesh-tour .mesh-scene :is(h1,h2,p,a),
-:root[data-theme="light"] .mesh-index button { text-shadow: none; }
-:root[data-theme="light"] .mesh-scene :is(h1,h2,p),
-:root[data-theme="light"] .scene-label,
-:root[data-theme="light"] .mesh-index :is(button,.chapter-number) { color: var(--c-fg); }
-:root[data-theme="light"] .mesh-opening h1 span:last-child {
-    color: var(--c-fg);
-    background: none;
-}
-:root[data-theme="light"] .is-live .mesh-intro-copy {
-    background: radial-gradient(ellipse, rgba(var(--c-accent-rgb), .9) 12%, transparent 72%);
-}
-:root[data-theme="light"] .mesh-actions a {
-    color: var(--c-fg);
-    background: rgba(var(--c-accent-rgb), .58);
-    border-color: var(--c-fg);
-    box-shadow: none;
-}
-:root[data-theme="light"] .mesh-actions a:hover { background: var(--c-orange-hover); }
-:root[data-theme="light"] .mesh-actions a:first-child,
-:root[data-theme="light"] .mesh-beat a {
-    color: var(--c-orange);
-    background: var(--c-fg);
-    border-color: transparent;
-    box-shadow: none;
-}
-:root[data-theme="light"] :is(.mesh-actions a:first-child, .mesh-beat a):hover {
-    color: var(--c-orange-hover);
-    background: var(--c-accent);
-}
-:root[data-theme="light"] .mesh-scene a:focus-visible { outline-color: var(--c-fg); }
-:root[data-theme="light"] .scene-label::before,
-:root[data-theme="light"] .mesh-index::before { background: var(--c-fg); box-shadow: none; }
-:root[data-theme="light"] .mesh-index button { font-weight: 700; }
-:root[data-theme="light"] .mesh-index button[aria-current=true]::after { height: 2px; }
 @keyframes rise {
     from { opacity:.15; translate:0 min(1.1rem, 2vw); }
     to { opacity:1; translate:0 0; }
