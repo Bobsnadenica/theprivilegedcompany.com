@@ -316,6 +316,13 @@ export function createSound(){
     hit('noise',left?860:1050,390,force,.145,0,.004,.73)
     hit('sine',left?112:123,57,force*.67,.123)
    }
+  }else if(type==='bike'&&v>1){
+   // A soft freewheel ratchet while coasting, spaced by distance.
+   step+=v*dt
+   if(step>.55&&throttle<.05){
+    step%=.55
+    hit('noise',3700,2300,.034,.031)
+   }
   }else step=0
   lastFoot=gait==null?null:Math.floor(gait*2)
   if(now<nextUpdate)return
@@ -336,7 +343,7 @@ export function createSound(){
   adjust(5,tram?135+v*12:178+rail*56,rail*.047,.14)
   // Filter the fine patter through cabin glass. Irregular impacts provide
   // texture above the steady wash without a repeating sample of raindrops.
-  const outside=type==='foot'
+  const outside=type==='foot'||type==='bike'
   adjust(6,(outside?2840:1270)+wind*198+move*420,rain?.026+.007*wind+.018*move:0,.14)
   if(rain&&now>=nextDrop){
    nextDrop=now+.096+Math.random()*.38

@@ -217,6 +217,30 @@ function overFence(root,spine,head,joints,t){
   }
 }
 
+// Match the investigator's two-link legs and arms to the pedal circle and
+// rotating handlebar. The wheels, pedals and rider use one crank angle.
+function cyclePose(root,spine,head,joints,b,air,landing){
+  const mount=smooth(b.age/.28),steer=b.turn*(.45-.022*b.speed)
+  const crouch=.09*landing+.045*Number(air)
+  root.position.set((1-mount)*.18,1.005-crouch+.062*(1-mount)+.011*cos(2*b.crank),0)
+  root.rotation.set(0,0,0)
+  spine.rotation.set(.49+.009*b.speed-.21*b.lift+crouch*1.6,steer*.29,-b.lean*.36)
+  head.rotation.set(-spine.rotation.x*.76,steer*.6,0)
+  for(const {k,hip,knee,foot,arm,elbow,hand} of joints){
+    const z=k*.159*sin(b.crank)-.049,drop=root.position.y-.422-k*.159*cos(b.crank)
+    const bend=2*Math.acos(clip(Math.hypot(drop,z)/.85,0,.998))
+    hip.rotation.set(Math.atan2(-z,drop)-bend*.5,0,k*.068+(k<0?-.92*(1-mount):0))
+    knee.rotation.x=bend
+    foot.rotation.set(-hip.rotation.x-bend,.02*k,-hip.rotation.z)
+    const down=root.position.y+.026+.433*cos(spine.rotation.x)-1.046
+    const front=.429-k*.234*sin(steer)-.433*sin(spine.rotation.x)
+    const flex=-Math.acos(clip((front*front+down*down-.309**2-.244**2)/(2*.309*.244),-.99,.99))
+    arm.rotation.set(Math.atan2(-front,down)-Math.atan2(.244*sin(flex),.309+.244*cos(flex))-spine.rotation.x,0,k*.23)
+    elbow.rotation.x=flex
+    hand.rotation.set(-.6,0,0)
+  }
+}
+
 function atCar(root,spine,head,joints,action){
   const {side,tug=0,drag=0,reach=0,load=0,blow=0,pull=0,seat=0,slide=0,door=0}=action
   const duck=sin(PI*seat)
@@ -810,6 +834,7 @@ export function createPerson(seed=0,shopping=false,officer=false,role=null){
       stumble(fight.down,model,root,spine,head,joints,1)
       eyes.scale.y=1-smooth(fight.down.age/.37)
     }else if(story?.kind==='vault')overFence(root,spine,head,joints,story.t)
+    else if(story?.kind==='bike')cyclePose(root,spine,head,joints,story,air,landing)
     else if(story?.seat!=null)atCar(root,spine,head,joints,story)
     else if(fight)upperBody(spine,head,joints,fight)
   }

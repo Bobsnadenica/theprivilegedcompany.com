@@ -7,6 +7,7 @@ import {Scene} from '../../wreckshift/vendor/three.module.min.js'
 import {world} from '../world.js'
 import {Game} from '../game.js'
 import {barriers} from '../barriers.js'
+import {planting} from '../woodland.js'
 import {cityData} from '../streetscape.js'
 import {withPark} from '../west-park.js'
 import {transitData,placeTransit} from '../transit.js'
@@ -16,7 +17,9 @@ import {stationCars} from '../yoanna.js'
 import {parked,curbRows,slivnitsaParking,CarIndex} from '../parking.js'
 const read=name=>JSON.parse(readFileSync(new URL('../'+name+'.json',import.meta.url)))
 const data=cityData(read('district'),read('features'),read('relief'),read('shops'),read('streetscape'))
-const city=world(transitData(withPark(data,read('west-park')),read('../public-money/data/mobility')))
+const raw=withPark(data,read('west-park'))
+raw.park.planting=planting(raw.park,read('groves'))
+const city=world(transitData(raw,read('../public-money/data/mobility')))
 placeTransit(city)
 const feed=read('../public-money/data/services')
 connect(city,feed)

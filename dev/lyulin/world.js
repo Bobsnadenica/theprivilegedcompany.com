@@ -100,7 +100,7 @@ export function world(data){
   return segment
  }
  function obstacle(x,z,radius,skipLow=false,ignore=null){
-  let nearest=null
+  let nearest=data.park?.planting?.hit(x,z,radius,ignore)||null
   for(const segment of barriers.at(x,z)){
    if(segment.broken||ignore?.(segment))continue
    const {a,b,c,d,kind}=segment,r=radius+segment.radius

@@ -425,7 +425,7 @@ export function createCrowd(scene,city,low,encounter){
     const along=rx*fx+rz*fz,side=rx*fz-rz*fx
     const long=body.type==='bus'||body.type==='tram'
     const reach=vehicle?vehicle.half+.53:long?6.48:3.05
-    const horizon=vehicle ? .49 : .73
+    const horizon=vehicle?(vehicle.horizon||.49):.73
     const away=Math.abs(along-clamp(along,Math.min(0,speed*horizon),Math.max(0,speed*horizon)))
     const close=away<reach&&Math.abs(side)<(vehicle?vehicle.width+.7:long?2.04:1.75)
     if(vehicle){
@@ -525,6 +525,9 @@ export function createCrowd(scene,city,low,encounter){
       lastX=player.x;lastZ=player.z
     }
     const vehicle=vehicleMotion(player,dt)
+    // Give cyclists the path, including when a rider comes from behind.
+    // They ring to warn walkers and never use a car's impact animation.
+    const bicycle=encounter?.game.bike?{half:.95,width:.33,horizon:.83,moving:false}:null
     let hitSpeed=0
     shade.count=0
     for(const g of parties){
@@ -633,7 +636,7 @@ export function createCrowd(scene,city,low,encounter){
         a.baseZ=z+g.s*dz+side*dx
         if(g.reacting){a.baseX=a.x;a.baseZ=a.z}
         a.offsetX=a.offsetZ=0
-        if(vehicle)avoid(a,player,vehicle,dt)
+        if(vehicle||bicycle)avoid(a,player,vehicle||bicycle,dt)
         else{
           // Anticipate a walker moving towards us. Keep the chosen side
           // until they have passed, instead of zig-zagging at close range.
@@ -698,7 +701,8 @@ export function createCrowd(scene,city,low,encounter){
         if(g.reacting)yaw=Math.atan2(player.x-a.x,player.z-a.z)
         const model=a.model
         model.rotation.y+=clamp(turn(model.rotation.y,yaw)*(1-Math.exp(-dt*7)),-dt*5.5,dt*5.5)
-        model.position.set(a.x,0,a.z)
+        const deck=city.data.park?.deckHeight(a.x,a.z)||0
+        model.position.set(a.x,deck,a.z)
         const near=(a.x-player.x)**2+(a.z-player.z)**2
         if(near<(low?22:34)**2||time>=(a.nextPose||0)){
           const talking=g.reacting||g.pair&&g.wait>0&&!(a.notice>time)&&Math.sin(2*time+g.members[0].noise)*a.lateral>0
@@ -711,7 +715,7 @@ export function createCrowd(scene,city,low,encounter){
           model.userData.tick(time,speed,false,talking,gaze)
           a.nextPose=time+.071
         }
-        matrix.makeRotationY(model.rotation.y).setPosition(a.x,.025,a.z)
+        matrix.makeRotationY(model.rotation.y).setPosition(a.x,deck+.025,a.z)
         shade.setMatrixAt(shade.count++,matrix)
       }
     }

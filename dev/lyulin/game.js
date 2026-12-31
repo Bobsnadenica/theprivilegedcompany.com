@@ -1,12 +1,13 @@
 import {blockedTransit,givePriority,obstructed,separation,yieldToService} from './transit-traffic.js'
 import {carSurface} from './fleet.js'
 import {curbPose} from './parking.js'
-import {Encounter} from './encounter.js'
+import {Encounter} from './encounter.js?v=park1'
 import {crumple} from './bodywork.js'
 import {StreetStories} from './street-stories.js'
 import {approachCar,advanceCarAction,leaveCar} from './car-actions.js'
 import {taxiStep} from './rides.js'
-import {raceStep} from './west-park.js'
+import {raceStep} from './west-park.js?v=park1'
+import {bikeStands,pedal,hop} from './bmx.js'
 import {vaultAhead,advanceVault} from './vault.js'
 import {stride} from './gait.js'
 import {advancePassage,stairEntry} from './passage.js'
@@ -44,6 +45,7 @@ export class Game{
   this.van.color=0xffac20
   this.cars=[this.van]
   this.dogs=[]
+  this.stands=bikeStands(city);this.bike=this.parkedBike=null
   const rail=track.closest(start.x,start.z)
   this.tram=fixed('tram',{},0)
   this.placeTram(rail.s-12,1)
@@ -112,7 +114,7 @@ export class Game{
  }
  // Prefer the closest door over the nose of a different car in a tight row.
  get nearbyCar(){
-  if(this.ride||this.passage||this.jumped>.05||this.petTime>0||this.encounter.locked)return
+  if(this.bike||this.ride||this.passage||this.jumped>.05||this.petTime>0||this.encounter.locked)return
   const p=this.person
   let best,score=Infinity
   const check=v=>{
@@ -129,7 +131,7 @@ export class Game{
   return best
  }
  get action(){
-  if(this.passage||this.encounter.over||this.carAction||this.jumped||this.vault)return
+  if(this.bike||this.passage||this.encounter.over||this.carAction||this.jumped||this.vault)return
   if(this.ride?.type==='bus')return {key:this.ride.dwell?'leave':this.ride.exit?'requested':'request',item:this.ride}
   if(this.ride)return {key:'leave',item:this.ride}
   let choice=null,score=Infinity
@@ -242,12 +244,14 @@ export class Game{
   else this.enter(a.item)
  }
  jump(){
+  if(this.bike)return hop(this)
   if(this.encounter.locked||this.passage||this.ride||this.airborne||this.petTime>0)return
   this.vault=this.support?null:vaultAhead(this,this.person.yaw)
   this.support=null
   this.vy=this.vault?0:7.6;this.sound('jump')
  }
  horn(){
+  if(this.bike){this.toot=.52;this.sound('bell');return}
   if(this.ride&&this.toot<=0){this.sound(this.ride===this.tram?'bell':'horn');this.toot=.4}
  }
  wet({x,z}){
@@ -337,6 +341,7 @@ export class Game{
   if(where!=='tram')this.notify('ready')
  }
  restart(){
+  this.parkedBike=null
   this.city.damage.reset()
   this.encounter.reset(true)
   for(const a of this.encounter.actors){a.health=100;a.dead=a.hit=null}
@@ -464,6 +469,7 @@ export class Game{
   }
  }
  resetWalk(){
+  this.bike=null
   this.support=this.vault=null;this.jumped=this.vy=0
   this.carAction=null
   this.stories.reset()
@@ -722,13 +728,14 @@ export class Game{
   if(this.vault)advanceVault(this,dt)
   else if(this.carAction)advanceCarAction(this,dt)
   else if(this.ride===this.tram)this.rail(dt,key)
+  else if(this.bike)pedal(this,dt,key)
   else if(!this.ride)this.foot(dt,key,look)
   else if(this.ride.type!=='bus')this.drive(dt,key)
   servicesStep(this,dt)
   settle(this,dt)
   this.flow(dt)
   this.encounter.step(dt,key.punchHeld)
-  if(this.carAction&&this.encounter.over)this.resetWalk()
+  if((this.bike||this.carAction)&&this.encounter.over)this.resetWalk()
   this.stories.step(dt)
   if(this.nav?.taxi)taxiStep(this)
   else if(this.nav?.course)raceStep(this)

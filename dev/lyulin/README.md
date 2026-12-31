@@ -63,6 +63,9 @@ Each new game, city reset or death assigns a Bulgarian first name, age 25–45 i
 
 - Choose **Места → Западен парк**, the **До Западна порта** button on the map or [open the footbridge](https://www.theprivilegedcompany.com/share/lyulin/?place=west-park). The other destinations are the [fountains](https://www.theprivilegedcompany.com/share/lyulin/?place=park-fountains), northern entrance, southern avenue, forest path and lakeside. The map can include the full park. Pale green markers are walkable destinations. The dotted green crossing on grass is a game shortcut near the lake.
 - Walk freely or press **E** at the gate for a timed run through eight checkpoints. The fastest time is kept on the device. Taking a car, becoming wanted, entering the metro or clearing the route ends the attempt. The street card stays out of the way if the nearest financial record in the park is more than 100 m away.
+- A turquoise BMX waits beside each of the six park viewpoints. Tap **BMX** or press **Z** to mount. Ride into the district or take the **Велоспринт** at the [Western Gate](https://www.theprivilegedcompany.com/share/lyulin/?place=west-park). It uses the same eight gates as the foot race, with a separate personal best. **Z** or **Слез** brakes to a stop and leaves the bike nearby. You can get back on. Dismounting ends a bike race. Travel links and new lives still open on foot.
+- Use **W/S** to pedal and brake, **A/D** to turn, **Shift** to accelerate, **H** for the bell, **Space** to hop and **G** while moving for a wheelie. On touch, steer with the stick, pull down to brake, push fully forward to accelerate and use the jump, wheelie and bell buttons. Pedal speed depends on the surface. The pause menu keeps both race times and the best distances for a jump and a wheelie on this device. Dismount for field photos, shops, metro access and encounters.
+- Walkers give passing riders space. Pigeons take off as the player approaches or rings the bell. Reduced motion keeps the flock grounded. Bikes, birds and records are game elements only.
 - Press **T** or tap **Стани максимче** in a car without an active route to collect a passenger near a transit stop. Stop inside the circle for pickup and again at the named destination. Press **T** again to cancel. Completed trips count during this session. The fictional rides have no currency or effect on the public spending data.
 - Tap **▼ R**, **↓** or **S** at rest for a short reverse manoeuvre. Hold to brake through zero into reverse. The speed readout shows **R** while reversing. With both pedals down the last press wins. **R** on the keyboard still calls the van.
 - Hold **X** or the mirror to look behind a car or van. **Space** applies the handbrake. Braking and drifting leave temporary tyre marks. Stars on the pursuit panel show the police response level.
@@ -188,7 +191,7 @@ Red outlines indicate the approximate area associated with a permit. Seventeen o
 
 [Park overlay](west-park.json) · [OSM western park outline](https://www.openstreetmap.org/way/179145803) · [OSM adjoining outline](https://www.openstreetmap.org/way/1041686274) · [OpenStreetMap contributors, ODbL 1.0](https://www.openstreetmap.org/copyright). Coordinates use the district origin and the same Sofia extract. Regenerate with `python3 dev/lyulin/tools/west-park.py /path/to/Sofia.osm.pbf` using osmium and Shapely 2. Original building indices and financial records are preserved.
 
-The park overlay contains 405 path sections, mapped lamps, seats, water, flower beds and two fountain outlines. Trees combine mapped points with seeded infill. The game adds footboards where a path crosses a stream, plus a short grass connection. Foliage, bridge finishes, signage, park furniture and the spray are illustrative. Visual references include the [Western Gate design](https://archinova.bg/winner/701) and [neighbourhood photographs](https://stolica.bg/raion-liulin/antiparking-kolchetata-se-spirat-avtomobili-da-spirat-po-trotoarite-v-lyulin-snimki). The game contains no street photos, licence plate data or Google Maps API calls.
+The park overlay contains 405 path sections, mapped lamps, seats, water, flower beds and two fountain outlines. Trees combine mapped points with seeded infill. Run `node dev/lyulin/tools/woodland.mjs` after rebuilding the park to regenerate [the decorative planting mask](groves.json). It encodes 82,374 additional tree positions in 63 kB. The same deterministic grid supplies collision probes and nearby rendering. Full branches, undergrowth and flowered verges are restricted to the foreground. Crossed cutouts made from the leaf texture carry the distant canopy. These counts describe the simulation only. The game adds footboards where a path crosses a stream, plus a short grass connection. Foliage, bridge finishes, signage, park furniture and the spray are illustrative. Visual references include the [Western Gate design](https://archinova.bg/winner/701) and [neighbourhood photographs](https://stolica.bg/raion-liulin/antiparking-kolchetata-se-spirat-avtomobili-da-spirat-po-trotoarite-v-lyulin-snimki). The game contains no street photos, licence plate data or Google Maps API calls.
 
 ## Development
 
@@ -199,12 +202,14 @@ From the repository root, with current Node.js, Chrome and Playwright available:
 ```sh
 node --test dev/lyulin/*.test.mjs dev/scripts/test-hub.mjs
 node dev/lyulin/tools/sync-share.mjs --check
+node dev/lyulin/tools/woodland.mjs --check
 node dev/lyulin/tools/traffic.mjs
 python3 dev/public-money/tools/check.py
 python3 dev/public-money/tools/sync_share.py --check
 node dev/lyulin/tools/browser.cjs
 node dev/lyulin/tools/fieldwork.cjs
 node dev/lyulin/tools/park.cjs
+node dev/lyulin/tools/bmx.cjs
 node dev/lyulin/tools/district.cjs
 node dev/lyulin/tools/walk.cjs
 node dev/lyulin/tools/interchange.cjs

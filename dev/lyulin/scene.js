@@ -1,9 +1,11 @@
+import {flock} from './park-birds.js'
+import {bikes} from './bike-model.js'
 import {facades} from './facades.js'
 import {underpass,followStairs} from './underpass.js'
 import * as T from '../wreckshift/vendor/three.module.min.js'
 import {blueprint} from './planning.js'
 import {tyreMarks} from './tyre-marks.js'
-import {parkScene} from './park-scene.js'
+import {parkScene} from './park-scene.js?v=park1'
 import {playparks} from './playparks.js'
 import {beacons} from './beacons.js'
 import {fieldRadius} from './fieldwork.js'
@@ -24,10 +26,10 @@ import {localShops} from './local-shops.js'
 import {shopfronts} from './shopfronts.js'
 import {createBuildings} from './buildings.js'
 import {createVehicle,busDisplay} from './vehicles.js'
-import {createPerson,createDog} from './people.js'
-import {createCrowd} from './crowd.js'
+import {createPerson,createDog} from './people.js?v=park1'
+import {createCrowd} from './crowd.js?v=park1'
 import {landmarks} from './landmarks.js'
-import {streets} from './streets.js'
+import {streets} from './streets.js?v=park1'
 import {clamp,walk,dist,turn} from './world.js'
 
 import {effects} from './effects.js'
@@ -236,7 +238,7 @@ export function graphics(canvas,game,low,photo=null){
  const shards=glassBurst(scene,low,reduced)
  const seated={kind:'steal',seat:1,slide:1,side:1}
  let cabin
- const phone=handset(scene,hero)
+ const phone=handset(scene,hero),showBike=bikes(scene,game,shadow),birds=flock(scene,game,low,reduced)
  const dogs=game.dogs.map((d,i)=>{
   const mesh=createDog(i+1),set=add(d,mesh,1.28,1.8)
   return (time,p)=>{
@@ -305,7 +307,7 @@ export function graphics(canvas,game,low,photo=null){
   const p=game.player,tram=p===game.tram||p.type==='bus',onFoot=!game.ride,portrait=camera.aspect<.95
   const trip=game.passage
   const surface=trip?.path.sample(trip.s)
-  const step=onFoot&&!trip&&city.data.school?city.data.school.stairHeight(p):0
+  const step=onFoot&&!trip?city.data.school?.stairHeight(p)||city.data.park?.deckHeight(p.x,p.z)||0:0
   const floor=surface?.y??step
   const incline=trip?trip.path.sample(trip.s+Math.cos(p.yaw-surface.yaw)*.5).y-floor:0
   key.intensity=trip?1.33:0
@@ -336,7 +338,7 @@ export function graphics(canvas,game,low,photo=null){
   hero.userData.dress(game.life)
   const reach=clamp((elapsed-.56)/.86,0,1)
   const story=intro?{kind:'message',hold:reduced?1:reach*reach*(3-2*reach)}:
-   action||game.vault||(driving?seated:onFoot&&!trip?game.stories.active:null)
+   action||game.vault||game.bike||(driving?seated:onFoot&&!trip?game.stories.active:null)
   if(intro)hero.rotation.y=p.yaw+1.21
   hero.rotation.x=hero.rotation.z=0
   hero.scale.setScalar(1)
@@ -363,6 +365,8 @@ export function graphics(canvas,game,low,photo=null){
    }
    hero.scale.setScalar(1-.055*seat)
   }
+  showBike(hero)
+  birds(p,time)
   hero.userData.tick(time,game.person.speed,game.airborne,game.petTime>0,p.bank||0,incline,game.person,game.encounter.hero,story)
   phone(story)
   post(!trip&&!tram&&!game.nav?.site&&!game.nav?.scanned?game.target:null,time)
@@ -399,11 +403,11 @@ export function graphics(canvas,game,low,photo=null){
   const passenger=p.type==='bus'
   const heading=look+duel*.94*(fight.flank||1)+(passenger?-.204:0)+frame*turn(look,p.yaw+(turn(p.yaw,look)>0?1.15:-1.15))+orbit*1.03
   const fallen=fight.down?clamp(fight.down.age/1.5,0,1):0
-  const height=passenger?1.63:tram?2.55:onFoot?.92+step+game.jumped*.5-.31*frame-.57*fallen:1.34
+  const height=passenger?1.63:tram?2.55:onFoot?.92+step+(game.bike?.lift||0)*.26+game.jumped*.5-.31*frame-.57*fallen:1.34
   const nearStairs=highView&&onFoot&&city.metroViews.some(d=>dist(p,d)<5)
   zoom+=(Number(highView&&!trip&&!nearStairs)-zoom)*(reduced?1:1-Math.exp(-dt*9))
   const lift=zoom*(1-frame)+(reduced?0:fallen*fallen*(3-2*fallen)*.85)
-  const distance=(passenger?18.9:tram?15.6:onFoot?3.72-1.10*frame-.36*duel+surround*1.52+.78*lens-orbit*(portrait?.42:.81):7.15+speed*.039)+(portrait?(onFoot?.46:1.6):0)+lift*(tram?7:4)
+  const distance=(passenger?18.9:tram?15.6:game.bike?4.56+speed*.049:onFoot?3.72-1.10*frame-.36*duel+surround*1.52+.78*lens-orbit*(portrait?.42:.81):7.15+speed*.039)+(portrait?(onFoot?.46:1.6):0)+lift*(tram?7:4)
   // Keep the familiar walking camera, extending only the upward end of
   // the drag. Lower the eye as the aim rises, with clearance above paving.
   const up=onFoot&&!trip&&!highView?clamp(-tilt-.18,0,.49)*(1-frame)*(1-duel):0

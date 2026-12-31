@@ -83,25 +83,51 @@ function fountain(scene,city,low){
   }
  }
  edge.end()
- const count=low?20:52,n=jets.length*count,positions=new Float32Array(3*n)
+ // The jet is continuous, with finer droplets and a ripple at its foot.
+ // All jets share the same two dynamic buffers, including on mobile.
+ const count=low?36:78,n=jets.length*count,positions=new Float32Array(3*n)
  const geometry=new T.BufferGeometry(),buffer=new T.BufferAttribute(positions,3)
  geometry.setAttribute('position',buffer)
- const spray=new T.Points(geometry,new T.PointsMaterial({color:0xcbffff,size:.128,transparent:true,opacity:.86,depthWrite:false}))
- spray.frustumCulled=false;table.add(spray)
+ const mist=document.createElement('canvas')
+ mist.width=mist.height=32
+ const ctx=mist.getContext('2d'),glow=ctx.createRadialGradient(16,16,2,16,16,16)
+ glow.addColorStop(0,'#ffffff');glow.addColorStop(1,'#ffffff00')
+ ctx.fillStyle=glow;ctx.fillRect(0,0,32,32)
+ const spray=new T.Points(geometry,new T.PointsMaterial({map:new T.CanvasTexture(mist),color:0xe9ffff,size:.149,transparent:true,opacity:.93,depthWrite:false}))
+ const streams=new T.BufferGeometry(),lines=new T.BufferAttribute(new Float32Array(jets.length*4*16*6),3)
+ streams.setAttribute('position',lines)
+ const jet=new T.LineSegments(streams,new T.LineBasicMaterial({color:0xbdffff,transparent:true,opacity:.61,depthWrite:false}))
+ spray.frustumCulled=jet.frustumCulled=false;table.add(spray,jet)
  return (p,time)=>{
   table.visible=(p.x-2070)**2+(p.z-637)**2<145**2
   if(!table.visible)return
-  let k=0
+  let k=0,v=0
   for(const {x,z,angle} of jets){
    const h=1.28+.46*Math.sin(time*1.72+angle*5)
+   for(let j=0;j<4;j++){
+    const a=angle+j*2.0944
+    let u=x,y=.371,w=z
+    for(let i=1;i<=16;i++){
+     if(i!==1||j<3)lines.setXYZ(v++,u,y,w)
+     const t=i/16
+     if(j===3){
+      const r=.29+.42*((time*.94+angle)%1)
+      u=x+r*Math.sin(t*2*Math.PI);w=z+r*Math.cos(t*2*Math.PI);y=.374
+      if(i===1)lines.setXYZ(v++,x,y,z+r)
+     }else{
+      u=x+Math.sin(a)*t*.69;w=z+Math.cos(a)*t*.69;y=.371+h*4*t*(1-t)
+     }
+     lines.setXYZ(v++,u,y,w)
+    }
+   }
    for(let j=0;j<count;j++){
-    const s=(time*1.056+j/count)%1,theta=j*2.399+angle
-    positions[k++]=x+Math.cos(theta)*s*.63
-    positions[k++]=.375+4*h*s*(1-s)
-    positions[k++]=z+Math.sin(theta)*s*.63
+    const s=(time*1.056+j/count)%1,theta=(j%3)*2.0944+angle+.17*Math.sin(j*13.4)
+    positions[k++]=x+Math.sin(theta)*s*.69
+    positions[k++]=.375+4*h*s*(1-s)*(.95+.12*Math.sin(j*2.37))
+    positions[k++]=z+Math.cos(theta)*s*.69
    }
   }
-  buffer.needsUpdate=true
+  buffer.needsUpdate=lines.needsUpdate=true
  }
 }
 

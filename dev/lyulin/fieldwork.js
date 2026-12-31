@@ -51,7 +51,7 @@ export function fieldTarget(task,site){
 export function scan(game,dt){
  const goal=game.nav
  if(!goal?.field||goal.scanned)return false
- if(game.ride||game.passage||game.encounter.locked||game.encounter.wanted||
+ if(game.bike||game.ride||game.passage||game.encounter.locked||game.encounter.wanted||
   game.jumped>.015||Math.abs(game.person.speed)>.55||dist(game.person,goal)>fieldRadius){
   goal.progress=0
   return false

@@ -38,6 +38,7 @@
 <link rel="stylesheet" href="./records.css">
 <link rel="stylesheet" href="./street-camera.css">
 <link rel="stylesheet" href="./prologue.css?v=home1">
+<link rel="stylesheet" href="./bmx.css">
 <link rel="stylesheet" href="/dev/public-money/site-view.css">
 </head>
 <body data-mode="menu">
@@ -123,6 +124,13 @@
   <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 6h3l2-3h6l2 3h3q2 0 2 2v10q0 2-2 2H4q-2 0-2-2V8q0-2 2-2z"/><circle cx="12" cy="13" r="4.25"/></svg>
   <span>Направи снимка</span><kbd>K</kbd>
  </button>
+ <button id="bmx" class="glass" aria-keyshortcuts="Z" aria-pressed="false" hidden>
+  <svg viewBox="0 0 32 24" aria-hidden="true"><circle cx="7" cy="16" r="5.6"/><circle cx="25" cy="16" r="5.6"/><path d="M7 16 13 7h8l-6 9H7m8 0L12 5H9m2 0h4m10 11L20 3h4"/></svg>
+  <span>BMX</span><kbd>Z</kbd>
+ </button>
+ <button id="ring" class="round" aria-keyshortcuts="H" aria-label="Звънец" title="Звънец (H)">
+  <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 17h14c-2-2-2-3-2-7a5 5 0 0 0-10 0c0 4 0 5-2 7ZM10 20q2 3 4 0M3 9q0-4 3-6m15 6q0-4-3-6M12 5V3"/></svg>
+ </button>
  <button id="lastShot" aria-label="Свали снимката от играта" title="Свали снимката от играта" hidden>
   <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>
  </button>
@@ -180,6 +188,7 @@
   <button data-key="ArrowRight" class="steer" id="right" aria-label="Завий надясно">→</button>
   <div id="stick"><i></i></div>
   <button data-key="Space" id="jump"></button>
+  <button id="wheelie" aria-label="Задръж за каране на задна гума" data-key="KeyG">Задна<br>гума</button>
   <button id="punch" data-key="KeyG" aria-label="Удар" aria-keyshortcuts="G">
    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19v-2l-2-4V7a2 2 0 0 1 4 0v3-5a2 2 0 0 1 4 0v5-6a2 2 0 0 1 4 0v6-4a2 2 0 0 1 4 0v6m-2 8v-2l4-5c0-3-2-4-4-3l-5 2c-1 1 0 3 2 3h2m-11 5h12"/></svg>
    Удар
@@ -195,5 +204,5 @@
 </dialog>
 <a id="osm" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© Сътрудници на OpenStreetMap</a>
 <noscript>За играта е нужен JavaScript.</noscript>
-<script type="module" src="./main.js?v=home1"></script>
+<script type="module" src="./main.js?v=park1"></script>
 </body></html>
