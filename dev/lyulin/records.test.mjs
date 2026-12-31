@@ -30,6 +30,21 @@ const index=catalogue(data,g)
 const byId=id=>index.find(r=>r.id===id)
 const byKey=k=>index.find(r=>r.key===k)
 
+test('price checks compare the original hall award and like-for-like reported playground contracts',()=>{
+ const hall=byId(109553)
+ assert.equal(hall.agreed,3009437.25)
+ assert.equal(hall.paid,null)
+ assert.match(assessment(hall),/2,4–5,7%/)
+ const lots=index.filter(d=>d.playgrounds)
+ assert.equal(lots.length,8)
+ assert.equal(lots.filter(d=>d.paid===29808.32).length,6)
+ assert.equal(lots.filter(d=>d.paid===28121.05).length,2)
+ assert.ok(lots.every(d=>d.report&&d.state==='Изпълнен'&&d.playgrounds.length===8))
+ assert.match(assessment(byId(109563)),/горния край.*6,0%/)
+ assert.match(assessment(byId(103614)),/по-евтините/)
+ assert.equal(byId(46100).playgrounds,undefined)
+})
+
 test('archive uses the reported payment, including zero, never the agreed amount or the site ledger',()=>{
  for(const r of index.filter(d=>d.kind==='deal'&&d.report)){
   assert.match(residentLabel(r),/€ на жител/)

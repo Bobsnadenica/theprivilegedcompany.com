@@ -158,15 +158,14 @@ export function showDetail(host,p,bg,requestedId,{amountNames,kindNames,euros}){
   add(total,'span',(bg?labelsBG:labelsEN)[p.scope]+' · '+p.payments.length)
   const amounts=add(total,'div',null,'amounts')
   add(amounts,'strong',fmt(p.paid))
-  if(bg){
-   add(amounts,'span',residentLabel(p),'resident')
-   total.after(priceReview(p))
-  }
+  if(bg)add(amounts,'span',residentLabel(p),'resident')
   add(total,'div',period(p.payments),'period')
   if(statement[p.scope])note(total,tr(...statement[p.scope]))
  }else{
   add(total,'strong',tr('No verified transfer','Без потвърден превод'),'unknown')
  }
+ const review=bg?priceReview(p):null
+ if(review?.childElementCount)total.after(review)
  if(r){
   const values=add(root,'div',null,'metrics')
   const shown=bg&&r.contract&&r.agreed!=null?(r.amended!=null?'amended':'agreed'):''
@@ -247,6 +246,11 @@ export function showDetail(host,p,bg,requestedId,{amountNames,kindNames,euros}){
     if(bg&&(selected||filters.length)&&matches.length){
      const share=residentLabel({paid:sum(matches,'paid'),payments:matches})
      if(share)add(label,'div',share,'resident')
+    }
+    // The selected month or linked invoice at a school may concern a different project.
+    if(review?.dataset.transfer){
+     const focus=selected||filters.length?matches:p.payments.filter(t=>t.id===requestedId)
+     review.hidden=!!(selected||filters.length||focus.length)&&!focus.some(t=>t.id===review.dataset.transfer)
     }
     events.replaceChildren();events.scrollTop=0;timeline(events,matches)
    }

@@ -1,4 +1,5 @@
-import {cents,money,num,sum} from '../public-money/model.js'
+import {cents,link,money,num,sum} from '../public-money/model.js'
+import {hallComparison,renderComparison} from './hall-prices.js'
 
 // NSI table 3, district 68134-19. Use one dated reference for comparisons,
 // including older deals. Round once after summing and converting the rows.
@@ -24,7 +25,13 @@ function reported(d){
  if(d.field!=null)return 'Не мога да обоснова разликата между полета III.7 и IV.6. Бих поискал ведомостите с количествата и цената на всеки вид ремонт.'
  if(d.paid===0)return 'При развален договор и отчетени нула евро не виждам разход, който да оценя.'
  if(d.lunch||d.title.includes('топъл обяд'))return 'Бих приел разхода за обоснован, ако броят на раздадените порции по дни, умножен по действащата ставка, дава отчетената сума.'
- if([109563,109562,109561,109559,109558,109557].includes(d.id))return 'Шест площадки са с еднаква отчетена цена. Според мен тя е оправдана само при сравним обем работа. Бих сверил настилките, броя и вида на съоръженията за всяка.'
+ if(d.playgrounds){
+  const prices=d.playgrounds.map(p=>p.paid)
+  const low=Math.min(...prices),high=Math.max(...prices)
+  const difference=num((high/low-1)*100,1)
+  const judgment=d.paid===high?'Цената ми се струва в горния край на обичайното.':'Тази площадка е сред по-евтините.'
+  return judgment+' Шест площадки в „Люлин“ през 2023 г. са стрували по '+money(high)+' без ДДС, с '+difference+'% над другите две по '+money(low)+'. За мен разликата е разумна, ако по-скъпите имат повече съоръжения или по-голяма настилка.'
+ }
  if(d.id===46100)return 'За петте площадки средното е '+money(d.paid/5)+' без ДДС. Бих сравнил тази цена с поотделно възложените площадки след проверка на площите и оборудването.'
  if(/мебели|посуда/i.test(d.title))return 'Отчетеното плащане съвпада с договора. За да приема цената за разумна, бих сравнил единичните цени в приемателния протокол с оферти за същите модели от същата година.'
  const delta=cents(d.amended??d.agreed)-cents(d.paid)
@@ -34,6 +41,8 @@ function reported(d){
 }
 
 export function assessment(record){
+ const hall=hallComparison(record)
+ if(hall)return hall.opinion
  const {id,payments=[]}=record
  const total=basis(record)
  if(total==null)return ''
@@ -64,8 +73,13 @@ export function assessment(record){
   return reason+' Бих сравнил цената за '+unit+'.'
  }
  if(payments.length>1){
-  const max=Math.max(...payments.map(t=>sum([t],'paid')))
-  return 'От '+num(payments.length,0)+' превода най-големият е за '+money(max)+'. Не бих дал обща оценка на всички. Бих започнал с единичните цени и приетите количества по този превод.'
+  const [biggest,amount]=payments.reduce(([best,max],t)=>{
+   const value=sum([t],'paid')
+   return value>max?[t,value]:[best,max]
+  },[null,-Infinity])
+  const subject=biggest.title.split(' · ')[0]
+  const test=/строител|ремонт|площадка/i.test(subject)?'площта и цената на квадратен метър':/STEM|оборудване/i.test(subject)?'броя, моделите и единичните цени на уредите':'количествата и цените по фактурата'
+  return '„'+subject+'“ е най-големият превод. Той е за '+money(amount)+' и представлява '+num(100*amount/total,1)+'% от избраната сума. За оценка на цената ми липсва сравнение на '+test+' с подобни обекти.'
  }
  const t=payments[0]
  if(!t?.company)return 'Без посочен получател не мога да оценя разхода. Бих поискал договора, фактурата и протокола за приемане.'
@@ -77,23 +91,33 @@ export function priceReview(record){
  const box=document.createElement('section')
  box.className='price-review'
  const amount=basis(record)
- if(amount==null)return box
+ const hall=hallComparison(record)
+ if(amount==null&&!hall)return box
  const add=(parent,tag,label)=>{
   const el=document.createElement(tag)
   el.textContent=label
   parent.append(el)
   return el
  }
- const how=add(box,'div',record.payments?.some(t=>t.metroInternal)?money(amount)+' без вътрешните преводи':'Платената сума')
- how.className='resident-method'
- how.append(' ÷ '+num(residents,0)+' жители на район „Люлин“. Това е средна стойност за сравнение. ')
- const source=add(how,'a','НСИ · 31.12.2025 г. · табл. 3 ↗')
- source.href=populationSource
- source.target='_blank'
- source.rel='noopener noreferrer'
- if(amount>0){
+ if(amount!=null){
+  const how=add(box,'div',record.payments?.some(t=>t.metroInternal)?money(amount)+' без вътрешните преводи':'Платената сума')
+  how.className='resident-method'
+  how.append(' ÷ '+num(residents,0)+' жители на район „Люлин“. Това е средна стойност за сравнение. ')
+  const source=add(how,'a','НСИ · 31.12.2025 г. · табл. 3 ↗')
+  source.href=populationSource
+  source.target='_blank'
+  source.rel='noopener noreferrer'
+ }
+ if(hall){
+  if(hall.transfer)box.dataset.transfer=hall.transfer.id
+  const comment=add(box,'aside','')
+  add(comment,'b','AI коментар · Спортната зала на 56. СУ')
+  add(comment,'p',hall.opinion)
+  renderComparison(comment,hall)
+ }
+ if(amount>0||hall){
   const question=add(box,'fieldset','')
-  add(question,'legend','Според теб оправдана ли е тази цена?')
+  add(question,'legend',hall?'Според теб оправдана ли е цената на залата?':'Според теб оправдана ли е тази цена?')
   const answers=add(question,'div','')
   const feedback=add(question,'small','Лична преценка. Отговорът не се изпраща.')
   feedback.setAttribute('aria-live','polite')
@@ -111,8 +135,18 @@ export function priceReview(record){
    }
   }
  }
- const comment=add(box,'aside','')
- add(comment,'b','AI коментар')
- add(comment,'p',assessment(record))
+ if(!hall){
+  const comment=add(box,'aside','')
+  add(comment,'b','AI коментар')
+  add(comment,'p',assessment(record))
+  if(record.playgrounds){
+   const evidence=add(comment,'details','')
+   add(evidence,'summary','Плащания по обекти · ЦАИС ЕОП')
+   for(const tender of new Set(record.playgrounds.map(t=>t.tender))){
+    const lots=record.playgrounds.filter(t=>t.tender===tender)
+    evidence.insertAdjacentHTML('beforeend',link('https://app.eop.bg/today/'+tender,'Поръчка '+tender+' · '+lots.length+' площадки · IV.6'))
+   }
+  }
+ }
  return box
 }

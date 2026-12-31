@@ -171,6 +171,16 @@
 .price-review aside {background:#0b2035;border-radius:4px 12px 12px 4px;border-left:3px solid #fed072;padding:11px 14px;margin-top:12px}
 .price-review aside b {font-size:13px;color:#ffdb8d;font-weight:800}
 .price-review aside p {font-size:15px;line-height:1.48;color:#f1f8ff;margin:3px 0 0}
+.hall-prices {margin:12px 0 6px;font-size:13px;font-variant-numeric:tabular-nums}
+.hall-prices div {display:flex;align-items:baseline;justify-content:space-between;gap:2px 6px;flex-wrap:wrap;border-bottom:1px solid #ffffff26;padding:7px 0}
+.hall-prices strong {font-size:14px;white-space:nowrap;color:#c6dcee}
+.hall-prices div:first-of-type strong {color:#ffdc84}
+#sheet .price-review .hall-transfer {margin:10px 0;font-size:14px;color:#ffddb1}
+.statement-analysis {display:block;text-align:left;color:#ffdc84;font-size:14px;font-weight:750;min-height:44px;padding:8px 0;margin:6px 0 -7px;border-top:1px solid #ffffff26;width:100%}
+.price-review aside,.price-review aside details {scroll-margin-top:84px}
+.price-review aside summary {padding:10px 0;cursor:pointer;font-size:14px;font-weight:700;color:#9beede}
+.price-review aside details a {display:block;padding:9px 0;font-size:13px;color:#ffda8b;text-decoration:underline;text-underline-offset:3px}
+.price-review aside details p {font-size:14px;margin:0 0 9px}
 .statement-dates,.finance-period {font-size:14px;font-weight:750;line-height:1.45}
 .statement-payer {margin-top:4px;color:#d4ede9;font-size:13px}
 .statement-total.unknown {background:#332e2b;color:#ffe1a0;border-color:#ffc14780}

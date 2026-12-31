@@ -40,6 +40,7 @@ async function check(browser,touch){
   await tap('[data-key=c109563]')
   await page.waitForSelector('.file-check')
   assert.match(await page.textContent('.price-review aside'),/Шест площадки/)
+  assert.equal(await page.locator('.price-review details a[href^="https://app.eop.bg/today/"]').count(),3)
   assert.match(await page.textContent('.file-check'),/68134\.4358\.90/)
   await fits()
   await pick('list')

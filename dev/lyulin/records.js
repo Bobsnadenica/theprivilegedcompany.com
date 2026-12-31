@@ -19,14 +19,21 @@ export function catalogue(data,game){
   for(const item of s.items)byFile.set(item.id,{site:s,item})
  }
  for(const p of game.city.plans)if(p.parcel)byPermit.set(p.record,p)
+ // Three 2023 design-and-build tenders, one playground per reported lot.
+ // Exclude repairs, contracts covering multiple sites and planned amounts.
+ const playgrounds=data.deals.filter(d=>[302015,316972,316981].includes(d.tender)&&
+  d.report&&d.state==='Изпълнен'&&d.paid>0&&year(d)==='2023')
  const deals=data.deals.map(d=>{
   const {site,item}=byFile.get(d.record)||{site:byId.get(grounds[d.id])}
   // Only a reviewed contract link may supply a sum. Other transfers for
   // the same building stay in its own dossier.
   const paid=d.paid??(item?.scope==='contract'?item.paid:null)
-  return {...d,paid,kind:'deal',site,item,key:'c'+d.id,located:!!site?.visit,
+  // The linked 2025 notice describes extra work. C109553 itself is the original award.
+  const title=d.id===109553?'Многофункционална спортна зала на 56. СУ':d.title
+  return {...d,title,paid,kind:'deal',site,item,key:'c'+d.id,located:!!site?.visit,
+   playgrounds:playgrounds.includes(d)?playgrounds:undefined,
    paidSource:d.report?'Отчетено като платено':'Свързани преводи',
-   search:tidy([d.id,'C'+d.id,d.tender,d.title,d.company,d.notice,d.report,site?.place,
+   search:tidy([d.id,'C'+d.id,d.tender,title,d.company,d.notice,d.report,site?.place,
     item?.record?.order,...d.annexes].join(' '))}
  })
  const docs=data.documents.map(d=>{
@@ -157,7 +164,10 @@ export function mountFiles(root,data,game,page,api){
      ${r.site?btn('site','Всички разходи на мястото'):''}
      ${btn('missions','Мисии')}
     </div>`)
-  if(r.kind==='deal'&&r.paid!=null)dom('.file-facts').after(priceReview(r.report?r:r.item))
+  if(r.kind==='deal'){
+   const review=priceReview(r.report||r.paid==null?r:r.item)
+   if(review.childElementCount)dom('.file-facts').after(review)
+  }
   api.address('records',r.key)
   action('investigate',()=>brief(task))
   action('visit',()=>r.plan?api.plan(r.plan):api.visit(r.site,streetFile(r)))

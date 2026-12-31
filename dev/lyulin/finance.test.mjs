@@ -37,7 +37,7 @@ test('per-resident amounts track actual transfers and the evidence selected for 
  for(const p of entries){
   if(p.paid==null){
    assert.equal(residentLabel(p),'')
-   assert.equal(assessment(p),'')
+   if(!['c-317967-context','b77','d-475-56','d-202-56'].includes(p.id))assert.equal(assessment(p),'')
   }else{
    assert.match(residentLabel(p),/€ на жител/)
    assert.doesNotMatch(assessment(p),/undefined|NaN|^$/)
@@ -55,6 +55,28 @@ test('per-resident amounts track actual transfers and the evidence selected for 
  assert.equal(residentLabel(selection(metro.payments.filter(t=>t.metroInternal))),'')
  assert.match(residentLabel({paid:.01}),/^< 0,01/)
  assert.match(residentLabel({paid:1004.73}),/^0,01/)
+})
+
+test('56 SU compares the original hall award with estimates without treating the disputed transfer as payment',()=>{
+ const item=at('c-317967-context'),ledger=at('ledger-w17340575')
+ const transfer=ledger.payments.find(t=>t.id==='p-253-80392')
+ assert.equal(ledger.payments.length,57)
+ assert.equal(basis(ledger),1755222.67)
+ assert.equal(transfer.contract,'РЛН23-ДГ55-17')
+ assert.equal(item.record.dossier.local,'РЛН23-ДГ55-77')
+ assert.deepEqual(item.record.dossier.conflicts,[transfer.id])
+ assert.equal(item.record.bills[0].total,3009437.25)
+ assert.equal(item.record.bills[0].lines.at(-1).eur,273585.2)
+ assert.equal(basis(item),null)
+ assert.equal(residentLabel(item),'')
+ const payments=siteTransfers(address(ledger.site))
+ const selected=list=>assessment({payments:list,paid:figures(list).total})
+ assert.match(assessment(item),/висока, но в разумни граници/)
+ assert.match(assessment(ledger),/2,4–5,7%/)
+ assert.equal(selected([transfer]),assessment(item))
+ assert.equal(selected(payments),assessment(item))
+ assert.doesNotMatch(selected(payments.filter(t=>t.year===2026)),/зала с трибуни/)
+ assert.doesNotMatch(assessment(at('stem-56')),/зала с трибуни/)
 })
 
 test('Lyulin Garden shows three dated payments once, separately from its four documents',()=>{

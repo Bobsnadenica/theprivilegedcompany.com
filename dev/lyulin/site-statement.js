@@ -110,13 +110,23 @@ export function showStatement(sheet,site,open){
    const amounts=add(box,'div','resident-amounts')
    add(amounts,'strong','statement-amount',money(stats.total))
    add(amounts,'span','resident-share',residentLabel(record))
-   review.append(priceReview(record))
    add(box,'div','statement-dates',stats.period)
    if(stats.payers.length===1)add(box,'div','statement-payer','Платец · '+stats.payers[0])
    if(stats.payers.length>1)add(box,'div','statement-payer','Платци · '+stats.payers.length)
    if(stats.internal!=null)add(box,'div','statement-payer','От тях вътрешни преводи · '+money(stats.internal))
    if(metro)add(box,'div','statement-payer','Няма потвърждение колко са получили собствениците на имотите.')
    if(institutional)add(box,'div','statement-payer','Адресът може да е на платеца. Дейностите може да са извършени другаде.')
+   const analysis=priceReview(record)
+   review.append(analysis)
+   if(analysis.querySelector('.hall-prices')){
+    const comment=analysis.querySelector('aside')
+    comment.tabIndex=-1
+    const jump=add(box,'button','statement-analysis','Скъпа ли е залата? · AI коментар ↓')
+    jump.onclick=()=>{
+     comment.focus({preventScroll:true})
+     comment.scrollIntoView({block:'start'})
+    }
+   }
   }else add(box,'div','statement-empty','Няма съвпадения. Промени избора или търсенето.')
   list.replaceChildren()
   let offset=0
