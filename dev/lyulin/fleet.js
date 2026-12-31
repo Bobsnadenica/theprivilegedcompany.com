@@ -22,14 +22,31 @@ export function fitBody(root,type){
  root.scale.set(width/w,height/h,length/l)
 }
 
-export function passengerCar(m,style,cheap,arches){
- const {side,end,box,shell,beam}=m
+// Keep the walking surface aligned with the mesh, including the two
+// windscreens. The curb lift is applied by the walking controller.
+function profile(style){
  const long=style==='estate'||style==='tourer',utility=style==='suv',taxi=style==='taxi'
  const sport=style==='saloon'||style==='tourer'
  const roof=utility?1.716:long?1.536:sport?1.402:1.482
  const belt=utility?1.038:sport?.92:.964
  const rear=long||utility?-1.954:taxi?-1.618:-1.491,tip=long?-1.646:utility?-1.472:taxi?-1.174:-.864
- const top=utility?.431:sport?.195:.274,h=roof-belt-.073
+ const top=utility?.431:sport?.195:.274
+ return {long,utility,taxi,sport,roof,belt,rear,tip,top}
+}
+const profiles=Object.fromEntries(variants.map(name=>[name,profile(name)]))
+profiles.hatch={roof:1.545,belt:.96,rear:-1.89,tip:-1.52,top:.244}
+export function carSurface(car,x,z){
+ const style=variant(car.batch??car.bodyNumber??(car.id??0)+1)
+ const {belt,roof,tip,top,rear}=profiles[style]
+ const fit=proportions[style]
+ const along=((x-car.x)*Math.sin(car.yaw)+(z-car.z)*Math.cos(car.yaw))*(fit?fit[0][0]/fit[1][0]:1)
+ const slope=Math.max(0,Math.min(1,(along-rear)/(tip-rear),(1-along)/(1-top)))
+ return (belt+(roof+.015-belt)*slope)*(fit?fit[1][2]/fit[0][2]:1)
+}
+
+export function passengerCar(m,style,cheap,arches){
+ const {side,end,box,shell,beam}=m
+ const {long,utility,taxi,sport,roof,belt,rear,tip,top}=profiles[style],h=roof-belt-.073
  const rail=utility||long,edge=utility?carbon:paint
  arches(m,.908,.33,1.31,.405,2.067,cheap)
  shell([[.72,.903,-2.085,2.048,.12],[.836,.922,-2.123,2.11,.183],

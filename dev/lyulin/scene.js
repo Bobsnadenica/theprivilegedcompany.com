@@ -13,7 +13,7 @@ import {ease} from './street-stories.js'
 import {carShot} from './car-shot.js'
 import {glassBurst} from './glass.js'
 import {stationCars} from './yoanna.js'
-import {parked,curbPose,curbRows,CarIndex} from './parking.js'
+import {parked,curbPose,curbRows,slivnitsaParking,CarIndex} from './parking.js'
 import {parkedFleet} from './park-fleet.js'
 import {debris} from './car-debris.js'
 import {barriers} from './barriers.js'
@@ -170,6 +170,7 @@ export function graphics(canvas,game,low,photo=null){
  game.park(parked(city,game.cars,460).map((v,i)=>({...v,batch:i%22+1})))
  game.park(stationCars(city,game.cars.concat(game.traffic)))
  game.park(curbRows(city,game.cars.concat(game.traffic)))
+ game.park(slivnitsaParking(city,game.cars.concat(game.traffic)))
  game.carIndex=new CarIndex(game.cars)
  // A mapped traffic sign or tram shelter can occupy the viewing point.
  // Move the visitor one step, retaining the building's real entrance.
@@ -262,7 +263,7 @@ export function graphics(canvas,game,low,photo=null){
     broken=v.brokenWindow||0;raised=!!v.wipers;swing=hinge
    }
    if(!model){
-    model=createVehicle(bus&&v.route.mode==='ТБ'?'trolley':v.type,v.color,i+1,cheap,broken,raised,swing)
+    model=createVehicle(bus&&v.route.mode==='ТБ'?'trolley':v.type,v.color,v.bodyNumber??i+1,cheap,broken,raised,swing)
     if(bus)busDisplay(model,v.route)
     position=add(v,model,long?4.3:3.45,long?16:6.7)
    }
@@ -331,7 +332,7 @@ export function graphics(canvas,game,low,photo=null){
   showRider(!!pickup)
   for(const dog of dogs)dog(time,p)
   const action=game.carAction,driving=!!game.ride?.brokenWindow
-  showHero(onFoot||driving||!!action,floor+game.jumped,floor,onFoot)
+  showHero(onFoot||driving||!!action,floor+game.jumped,floor+(game.support?game.jumped:0),onFoot)
   hero.userData.dress(game.life)
   const reach=clamp((elapsed-.56)/.86,0,1)
   const story=intro?{kind:'message',hold:reduced?1:reach*reach*(3-2*reach)}:
@@ -362,7 +363,7 @@ export function graphics(canvas,game,low,photo=null){
    }
    hero.scale.setScalar(1-.055*seat)
   }
-  hero.userData.tick(time,game.person.speed,game.jumped>.015,game.petTime>0,p.bank||0,incline,game.person,game.encounter.hero,story)
+  hero.userData.tick(time,game.person.speed,game.airborne,game.petTime>0,p.bank||0,incline,game.person,game.encounter.hero,story)
   phone(story)
   post(!trip&&!tram&&!game.nav?.site&&!game.nav?.scanned?game.target:null,time)
   const speed=Math.abs(p.speed)

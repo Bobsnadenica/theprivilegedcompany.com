@@ -1,5 +1,6 @@
 // Distances follow compact GTFS shapes fitted to playable roads at build time.
 // Each direction has its own stops. The clock, vehicle allocation and dwell are simulated.
+import {blockedTransit,reserveCorridors,priorityCorridor} from './transit-traffic.js'
 import {dist,walk,clamp} from './world.js'
 
 function route(r,poles){
@@ -32,6 +33,7 @@ export function connect(city,services){
  city.routesByStop=new Map()
  city.lines=[]
  city.buses=[]
+ city.transitLane=null
  const poles=new Map((city.poles||[]).map(p=>[p.source?.ref,p]))
  const compatible=services&&services.map===city.data.timestamp.slice(0,10)
  for(const [code,p] of poles)p.lines=compatible?services.signs[code]||[]:[]
@@ -54,6 +56,7 @@ export function connect(city,services){
   }
  }
  city.lines.sort((a,b)=>a.number-b.number)
+ city.transitLane=reserveCorridors(city)
 }
 
 export function connections(city,p,radius=12){
@@ -94,6 +97,7 @@ export function alight(game){
 
 export function servicesStep(game,dt){
  const {city,player}=game
+ game.crossingPriority=player.type==='bus'?priorityCorridor(player):null
  if(!city.buses?.length)return
  for(const bus of city.buses){
   const {route}=bus
@@ -121,6 +125,7 @@ export function servicesStep(game,dt){
   const target=route.stops[bus.next],gap=target.s-bus.s
   let speed=Math.min(11.9,Math.sqrt(Math.max(0,gap)*5.8))
   if(near){
+   if(game.crossingPriority?.(bus))speed=0
    const nose=walk(bus,bus.yaw,4.2)
    if(city.redAhead({...nose,yaw:bus.yaw,speed:bus.speed},game.trafficTime))speed=0
    const ahead=v=>{
@@ -130,15 +135,40 @@ export function servicesStep(game,dt){
     return a>0&&a<(v.type==='bus'?13:8.6)+bus.speed*.75&&Math.abs(dx*Math.cos(bus.yaw)-dz*Math.sin(bus.yaw))<2.1
    }
    if(!game.passage&&bus!==player&&ahead(player)||city.buses.some(v=>v!==bus&&ahead(v)))speed=0
-   if(game.traffic.some(v=>ahead(v)))speed=Math.min(speed,3)
+   // Follow the car in front at its pace, with room to brake. Stop
+   // behind parked or crashed cars even if they are no longer occupied.
+   const follow=v=>{
+    if(!ahead(v))return
+    const along=(v.x-bus.x)*Math.sin(bus.yaw)+(v.z-bus.z)*Math.cos(bus.yaw)
+    const gap=Math.max(0,along-(v.type==='van'?9.4:9.1))
+    const pace=Math.max(0,v.speed*Math.cos(v.yaw-bus.yaw))
+    speed=Math.min(speed,Math.sqrt(pace*pace+gap*12))
+   }
+   for(const v of game.traffic)follow(v)
+   for(const v of game.nearCars(bus,26))follow(v)
    const bend=route.sample(bus.s+13)
    if(Math.abs((bend.x-bus.x)*Math.cos(bus.yaw)-(bend.z-bus.z)*Math.sin(bus.yaw))>2.7)speed=Math.min(speed,5.1)
   }
   bus.braking=speed<bus.speed-.12
   bus.speed+=clamp(speed-bus.speed,-dt*8,dt*2.35)
-  if(gap<Math.max(.06,dt*bus.speed)){
-   position(bus,target.s);bus.speed=0;bus.next++;bus.dwell=4.8
+  const arrive=gap<=Math.max(.06,dt*bus.speed)
+  const end=arrive?target.s:bus.s+dt*bus.speed
+  if(end>bus.s){
+   if(near){
+    const next={route,type:'bus'}
+    while(bus.s<end){
+     position(next,Math.min(end,bus.s+.32))
+     if(blockedTransit(game,bus,next)){
+      bus.speed=0;bus.braking=true
+      break
+     }
+     bus.x=next.x;bus.z=next.z;bus.yaw=next.yaw;bus.s=next.s
+    }
+   }else position(bus,end)
+  }
+  if(arrive&&bus.s>=target.s){
+   bus.speed=0;bus.next++;bus.dwell=4.8
    if(game.ride===bus)game.sound('bell')
-  }else if(bus.speed)position(bus,bus.s+bus.speed*dt)
+  }
  }
 }

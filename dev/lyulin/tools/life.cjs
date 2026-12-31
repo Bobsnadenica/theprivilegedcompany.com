@@ -84,6 +84,27 @@ async function check(browser,touch){
   await visible('body[data-car-action=enter]')
   await visible('body[data-ride=car] #rear')
   assert.equal(await page.getAttribute('body','data-car-action'),null)
+  assert.equal(await page.textContent('#taxi'),'Стани максимче')
+  if(touch)await click('#reverse')
+  else await page.keyboard.press('ArrowDown')
+  await page.waitForFunction(()=>/^R · [1-9]/.test(document.querySelector('#speed').textContent))
+  await snap('reverse')
+  await page.waitForFunction(()=>document.querySelector('#speed').textContent==='0 км/ч')
+  if(touch){
+   for(const width of [320,375,390]){
+    await page.setViewportSize({width,height:740})
+    const clear=await page.evaluate(()=>{
+     const box=k=>document.querySelector(k).getBoundingClientRect()
+     const job=box('#job'),clock=box('#clock'),mute=box('#mute')
+     return (clock.top>=job.bottom||clock.left>=job.right)&&clock.bottom<=mute.top&&
+       ['#reverse','#left','#right','#gas','#jump','#taxi','#rear'].every(k=>{
+        const el=document.querySelector(k),b=box(k)
+        return b.left>=0&&b.right<=innerWidth&&el.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2))
+       })
+    })
+    assert.ok(clear,'driving controls at '+width)
+   }
+  }
   await page.goto(site+'/share/lyulin/')
   await click('#reportStart:enabled')
   const third=await read()
@@ -92,7 +113,7 @@ async function check(browser,touch){
   await visible('#briefing')
   assert.match(page.url(),/missions=/)
   assert.deepEqual(errors,[])
-  console.log(touch?'Touch':'Keyboard',first.slice(0,3),'home, restart, theft, reload and first investigation OK')
+  console.log(touch?'Touch':'Keyboard',first.slice(0,3),'home, restart, theft, reverse, reload and first investigation OK')
  }catch(e){await snap('failure');throw e}
  finally{await page.close()}
 }

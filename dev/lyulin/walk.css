@@ -311,11 +311,22 @@ body:not([data-ride=foot]) #entranceCue {display:none}
 #wear {color:#ffd570;font-size:11px;font-weight:800}
 #wear:empty {display:none}
 #clock :is(#rear,#taxi){border-radius:9px;min-height:36px;padding:5px 9px;font-size:13px;font-weight:800;touch-action:none}
-#taxi{color:#10233d;background:#ffcd5e}
+#taxi{color:#10233d;background:#ffcd5e;line-height:1.05}
+#hud .touch #reverse{font-size:16px;font-weight:850;white-space:nowrap;padding:0}
+@media (max-width:680px),(pointer:coarse){
+ #clock #taxi{max-width:88px;font-size:12px}
+}
 #rear{background:#ffffff1a;color:white}
 #rear.held{background:#287277}
 #rear svg{width:21px;height:21px;display:block;stroke:currentColor;fill:none;stroke-width:1.75;stroke-linejoin:round;stroke-linecap:round}
 #timer:empty{display:none}
+@media (max-width:660px){
+ body:is([data-ride=car],[data-ride=van]) #job{min-height:0;height:52px;padding-block:4px}
+ body:is([data-ride=car],[data-ride=van]) #advice{display:none}
+}
+@media (max-width:500px){
+ body:is([data-ride=car],[data-ride=van]) #mute{top:105px}
+}
 @media (max-width:680px),(pointer:coarse){
  #clock:has(#rear:not([hidden])){gap:4px;padding-left:7px;top:calc(var(--top) + 56px)}
  #clock :is(#rear,#taxi){padding:4px 7px;min-height:34px}

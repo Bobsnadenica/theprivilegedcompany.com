@@ -10,7 +10,7 @@ const bodies={
  tram:{r:1.24,axles:[-4.9,-3.3,-1.65,0,1.65,3.3,4.9],mass:28,inertia:Infinity}
 }
 export function stop(v){
- v.speed=v.slide=v.spin=v.lean=v.rattle=v.steering=v.wheelAngle=v.pitch=0
+ v.speed=v.curvature=v.slide=v.spin=v.lean=v.rattle=v.steering=v.wheelAngle=v.pitch=0
 }
 function velocity(v){
  const sin=Math.sin(v.yaw),cos=Math.cos(v.yaw),side=v.slide||0

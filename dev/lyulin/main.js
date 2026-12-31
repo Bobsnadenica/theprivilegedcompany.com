@@ -14,6 +14,7 @@ import {locateSites,lookup,colors} from './sites.js'
 import {nearbySite,streetCard} from './walk-money.js'
 import {spending,siteLabels,atlasURL} from './spending.js'
 import {world,dist,turn,clamp} from './world.js'
+import {Pedals} from './pedals.js'
 import {taxiToggle} from './rides.js'
 import {withPark,startSprint,canSprint,gates} from './west-park.js'
 import {cityData,approach} from './streetscape.js'
@@ -299,7 +300,7 @@ const visited=new Set()
 const tags=siteLabels($('beacons'),openSite,$('receipt'))
 const card=streetCard($('receipt'),openSite,atSite)
 let preferredRecord
-const keys=new Set(),stick={x:0,y:0,id:null}
+const pedals=new Pedals(),keys=new Set(),stick={x:0,y:0,id:null}
 function notify(key,value){
  const suffix=(key==='snack'||key==='espresso')&&value?'  +'+value+' здраве':key==='arrived'?' · '+value:key==='dog'&&value?' · '+value+'/'+game.dogs.length:''
  if(key==='finish'){
@@ -327,7 +328,7 @@ function controls(){
  text('headline',next?'Репортер · '+next.name+'  /  '+next.topic:'София · Район „Люлин“')
  text('lead',next?next.lead+' Спри в синия кръг за снимка и провери обществената поръчка по документи.':'Всички проверки са готови! Избери нов маршрут от картата или повтори любимия си репортаж.')
  text('reportStart',view?(next?done.size?'Продължи проверките  →':'Започни проверка  →':'Всички проверки  →'):'Зареждане…')
- for(const [id,title] of Object.entries({how:'Как се играе',pause:'Пауза',atlas:'Карта',camera:'Висока камера (V)',radar:'Отвори картата',close:'Затвори',gas:'Газ',reverse:'Назад',honk:'Клаксон'})){
+ for(const [id,title] of Object.entries({how:'Как се играе',pause:'Пауза',atlas:'Карта',camera:'Висока камера (V)',radar:'Отвори картата',close:'Затвори',gas:'Газ',reverse:'Задръж за спиране и заден ход',honk:'Клаксон'})){
   $(id).ariaLabel=title;$(id).title=title
  }
 }
@@ -341,7 +342,7 @@ function audio(){
 }
 $('mute').onclick=()=>{muted=!muted;store.set('silent',muted?'1':'0');audio()}
 function clear(){
- drag=null;stick.id=null;stick.x=stick.y=0;keys.clear()
+ drag=null;stick.id=null;stick.x=stick.y=0;keys.clear();pedals.clear()
  document.querySelectorAll('.touch .held').forEach(el=>el.classList.remove('held'))
  $('stick').firstElementChild.style.transform=''
 }
@@ -832,8 +833,8 @@ function panel(which,page={}){
  }else if(which==='help'){
   text('heading',help)
   const controls=touch.matches?
-   [row('Ходене и бягане','Ляв стик'),row('Завой с кола','← / →'),row('Огледай се','Плъзни по екрана'),row('Газ и заден ход','▲ / ▼')]:
-   [row('Движение и шофиране','W A S D · ↑ ← ↓ →'),row('Огледай се','Плъзни или Q / C'),row('Поглед назад при шофиране','Задръж X или огледалото'),row('Такси · започни или откажи курс','T в лека кола'),row('Качи се, слез или погали','E'),row('Бягай · Скочи или прескочи ограда','Shift · Space'),row('Ръчна спирачка в кола','Space'),row('Карта · Клаксон · Повикай буса','M · H · R'),row('Финанси · Близък обект','I · F'),row('Магазини и блокове','B'),row('Пауза','Esc')]
+   [row('Ходене и бягане','Ляв стик'),row('Завой с кола','← / →'),row('Огледай се','Плъзни по екрана'),row('Газ','▲'),row('Спиране и заден ход','Задръж ▼ R'),row('Курс с пътник','Стани максимче')]:
+   [row('Движение и шофиране','W A S D · ↑ ← ↓ →'),row('Спиране и заден ход','Задръж S или ↓'),row('Огледай се','Плъзни или Q / C'),row('Поглед назад при шофиране','Задръж X или огледалото'),row('Стани максимче · започни или откажи курс','T в лека кола'),row('Качи се, слез или погали','E'),row('Бягай · Скочи или прескочи ограда','Shift · Space'),row('Ръчна спирачка в кола','Space'),row('Карта · Клаксон · Повикай буса','M · H · R'),row('Финанси · Близък обект','I · F'),row('Магазини и блокове','B'),row('Пауза','Esc')]
   html.innerHTML=`<p>Докато вървиш, виждаш най-близкия обект и сумите по документи. Избери знак € за всички записи. Докосни светеща фасада за договора или финансирането на обекта. При училища и градини контурът обозначава сградите в двора. Жълто означава плащане, оранжево — договор или план, червено — данни за проверка. Можеш да караш всяка лека кола. Приближи се до паркиран автомобил или спри до изчакващ шофьор. Избери „Открадни колата“ (E или L). Ако патрул види кражбата, тръгва след теб. От картата можеш и да повикаш буса.</p>
    ${controls.join('')}${row('Висок или близък изглед от трето лице',touch.matches?'Камера':'V')}<p>Кликни върху картата за телепорт или избери „Маршрут“. Качи се на трамвай 8, погали куче или разгледай магазините и блоковете. Отвори запис за сумите, участниците и източниците.</p>
    ${row('Мисии „На терен“',touch.matches?'Карта → Мисии':'N')}
@@ -1019,7 +1020,7 @@ function beginLife(home=false){
 $('beginLife').onclick=()=>beginLife()
 $('atHome').onclick=()=>beginLife(true)
 function currentAction(shop=streetEntrance()){
- if(game.encounter.locked)return
+ if(game.encounter.locked||game.jumped)return
  if(game.passage){
   const {path,s,visited}=game.passage
   const stall=nearStall(game.passage)
@@ -1147,16 +1148,27 @@ window.addEventListener('keydown',e=>{
  if((e.code==='Enter'||e.code==='Space')&&e.target.matches('button:focus-visible'))return
  if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault()
  keys.add(e.code)
- if(!e.repeat)press(e.code)
+ if(!e.repeat){pedals.press(e.code,e.code,game);press(e.code)}
 })
-window.addEventListener('keyup',e=>keys.delete(e.code))
+window.addEventListener('keyup',e=>{keys.delete(e.code);pedals.release(e.code)})
 window.addEventListener('blur',clear)
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&mode==='play'&&!closed)panel('pause')})
 window.addEventListener('resize',()=>{view?.resize();dirty=true})
 for(const el of document.querySelectorAll('[data-key]')){
  const code=el.dataset.key
- el.onpointerdown=e=>{if(closed||mode!=='play')return;el.setPointerCapture(e.pointerId);keys.add(code);el.classList.add('held');press(code)}
- el.onlostpointercapture=el.onpointercancel=el.onpointerup=()=>{keys.delete(code);el.classList.remove('held')}
+ const fingers=new Set()
+ el.onpointerdown=e=>{
+  if(closed||mode!=='play')return
+  el.setPointerCapture(e.pointerId)
+  fingers.add(e.pointerId)
+  pedals.press(e.pointerId,code,game)
+  keys.add(code);el.classList.add('held');press(code)
+ }
+ el.onlostpointercapture=el.onpointercancel=el.onpointerup=e=>{
+  if(!fingers.delete(e.pointerId))return
+  pedals.release(e.pointerId,e.type!=='pointerup')
+  if(!fingers.size){keys.delete(code);el.classList.remove('held')}
+ }
 }
 $('punch').onclick=e=>{if(!e.detail&&!closed&&mode==='play')press('KeyG')}
 const pad=$('stick')
@@ -1204,7 +1216,7 @@ const down=(...codes)=>Number(codes.some(c=>keys.has(c)))
 function input(){
  const touchDrive=game.ride&&game.ride!==game.tram
  return {steer:clamp(down('KeyA','ArrowLeft')-down('KeyD','ArrowRight')-stick.x,-1,1),
- go:clamp(down('KeyW','ArrowUp')-down('KeyS','ArrowDown')-(touchDrive?0:stick.y),-1,1),
+ go:touchDrive?pedals.read(game,down('Space')):clamp(down('KeyW','ArrowUp')-down('KeyS','ArrowDown')-stick.y,-1,1),
  punchHeld:!!down('KeyG')&&(!game.nav?.field||!!game.encounter.wanted),
  brake:!!down('Space'),run:down('ShiftLeft','ShiftRight')||Math.hypot(stick.x,stick.y)>.82}
 }
@@ -1361,16 +1373,16 @@ function hud(shop){
   $('camera').setAttribute('aria-pressed',String(highView))
   text('jump',ride?'Спри':say('jump'))
   text('honk',rail?'🔔':'Сигнал')
-  $('hint').textContent=riding?'E　Слизане на спирка　　 M　Карта':rail?'W / S  Газ или назад　 Space  Спри　 H  Звънец':ride?'← →  Завой　↑ ↓  Газ / назад　Space  Ръчна　X  Назад　H  Сигнал　M  Карта':'WASD  Движение　 Shift  Бягай　 Space  Скок / ограда　 N  Проверки'
+  $('hint').textContent=riding?'E　Слизане на спирка　　 M　Карта':rail?'W / S  Газ или назад　 Space  Спри　 H  Звънец':ride?'← →  Завой　↑ ↓  Газ / назад　Space  Ръчна　X  Огледало　H  Сигнал　M  Карта':'WASD  Движение　 Shift  Бягай　 Space  Скок / ограда　 N  Проверки'
  }
  const speed=Math.abs(p.speed)
- text('speed',ride?Math.round(speed*3.6)+' км/ч':'')
+ text('speed',ride?(p.speed<-.12?'R · ':'')+Math.round(speed*3.6)+' км/ч':'')
  const wear=ride&&['car','van'].includes(p.type)?Math.round((p.wear||0)*100):0
  text('wear',wear?'Щети '+wear+'%':'')
  const taxi=game.nav?.taxi
  $('taxi').hidden=p.type!=='car'||!!game.encounter.wanted||!!game.nav&&!taxi
  $('rear').hidden=!['car','van'].includes(p.type)
- text('taxi',taxi?'Отказ':'Такси')
+ text('taxi',taxi?'Отказ':'Стани максимче')
  const title=taxi?'Откажи курса (T)':'Вземи пътник (T)'
  if($('taxi').title!==title)$('taxi').title=title
  const race=game.nav?.course
@@ -1525,6 +1537,7 @@ function animate(now){
   return
  }
  tick+=dt
+ game.rainy=rainy
  const key=input()
  if(indoor){retailFrame(key,dt);return}
  if(hall){metroFrame(key,dt);return}

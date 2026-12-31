@@ -212,6 +212,79 @@ export function curbRows(city,existing){
  return rows
 }
 
+// The small car parks and service streets on both sides of Slivnitsa
+// have far more spaces than a district-wide sample normally supplies.
+// Add local bays only where the full car, door and walking strip fit.
+export function slivnitsaParking(city,existing){
+ const station=city.data.metro?.find(p=>p[2]==='Сливница')
+ if(!station)return []
+ const [x,z]=station,spots=[],random=rand(12393)
+ const range=(u,v)=>Math.hypot(u-x,v-z)
+ const local=existing.filter(q=>range(q.x,q.z)<205)
+ const keep=[...city.poles||[],...city.junctions,...(city.data.stairways||city.data.entrances||[]).map(([x,z])=>({x,z}))]
+ const paths=grid(12)
+ for(const [w,,, ...xy] of city.data.roads){
+  if(w>=4)continue
+  for(let i=2;i<xy.length;i+=2){
+   const a=xy[i-2],b=xy[i-1],c=xy[i],d=xy[i+1]
+   if(range(a,b)>190+Math.hypot(c-a,d-b))continue
+   const r=w*.5+1.12
+   paths.add(a,b,c,d,r,{a,b,c,d,r})
+  }
+ }
+ for(const [a,b] of city.data.trees)if(range(a,b)<190)paths.add(a,b,a,b,1.7,{a,b,c:a,d:b,r:1.7})
+ const safe=(p,r)=>city.inside(p,3)&&!city.obstacle(p.x,p.z,r)&&!city.blocks(p.x,p.z,r)
+ function bay(p,yaw,polygon){
+  if(range(p.x,p.z)>182||city.nearShop(p.x,p.z,5.1)||city.transitLane?.(p,yaw))return
+  if(local.some(q=>dist(q,p)<5.5)||keep.some(q=>dist(q,p)<11))return
+  if(spots.some(q=>{
+   const dx=q.x-p.x,dz=q.z-p.z
+   return dx*dx+dz*dz<5.55**2&&(Math.abs(Math.sin(q.yaw-yaw))>.12||Math.abs(dx*Math.cos(yaw)-dz*Math.sin(yaw))<3.36)
+  }))return
+  for(const d of [-1.6,0,1.6]){
+   const body=walk(p,yaw,d),road=city.street(body.x,body.z)
+   if(road.d<road.w*.5+.9||!safe(body,1.16))return
+   if(paths.at(body.x,body.z).some(q=>project(body.x,body.z,q.a,q.b,q.c,q.d).d<q.r))return
+   if(!polygon&&!safe(walk(p,yaw,d,2.1),.68))return
+  }
+  if(polygon){
+   for(const d of [-2.15,2.15])for(const side of [-.99,.99]){
+    const q=walk(p,yaw,d,side)
+    if(!inside(q.x,q.z,polygon))return
+   }
+   if(![-1,1].some(sign=>safe(walk(p,yaw,sign*3.48),1.08)&&safe(walk(p,yaw,sign*5.2),1.08)))return
+  }
+  if(!safe(walk(p,yaw,0,-1.48),.52)||!safe(walk(p,yaw,0,1.48),.52))return
+  spots.push({...p,yaw,batch:1+(spots.length*5+4)%22})
+ }
+ for(const [type,...polygon] of city.data.ground){
+  if(type!==7||range(polygon[0],polygon[1])>210)continue
+  for(let j=polygon.length-2,i=0;i<polygon.length;j=i,i+=2){
+   const a={x:polygon[j],z:polygon[j+1]},dx=polygon[i]-a.x,dz=polygon[i+1]-a.z
+   const len=Math.hypot(dx,dz),yaw=Math.atan2(dx,dz)
+   const probe=walk(a,yaw,len/2,1),side=inside(probe.x,probe.z,polygon)?1:-1
+   for(let d=2;d<len-1.6;d+=3.58){
+    bay(walk(a,yaw,d,side*(3+random()*.22)),yaw+Math.PI*(random()<.63?.5:-.5)+(random()-.5)*.045,polygon)
+   }
+  }
+ }
+ for(const [width,,, ...path] of city.data.roads){
+  if(width!==4.5)continue
+  for(let i=2;i<path.length;i+=2){
+   const a={x:path[i-2],z:path[i-1]},dx=path[i]-a.x,dz=path[i+1]-a.z
+   const len=Math.hypot(dx,dz),yaw=Math.atan2(dx,dz)
+   if(range(a.x,a.z)>164)continue
+   for(let d=4;d<len-3.1;d+=6.23){
+    for(const dir of [yaw,yaw+Math.PI]){
+     const p=walk(walk(a,yaw,d),dir,0,width/2+1.26+random()*.24)
+     if(range(p.x,p.z)<141)bay(p,dir+(random()-.5)*.067)
+    }
+   }
+  }
+ }
+ return spots
+}
+
 // Keep far-away cars as simulation data. Cache the few neighbouring cells
 // used by the walker, AI and renderer. A collision can push a car between
 // cells, so membership follows the actual car rather than its original slot.

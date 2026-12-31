@@ -142,7 +142,7 @@ export function advanceCarAction(g,dt){
   }
   if(t>=1.07){
    g.resetWalk()
-   g.stories.touch(car,true)
+   g.stories.wipersRaised(car)
   }
   return
  }

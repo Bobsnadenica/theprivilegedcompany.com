@@ -113,7 +113,7 @@ export function createCrowd(scene,city,low,encounter){
   // the neighbourhood. A fallen resident stays on the ground until then.
   function recycle(a){
     a.model.visible=false;a.fight=null;a.hit=null;a.dead=null;a.health=100
-    a.alert=0;a.cooldown=0;a.nextPose=0
+    a.alert=0;a.cooldown=0;a.nextPose=0;a.notice=a.heardUntil=0;a.pace=0;a.yieldSide=0
   }
   const random=rand(82415),nearby=paths(city.data.roads.concat((city.data.park?.trails||[]).map(([,,w,...xy])=>[Math.min(3,w),0,0,...xy])))
   const parties=[],actors=[],count=low?10:19
@@ -189,6 +189,36 @@ export function createCrowd(scene,city,low,encounter){
     return road.d>road.w*.5+.7&&city.track.closest(x,z).d>3.5
   }
   let choices=[],shops=[],lastX=Infinity,lastZ=Infinity,first=true
+  // At a break in the map, continue along a connected pavement. Only
+  // connect lanes when every member can walk the short link safely.
+  function continueWalk(g){
+    const from=g.lane,fx=from.dx*g.dir,fz=from.dz*g.dir
+    const px=from.x+from.dx*g.s,pz=from.z+from.dz*g.s
+    let best,score=7
+    const seen=new Set()
+    for(const {lane} of choices){
+      if(lane===from||seen.has(lane)||g.pair&&!lane.wide)continue
+      seen.add(lane)
+      const {x,z,dx,dz,len}=lane
+      const dot=dx*fx+dz*fz,dir=dot>=0?1:-1
+      const s=clamp((px-x)*dx+(pz-z)*dz,1,len-1)+dir*.65
+      if(dir>0?len-s<4:s<4)continue
+      const u=x+s*dx-px,v=z+s*dz-pz,d=Math.hypot(u,v)
+      const rank=d+2*(1-Math.abs(dot))
+      if(d>3.7||rank>=score||u*fx+v*fz<-.1)continue
+      if(!g.members.every(a=>{
+        const tx=x+s*dx-a.lateral*dz*dir*g.dir,tz=z+s*dz+a.lateral*dx*dir*g.dir
+        const n=Math.max(1,Math.ceil(Math.hypot(tx-a.x,tz-a.z)/.52))
+        for(let i=1;i<=n;i++)if(!safe(a.x+(tx-a.x)*i/n,a.z+(tz-a.z)*i/n))return false
+        return safe(tx+dir*dx,tz+dir*dz)
+      }))continue
+      best={lane,s,dir};score=rank
+    }
+    if(!best)return false
+    for(const a of g.members){a.lateral*=g.dir*best.dir;a.rejoining=true}
+    Object.assign(g,best)
+    return true
+  }
   // Dispatch from mapped pavements, favouring different approaches and
   // a clear run to the reported location. Reuse the same reserve rigs.
   function dispatch(p,number){
@@ -393,17 +423,18 @@ export function createCrowd(scene,city,low,encounter){
     const speed=body.speed||0
     const fx=Math.sin(body.yaw),fz=Math.cos(body.yaw)
     const along=rx*fx+rz*fz,side=rx*fz-rz*fx
-    const reach=vehicle?vehicle.half+.53:3.35
+    const long=body.type==='bus'||body.type==='tram'
+    const reach=vehicle?vehicle.half+.53:long?6.48:3.05
     const horizon=vehicle ? .49 : .73
     const away=Math.abs(along-clamp(along,Math.min(0,speed*horizon),Math.max(0,speed*horizon)))
-    const close=away<reach&&Math.abs(side)<(vehicle?vehicle.width+.7:1.87)
+    const close=away<reach&&Math.abs(side)<(vehicle?vehicle.width+.7:long?2.04:1.75)
     if(vehicle){
       const behind=rx*Math.sin(a.model.rotation.y)+rz*Math.cos(a.model.rotation.y)>0
       a.alert=close?(a.alert||0)+dt:0
       if(vehicle.moving&&a.alert<(behind ? .24 : .12)+a.noise*.015)return
     }
     if(!close)return
-    const hop=Math.sign(side||1)*((vehicle?vehicle.width+1:2.25)-Math.abs(side))
+    const hop=Math.sign(side||1)*((vehicle?vehicle.width+1:long?2.24:1.94)-Math.abs(side))
     a.offsetX+=hop*fz;a.offsetZ-=hop*fx
   }
   // A displaced motorist starts beside the door, calls out, then rejoins a
@@ -526,10 +557,23 @@ export function createCrowd(scene,city,low,encounter){
       if(g.members.some(a=>a.hit||a.fight))g.wait=Math.max(.56,g.wait)
       const {len}=g.lane
       g.wait=Math.max(0,g.wait-dt)
+      // A horn draws the eyes first. A group pauses together, but a
+      // person in the path of a car can still take an evasive step.
+      if(encounter?.game.toot>0&&!g.part&&!g.reacting){
+        for(const a of g.members){
+          if(a.hit||a.dead||a.fight||time<(a.heardUntil||0))continue
+          const d=Math.hypot(a.x-player.x,a.z-player.z)
+          if(d>13)continue
+          a.heardUntil=time+2.6
+          a.notice=time+1.23+.35*Math.sin(a.noise)
+          if(d<9)g.wait=Math.max(g.wait,.39+.16*Math.cos(a.noise))
+        }
+      }
       if(!g.wait&&!g.part){
         g.reacting=false
         if(g.reverse){g.dir*=-1;g.reverse=false}
-        const next=g.s+g.dir*g.pace*dt
+        const pace=g.pace*(1+.055*Math.sin(.93*time+g.members[0].noise))
+        const next=g.s+g.dir*pace*dt
         const {x,z,dx,dz}=g.lane
         const safePath=g.route?next>0&&next<len:
           next>1&&next<len-1&&g.members.every(a=>safe(x+next*dx-a.lateral*dz,z+next*dz+a.lateral*dx))
@@ -537,7 +581,7 @@ export function createCrowd(scene,city,low,encounter){
           const nextLeg=g.stage+g.dir
           if(g.route?.[nextLeg]){
             g.stage=nextLeg;g.lane=g.route[nextLeg];g.s=g.dir>0?0:g.lane.len
-          }else{
+          }else if(g.route||!continueWalk(g)){
             g.wait=g.route?3+random()*6:.52+random()*1.7
             g.reverse=true
           }
@@ -584,23 +628,37 @@ export function createCrowd(scene,city,low,encounter){
           shade.setMatrixAt(shade.count++,matrix)
           continue
         }
-        const side=g.route?0:a.lateral+.055*Math.sin(time*1.35+a.noise)
+        const side=g.route?0:a.lateral
         a.baseX=x+g.s*dx-side*dz
         a.baseZ=z+g.s*dz+side*dx
         if(g.reacting){a.baseX=a.x;a.baseZ=a.z}
         a.offsetX=a.offsetZ=0
         if(vehicle)avoid(a,player,vehicle,dt)
         else{
-          const rx=a.baseX-player.x,rz=a.baseZ-player.z,d=Math.hypot(rx,rz)
-          if(d<.93){
-            const k=(.93-d)/(d||1)
-            a.offsetX+=k*rx;a.offsetZ+=k*rz
+          // Anticipate a walker moving towards us. Keep the chosen side
+          // until they have passed, instead of zig-zagging at close range.
+          const rx=player.x-a.baseX,rz=player.z-a.baseZ,d=Math.hypot(rx,rz)
+          const along=(rx*dx+rz*dz)*g.dir,across=(rx*dz-rz*dx)*g.dir
+          const towards=-(Math.sin(player.yaw)*dx+Math.cos(player.yaw)*dz)*g.dir*(player.speed||0)
+          const lookAhead=1.65+clamp(towards*.58,0,2.1)
+          if(along>-.86&&along<lookAhead&&Math.abs(across)<1.02){
+            a.yieldSide||=Math.abs(across)<.18?-1:-Math.sign(across)
+            const weight=clamp((lookAhead-along)/1.32,0,1)*clamp((along+.86)/.79,0,1)
+            const shift=(1.06-Math.abs(across))*weight*a.yieldSide*g.dir
+            a.offsetX+=dz*shift;a.offsetZ-=dx*shift
+          }else a.yieldSide=0
+          if(d<.84){
+            const k=(.84-d)/(d||1)
+            a.offsetX-=k*rx;a.offsetZ-=k*rz
           }
         }
         for(const v of traffic)avoid(a,v)
         const game=encounter?.game
-        if(game?.carIndex){
-          for(const v of game.nearCars(a)){
+        for(const bus of city.buses||[])if(bus!==player&&Math.abs(bus.x-a.x)<22&&Math.abs(bus.z-a.z)<22)avoid(a,bus)
+        if(game?.tram&&game.tram!==player)avoid(a,game.tram)
+        const parked=game?.carIndex&&game.nearCars(a)
+        if(parked){
+          for(const v of parked){
             if(v===player||Math.abs(v.x-a.baseX)>4||Math.abs(v.z-a.baseZ)>4)continue
             avoid(a,v)
           }
@@ -618,26 +676,37 @@ export function createCrowd(scene,city,low,encounter){
         }
         const dodge=Math.hypot(a.offsetX,a.offsetZ)>.32
         const vx=a.baseX+a.offsetX-a.x,vz=a.baseZ+a.offsetZ-a.z
-        const scale=Math.min(1,dt*(dodge?3.7:1.9)/(Math.hypot(vx,vz)||1))
+        const distance=Math.hypot(vx,vz),heading=Math.atan2(vx,vz)
+        const facing=Math.abs(turn(a.model.rotation.y,heading))
+        // Slow for a tight turn and face the new path before setting off.
+        // Evasive movement has priority over the normal stride.
+        const cap=dodge?3.55:Math.min(1.95,g.pace+.24)*clamp(1.65-facing*.72,.12,1)
+        const target=Math.min(cap,distance/(dt||1))
+        a.pace=(a.pace||0)+clamp(target-(a.pace||0),-dt*5.7,dt*(dodge?11:3.7))
+        const scale=Math.min(1,dt*a.pace/(distance||1))
         const px=a.x+vx*scale,pz=a.z+vz*scale
-        const move=!blocked(px,pz,g.shopping ? .56 : .41)&&city.inside({x:px,z:pz},2)
+        const move=!blocked(px,pz,g.shopping ? .56 : .41)&&city.inside({x:px,z:pz},2)&&
+          !parked?.some(v=>Math.abs(v.x-px)<4&&Math.abs(v.z-pz)<4&&game.vehicleGap(v,{x:px,z:pz})<.33&&
+            game.vehicleGap(v,a)>game.vehicleGap(v,{x:px,z:pz}))
         const speed=move?Math.hypot(vx*scale,vz*scale)/(dt||1):0
         if(move){a.x=px;a.z=pz}
         let yaw=Math.atan2(dx*g.dir,dz*g.dir)
         if(g.wait)yaw+=g.pair?Math.sign(a.lateral)*1.44*g.dir:.52*Math.sin(1.24*time+a.noise)
         if(a.rejoining&&!g.reacting&&vx*vx+vz*vz<.12)a.rejoining=false
-        if((dodge||a.rejoining)&&speed>.7)yaw=Math.atan2(vx,vz)
+        if((dodge||a.rejoining)&&distance>.12)yaw=heading
+        if(a.notice>time&&!dodge&&g.wait)yaw+=clamp(turn(yaw,Math.atan2(player.x-a.x,player.z-a.z)),-1.15,1.15)
         if(g.reacting)yaw=Math.atan2(player.x-a.x,player.z-a.z)
         const model=a.model
-        model.rotation.y+=turn(model.rotation.y,yaw)*(1-Math.exp(-dt*7))
+        model.rotation.y+=clamp(turn(model.rotation.y,yaw)*(1-Math.exp(-dt*7)),-dt*5.5,dt*5.5)
         model.position.set(a.x,0,a.z)
         const near=(a.x-player.x)**2+(a.z-player.z)**2
         if(near<(low?22:34)**2||time>=(a.nextPose||0)){
-          const talking=g.reacting||g.pair&&g.wait>0&&Math.sin(2*time)*a.lateral>0
+          const talking=g.reacting||g.pair&&g.wait>0&&!(a.notice>time)&&Math.sin(2*time+g.members[0].noise)*a.lateral>0
           let gaze=g.pair&&!g.wait?Math.sign(a.lateral)*g.dir*.54*Math.max(0,Math.sin(time*.72+a.noise)):0
-          if(near<4.2**2&&!g.wait){
+          if(a.notice>time||near<4.2**2&&!g.wait){
             const glance=turn(model.rotation.y,Math.atan2(player.x-a.x,player.z-a.z))
-            if(Math.abs(glance)<1.53)gaze=glance*.63
+            if(a.notice>time)gaze=clamp(glance,-1.04,1.04)
+            else if(Math.abs(glance)<1.53)gaze=glance*.63
           }
           model.userData.tick(time,speed,false,talking,gaze)
           a.nextPose=time+.071

@@ -99,11 +99,11 @@ export class StreetStories {
   const car=this.nearby(1.05)
   if(car&&!car.wipers&&!this.game.loose.has(car))return car
  }
- touch(car,manual=false){
+ wipersRaised(car){
   const g=this.game
-  if(!this.available||this.active||g.time<this.nextCar||!freeCar(car)||
+  if(!car.wipers||!this.available||this.active||g.time<this.nextCar||!freeCar(car)||
     g.time<(this.last.get(car)||0)||g.vehicleGap(car,g.person)>1.06||!g.clearPath(g.person,car))return
-  const react=this.firstCar||this.random()<(manual?.8:.46)
+  const react=this.firstCar||this.random()<.8
   this.last.set(car,g.time+(react?30:6))
   this.nextCar=g.time+(react?10:1.6)
   const p=g.person
@@ -112,8 +112,6 @@ export class StreetStories {
   const side=Math.sin(turn(along,face(p,car)))>0?-1:1
   const s=this.start('car',along)
   s.car=car;s.reach=face(p,car)
-  s.lifted=manual
-  if(!manual)g.sound('tap')
   if(!react){s.end=.72;return}
   const index=this.firstCar?0:Math.floor(this.random()*complaints.length)
   this.firstCar=false
@@ -185,7 +183,6 @@ export class StreetStories {
    a.point=ease((t-a.arrive+.3)*3)*ease((s.end-t)*2)*(a.talk?1:.27)
    a.kick=a===s.kicker?elapsed:a===s.miss?s.lowerAt-impactAt-(t-s.lowerAt):null
   }
-  s.tap=photo||s.lifted?0:Math.sin(Math.PI*clamp(t/.7,0,1))
   s.hold=photo?ease(t/.45)*(1-ease((t-(s.kicker?impactAt:s.lowerAt??.94))/.44)):0
   s.flinch=s.kicked?Math.sin(Math.PI*clamp(elapsed/.6,0,1)):0
   s.scoop=s.kicked&&d<.62?ease((elapsed-1.24)/.54)*(1-ease((elapsed-1.86)/.52)):0

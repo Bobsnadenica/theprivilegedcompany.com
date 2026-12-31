@@ -1,0 +1,205 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {Scene} from '../wreckshift/vendor/three.module.min.js'
+import {Game} from './game.js'
+import {variant,variants} from './fleet.js'
+import {Pedals} from './pedals.js'
+import {world,walk,dist,turn,line as track} from './world.js'
+import {cityData} from './streetscape.js'
+import {transitData,placeTransit} from './transit.js'
+import {connect,position,servicesStep} from './service.js'
+import {separation} from './transit-traffic.js'
+import {parked,curbRows,slivnitsaParking,CarIndex} from './parking.js'
+import {barriers} from './barriers.js'
+import {createCrowd} from './crowd.js'
+import {stationCars} from './yoanna.js'
+import {advanceCarAction} from './car-actions.js'
+
+const read=k=>JSON.parse(readFileSync(new URL(k+'.json',import.meta.url)))
+const data=read('district'),idle={go:0,steer:0},forward={go:1,steer:0}
+function road(){
+ const city=world({...data,blocks:[],trees:[],roads:[[9,0,0,0,-80,0,80]],rails:[]})
+ const g=new Game(city)
+ g.traffic=[];g.cars=[]
+ city.track=track([[0,-90],[0,90]])
+ Object.assign(g.tram,{x:115,z:125})
+ Object.assign(g.person,{x:30,z:30,yaw:0})
+ g.park([{x:0,z:0,yaw:0}])
+ return g
+}
+
+test('a short reverse tap survives a missed frame and cancels on brake, pause or a new direction',()=>{
+ const g=road(),pedals=new Pedals()
+ g.enter(g.cars[0])
+ const tap=cancel=>{pedals.press(1,'KeyS',g);pedals.release(1,cancel)}
+ tap(true);assert.equal(pedals.read(g),0)
+ tap();assert.equal(pedals.read(g,true),0)
+ tap();pedals.clear();assert.equal(pedals.read(g),0)
+ tap()
+ for(let i=0;i<90;i++)g.step(1/60,{go:pedals.read(g),steer:0},0)
+ assert.ok(g.ride.z<-.5&&g.ride.z> -1.6&&!g.ride.speed)
+ pedals.press(4,'KeyW',g)
+ pedals.press('ArrowDown','ArrowDown',g)
+ assert.equal(pedals.read(g),-1)
+ pedals.release('ArrowDown')
+ assert.equal(pedals.read(g),1)
+ pedals.release(4)
+ pedals.press(1,'KeyS',g);pedals.press(2,'KeyW',g)
+ assert.equal(pedals.read(g),1)
+ pedals.release(1);pedals.release(2)
+ assert.equal(pedals.read(g),0)
+})
+
+test('one continuous command crosses zero without stalling, even when wet or damaged',()=>{
+ for(const wet of [true,false])for(const fps of [30,60,120]){
+  const g=road(),v=g.cars[0]
+  g.enter(v);g.rainy=wet;v.wear=.62;v.speed=9
+  for(let i=0;i<fps*1.6;i++)g.drive(1/fps,{go:-1,steer:0})
+  assert.ok(v.speed< -3&&v.speed>=-8&&v.z<2)
+  for(let i=0;i<fps;i++)g.drive(1/fps,{...forward,brake:true})
+  assert.equal(v.speed,0)
+  v.speed=.035
+  g.drive(1/fps,{go:-1,steer:1})
+  assert.ok(v.speed<0)
+ }
+})
+
+test('tight turns at parking speed, wider at speed and reduced grip in the rain',()=>{
+ const run=(speed,rainy)=>{
+  const g=road(),v=g.cars[0]
+  g.enter(v);v.speed=speed;g.rainy=rainy
+  for(let i=0;i<12;i++)g.drive(1/60,{go:0,steer:1})
+  return v
+ }
+ const slow=run(4,false),fast=run(22,false),wet=run(22,true)
+ assert.ok(slow.wheelAngle>fast.wheelAngle*4)
+ assert.ok(fast.yaw>wet.yaw&&Math.abs(wet.slide)>Math.abs(fast.slide))
+ assert.ok(Math.abs(fast.curvature*fast.speed**2)<14)
+})
+
+test('a walker can land, walk and jump again on each car body, then step off or teleport',()=>{
+ const samples=new Map()
+ for(let n=1;n<=22;n++)samples.set(variant(n),n)
+ assert.equal(samples.size,variants.length)
+ for(const batch of samples.values()){
+  const g=road(),v=g.cars[0],p=g.person
+  v.batch=batch;v.yaw=.59
+  const side=v.yaw+Math.PI/2
+  Object.assign(p,walk(v,v.yaw,0,1.42),{yaw:side})
+  g.jump()
+  for(let j=0;j<90;j++)g.foot(1/60,j<46?forward:idle,side)
+  assert.ok(g.support?.car===v&&!g.airborne,'standing on body '+batch)
+  assert.ok(g.jumped>1.36&&g.jumped<1.8&&!g.vy)
+  assert.ok(!g.stories.active&&!g.stories.liftable&&!g.nearbyCar)
+  const height=g.jumped,at={...p}
+  v.x+=.21;v.z-=.19
+  g.foot(1/60,idle,side)
+  assert.ok(Math.abs(p.x-at.x-.21)<.001&&Math.abs(p.z-at.z+.19)<.001)
+  g.jump();g.foot(1/60,idle,side)
+  assert.ok(g.airborne&&g.jumped>height)
+  for(let j=0;j<90;j++)g.foot(1/60,idle,side)
+  assert.ok(g.support?.car===v&&Math.abs(g.jumped-height)<.01)
+  let bonnet=false,falling=false
+  for(let j=0;j<135;j++){
+   g.foot(1/60,forward,v.yaw)
+   if(g.support&&g.jumped<1.15)bonnet=true
+   if(!g.support&&g.vy<0)falling=true
+   if(g.vehicleGap(v,p)<0)assert.ok(g.jumped>=g.surface(v,p.x,p.z)-.02)
+  }
+  assert.ok(bonnet&&falling&&!g.jumped&&!g.support&&!g.vy)
+  Object.assign(p,{x:v.x,z:v.z,yaw:v.yaw})
+  g.jumped=height;g.vy=-1;g.foot(1/60,idle,side)
+  assert.equal(g.support?.car,v)
+  g.visit({x:12,z:25,door:[12,26]})
+  assert.ok(!g.support&&!g.airborne&&!g.jumped)
+ }
+})
+
+function line(g,mode='А'){
+ const route={mode,sample:s=>({x:0,z:s-40}),stops:[{s:0},{s:120}]}
+ const bus={type:'bus',route,next:1,speed:11,dwell:0}
+ g.city.buses=[bus]
+ position(bus,12)
+ return bus
+}
+test('bus and trolley stop for a broadside vehicle and continue only after it moves',()=>{
+ for(const mode of ['А','ТБ'])for(const kind of ['parked','moving','player']){
+  const g=road(),car=g.cars[0],bus=line(g,mode)
+  car.yaw=1.1;car.x=1.6
+  if(kind==='player')g.enter(car)
+  if(kind==='moving'){g.cars=[];g.traffic=[car]}
+  for(let i=0;i<90;i++){
+   servicesStep(g,.1)
+   assert.ok(separation(bus,car)>.12)
+  }
+  assert.ok(bus.z< -6&&bus.z> -12&&bus.speed===0)
+  car.x=23
+  for(let i=0;i<60;i++)servicesStep(g,.1)
+  assert.ok(bus.z>8&&bus.speed>4)
+ }
+})
+
+test('tram and cross traffic cannot advance through each other in either direction',()=>{
+ for(const dir of [-1,1]){
+  const g=road(),car=g.cars[0]
+  g.placeTram(90-15*dir,1)
+  g.enter(g.tram);g.tram.speed=dir*19
+  for(let i=0;i<50;i++)g.rail(.1,{go:dir})
+  assert.ok(g.tram.speed===0&&separation(g.tram,car)>.12)
+  car.x=12
+  for(let i=0;i<65;i++)g.rail(.05,{go:dir})
+  assert.ok(g.tram.z*dir>9)
+ }
+ const g=road(),bus=line(g),t=g.cars.pop()
+ position(bus,40)
+ Object.assign(t,{x:-10,z:0,yaw:Math.PI/2,speed:17,limit:17,offset:0,
+  edge:{from:{x:-10,z:-1.55},yaw:Math.PI/2,len:100}})
+ g.traffic=[t]
+ for(let j=0;j<36;j++){g.flow(.05);assert.ok(separation(bus,t)>.12)}
+})
+
+test('Slivnitsa parking has accessible doors and leaves metro entrances and all service corridors clear',()=>{
+ const city=world(transitData(cityData(data,read('features'),null,read('shops'),read('streetscape')),read('../public-money/data/mobility')))
+ placeTransit(city);connect(city,read('../public-money/data/services'))
+ const g=new Game(city)
+ barriers(new Scene(),city,false)
+ g.park(parked(city,g.cars,460).map((v,i)=>({...v,batch:i%22+1})))
+ g.park(stationCars(city,g.cars.concat(g.traffic)))
+ g.park(curbRows(city,g.cars.concat(g.traffic)))
+ const before=g.cars.length
+ g.park(slivnitsaParking(city,g.cars.concat(g.traffic)))
+ g.carIndex=new CarIndex(g.cars)
+ const extra=g.cars.slice(before)
+ assert.ok(extra.filter(c=>dist(c,{x:642,z:-979.5})<100).length>=25)
+ assert.ok(g.cars.every(c=>!city.transitLane(c,c.yaw)))
+ for(const v of extra){
+  assert.ok(city.data.stairways.every(([x,z])=>dist(v,{x,z})>10))
+  assert.ok(!g.nearCars(v).some(b=>b!==v&&separation(v,b)<.44))
+  const door=g.exitPoint(v)
+  assert.ok(door)
+  Object.assign(g.person,door)
+  assert.equal(g.nearbyCar,v)
+  g.takeCar()
+  assert.ok(g.carAction)
+  advanceCarAction(g,6);assert.equal(g.ride,v)
+  g.leave();advanceCarAction(g,2);assert.ok(!g.ride)
+ }
+})
+
+test('a nearby pedestrian notices the horn once and turns without snapping',()=>{
+ const city=world(cityData(data,read('features'),null,read('shops'),read('streetscape')))
+ const g=new Game(city),scene=new Scene(),crowd=createCrowd(scene,city,true,g.encounter)
+ crowd(1/60,0,g.player,g.traffic)
+ const a=g.encounter.actors.find(a=>a.model.visible&&!a.officer&&dist(a,g.player)<10)
+ assert.ok(a)
+ Object.assign(g.van,walk(a,a.model.rotation.y,5,3))
+ g.enter(g.van);g.horn()
+ let prev=a.model.rotation.y
+ for(let i=1;i<=30;i++){
+  crowd(1/60,i/60,g.player,g.traffic)
+  assert.ok(Math.abs(turn(prev,a.model.rotation.y))<=.092)
+  prev=a.model.rotation.y
+ }
+ assert.ok(a.notice>.7&&a.heardUntil>2&&a.heardUntil<2.8)
+})

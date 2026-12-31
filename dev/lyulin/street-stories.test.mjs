@@ -50,29 +50,20 @@ test('crooked parking at metro keeps the direct path to the stairs and a passabl
  }
 })
 
-test('bumping a private car and using the explicit action both trigger the owner without taking it',()=>{
- for(const manual of [true,false]){
-  const {g,car,s,advance,sounds,lines}=setup()
-  const yaw=Math.atan2(car.x-start.x,car.z-start.z)
-  for(let n=0;n<150&&!s.active;n++){
-   advance(1/60,{go:1,steer:0},yaw)
-   if(manual&&s.liftable)s.touch(s.liftable,true)
-  }
-  assert.equal(s.active?.car,car)
-  assert.ok(s.active.cast.some(a=>a.role==='owner'))
-  assert.equal(g.ride,null)
-  assert.equal(g.encounter.wanted,false)
-  advance(13)
-  assert.match([...lines].join(' '),/НЯМАШ ПРАВО.*КОЛАТА УЕ.*ПОСЕГАТЕЛСТВО НАД ЛИЧНА СОБСТВЕНОСТ.*ЩЕ ТЕ ОСЪДЯ.*ИСКАШ ЛИ ДА ВИДИШ.*лизинг/)
-  assert.equal(s.active,null)
-  assert.equal(s.liftable,car)
-  s.touch(car,true)
-  assert.equal(s.active,null,'the complaint still has a cooldown')
-  assert.deepEqual(sounds.filter(x=>x==='alarm'),['alarm'])
-  advance(19)
-  s.touch(car,true)
-  assert.equal(s.active.lines.length,0,'a repeat can just tap the door')
- }
+test('brushing a car leaves its wipers, owner, dialogue and cooldown untouched',()=>{
+ const {g,car,s,advance,sounds,lines}=setup()
+ const yaw=Math.atan2(car.x-start.x,car.z-start.z)
+ advance(3,{go:1,steer:0},yaw)
+ assert.ok(g.vehicleGap(car,g.person)<.34)
+ assert.ok(!s.active&&!car.wipers&&s.firstCar&&!s.nextCar)
+ assert.ok(!sounds.includes('alarm')&&!lines.size)
+ assert.equal(s.liftable,car)
+ g.liftWipers()
+ advance(15)
+ assert.ok(car.wipers&&!s.active&&!g.ride&&!g.encounter.wanted)
+ assert.match([...lines].join(' '),/НЯМАШ ПРАВО.*КОЛАТА УЕ.*ПОСЕГАТЕЛСТВО НАД ЛИЧНА СОБСТВЕНОСТ.*ЩЕ ТЕ ОСЪДЯ.*ИСКАШ ЛИ ДА ВИДИШ.*лизинг/)
+ assert.equal(s.liftable,undefined)
+ assert.deepEqual(sounds.filter(x=>x==='alarm'),['alarm'])
 })
 
 test('lifting the actual wipers is separate from theft and survives the owner scene',()=>{
