@@ -8,7 +8,7 @@ import {sectors,rank as groupRank} from '../public-money/flows.js'
 import {assessment,residentLabel,populationSource} from './resident.js'
 import {activity,latestPeriod,notebook,rankAt,ranks,findRows,statement,watched,snapshot,changes,changeCount,earlierPayment,recordValue,euros,firm,isContract,isPayment,siteOf,comparable} from './notebook.js?v=city4'
 import {dist} from './world.js'
-import {pedalSite} from './street-stories.js?v=pedal1'
+import {pedalSite} from './street-stories.js?v=pedal2'
 import {tours,progress} from './fieldwork.js'
 import {clockText,weatherNames} from './neighborhood.js?v=civic5'
 

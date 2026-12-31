@@ -1,5 +1,5 @@
 import * as T from '../wreckshift/vendor/three.module.min.js'
-import {impactAt,ease,pedalSite} from './street-stories.js?v=pedal1'
+import {impactAt,ease,pedalSite} from './street-stories.js?v=pedal2'
 
 // One prop for the whole walk. Take the launch point from the animated palm.
 // A short rebound and a smaller skip follow the first free flight.

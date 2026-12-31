@@ -167,14 +167,19 @@ test('a PEDAL photo keeps the selected car without lifting the blades or summoni
 })
 
 test('a parked car can still attract Grandpa, with the same kick delay and cooldown',()=>{
- const {s,advance,car,sounds}=setup(()=>0)
+ const {g,s,advance,car,sounds}=setup(()=>0)
  const yaw=Math.atan2(car.x-start.x,car.z-start.z)
  advance(3,{go:1,steer:0},yaw)
  s.picture(yaw,s.parkingTarget)
  assert.ok(s.active.kicker)
  advance(.74)
  assert.ok(s.active.capture&&!s.active.kicked)
- advance(impactAt-.7)
+ assert.equal(g.person.yaw,s.active.origin.yaw)
+ const approach=s.active.origin.yaw+s.active.turnToSpeaker
+ assert.ok(Math.abs(s.active.turnToSpeaker)>.1)
+ advance(1)
+ assert.ok(Math.abs(g.person.yaw-approach)<.001)
+ advance(impactAt-1.7)
  assert.ok(s.active.kicked)
  assert.ok(sounds.indexOf('shutter')<sounds.indexOf('punt'))
  advance(3)

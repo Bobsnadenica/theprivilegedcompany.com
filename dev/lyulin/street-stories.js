@@ -161,7 +161,10 @@ export class StreetStories {
    if(s.kicker)break
   }
   if(!s.kicker){s.yaw=p.yaw;return}
-  p.yaw=s.yaw
+  // Keep the phone aimed at the selected car until the first shout.
+  // The staged approach fixes the kick position, not the photo angle.
+  s.turnToSpeaker=turn(p.yaw,s.yaw)
+  s.yaw=p.yaw
   s.lines=snapshots
   s.end=impactAt+2.6
   this.nextPicture=g.time+19
@@ -186,6 +189,9 @@ export class StreetStories {
     s.end=t+.84
    }else if(t>=impactAt){
     s.kicked=true;g.sound('punt')
+   }else if(s.turnToSpeaker&&t>.78&&t-dt<1.58){
+    const delta=s.turnToSpeaker*(ease((t-.78)/.8)-ease((t-dt-.78)/.8))
+    s.yaw+=delta;p.yaw+=delta
    }
   }
   const elapsed=t-impactAt
