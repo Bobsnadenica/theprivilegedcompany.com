@@ -18,6 +18,10 @@ export function nearbySite(sites,p,last,selected){
   if(!s.pin)continue
   const d=dist(s.pin,p)
   if(d<meters){meters=d;best=s}
+  if(s.hall){
+   const gap=dist(s.hall.pin,p)
+   if(gap<meters){meters=gap;best=s.hall}
+  }
  }
  // Preserve a deliberate visit, then use a small deadband at the midpoint.
  if(selected?.visit&&dist(p,selected.visit)<3)return selected
@@ -32,8 +36,14 @@ export function headline(site){
   (p.kind==='award'||p.kind==='schoolDeal'?8:0)+(p.amount!=null?4:0)+(p.kind!=='ledger'?2:0)
  return site.items.reduce((a,b)=>priority(a)>=priority(b)?a:b)
 }
-export function spendingLines(p){
+export function spendingLines(p,hall=false){
  if(p.archiveKey)return p.lines
+ if(hall&&p.id==='c-317967-context'&&p.record?.bills?.[0]?.total>0){
+  return {heading:'56. СУ · Договор C109553',title:'Многофункционална спортна зала',
+   amount:money(p.record.bills[0].total),label:'Първоначална цена · без ДДС',
+   transfer:'Платено по договора · няма потвърдена сума',paid:'',check:true,
+   note:'Договор и анекси · '+p.record.dossier.local,marker:'Договор преди анексите'}
+ }
  const years=[...new Set(p.payments.map(t=>t.year))].sort().join('–')
  const amount=p.amount==null?'':money(p.amount)
  const paid=p.paid==null?'':money(p.paid)
@@ -59,7 +69,7 @@ export function streetCard(root,open,visit){
   if(el.textContent!==v)el.textContent=v
  }
  function paint(){
-  const p=record,info=spendingLines(p)
+  const p=record,info=spendingLines(p,site.sportsHall)
   root.style.setProperty('--pin',colors[p.level])
   root.dataset.id=p.id
   set('kind',info.heading)
@@ -72,7 +82,7 @@ export function streetCard(root,open,visit){
   set('paid',info.paid)
   set('resident',residentLabel(p))
   get('doc').parentNode.hidden=!info.amount&&!!info.paid
-  set('all',site.items.some(p=>p.paid!=null)?'Виж плащанията':'Документи')
+  set('all',site.sportsHall?'Всички записи на 56. СУ':site.items.some(p=>p.paid!=null)?'Виж плащанията':'Документи')
   set('position',(ordered.indexOf(p)+1)+' / '+ordered.length+'  ›')
   next.hidden=ordered.length===1
   detail.ariaLabel='Досие и източници · '+site.place+' · '+info.title
@@ -97,7 +107,8 @@ export function streetCard(root,open,visit){
   if(site!==nearest||preferred&&record!==preferred){
    site=nearest
    record=preferred&&(preferred.archiveKey||site.items.includes(preferred))?preferred:headline(site)
-   ordered=[record,...site.items.filter(r=>r.id!==record.id)]
+   const list=site.sportsHall?site.items.filter(p=>p.id==='b77'||p.id==='c-317967-context'):site.items
+   ordered=[record,...list.filter(r=>r.id!==record.id)]
    paint()
   }
   const d=Math.round(dist(p,site.pin))

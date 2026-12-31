@@ -94,6 +94,12 @@ test('Each boarding location has a usable exit and a stale feed disables passeng
 test('Permit evidence stays separate from mapped works and each site is reachable',()=>{
  const records=sites.filter(p=>p.parcel)
  assert.equal(records.length,35)
+ const works=records.filter(q=>q.started)
+ assert.equal(works.length,1)
+ assert.equal(works[0].parcel,'68134.4357.560')
+ assert.equal(works[0].uncertain,false)
+ assert.match(works[0].register,/trRURZ_5Rjg/)
+ assert.equal(sites.find(p=>p.hall).way,1284715044)
  assert.equal(sites.filter(p=>p.way).length,30)
  assert.equal(new Set(sites.map(p=>p.id)).size,sites.length)
  assert.ok(records.find(p=>p.id==='68134.4357.577').uncertain)

@@ -398,7 +398,7 @@ export function reporter(game,api){
    out+=sub('Записът е по избор и остава само в паметта. Натисни отново за последните секунди. Работи в съвместими браузъри.')
    out+=actions(btn(info.camera?'Камерата е подобрена':'Подобри камерата · 25 €',()=>{
     if(!info.camera&&book.credit('Камера',-25)){info.camera=true;book.save();screen(tab)}else toast(info.camera?'Вече е подобрена.':'Недостатъчна сума.')
-   }))+heading('Квартални случки')+sub('Историите се появяват и при разходка. Можеш да изиграеш избрана среща тук.')+actions(...local.events.map((e,i)=>btn(esc(e[0]),()=>screen('event',{i}))))
+   }))+heading('Квартални случки')+sub('Избери среща на улицата. Докосни репликата над човека, за да отговориш.')+actions(...local.events.map((e,i)=>btn(esc(e[0]),i===6?()=>screen('event',{i}):run(()=>local.meet(i)))))
   }else if(tab==='assign'||tab==='interview'){
    title=tab==='assign'?'Обекти за репортаж':'Разговор на улицата'
    const lead=tab==='interview'&&localLead(game,rows)

@@ -1428,10 +1428,36 @@ function schoolArcade(g,s,fine){
   }
 }
 
+// Separate high court and low foyer. The exposed first bays stand for the
+// works in the yard. The cladding follows the published design rendering.
+function sportsHall(g,s,fine){
+  if(!fine)g.roof(s.points,s.top,0x69757c)
+  for(const e of s.sides){
+    g.orient(e.a.x,e.a.y,e.dx,e.dz)
+    const w=e.len,front=w>35&&e.dx>0,h=s.top
+    if(!fine){
+      g.face(0,0,w,h,0,0x565960)
+      g.ledge(0,w,h-.25,h+.035,.115,0x303d48)
+      g.face(0,0,w,.46,.028,0x9b9791)
+      if(w>12){
+        g.face(.2,front?.46:5.7,w-.2,front?3.6:8.42,.036,0x344c61)
+        const n=Math.ceil(w/2.5)
+        for(let i=1;i<n;i++)g.face(w*i/n-.046,.08,w*i/n+.046,h-.24,.066,0x33373b)
+        g.face(0,4.52,w,4.64,.075,0x2d3842)
+      }
+    }else if(w>12){
+      for(let y=front?.7:5.88;y<(front?3.6:8.42);y+=.36)
+        g.ledge(.17,w-.17,y,y+.142,.15,y<2?0x858580:0xf7b340,.06)
+      for(let x=0;x<w;x+=5.92)g.face(x,.2,x+.073,h,.092,0x313a41)
+    }
+  }
+}
+
 function building(g,s,fine){
   if(s.fact.look?.number==='96')schoolArcade(g,s,fine)
   if(s.fact.style==='vladigerov-51'){drawCorner(g,s,fine,officeGlass);return}
-  if(s.fact.kind==='construction'){siteFrame(g,s,fine);return}
+  if(s.fact.hall){sportsHall(g,s,fine);return}
+  if(s.fact.kind==='construction'||s.fact.kind==='building_site'){siteFrame(g,s,fine);return}
   if(fine&&s.longest>4){
     const edge=s.sides[s.main],x=s.longest*.36,y=s.top
     g.orient(edge.a.x,edge.a.y,edge.dx,edge.dz)

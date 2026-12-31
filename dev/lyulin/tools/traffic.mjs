@@ -15,6 +15,7 @@ import {transitData,placeTransit} from '../transit.js'
 import {board,connect} from '../service.js'
 import {separation} from '../transit-traffic.js'
 import {stationCars} from '../yoanna.js'
+import {schoolParking} from '../school-parking.js'
 import {parked,curbRows,slivnitsaParking,CarIndex} from '../parking.js'
 const read=name=>JSON.parse(readFileSync(new URL('../'+name+'.json',import.meta.url)))
 const data=cityData(read('district'),read('features'),read('relief'),read('shops'),read('streetscape'))
@@ -27,7 +28,16 @@ connect(city,feed)
 const fleet=new Game(city)
 barriers(new Scene(),city,false)
 const initial=fleet.cars.length
-fleet.park(parked(city,fleet.cars,460).map((v,i)=>({...v,batch:i%22+1})))
+const bays=schoolParking(city,fleet.cars.concat(fleet.traffic))
+console.log('School and Tarnovo bays',bays.length)
+const loop=city.data.school.pt(-49,126)
+assert.ok(bays.filter(p=>Math.hypot(p.x-loop[0],p.z-loop[1])<40).length>20)
+for(const p of bays){
+ assert.ok(!city.transitLane(p,p.yaw))
+ assert.ok(city.data.school.gates.every(q=>Math.hypot(q.x-p.x,q.z-p.z)>4))
+}
+fleet.park(bays)
+fleet.park(parked(city,fleet.cars,1120).map((v,i)=>({...v,batch:i%22+1})))
 fleet.park(stationCars(city,fleet.cars.concat(fleet.traffic)))
 fleet.park(curbRows(city,fleet.cars.concat(fleet.traffic)))
 fleet.park(slivnitsaParking(city,fleet.cars.concat(fleet.traffic)))
@@ -37,7 +47,7 @@ const spots=fleet.cars.slice(initial).map(c=>c.initial)
 fleet.carIndex=new CarIndex(fleet.cars)
 fleet.stories.nextCar=Infinity
 const cars=fleet.cars.filter(c=>c.type==='car')
-assert.ok(cars.length>5000)
+assert.ok(cars.length>5700)
 for(const car of cars){
  const vehicles=fleet.nearCars(car).concat(fleet.traffic,city.buses||[],fleet.tram)
  approach:for(const d of [1.32,1.52,1.19,1.95,2.1])for(const x of [-d,d])for(const z of [1.18,.88,1.6,.2]){

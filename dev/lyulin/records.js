@@ -1,6 +1,6 @@
 import {date,esc,link,money} from '../public-money/model.js'
 import {residentLabel,priceReview} from './resident.js'
-import {tours,progress,grounds} from './fieldwork.js'
+import {tours,progress,grounds} from './fieldwork.js?v=street1'
 import {difference,findings,printReport} from './dispatch.js'
 
 const titles={deal:'Договори',permits:'Разрешения',act16:'В експлоатация'}
@@ -24,7 +24,8 @@ export function catalogue(data,game){
  const playgrounds=data.deals.filter(d=>[302015,316972,316981].includes(d.tender)&&
   d.report&&d.state==='Изпълнен'&&d.paid>0&&year(d)==='2023')
  const deals=data.deals.map(d=>{
-  const {site,item}=byFile.get(d.record)||{site:byId.get(grounds[d.id])}
+  const {site:campus,item}=byFile.get(d.record)||{site:byId.get(grounds[d.id])}
+  const site=d.id===109553&&campus?.hall?campus.hall:campus
   // Only a reviewed contract link may supply a sum. Other transfers for
   // the same building stay in its own dossier.
   const paid=d.paid??(item?.scope==='contract'?item.paid:null)
@@ -95,7 +96,7 @@ function buildingSummary(r){
   ${line('Местоположение',r.area||'Район „Люлин“')}
   ${line('Имот по КККР',r.parcels.join(', ')||'Няма отделен номер на имот')}</dl>
   <div class="file-note">${r.plan?'Границата на имота е ориентировъчна.':r.contract?'Показан е обектът по описание и местоположение.':'Отвори документа за точното описание. Категориите в източника се определят автоматично.'}</div>
-  <p>${r.kind==='permits'?'Разрешението е влязло в сила. Етапът на работата на място е неизвестен.':'Удостоверението важи за описания в него строеж или преустройство.'}</p>
+  <p>${r.plan?.started?'В НАГ са публикувани протокол обр. 2 за откриване на строителната площадка и акт обр. 3. Точният етап не е потвърден.':r.kind==='permits'?'Разрешението е влязло в сила. Етапът на работата на място е неизвестен.':'Удостоверението важи за описания в него строеж или преустройство.'}</p>
   <div class="file-sources">${link(recordURL(r),'Виж документа') }${r.plan?link(r.plan.register,'НАГ'):''}${link('https://kais.cadastre.bg/bg/Map','Кадастър')}</div>
   <div class="file-note">Акт 16 Тракер (akt16.org) по данни на НАГ — Столична община</div>`
 }

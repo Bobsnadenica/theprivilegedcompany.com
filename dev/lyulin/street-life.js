@@ -43,11 +43,12 @@ export function streetLife(city,object,{shapes,poles,shade,grass,paint}){
    }
    block(.07,1.55)
   }else if(kind==='bench'){
+   if(road.d<road.w/2+.24)continue
    for(const k of [-1,1])rect(0x8b8880,0,.23,k*.732,.49,.457,.139)
    for(let j=0;j<4;j++)rect(0x945632,-.19+.129*j,.461,0,.114,.061,1.843)
    for(const k of [-1,1])rect(0x455657,.209,.68,k*.732,.054,.66,.054)
    for(let j=0;j<2;j++)rect(0xae7247,.198,.743+j*.149,0,.072,.118,1.843)
-   block(.25,.68)
+   add.part.barrier=block(.25,.68,'bench')
   }else if(kind==='parcel_locker'){
    rect(0x464e4d,0,1,0,.637,1.98,2.2)
    for(let i=0;i<5;i++)for(let j=0;j<4;j++){

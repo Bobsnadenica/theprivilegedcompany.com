@@ -5,11 +5,12 @@ import {paving} from './paving.js?v=city4'
 import {sidewalkPlan,stampWalks,crossingEdges,tileIndex} from './sidewalks.js?v=metro2'
 import {pavementDetails} from './pavement-details.js'
 import {paintYard} from './school56.js'
+import {paintTarnovo} from './tarnovo.js?v=street1'
 import {paintPasteur} from './pasteur.js'
 import {paintBays} from './metro-parking.js'
 import {paintForecourt} from './vladigerov.js'
 
-import {streetLife} from './street-life.js?v=city4'
+import {streetLife} from './street-life.js?v=street1'
 import {forest} from './canopy.js'
 import {gardenSites,gardens} from './gardens.js'
 
@@ -158,6 +159,7 @@ function terrain(scene,city,low,points,reflection){
  const palette=['','#6ba5af','#879452','#687943','#be785a','#6a9c60','#d7a367','#818585','#b5b1a7','#a8aba0']
  for(const k of [9,8,2,3,7,5,4,6,1])for(const [kind,...xy] of ground)if(k===kind)shape(xy,palette[k])
  if(city.data.school)paintYard(city.data.school,shape)
+ if(city.data.tarnovo)paintTarnovo(city.data.school,shape)
  if(city.data.pasteur)paintPasteur(city.data.pasteur,shape)
  const park=city.data.park
  if(park){
@@ -692,8 +694,8 @@ export function streets(scene,city,low,reflection,clearView){
   }
   if(!lampSites.has(key))lampSites.set(key,[])
   lampSites.get(key).push(p)
-  city.addBarrier(p.x,p.z,p.x,p.z,.14,'metal')
   const add=object(p.x,p.z,147),dx=side*Math.cos(yaw),dz=-side*Math.sin(yaw)
+  add.part.barrier=city.addBarrier(p.x,p.z,p.x,p.z,.14,'metal','lamp')
   add(poles,0x69717a,0,3.8,0,.159,7.6,.159)
   add(poles,0x394751,0,.57,0,.282,1.14,.282)
   add(poles,0x889396,0,1.18,0,.248,.17,.248)
@@ -713,10 +715,10 @@ export function streets(scene,city,low,reflection,clearView){
  }
  function bench(p,yaw,side){
   if(nearShop(p.x,p.z,3))return
-  ;(city.seats??=[]).push({...p,yaw:yaw+side*Math.PI/2})
-  const a=walk(p,yaw,-.87),b=walk(p,yaw,1.56)
-  city.addBarrier(a.x,a.z,b.x,b.z,.26,'metal')
+  const a=walk(p,yaw,-.87),b=walk(p,yaw,.87)
   const add=object(p.x,p.z,82)
+  const barrier=add.part.barrier=city.addBarrier(a.x,a.z,b.x,b.z,.26,'metal','bench')
+  ;(city.seats??=[]).push({...p,yaw:yaw+side*Math.PI/2,barrier})
   const dx=side*Math.cos(yaw),dz=-side*Math.sin(yaw)
   for(const s of [-1,1]){
    const at=walk({x:0,z:0},yaw,s*.794)
@@ -727,11 +729,12 @@ export function streets(scene,city,low,reflection,clearView){
    add(shapes,0xb47744,s*.187*dx,.48,s*.187*dz,.178,.065,1.998,yaw)
    add(shapes,0xa7643a,-dx*.266,.815+s*.143,-dz*.266,.056,.127,1.998,yaw)
   }
-  const bin=walk({x:0,z:0},yaw,1.62)
-  add(poles,0x3a6060,bin.x,.37,bin.z,.451,.695,.451)
-  add(poles,0x283632,bin.x,.706,bin.z,.439,.061,.439)
-  add(poles,0x8e9da0,bin.x,.781,bin.z,.477,.094,.477)
-  add(shade,0xcacaca,0,.035,0,1.67,.01,3.762,yaw)
+  const bin=walk(p,yaw,1.62),litter=object(bin.x,bin.z,82)
+  city.addBarrier(bin.x,bin.z,bin.x,bin.z,.22,'metal')
+  litter(poles,0x3a6060,0,.37,0,.451,.695,.451)
+  litter(poles,0x283632,0,.706,0,.439,.061,.439)
+  litter(poles,0x8e9da0,0,.781,0,.477,.094,.477)
+  add(shade,0xcacaca,0,.035,0,1.67,.01,2.4,yaw)
  }
  streetLife(city,object,{shapes,poles,shade,paint})
  const details=pavementDetails(city,batch,texture,object)
@@ -961,7 +964,8 @@ export function streets(scene,city,low,reflection,clearView){
   for(const [x,z] of park.lamps){
    if(park.lane(x,z).d<.95||city.obstacle(x,z,.25))continue
    const add=object(x,z,96)
-   city.addBarrier(x,z,x,z,.1,'metal')
+   add.part.barrier=city.addBarrier(x,z,x,z,.1,'metal','lamp')
+   add.part.barrier.height=4.3
    add(poles,0x293d3b,0,1.97,0,.117,3.94,.117)
    add(poles,0x344845,0,.31,0,.239,.62,.239)
    add(poles,0x384343,0,3.87,0,.55,.13,.55)

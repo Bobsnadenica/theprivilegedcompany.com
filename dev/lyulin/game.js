@@ -1,6 +1,6 @@
-import {blockedTransit,givePriority,obstructed,separation,yieldToService} from './transit-traffic.js?v=metro2'
+import {blockedTransit,givePriority,obstructed,separation,yieldToService} from './transit-traffic.js?v=street1'
 import {carSurface} from './fleet.js'
-import {curbPose} from './parking.js?v=metro2'
+import {curbPose} from './parking.js?v=street1'
 import {Encounter} from './encounter.js?v=city4'
 import {crumple} from './bodywork.js'
 import {StreetStories} from './street-stories.js?v=pedal2'
@@ -13,6 +13,7 @@ import {vaultAhead,advanceVault} from './vault.js'
 import {stride} from './gait.js'
 import {advancePassage,stairEntry} from './passage.js?v=inside1'
 import {planStop,parkingPose} from './kerbside.js?v=city4'
+import {planTurn,turnStep} from './turnaround.js?v=street1'
 import {dist,walk,clamp,turn,rand,home,spawn,start} from './world.js'
 import {moveCar,settle,stop} from './physics.js'
 import {servicesStep,connections,alight} from './service.js'
@@ -159,7 +160,7 @@ export class Game{
  releaseDriver(item,exit){
   // Keep the same physical body. The traffic controller must stop moving it.
   this.traffic.splice(this.traffic.indexOf(item),1)
-  item.parking=null
+  item.parking=item.manoeuvre=null
   item.service=item.goal=item.hold=item.stopped=null
   item.taken=true;item.braking=false
   this.cars.push(item);this.taken.add(item)
@@ -389,13 +390,13 @@ export class Game{
   this.traffic.push(c)
  }
  relocate(car,initial=false){
-  car.parking=null
+  car.parking=car.manoeuvre=null
   car.brokenWindow=0;car.wipers=car.claimed=false
   const p=this.player
   const i=Math.floor(p.x/100),j=Math.floor(p.z/100),id=i*10000+j
   if(this.zone!==id){
    this.zone=id;this.localRoads=[]
-   for(let x=i-2;x<=i+2;x++)for(let z=j-2;z<=j+2;z++){
+   for(let x=i-3;x<=i+3;x++)for(let z=j-3;z<=j+3;z++){
     const edges=this.roads.get(x*10000+z)
     if(edges)this.localRoads.push(...edges)
    }
@@ -405,7 +406,7 @@ export class Game{
   for(let k=0;k<this.localRoads.length;k++){
    const candidate=this.localRoads[(first+k)%this.localRoads.length]
    const d=dist(p,candidate.from)
-   if(d<(initial?22:78)||d>189||this.traffic.some(v=>v!==car&&dist(v,candidate.from)<10))continue
+   if(d<(initial?22:203)||d>(initial?189:270)||this.traffic.some(v=>v!==car&&dist(v,candidate.from)<10))continue
    const yaw=candidate.yaw
    const pose={...walk(candidate.from,yaw,0,trafficOffset(candidate)),type:'car',yaw}
    const overlaps=q=>q!==car&&Math.abs(q.x-pose.x)<11&&Math.abs(q.z-pose.z)<11&&separation(pose,q)<.4
@@ -440,14 +441,16 @@ export class Game{
   for(const t of this.traffic){
    if(t===this.carAction?.car||this.loose.has(t)||t.retry>this.trafficTime)continue
    if(t.crashed!=null){
-    if(dist(t,this.player)>64)this.relocate(t)
+    if(dist(t,this.player)>210)this.relocate(t)
     continue
    }
    if(this.district?.night>.72&&t.bodyNumber>16&&dist(t,this.player)>145&&!t.service)continue
-   if(dist(t,this.player)>215){this.relocate(t);continue}
+   if(dist(t,this.player)>285){this.relocate(t);continue}
+   if(t.manoeuvre){turnStep(this,t,dt);continue}
    if(yieldToService(this,t,this.tram,dt)||this.city.buses?.some(bus=>yieldToService(this,t,bus,dt)))continue
    const e=t.edge
-   if(visit&&this.nextStop-this.time<3&&!t.parking&&!t.service&&dist(t,this.player)<84){
+   const end=!t.parking&&e.to&&!e.to.out.some(a=>a.to!==e.from&&this.city.inside(a.to))
+   if(!end&&visit&&this.nextStop-this.time<3&&!t.parking&&!t.service&&dist(t,this.player)<84){
     const plan=planStop(this,t,trafficOffset(e,t.right))
     if(plan){t.parking=plan;this.nextStop=this.time+22}
    }
@@ -458,21 +461,29 @@ export class Game{
     if(long&&givePriority(t,q))return true
     if(Math.abs(dx)>18||Math.abs(dz)>18)return false
     const forward=dx*s+dz*c
-    return forward>0&&forward<(long?10.7:5.4)+t.speed*t.speed/26&&Math.abs(dx*c-dz*s)<(long?2.45:1.91)
+    const gap=long?10.7:q.edge&&q.braking?6.45:5.4
+    return forward>0&&forward<gap+t.speed*t.speed/26&&Math.abs(dx*c-dz*s)<(long?2.45:1.91)
    }
    // Include the pedestrian's immediate crossing path, even when approaching from the side.
    const cross=!this.ride&&!this.passage&& dist(t,this.player)<4.3+t.speed*.45
    const red=this.city.redAhead(t,this.trafficTime)
    const brake=red||cross||this.crossingPriority?.(t)||!this.passage&&blocked(this.player)||this.traffic.some(o=>o!==t&&blocked(o))||this.nearCars(t).some(blocked)||blocked(this.tram)||!!this.city.buses?.some(blocked)
    const stop=brake||t.hold>this.time
-   const demand=t.parking?Math.min(4.75,.7+(t.parking.end-t.offset)*.81):t.limit*(this.district?.weather===3?.79:1)
-   t.speed=approach(t.speed,stop?0:demand,dt*(stop?14:t.parking?7:3))
-   t.braking=stop
+   let demand=t.parking?Math.min(4.75,.7+(t.parking.end-t.offset)*.81):t.limit*(this.district?.weather===3?.79:1)
+   const stopLine=end?Math.max(.05,e.len-(e.one||e.len<7.2?2.45:6.45)):Infinity
+   if(end)demand=Math.min(demand,Math.sqrt(Math.max(0,8*(stopLine-t.offset))))
+   t.braking=stop||demand<t.speed-.01
+   t.speed=approach(t.speed,stop?0:demand,dt*(stop?14:end?6:t.parking?7:3))
    t.idle=!red&&t.speed<.5?(t.idle||0)+dt:0
-   if(t.idle>8&&dist(t,this.player)>48){this.relocate(t);continue}
+   if(t.idle>8&&dist(t,this.player)>210){this.relocate(t);continue}
+   if(end&&t.offset>=stopLine-.01){
+    t.speed=0;t.braking=true
+    if(!stop&&!e.one&&e.len>=7.2)t.manoeuvre=planTurn(e,trafficOffset(e,t.right))
+    continue
+   }
    if(!t.speed)continue
    const before=t.offset
-   t.offset+=t.speed*dt
+   t.offset=Math.min(t.offset+t.speed*dt,stopLine)
    if(t.parking)t.offset=Math.min(t.parking.end,t.offset)
    const p=t.parking?parkingPose(e,t.offset,t.parking):walk(e.from,e.yaw,t.offset,trafficOffset(e,t.right))
    const yaw=t.yaw+turn(t.yaw,p.yaw??e.yaw)*Math.min(1,dt*6)
@@ -497,7 +508,7 @@ export class Game{
    }
    if(t.offset>=e.len){
     const choices=e.to.out.filter(a=>a.to!==e.from&&this.city.inside(a.to))
-    if(!choices.length){this.relocate(t);continue}
+    if(!choices.length){t.speed=0;t.braking=true;continue}
     const straight=choices.find(a=>Math.abs(turn(e.yaw,a.yaw))<.32)
     t.edge=straight&&this.random()<.7?straight:choices[Math.floor(this.random()*choices.length)]
     t.offset=0

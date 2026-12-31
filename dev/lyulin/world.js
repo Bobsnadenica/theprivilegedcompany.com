@@ -1,4 +1,4 @@
-import {Damage} from './damage.js'
+import {Damage} from './damage.js?v=street1'
 import {arcade96} from '../public-money/landmarks.js'
 
 // Local metres. East is +x, south is +z. A positive yaw turns to the left.

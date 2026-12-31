@@ -30,6 +30,43 @@ function road(){
  return g
 }
 
+test('a car brakes and turns around a dead end in three arcs at different frame rates',()=>{
+ for(const fps of [20,30,60,120]){
+  const g=road(),t=g.cars.pop()
+  const edge=g.city.edges.find(e=>e.to.z===80)
+  Object.assign(t,walk(edge.from,edge.yaw,0,1.55),{yaw:edge.yaw,edge,speed:9,limit:9,offset:0})
+  g.traffic=[t]
+  g.relocate=()=>assert.fail('visible car was recycled')
+  let back=false,returned=false
+  for(let f=0;f<fps*23;f++){
+   const before={...t}
+   g.flow(1/fps)
+   assert.ok(dist(before,t)<(9.1/fps)&&Math.abs(turn(before.yaw,t.yaw))<1.6/fps)
+   assert.ok(Math.abs(t.x)<3&&t.z<79)
+   if(t.speed<0)back=true
+   if(t.edge!==edge&&t.z<68){returned=true;break}
+  }
+  assert.ok(back&&returned&&t.x>1.5)
+ }
+})
+
+test('a blocked or one-way street leaves the car in sight, then a clear two-way lane lets it reverse',()=>{
+ for(const one of [0,1]){
+  const g=road(),t=g.cars.pop(),edge=g.city.edges.find(e=>e.to.z===80)
+  edge.one=one
+  Object.assign(t,walk(edge.from,edge.yaw,0,1.55),{yaw:edge.yaw,edge,speed:8,limit:8,offset:0})
+  g.traffic=[t]
+  const clear=g.space.bind(g)
+  g.space=()=>false
+  g.relocate=()=>assert.fail('recycled while in view')
+  for(let f=0;f<400;f++)g.flow(.05)
+  assert.ok(t.z>73&&t.z<79&&t.speed===0&&t.braking)
+  g.space=clear
+  for(let f=0;f<350;f++)g.flow(.05)
+  assert.ok(one?t.speed===0&&t.edge===edge:t.edge!==edge)
+ }
+})
+
 test('a short reverse tap survives a missed frame and cancels on brake, pause or a new direction',()=>{
  const g=road(),pedals=new Pedals()
  g.enter(g.cars[0])

@@ -1,5 +1,6 @@
 import {clamp,walk,dist} from './world.js'
 import {toggleBike} from './bmx.js?v=city4'
+import {approachSpeaker,speakerStep} from './street-speaker.js?v=street1'
 
 export const weatherNames=['Ясно','Дъжд','Буря','Сняг']
 export const clockText=h=>[Math.floor(h)%24,Math.floor(h*60)%60].map(n=>String(n).padStart(2,'0')).join(':')
@@ -14,7 +15,7 @@ const stories=[
  ['Ти от телевизията ли си?','„Снимай и нашия вход.“','Баба Недка пази тетрадка с датите на три ремонта.','Прегледай договорите','Питай за точния обект и годината.','payments','Поискай рецептата за мекици','Записа я на гърба на протокола.','meal'],
  ['Мястото е мое','Туба пази паркомястото.','Върху нея някой е написал „Частна собственост на входа“.','Премести тубата','Отдолу пишеше „Резервирано“.','energy','Мини пеша','Бензинът пак поскъпна.','rest'],
  ['Ремонт на ремонта','„Това тук вече го разкопаваха.“','Съсед иска да провериш кой е получил парите.','Виж преводите','Провери по име на обект.','payments','Започни проверка','Избери сигнал и свери сумата.','mail'],
- ['Контрола!','„Билетчето, моля.“','Пътуването с градски транспорт внезапно става интерактивно.','Купи билет · 1 €','Пътувай спокойно.','ticket','Слез на спирката','Така или иначе другата я пропусна.','stop'],
+ ['Контрола!','„Билетчето, моля.“','Контрольорът те заговаря на спирката.','Вземи билет · 1 €','За следващото пътуване.','ticket','Продължи пеша','Този път ще спестиш един билет.','rest'],
  ['Домоуправителят','„Събираме за асансьора.“','Пликът е празен. До него пише „Фонд бъдеще“.','Дай 2 €','Асансьорът стига до втория.','dues','Поискай отчет','Касиерът спешно излезе в отпуск.','desk'],
  ['Не съм спрял','„Чакам човек.“','Колата е на аварийни от вчера.','Провери маршрута','Избери обход през картата.','map','Изчакай човека','Вече чакаш и ти.','rest'],
  ['Мама звъни','„И да вземеш хляб!“','Сирените заглушават списъка за пазаруване.','Вдигни','„Сложи си поне шапка като тичаш!“','rest','Пропусни','Ще ти остави бележка.','home'],
@@ -40,7 +41,6 @@ export function district(game,api){
    if(fee&&!book().credit(stories[i][0],-fee)){say(serviceFee);api.resume();return}
    if(action==='meal'||action==='rest')d.energy= Math.min(100,d.energy+20)
    if(action==='energy')d.energy=Math.max(0,d.energy-10)
-   if(action==='stop'&&game.ride?.type==='bus')game.leave()
    if(d.event===i)d.event=null
    book().award('event'+i,stories[i][0],10,0)
    log(reply)
@@ -167,7 +167,7 @@ export function district(game,api){
   if(i===7){d.low=false;game.sound('bell');say('„Свободен тротоар! Снимайте, докато го има!“');return}
   d.pose=i;d.rest=i===3||i===9?60:3
   if(i===3){
-   const b=game.city.seats?.find(s=>dist(s,p)<3)
+   const b=game.city.seats?.find(s=>!s.barrier?.broken&&dist(s,p)<3)
    if(!b){d.pose=null;d.rest=0;return 'Приближи пейка в парка или край улицата.'}
    d.seat=b;p.yaw=b.yaw
   }
@@ -175,6 +175,16 @@ export function district(game,api){
    d.energy=100
    game.encounter.health=Math.min(100,game.encounter.health+(i===5?25:10))
   }
+ }
+ d.meet=i=>{
+  if(i===6)return 'Мама ще се обади по телефона.'
+  if(game.nav||game.stories.active||game.encounter.wanted||game.ride||game.carAction||game.bike||game.passage||game.jumped||game.vault)
+   return 'Излез пеша на улицата и приключи текущата задача.'
+  const speaker=approachSpeaker(game,i,api.look?.()??game.person.yaw)
+  if(!speaker)return 'Застани на тротоар и погледни към свободно място.'
+  speaker.life=game.life
+  d.speaker=speaker;d.event=i;next=clock+75
+  log('Случка · '+stories[i][0])
  }
  d.step=(dt,key)=>{
   const p=game.person,v=game.ride,c=game.encounter,foot=!v&&!game.bike
@@ -220,7 +230,7 @@ export function district(game,api){
   }else d.swim=false
   if(clock>(d.gazeTime||0)){
    d.gazeTime=clock+.28
-   const target=c.actors.find(a=>!a.dead&&a.model.visible&&dist(a,p)<4)||game.dogs.find(a=>dist(a,p)<6)
+   const target=d.speaker||c.actors.find(a=>!a.dead&&a.model.visible&&dist(a,p)<4)||game.dogs.find(a=>dist(a,p)<6)
    d.glance=target?Math.atan2(target.x-p.x,target.z-p.z):null
   }
   const angle=(d.glance??p.yaw)-p.yaw
@@ -238,10 +248,12 @@ export function district(game,api){
   if(!priorWanted&&c.wanted){d.event=6;next=clock+55}
   if(priorWanted&&!c.wanted)d.event=null
   priorWanted=c.wanted
-  if(clock>=next&&!game.nav&&!c.wanted&&!game.stories.active){
-   next=clock+75
-   d.event=v?.type==='bus'?3:v?5:dist(game.life.home,p)<30?4:game.dogs.some(x=>dist(x,p)<27)?7:[0,1,2,8][Math.floor(clock/75)%4]
-   log('Случка · '+stories[d.event][0])
+  speakerStep(game,d,dt)
+  if(v)d.arrivedBy=v.type
+  if(clock>=next&&foot&&!game.nav&&!c.wanted&&!game.stories.active&&!game.passage){
+   const i=d.arrivedBy==='bus'?3:d.arrivedBy==='car'?5:dist(game.life.home,p)<30?4:game.dogs.some(x=>dist(x,p)<8)?7:[0,1,2,8][Math.floor(clock/75)%4]
+   if(d.meet(i))next=clock+4
+   else d.arrivedBy=null
   }
  }
  return d

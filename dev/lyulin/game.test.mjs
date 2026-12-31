@@ -11,7 +11,8 @@ import {cityData,architecture,approach} from './streetscape.js'
 import {additionalBuildings,arcade96,roofSections} from '../public-money/landmarks.js'
 import {makeIndex,satellite,streetView,locationAt} from './places.js'
 import {moveCar} from './physics.js'
-import {wreckage} from './wreckage.js'
+import {wreckage,fragments,pose} from './wreckage.js'
+import {Object3D} from '../wreckshift/vendor/three.module.min.js'
 
 const data=JSON.parse(readFileSync(new URL('./district.json',import.meta.url)))
 const features=JSON.parse(readFileSync(new URL('./features.json',import.meta.url)))
@@ -155,7 +156,7 @@ test('photographic references preserve covered passage, collisions and roof exte
  assert.equal(extra.length,8)
  assert.equal(new Set(extra.map(b=>b.look.id)).size,5)
  assert.equal(additionalBuildings({...data,timestamp:'changed'}).length,0)
- assert.equal(city.data.blocks.length,data.blocks.length+8)
+ assert.equal(city.data.blocks.length,data.blocks.length+8+2)
  assert.equal(city.data.blocks[data.blocks.length-1],data.blocks.at(-1))
  for(const u of arcade96.columns)for(const v of arcade96.depths){
   assert.equal(city.obstacle(...arcade96.point(u,v),.15)?.kind,'wall')
@@ -288,7 +289,7 @@ test('mapped buildings retain their IDs while the renderer uses surveyed section
  assert.equal(sections.length,579)
  const underground=Object.values(city.data.facts).filter(f=>f.underground)
  assert.equal(underground.length,1)
- assert.equal(blocks.length,data.blocks.length+additionalBuildings(data).length-169+579-city.data.canopies.size-underground.length)
+ assert.equal(blocks.length,data.blocks.length+additionalBuildings(data).length+2-169+579-city.data.canopies.size-underground.length)
  assert.equal(Object.keys(facts).length,blocks.length)
  assert.equal(Object.values(detail.extra).reduce((n,f)=>n+(f.entrances?.length||0),0),1242)
  assert.throws(()=>cityData(data,features,null,shops,{...detail,timestamp:0}),/Mismatched/)
@@ -463,6 +464,33 @@ test('permanent obstacles stop a van and leave damage localized to the vehicle',
   assert.ok(v.damage[0].z>2)
   g.restart()
   assert.equal(v.damage,null)
+ }
+})
+test('street furniture resists a nudge, breaks once under a bumper and resets with its collider',()=>{
+ for(const surface of ['bench','lamp']){
+  const g=testLane(),v=g.van,city=g.city,half=surface==='bench'?.85:0
+  const part=city.addBarrier(-half,0,half,0,.19,'metal',surface)
+  Object.assign(v,{type:'car',z:-2.48,speed:1.75})
+  moveCar(g,v,.15)
+  assert.ok(!part.broken&&v.speed<.01&&city.obstacle(0,0,.32))
+  Object.assign(v,{z:-3.1,speed:21})
+  moveCar(g,v,.15)
+  assert.ok(part.broken&&v.z>-.6&&v.speed>17)
+  assert.equal(city.obstacle(0,0,.32),null)
+  assert.equal(city.damage.events.length,1)
+  const body=new Object3D(),bits=fragments(city.damage.events[0],true)
+  assert.equal(bits.filter(b=>b.solid).length,half?12:2)
+  for(const bit of bits)for(const t of [0,.5,1.3,3]){
+   pose(bit,t,body)
+   assert.ok(body.matrix.elements.every(Number.isFinite))
+   if(bit.pole&&bit.head){
+    if(!t)assert.ok(body.position.y>7.5)
+    if(t===3)assert.ok(body.position.y<.2&&body.position.z>7)
+   }
+  }
+  g.restart()
+  assert.equal(city.obstacle(0,0,.32).segment,part)
+  assert.ok(!part.broken)
  }
 })
 test('a curb post yields to a fast car, clears the walking path and resets with the city',()=>{

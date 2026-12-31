@@ -88,6 +88,9 @@ export function yieldToService(game,t,body,dt){
  // A crosswise car can be boxed in by a queue behind it and the
  // bus nose ahead. Allow a shallow slide past the corner of the bus.
  if(!tail&&t.idle>2&&Math.abs(facing)<.6)shifts.push([-1,.25])
+ // In a parallel queue there may be room only to reverse along the
+ // flank of the bus. Keep testing every short step against all bodies.
+ if(!tail&&t.idle>2&&gap<.4&&facing>.6)shifts.push([-.9,.53],[-1,.24])
  // An occupied shoulder can otherwise leave two vehicles waiting for
  // each other. Commit to the alternative side until the manoeuvre ends.
  const options=!tail&&!chosen&&t.idle>2?[direction,-direction]:[direction]

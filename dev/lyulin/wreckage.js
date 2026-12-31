@@ -51,6 +51,21 @@ export function fragments(event,low){
  }
  if(post){
   add(x,.42,z,.092,.102,.755,0x91a0a7,1.95+power*2.35,Math.atan2(-nx,-nz),true,true)
+ }else if(kind==='bench'){
+  const slat=Math.max(.65,span*.48)
+  for(const k of [-1,1]){
+   for(let j=0;j<5;j++){
+    const r=.5+k*.25,side=j<3?.17*(j-1):.23
+    add(s.a+dx*r+Math.cos(yaw)*side,j<3?.48:.73+.15*(j-3),s.b+dz*r-Math.sin(yaw)*side,
+     .129,.064,slat,j<3?0xb47744:0x9c5e33,1.3+power*3.1,yaw+k*random()*.5)
+   }
+   add(s.a+dx*(.5+k*.42),.34,s.b+dz*(.5+k*.42),.4,.11,.58,0x354549,.8+power*2.2,yaw)
+  }
+ }else if(kind==='lamp'){
+  // Keep the head attached to the falling pole. Both rotate about the foot.
+  const height=s.height||7.8
+  for(const head of [false,true])bits.push({pole:true,head,solid:true,height,px:s.a,pz:s.b,
+   angle:Math.atan2(-nx,-nz),color:head?0x454e56:0x737b82,contact:.78+.38/(power+.35)})
  }else if(kind==='bin'){
   const cx=(s.a+s.c)/2,cz=(s.b+s.d)/2
   add(cx,.67,cz,1.08,.81,1.18,s.tint||0x81988e,1.7+power*1.6,yaw)
@@ -93,6 +108,17 @@ export function fragments(event,low){
 
 export function pose(bit,t,body){
  const {contact,bounce,floor}=bit
+ if(bit.pole){
+  const phase=t/contact,settle=Math.min(1,Math.max(0,(phase-1)*3))
+  const tilt=Math.PI*.5*(phase<1?phase**1.72:1-.065*Math.sin(Math.PI*settle))
+  const d=bit.head?bit.height:bit.height/2,travel=d*Math.sin(tilt)
+  body.position.set(bit.px+Math.sin(bit.angle)*travel,.15+d*Math.cos(tilt),bit.pz+Math.cos(bit.angle)*travel)
+  body.rotation.set(tilt,bit.angle,0,'YXZ')
+  if(bit.head)body.scale.set(bit.height<5?.48:1.04,.23,.31)
+  else body.scale.set(.16,bit.height,.16)
+  body.updateMatrix()
+  return
+ }
  const fly=Math.min(contact,t),after=Math.max(0,t-contact)
  const bounceTime=Math.min(after,bounce*2/9.81)
  const travel=fly-.15*fly*fly+.155*(1-Math.exp(-4.2*after))

@@ -467,7 +467,7 @@ function schoolDetails(city,site,board,low){
   for(const d of [-.16,0,.16])box(0xac663c,0,.466,d,2.14,.074,.144)
   for(const h of [.706,.862])box(0xb77241,0,h,-.188,2.14,.131,.054)
   const a=walk(seat,seat.yaw,0,-.91),b=walk(seat,seat.yaw,0,.91)
-  city.addBarrier(a.x,a.z,b.x,b.z,.243,'metal')
+  seat.barrier=city.addBarrier(a.x,a.z,b.x,b.z,.243,'metal','bench')
  }
  for(const s of [-1,1]){
   const [x,z]=school.pt(104.5+s*15,85.5)
@@ -567,15 +567,16 @@ export function landmarks(scene,city,low){
   mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);scene.add(mesh)
   return mesh
  })
- let last={x:Infinity,z:Infinity}
+ let last={x:Infinity,z:Infinity},revision=-1
  const range=low?130:184
  return (x,z)=>{
-  if(Math.abs(x-last.x)+Math.abs(z-last.z)<10)return
+  if(revision===city.damage?.revision&&Math.abs(x-last.x)+Math.abs(z-last.z)<10)return
+  revision=city.damage?.revision
   last={x,z}
   faces(x,z,range)
   for(const mesh of batches)mesh.count=0
   for(const {p,parts} of sites){
-   if((x-p.x)**2+(z-p.z)**2>range**2)continue
+   if(p.barrier?.broken||(x-p.x)**2+(z-p.z)**2>range**2)continue
    for(const [id,m,c] of parts){
     const mesh=batches[id]
     if(mesh.count>=mesh.instanceMatrix.count)continue

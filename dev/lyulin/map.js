@@ -123,10 +123,10 @@ export function navigator(game,mini){
    for(const q of city.plans||[]){
     if(!large&&dist(p,q)>170)continue
     c.save()
-    c.strokeStyle=q.parcel?'#ff5d63':'#ffb13b';c.lineWidth=2.2*unit
+    c.strokeStyle=q.parcel&&!q.started?'#ff5d63':'#ffb13b';c.lineWidth=2.2*unit
     if(!q.uncertain){
      path(c,q.flat);c.closePath()
-     c.fillStyle=q.parcel?'#ff485455':'#ffc04c44';c.fill()
+     c.fillStyle=q.parcel&&!q.started?'#ff485455':'#ffc04c44';c.fill()
      c.stroke()
     }
     if(large)spot(q,c.strokeStyle,10)

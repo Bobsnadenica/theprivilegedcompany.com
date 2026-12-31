@@ -71,14 +71,18 @@ export function facades(scene,city,reduced){
   clock.value=reduced?0:time
   selectable.length=0
   for(const m of meshes.values())m.visible=false
-  for(const site of sites){
-   if(!site.funding||dist(site,viewer)>254)continue
+  function show(site){
+   if(!site.funding||dist(site,viewer)>254)return
    if(!meshes.has(site)){
     const mesh=trace(site,city.shells,clock)
     scene.add(mesh);meshes.set(site,mesh)
    }
    const mesh=meshes.get(site)
    mesh.visible=true;selectable.push(mesh)
+  }
+  for(const site of sites){
+   show(site)
+   if(site.hall)show(site.hall)
   }
  }
  function pick(camera,x,y){

@@ -1,4 +1,5 @@
 import {school56} from './school56.js'
+import {refineStreet} from './tarnovo.js?v=street1'
 import {pasteur} from './pasteur.js'
 import {yoanna} from './yoanna.js?v=metro2'
 import {metroLanes} from './metro-parking.js'
@@ -30,8 +31,10 @@ export function cityData(district,features,relief,shops,detail){
   facts[blocks.length]={kind:look.number==='96'?'school':'kindergarten',look}
   blocks.push(block)
  }
- return {...district,...features,metroLanes:metroLanes(district.roads),blocks,relief,shops,facts,businesses,blockViews,fronts,canopies,school,corner,
-  pasteur:pasteur(district,facts),yoanna:yoanna(district,facts),sections:detail.sections,gardens:detail.gardens||[],courtyards:detail.courtyards||[]}
+ const tarnovo=refineStreet(school,blocks,facts)
+ const courtyards=(detail.courtyards||[]).filter(([x,z])=>!tarnovo||Math.hypot(x-524.8,z+726)>10)
+ return {...district,...features,metroLanes:metroLanes(district.roads),blocks,relief,shops,facts,businesses,blockViews,fronts,canopies,school,corner,tarnovo,
+  pasteur:pasteur(district,facts),yoanna:yoanna(district,facts),sections:detail.sections,gardens:detail.gardens||[],courtyards}
 }
 
 // Frame large exteriors from a clear spot on the car park or plaza.

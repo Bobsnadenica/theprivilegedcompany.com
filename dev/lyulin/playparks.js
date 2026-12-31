@@ -173,23 +173,25 @@ export function playparks(scene,city,low){
    const rails=kind===3?[[0,0,0,0,.83]]:
     kind===0?[[-1.73,-1.07,-1.73,1.07,.08],[1.73,-1.07,1.73,1.07,.08],[-1,0,1,0,.12]]:
     kind===1?[[-2.05,0,2.09,0,.43]]:[[-.91,0,.91,0,.289]]
+   let barrier
    for(const [a,b,u,v,r] of rails){
-    city.addBarrier(x+c*a-s*b,z+s*a+c*b,x+c*u-s*v,z+s*u+c*v,r,'metal')
+    barrier=city.addBarrier(x+c*a-s*b,z+s*a+c*b,x+c*u-s*v,z+s*u+c*v,r,'metal',kind===2?'bench':undefined)
    }
-   groups[kind].items.push({x,z,scheme:id%3,pose:new T.Matrix4().makeRotationY(-angle).setPosition(x,0,z)})
+   groups[kind].items.push({x,z,barrier,scheme:id%3,pose:new T.Matrix4().makeRotationY(-angle).setPosition(x,0,z)})
    if(kind!==2&&!view)view={id,x,z}
   }
   if(view)city.playgroundViews.push(view)
  }
- let px=Infinity,pz=Infinity
+ let px=Infinity,pz=Infinity,revision=-1
  const radius=low?86:135
  return (x,z)=>{
-  if((x-px)**2+(z-pz)**2<64)return
+  if(revision===city.damage?.revision&&(x-px)**2+(z-pz)**2<64)return
+  revision=city.damage?.revision
   px=x;pz=z
   for(const {mesh,paint,items} of groups){
    mesh.count=0
    for(const item of items){
-    if((x-item.x)**2+(z-item.z)**2>radius**2)continue
+    if(item.barrier?.broken||(x-item.x)**2+(z-item.z)**2>radius**2)continue
     paint.setX(mesh.count,item.scheme)
     mesh.setMatrixAt(mesh.count++,item.pose)
    }

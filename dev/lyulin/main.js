@@ -2,9 +2,9 @@ import {arcade} from './market.js?v=city4'
 import {roomAtHome} from './flat.js?v=city4'
 import {residence,moveHome,walkingHome,approachHome,zone,homeHint,homeAction,talkAtHome} from './residence.js?v=inside1'
 import {homeScene} from './residence-scene.js?v=inside1'
-import {newsroom} from './pocket.js?v=inside1'
+import {newsroom} from './pocket.js?v=street1'
 import {pedalSite} from './street-stories.js?v=pedal2'
-import {linkFunding} from './funding.js'
+import {linkFunding} from './funding.js?v=street1'
 import {linkPassages,fromPlatform,nearStall,passageGuide} from './passage.js?v=inside1'
 import {mapping} from './coordinates.js'
 import {transitData,placeTransit,arrive} from './transit.js'
@@ -16,26 +16,26 @@ import {underground} from './platform.js?v=inside1'
 import {retailDirectory,nearStore,walkingIn,roomFor,moveInside,nearGate,directoryPanel} from './interiors.js'
 import {retailScene} from './retail-scene.js?v=city4'
 import {locateSites,lookup,colors} from './sites.js'
-import {nearbySite,streetCard} from './walk-money.js'
+import {nearbySite,streetCard} from './walk-money.js?v=street1'
 import {spending,siteLabels,atlasURL} from './spending.js'
-import {world,dist,turn,clamp,walk} from './world.js?v=civic5'
+import {world,dist,turn,clamp,walk} from './world.js?v=street1'
 import {planting} from './woodland.js'
 import {Pedals} from './pedals.js'
 import {nearbyBike,toggleBike} from './bmx.js?v=city4'
 import {taxiToggle} from './rides.js'
 import {withPark,startSprint,canSprint,gates} from './west-park.js?v=park1'
 import {laneVisits} from './metro-parking.js'
-import {cityData,approach} from './streetscape.js?v=metro2'
+import {cityData,approach} from './streetscape.js?v=street1'
 import {makeIndex,metroViews,shopTerms,shopMatcher,categoryOf,categories,streetView,satellite} from './places.js'
-import {Game} from './game.js?v=inside1'
+import {Game} from './game.js?v=street1'
 import {castLife} from './life.js?v=inside1'
-import {graphics,loadSky} from './scene.js?v=inside1'
-import {navigator as mapUI} from './map.js?v=city4'
+import {graphics,loadSky} from './scene.js?v=street1'
+import {navigator as mapUI} from './map.js?v=street1'
 import {createSound} from './sound.js?v=city4'
 import {connect,board} from './service.js'
-import {plans,approachPlan,planCard,nearbyPlan} from './planning.js'
+import {plans,approachPlan,planCard,nearbyPlan} from './planning.js?v=street1'
 import {journeys} from './journeys.js'
-import {assignment,fieldRadius,scan,onGround,tours,progress,atLocation} from './fieldwork.js?v=park1'
+import {assignment,fieldRadius,scan,onGround,tours,progress,atLocation} from './fieldwork.js?v=street1'
 
 // Keep old bookmarks playable and make copying the address use the public preview.
 // The document's <base> keeps assets under /dev/lyulin/ without a second load.
@@ -456,6 +456,7 @@ function pursuitBlocksTravel(){
 let viewingFacade=null
 function atSite(site,item,lookAround=false){
  if(pursuitBlocksTravel())return
+ if(site?.hall&&['c-317967-context','b77'].includes(item?.id))site=site.hall
  if(!site?.visit)return
  destination=null;active=site;preferredRecord=item
  game.visit(site.visit)
@@ -470,6 +471,7 @@ function atSite(site,item,lookAround=false){
  resume()
 }
 function routeSite(site,item){
+ if(site?.hall&&['c-317967-context','b77'].includes(item?.id))site=site.hall
  if(!site?.pin)return
  destination=null;active=site
  preferredRecord=item
@@ -490,7 +492,7 @@ function startWalk(shop,share=true){
  if(shop.brand==='Metro')tilt=0
  // Open the street panorama unobstructed. The live sums return on the
  // first few steps, or immediately if the player unfolds the receipt.
- if(shop.category==='street'){
+ if(shop.category==='street'&&shop.id!=='hall-56'){
   const receipt=$('receipt')
   if(!receipt.classList.contains('folded')){
    receipt.querySelector('[data-fold]').click()
@@ -636,14 +638,14 @@ function visitPlan(plan){
  destination={...game.person,bg:plan.name,plan}
  active=null
  markProject(null,new URLSearchParams({permit:plan.id}))
- align();tilt=-.12;resume()
+ align();tilt=plan.started?-.235:-.12;resume()
 }
 function files(html,page){
  // Keep the historical archive and search off the game startup path.
  let live=true
  text('heading',page.missions||page.task?'На терен':'Строежи и сделки')
  html.innerHTML='<p role="status">Зареждане на документите…</p>'
- import('./records.js?v=city4').then(async mod=>{
+ import('./records.js?v=street1').then(async mod=>{
   const data=await mod.records()
   if(!live)return
   mod.mountFiles(html,data,game,page,{
@@ -716,8 +718,14 @@ function panel(which,page={}){
   text('heading','Градски транспорт')
   journeys(html,game,map,travelLine,visitPoint,page.from)
  }else if(which==='plan'){
-  text('heading',page.plan.parcel?'Разрешение за строеж':'Обект в строеж')
+  text('heading',page.plan.started?'Открита строителна площадка':page.plan.parcel?'Разрешение за строеж':'Обект в строеж')
   planCard(html,page.plan,visitPlan,()=>panel('map',{plans:true}))
+  if(page.plan.hall){
+   const hall=document.createElement('button')
+   hall.className='primary';hall.textContent='Договор и анекси · 56. СУ'
+   hall.onclick=()=>panel('records',{key:'c109553'})
+   html.querySelector('.actions').prepend(hall)
+  }
   if(page.plan.parcel==='68134.4360.425'){
    const park=document.createElement('button')
    park.className='pill';park.textContent='Договор за парка'
@@ -835,7 +843,7 @@ function panel(which,page={}){
   const tips={
    jump:'Посочи място или избери резултат от търсенето. Ще се озовеш пеша на най-близкото свободно място.',
    route:'Избери цел за маршрут. Б е бусът, 8 е трамваят, сърцата са кучета, а зелените квадрати са магазини.',
-   plans:'Червено · разрешение по имот. Оранжево · строеж по карта. Избери точка за източниците. Етапът на терен не е потвърден.',
+   plans:'Червено · разрешение по имот. Оранжево · открита площадка или строеж по карта. Избери точка за документите и източника.',
    inspect:'Избери цветна точка за документи и плащания. Жълто — има превод, оранжево — договор или план, червено — за проверка.'
   }
   text('mapHelp',tips[action])
@@ -965,7 +973,8 @@ function panel(which,page={}){
    <p>Осем допълнителни контура при 96. СУ и детски градини № 47, 55, 68 и 122 · <a href="https://github.com/microsoft/GlobalMLBuildingFootprints" target="_blank" rel="noopener">© Microsoft Global ML Building Footprints</a> · ODbL 1.0. Височините и фасадите са приблизителни.</p>
    <p><a href="?place=vladigerov-51">Бул. „Панчо Владигеров“ 51</a> · Контурът е от <a href="https://www.openstreetmap.org/way/914158154" target="_blank" rel="noopener">OpenStreetMap</a>. Виж панорамата в „Места“ → „Архитектура“ и <a href="https://www.oink.bg/biz/ekont_ofis_sofiya112619" target="_blank" rel="noopener">снимките при входа на Еконт</a>. Височините и фасадата към двора са приблизителни.</p>
    <p><a href="?place=school-40">40. СУ „Луи Пастьор“</a> · Дворът следва <a href="https://www.openstreetmap.org/way/17340273" target="_blank" rel="noopener">картата</a> и <a href="https://40-su.com/" target="_blank" rel="noopener">снимките на училището</a>. Кадрите са илюстрации. Договорът се отнася до училището, без да посочваме конкретно игрище.</p>
-   <p><a href="?place=school-56">56. СУ „Проф. Константин Иречек“</a> · Оградата и входовете са възстановени по <a href="https://spasisofia.org/wp-content/uploads/2025/05/5-uchilishta-patna-bezopasnost.pdf#page=28" target="_blank" rel="noopener">план на района</a> и <a href="https://commons.wikimedia.org/wiki/File:56-th_high_school,_Sofia,_BG_(1).JPG" target="_blank" rel="noopener">архивна снимка</a>. Размерите, спортното игрище и озеленяването са приблизителни.</p>
+   <p><a href="?place=school-56">56. СУ „Проф. Константин Иречек“</a> · Оградата, входовете и <a href="?place=loop-56">паркингът</a> са по <a href="https://spasisofia.org/wp-content/uploads/2025/05/5-uchilishta-patna-bezopasnost.pdf#page=28" target="_blank" rel="noopener">план на района</a> и <a href="https://commons.wikimedia.org/wiki/File:56-th_high_school,_Sofia,_BG_(1).JPG" target="_blank" rel="noopener">архивна снимка</a>. <a href="?place=hall-56">Залата</a> следва <a href="https://citybuild.bg/news/parvata-ot-mnogofunkcionalnite-uchenicheski-sportni-zali-v-sofiya-se-izgrajda-v-rayon-lyulin-v-56-su" target="_blank" rel="noopener">публикувания проект</a>. Положението в двора и етапът са приблизителни. <a href="?records=c109553">Договор и анекси</a></p>
+   <p><a href="?place=tarnovo-46">Ул. „Търново“ 46</a> · <a href="https://www.openstreetmap.org/way/642877460" target="_blank" rel="noopener">Блокът</a> и <a href="https://www.openstreetmap.org/node/13059297170" target="_blank" rel="noopener">къщата</a> са моделирани по карта. Цветовете и тротоарите са интерпретация. За <a href="?permit=68134.4357.560">откритата строителна площадка</a> виж протоколите в <a href="https://nag.sofia.bg/RegisterInfo/Info?url=trRURZ_5Rjg%3D" target="_blank" rel="noopener">НАГ</a>.</p>
    <p>Метрото · По снимки на „Метрополитен“ от <a href="https://www.metropolitan.bg/shema/galeriya-virtualna-razxodka/galeriya/liniya-1-snimki/lyulin" target="_blank" rel="noopener">„Люлин“</a>, <a href="https://www.metropolitan.bg/shema/galeriya-virtualna-razxodka/galeriya/liniya-1-snimki/slivnicza" target="_blank" rel="noopener">„Сливница“</a> и <a href="https://www.metropolitan.bg/shema/galeriya-virtualna-razxodka/galeriya/liniya-1-snimki/zapaden-park" target="_blank" rel="noopener">„Западен парк“</a>. 24 входа са по данни на OpenStreetMap. Две стълбища при „Сливница“ към „Обеля“ са добавени за играта. Връзките под земята, касите и ескалаторите са игрова възстановка. За пътуване следвай указателите на място.</p>
    <p>Между блоковете · Виж <a href="https://architexturez.net/file/block-69-2-jpg" target="_blank" rel="noopener">панелен блок в Люлин</a> и <a href="https://stolica.bg/raion-liulin/vhod-za-primer-v-stolichniya-kvartal-lyulin" target="_blank" rel="noopener">снимки на квартала</a>. Цветовете на отделните апартаменти, градинките пред входовете и част от дърветата са художествена възстановка.</p>
    <p>Тротоари · За участъците с известна настилка използваме <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>. За останалите се ориентираме по <a href="https://stolica.bg/raion-liulin/nad-8000-kv-m-trotoari-se-remontirat-v-stolichniya-lyulin" target="_blank" rel="noopener">снимки от Люлин</a>. Шахтите, кръпките и износването са игрови детайли. За ремонти и плащания виж документите към обекта.</p>
@@ -1603,6 +1612,8 @@ function hud(shop){
   if(tick>lastMap+.092||dirty){
   nearest=nearbySite(game.sites,p,nearest,active)
   if(nearest&&game.city.data.park.contains(p.x,p.z)&&dist(p,nearest.pin)>100)nearest=null
+  // Keep the spending of a neighbouring school off a private permit.
+  if(destination?.plan?.parcel&&dist(destination,p)<18)nearest=null
   card(mission?null:nearest,p,!!game.nav||destination&&dist(destination,p)<18,active===nearest?preferredRecord:null)
   if(viewingFacade){
    const receipt=$('receipt')
@@ -1641,7 +1652,11 @@ function hud(shop){
    name=destination.stop.ref+' · '+destination.stop.name
    const lines=game.city.poles.find(p=>p.source===destination.stop)?.lines
    hint=lines?.join('  ·  ')||destination.bg.split(' · ')[0]
-  }else if(destination.plan)hint=destination.plan.parcel?'Имот '+destination.plan.parcel+' · НАГ':'По карта · OpenStreetMap'
+  }else if(destination.plan){
+   const plan=destination.plan
+   if(plan.started)name='Строеж · РС № '+plan.number.split('/')[0]
+   hint=plan.parcel?'Имот '+plan.parcel+' · НАГ':'По карта · OpenStreetMap'
+  }
  }else if(nearest){
   name+=' · '+Math.round(dist(p,nearest.pin))+' м'
  }
@@ -1807,6 +1822,7 @@ async function boot(){
  destination=castLife(game).home
  walks=[...game.city.data.shops,...game.city.data.businesses,...game.city.data.blockViews,...metroViews(game.city),...laneVisits,...raw.park.visits]
  if(city.data.school)walks.push(city.data.school.visit)
+ if(city.data.tarnovo)walks.push(...city.data.tarnovo.visits)
  if(city.data.pasteur)walks.push(city.data.pasteur.visit)
  if(city.data.corner)walks.push(city.data.corner.visit)
  if(quality!=='auto')view.qualityMode(quality)

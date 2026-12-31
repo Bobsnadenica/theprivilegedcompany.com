@@ -126,7 +126,8 @@ export function parked(city,existing=[],limit=160){
   return [-1,1].some(s=>bodyFree(walk(p,yaw,s*3.25))&&bodyFree(walk(p,yaw,s*5.2)))
  }
  for(const {edges,polygon,shop} of lots){
-  const target=Math.min(limit-curb.length,poses.length+(shop?5:2)+Math.floor(random()*3))
+  const spaces=limit>460?(shop?11:6):(shop?5:2)
+  const target=Math.min(limit-curb.length,poses.length+spaces+Math.floor(random()*3))
   for(const edge of edges){
    if(poses.length>=target)break
    const end=walk(edge,edge.yaw,edge.len)

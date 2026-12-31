@@ -3,36 +3,39 @@ import {porch} from './residence-scene.js?v=inside1'
 import {streetEffects} from './street-effects.js?v=civic5'
 import {flock} from './park-birds.js'
 import {bikes} from './bike-model.js?v=city4'
-import {facades} from './facades.js'
+import {facades} from './facades.js?v=street1'
 import {underpass,followStairs} from './underpass.js?v=inside1'
 import * as T from '../wreckshift/vendor/three.module.min.js'
-import {blueprint} from './planning.js'
+import {blueprint} from './planning.js?v=street1'
 import {tyreMarks} from './tyre-marks.js'
 import {parkScene} from './park-scene.js?v=park1'
-import {playparks} from './playparks.js'
+import {playparks} from './playparks.js?v=street1'
 import {beacons} from './beacons.js'
-import {fieldRadius} from './fieldwork.js'
+import {fieldRadius} from './fieldwork.js?v=street1'
 import {fieldPhoto} from './dispatch.js'
 import {handset,streetPhoto} from './handset.js?v=pedal2'
 import {ease} from './street-stories.js?v=pedal2'
 import {carShot} from './car-shot.js'
 import {glassBurst} from './glass.js'
 import {stationCars} from './yoanna.js?v=metro2'
-import {parked,curbPose,curbRows,slivnitsaParking,CarIndex} from './parking.js?v=metro2'
+import {parked,curbPose,curbRows,slivnitsaParking,CarIndex} from './parking.js?v=street1'
 import {parkedFleet} from './park-fleet.js?v=civic5'
 import {debris} from './car-debris.js'
 import {barriers} from './barriers.js?v=metro2'
-import {wreckage} from './wreckage.js?v=city4'
-import {architecture} from './streetscape.js?v=metro2'
+import {wreckage} from './wreckage.js?v=street1'
+import {architecture} from './streetscape.js?v=street1'
 import {forecourts} from './forecourts.js'
 import {localShops} from './local-shops.js'
 import {shopfronts} from './shopfronts.js'
-import {createBuildings} from './buildings.js?v=city4'
+import {createBuildings} from './buildings.js?v=street1'
 import {createVehicle,busDisplay} from './vehicles.js?v=civic5'
-import {createPerson,createDog} from './people.js?v=inside1'
+import {createPerson,createDog} from './people.js?v=street1'
 import {createCrowd} from './crowd.js?v=civic5'
-import {landmarks} from './landmarks.js'
-import {streets,softenForeground} from './streets.js?v=civic5'
+import {walker} from './indoor-kit.js?v=street1'
+import {tarnovoScene} from './tarnovo-scene.js?v=street1'
+import {schoolParking} from './school-parking.js?v=street1'
+import {landmarks} from './landmarks.js?v=street1'
+import {streets,softenForeground} from './streets.js?v=street1'
 import {clamp,walk,dist,turn} from './world.js'
 
 import {effects} from './effects.js?v=city4'
@@ -171,12 +174,16 @@ export function graphics(canvas,game,low,photo=null){
  const clearView={value:0}
  const ground=streets(scene,city,low,fx.reflect,clearView)
  const signs=landmarks(scene,city,low)
+ const drawTarnovo=tarnovoScene(scene,city)
  const homeEntrance=porch(scene)
+ const speakers=new Map()
+ let talking
  const tunnels=underpass(scene,city,low,reduced)
  const fences=barriers(scene,city,low)
  const parks=playparks(scene,city,low),west=parkScene(scene,city,low)
  const drawPlans=blueprint(scene,city)
- game.park(parked(city,game.cars,460).map((v,i)=>({...v,batch:i%22+1})))
+ game.park(schoolParking(city,game.cars.concat(game.traffic)))
+ game.park(parked(city,game.cars,1120).map((v,i)=>({...v,batch:i%22+1})))
  game.park(stationCars(city,game.cars.concat(game.traffic)))
  game.park(curbRows(city,game.cars.concat(game.traffic)))
  game.park(slivnitsaParking(city,game.cars.concat(game.traffic)))
@@ -320,6 +327,7 @@ export function graphics(canvas,game,low,photo=null){
   const p=game.player,tram=p===game.tram||p.type==='bus',onFoot=!game.ride,portrait=camera.aspect<.95
   const trip=game.passage
   homeEntrance(game.life?.home,p,!!trip)
+  drawTarnovo(p.x,p.z)
   const surface=trip?.path.sample(trip.s)
   const step=onFoot&&!trip?city.data.school?.stairHeight(p)||city.data.park?.deckHeight(p.x,p.z)||0:0
   const floor=surface?.y??step
@@ -383,6 +391,15 @@ export function graphics(canvas,game,low,photo=null){
   showBike(hero)
   birds(p,time)
   const district=game.district
+  const s=!intro&&!trip&&district?.speaker
+  if(talking&&talking!==speakers.get(s?.i)){
+   talking(scene,0,0,0,0,time,0,false);talking=null
+  }
+  if(s){
+   if(!speakers.has(s.i))speakers.set(s.i,walker(34+5*s.i,false,null,s.i===0?'granny':undefined))
+   talking=speakers.get(s.i)
+   talking(scene,s.x,0,s.z,s.yaw,time,s.speed,true,s.ready)
+  }
   game.person.district=district
   if(story?.kind==='bike')story.variant=game.bike.variant
   if(district?.seat&&onFoot&&!trip)hero.position.set(district.seat.x,0,district.seat.z)

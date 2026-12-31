@@ -33,5 +33,17 @@ export function linkFunding(data,sites){
   // A payment posted to the payer's address may otherwise recolour a contract.
   site.level=records[0].level
   site.funding={records,blocks,area:grounds[id],primary:records[0]}
+  // An extra picking surface for C109553, never a second ledger entry.
+  // In particular, the STEM repair and payer-wide transfers aren't hall costs.
+  const hall=data.school?.hall
+  if(id==='w17340575'&&hall){
+   const item=site.items.find(p=>p.id==='c-317967-context'&&p.contract==109553&&p.record?.dossier?.local==='РЛН23-ДГ55-77')
+   if(item&&item.record.bills?.[0]?.total>0){
+    const primary={item,label:'Договор за залата',level:item.level,paid:false}
+    site.hall={...site,place:'56. СУ · Спортна зала',sportsHall:true,...hall.pin,pin:hall.pin,
+     visit:data.tarnovo.visits.find(q=>q.id==='hall-56'),level:item.level,
+     funding:{records:[primary],blocks:[hall.block],primary}}
+   }
+  }
  }
 }

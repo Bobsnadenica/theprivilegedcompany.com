@@ -406,18 +406,19 @@ function resident(seed,shopping,officer,role){
   }
   const shade=(c,k)=>new T.Color(c).multiplyScalar(k)
   const skin=pick(0xffc19b,0xf1ad79,0xc17a52,0xa45d3f,0xebaa81)
-  const grandpa=role==='grandpa',mother=role==='mother'
-  const hair=grandpa?0xd4d0c3:mother?0x81706a:pick(0x51332a,0x29232a,0x763825,0x302320,0xc58b45,0x403436,0xb7b2ac)
+  const grandpa=role==='grandpa',mother=role==='mother',granny=role==='granny'
+  const hair=grandpa||granny?0xd4d0c3:mother?0x81706a:pick(0x51332a,0x29232a,0x763825,0x302320,0xc58b45,0x403436,0xb7b2ac)
   let coat=pick(0x326e6c,0xcc8b38,0x475573,0xbd4542,0xdfc79c,0x754764,0x30546c,0xab553d,0x647552)
   if(shopping)coat=[0xc48736,0x336d73,0x834354][Math.floor(seed/6)%3]
   if(officer)coat=0x203758
   if(grandpa)coat=0xb76131
   if(mother)coat=0x9c4052
+  if(granny)coat=0x6e365d
   if(role==='owner')coat=0x385b88
   const denim=officer?0x182940:mother?0x38334a:pick(0x42617a,0x343546,0x443738,0x243144,0x4e5153,0x786952)
   const trim=officer?0x152744:pick(0xefe9dd,0x8c3641,0x213748,0xd3a255)
   const leather=pick(0x663b28,0x303743,0x463030)
-  const cut=officer?5:seed%7,style=officer||grandpa?1:seed%5
+  const cut=officer?5:granny?0:seed%7,style=officer||grandpa||granny?1:seed%5
   const slight=cut===2||cut===4||cut===6
   const width=slight ? .915 : pick(.98,1.05,1.09)
   const scale=grandpa?.986:slight?pick(.905,.93,.97,.99):pick(.959,.99,1.015,1.05)
@@ -499,7 +500,17 @@ function resident(seed,shopping,officer,role){
   form(head,hair,0,0,0,[[cut===4?-.024:.05,.071,.045,-.066],[.152,.099,.079,-.04],
     [.192,.101,.114,-.004],[.235,.088,.102,-.012],[.262,.042,.063,-.016]],10)
   for(const k of [-1,1])oval(head,hair,k*.085,.15,.027,.014,.045,.032)
-  if(grandpa){
+  if(granny){
+    oval(head,hair,0,.238,-.107,.078,.073,.08,12,6)
+    oval(chest,0x38857e,0,.456,0,.167,.074,.15,12,6)
+    for(const k of [-1,1]){
+      line(head,0x553532,.005,[[0,.121,.113],[k*.014,.134,.114],[k*.055,.136,.111],[k*.073,.116,.102],[k*.057,.094,.108],[k*.022,.095,.113],[k*.014,.134,.114]])
+      line(head,0x553532,.004,[[k*.068,.123,.103],[k*.093,.126,-.019]])
+      oval(head,0xf3cb82,k*.091,.066,-.009,.01,.015,.01)
+      line(chest,0x4c9586,.032,[[k*.111,.445,.11],[k*.037,.381,.151],[k*.065,.257,.153]])
+    }
+    for(let i=0;i<4;i++)oval(chest,0xd1a984,0,.045+i*.058,.151,.012,.012,.007)
+  }else if(grandpa){
     // Wool flat cap, reading glasses, silver moustache and a zipped cardigan.
     oval(head,0x483e35,0,.228,.003,.121,.064,.148,12,5)
     band(head,0x332d28,0,.197,.082,.107,.008,.089,.75,12)

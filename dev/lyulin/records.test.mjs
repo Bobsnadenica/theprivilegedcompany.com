@@ -11,6 +11,7 @@ import {Game} from './game.js'
 import {dist,world} from './world.js'
 import {plans} from './planning.js'
 import {cityData} from './streetscape.js'
+import {linkFunding} from './funding.js'
 import {withPark} from './west-park.js'
 import {transitData,placeTransit} from './transit.js'
 
@@ -26,12 +27,15 @@ try{
  globalThis.fetch=async url=>({ok:true,text:()=>readFileSync(url,'utf8')})
  g.sites=locateSites(g,await loadFinance())
 }finally{globalThis.fetch=original}
+linkFunding(city.data,g.sites)
 const index=catalogue(data,g)
 const byId=id=>index.find(r=>r.id===id)
 const byKey=k=>index.find(r=>r.key===k)
 
 test('price checks compare the original hall award and like-for-like reported playground contracts',()=>{
  const hall=byId(109553)
+ assert.ok(hall.site.sportsHall)
+ assert.equal(hall.site.visit.id,'hall-56')
  assert.equal(hall.agreed,3009437.25)
  assert.equal(hall.paid,null)
  assert.match(assessment(hall),/2,4–5,7%/)

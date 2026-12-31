@@ -96,6 +96,8 @@ The 588 enterable listings include 28 branch records, 442 local fronts, 116 shar
 
 ## Street life and collisions
 
+On foot, open **Телефон → Действия → Квартални случки** and choose **Ти от телевизията ли си?**. Баба Недка walks over. Tap her speech bubble to answer. Nearby characters require a clear path and line of sight. Walking away ends the meeting. The call from your mother remains a phone conversation.
+
 - At 117 mapped signal crossings, red standing and green walking silhouettes follow the same simulated clock as the cars. The timing is illustrative. A pedestrian can take a checked route across a clear carriageway up to 14 metres wide, wait for a late vehicle, and walk onto the next pavement. Cars and buses can wait for a pedestrian finishing the crossing.
 - An amber arrow marks the selected windshield. When parking next to a station, the car controls remain separate from the entrance. The walker's camera clears foreground passers-by and umbrellas without disabling collisions.
 
@@ -116,6 +118,10 @@ The investigator walks at up to 1.88 m/s and sprints at up to 6.5 m/s outdoors o
 Steering and body response depend on speed, wheelbase, surface and weather. A car has less cornering grip during rain. The front tyres turn at their own hubs. The handbrake introduces lateral slip, with grip restored after release. Collision checks subdivide motion into steps of approximately 32 cm or less. Vehicles use overlapping rounded footprints and mass, inertia, contact speed and impact angle to estimate momentum transfer, skids and rotation. The game deforms the struck parts of vehicle meshes and adds material-specific sounds and brief camera movement. Rails embedded in the road give an axle jolt. Building cores, tree trunks, lamp posts, school boundaries and metro railings remain solid. The game uses a simplified planar simulation. Buses, trolleybuses and the tram test the oriented footprint of the next pose in steps of at most 32 cm near the player. Traffic yields before a crossing and stops for a vehicle in the way. The tram stays on its track. Resetting the city restores the vehicles. Reduced motion suppresses camera jolts and impact particles.
 
 ### Street damage
+
+A direct hit can split a bench into slats and supports or topple a street or park light. The head follows the pole during the fall. Broken benches cannot be used for rest. A restart restores the furniture.
+
+At a dead end, a car brakes early, changes gear twice and returns in the other lane where there is room. Vehicles on short or one-way stubs wait. The traffic manager only recycles stationary vehicles outside the 198 m desktop drawing range. Nearby vehicles leave extra room in a queue and can reverse away from a bus. The seeded parking simulation reserves transit corridors, entrances and pavement connections.
 
 The fleet uses a 48 m spatial grid. Simulated parking areas and street rows share up to 23 instanced body batches and one shadow batch. These render within 86 m on small screens or 135 m on desktop. A moving or damaged car leaves its batch. Its marks persist in the simulation when off screen. At Сливница, extra cars use mapped parking polygons and spaces along service roads. Additional checks reserve footpaths, metro exits and the swept corridors of the transit routes. The parked fleet is generated at launch using fixed seeds, with no external traffic or parking service.
 
@@ -181,6 +187,10 @@ The individual models use the [corner footprint](https://www.openstreetmap.org/w
 
 ### School 56
 
+The [sports hall](https://www.theprivilegedcompany.com/share/lyulin/?place=hall-56) has its own selectable facade and [contract C109553](https://www.theprivilegedcompany.com/share/lyulin/?records=c109553). Its original price comes from the signed bill of quantities. The card separates that price from the budget plan and from the school's other records. A mismatched contract number in SEBRA is still flagged for review. The extra facade shares the same records, so district totals are unchanged.
+
+The hall follows [the mapped construction](https://www.openstreetmap.org/way/1284715044), adjusted to the axes of the yard. The facade uses [the published concept and an aerial photo of the site](https://citybuild.bg/news/parvata-ot-mnogofunkcionalnite-uchenicheski-sportni-zali-v-sofiya-se-izgrajda-v-rayon-lyulin-v-56-su). The placement, scaffolding and materials are illustrative. The [parking rows by the turnaround](https://www.theprivilegedcompany.com/share/lyulin/?place=loop-56) follow the parking pockets on the streets around the yard. The vehicles are simulated.
+
 Visit [56. СУ „Проф. Константин Иречек“](https://www.theprivilegedcompany.com/share/lyulin/?place=school-56) or search for „56-то училище“ under „Места“. The [financial records](https://www.theprivilegedcompany.com/share/lyulin/?site=w17340575) retain their original location and evidence.
 
 The fence follows the [school grounds](https://www.openstreetmap.org/way/17340575) with the street edge and three openings interpreted from the [existing-conditions plan, pp. 28–29](https://spasisofia.org/wp-content/uploads/2025/05/5-uchilishta-patna-bezopasnost.pdf#page=28). The low concrete plinth, aged metal bars, ochre classroom bands and entrance steps reference [archival photographs](https://commons.wikimedia.org/wiki/File:56-th_high_school,_Sofia,_BG_(1).JPG). All geometry and signs are original. Dimensions, colours, landscaping and play facilities are illustrative. This is a game reconstruction, not a current survey. The [underground structure](https://www.openstreetmap.org/way/312085744) remains in the source data but has no above-ground walls or map silhouette.
@@ -188,6 +198,10 @@ The fence follows the [school grounds](https://www.openstreetmap.org/way/1734057
 When updating the OSM export, check the plot and wing keys in `school56.js`. The collision model and map share the same fence segments. Test the direct approach, all three gates and the stairs with `node --test dev/lyulin/game.test.mjs`.
 
 ### Streets and public transport
+
+[Ул. „Търново“ 46](https://www.theprivilegedcompany.com/share/lyulin/?place=tarnovo-46) uses the [six-storey outline](https://www.openstreetmap.org/way/642877460) and an estimated footprint near the [two-storey house point](https://www.openstreetmap.org/node/13059297170). Roofs, paving repairs and balconies are hand-modelled interpretations. The house point overlaps the block in the source, so the house is offset to the north. No Google imagery is bundled.
+
+[68134.4357.560](https://www.theprivilegedcompany.com/share/lyulin/?permit=68134.4357.560) is a private construction site. The [municipal file for permit 48/11.03.2025](https://nag.sofia.bg/RegisterInfo/Info?url=trRURZ_5Rjg%3D) lists forms 2 and 3. This supports an opened site. The frame and crane represent work on the plot. Their exact positions and the current storey count are unknown. The illustrated building adds no second permit or municipal payment. Check the original permit, the OSM keys and the model offsets in `tarnovo.js` when refreshing this area.
 
 The same OSM snapshot provides surface tags for 1,192 mapped pedestrian and cycle segments, including 624 marked asphalt and 255 marked paving stones. These are counts of mapped segments, including crossings and the map buffer. A crossing keeps the road material and road markings. The separate `walkways` and `kerbs` layers in [features.json](./features.json) preserve path widths, surface and condition tags where present. To match paths to [district.json](./district.json), the exporter uses the same simplified geometry as the district builder. Street names and coordinates do not change.
 
@@ -232,6 +246,7 @@ node --test dev/lyulin/*.test.mjs dev/scripts/test-hub.mjs
 node dev/lyulin/tools/sync-share.mjs --check
 node dev/lyulin/tools/woodland.mjs --check
 node dev/lyulin/tools/traffic.mjs
+SITE=http://127.0.0.1:5393 node dev/lyulin/tools/street-scenes.cjs
 python3 dev/public-money/tools/check.py
 python3 dev/public-money/tools/sync_share.py --check
 node dev/lyulin/tools/browser.cjs

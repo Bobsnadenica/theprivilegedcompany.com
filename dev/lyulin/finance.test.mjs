@@ -269,6 +269,17 @@ test('Lit buildings use mapped premises and specific works or disbursed grants',
  assert.equal(lit.length,15)
  assert.equal(lit.filter(s=>s.funding.blocks.length).length,13)
  const proof=id=>lit.find(s=>s.id===id).funding
+ const school=lit.find(s=>s.id==='w17340575'),hall=school.hall
+ assert.equal(hall.funding.primary.item.id,'c-317967-context')
+ assert.equal(hall.funding.primary.paid,false)
+ assert.notEqual(school.funding.primary.item.id,hall.funding.primary.item.id)
+ assert.deepEqual(hall.funding.blocks,[data.school.hall.block])
+ assert.equal(nearbySite(sites,hall.pin),hall)
+ assert.equal(hall.items,school.items)
+ const price=spendingLines(headline(hall),true)
+ assert.equal(price.amount.replace(/\s/g,''),'3009437,25€')
+ assert.match(price.label,/Първоначална цена/)
+ assert.equal(price.paid,'')
  assert.deepEqual(proof('w26667686').blocks,[871])
  assert.equal(proof('w26667686').primary.label,'Договор')
  assert.equal(proof('w16781455').primary.label,'Платено по договор')

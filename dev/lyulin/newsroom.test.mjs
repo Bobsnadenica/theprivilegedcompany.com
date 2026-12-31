@@ -125,6 +125,36 @@ test('four independent damped contacts follow a curb and return to level',()=>{
  assert.ok(Math.abs(c.bumpRoll)<.01)
  assert.ok(handling(c).slip>handling({id:2}).slip)
 })
+test('a street conversation needs a reachable person, closes out of range and never spawns in a car',()=>{
+ const book=notebook(storage()),person={x:0,z:0,speed:0,yaw:0}
+ let wall=true
+ const city={data:{},blocks:()=>wall,obstacle:()=>null,street:()=>({d:9,w:7})}
+ const game={time:0,tram:{x:50,z:30},traffic:[],nearCars:()=>[],person,life:{home:person},
+  encounter:{health:100,actors:[]},stories:{},dogs:[],city}
+ const d=district(game,{say(){},book:()=>book,look:()=>0})
+ assert.match(d.meet(0),/тротоар/)
+ assert.equal(d.speaker,undefined)
+ wall=false
+ assert.equal(d.meet(0),undefined)
+ const s=d.speaker
+ assert.equal(s.i,0)
+ assert.ok(s.z>3.6&&!s.ready)
+ for(let i=0;i<110;i++)d.step(1/30,{})
+ assert.ok(s.ready&&s.z<2.8&&s.z>1.5)
+ assert.equal(d.event,0)
+ wall=true
+ d.step(.1,{})
+ assert.equal(d.event,null)
+ assert.equal(d.speaker,null)
+ wall=false
+ d.meet(2)
+ person.z=-20
+ d.step(.05,{})
+ assert.equal(d.speaker,null)
+ assert.equal(d.event,null)
+ game.ride={type:'car'}
+ assert.match(d.meet(0),/пеша/)
+})
 test('courier, tram and street action rewards require gameplay',()=>{
  const book=notebook(storage()),person={x:0,z:0,speed:0},tram={s:5,speed:0}
  const game={time:0,tram,player:person,person,life:{home:person},encounter:{health:100,actors:[]},stories:{},dogs:[],
