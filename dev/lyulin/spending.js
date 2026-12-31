@@ -4,6 +4,7 @@ import {showStatement} from './site-statement.js'
 import {dist} from './world.js'
 import {colors,levels} from './sites.js'
 import {renderFinance} from './finance.js'
+import {siteView} from '../public-money/site-view.js'
 
 const el=(tag,cls,label)=>{
  const node=document.createElement(tag)
@@ -62,12 +63,19 @@ export function spending({game,bg,open,go,route,visited,error}){
   const actions=el('div','budget-nav site-actions')
   if(!site)sheet.append(nav)
   if(site){
-   if(overview)showStatement(sheet,site,open)
+   const view=siteView((item||site.items[0]).point,site.place)
+   if(overview){
+    showStatement(sheet,site,open)
+    const list=sheet.querySelector('.statement-list')
+    // Keep a short statement visible on one phone screen.
+    const after=list&&list.childElementCount<=3?list:sheet.querySelector('.statement-total')
+    after.after(view)
+   }
    else{
     const back=el('div','budget-nav back-to-site')
     back.append(btn('pill',tr('← At this site','← Плащания и документи'),()=>open({site})))
     if(site.pin)back.append(el('small','',metres(site)))
-    sheet.append(back)
+    sheet.append(back,view)
    }
    if(site.pin){
     actions.append(btn('primary',tr('Walk here','Виж на място'),()=>go(site,item)),

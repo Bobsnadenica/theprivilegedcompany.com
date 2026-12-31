@@ -4,6 +4,10 @@
 
 ## Follow the money
 
+- Each address offers **3D модел** and **Сателит**. The first opens a reconstruction from the register map, the second opens Google Maps at the original coordinates. Additional links go to the publisher of a photograph, gallery or proposal. On phones the receipt folds for a clear view on arrival from the address screen. Move two metres or tap the arrow to restore it.
+- The playable extract and the register share the building references and roof treatments in [landmarks.js](../public-money/landmarks.js). The eight extra outlines for school 96 and kindergartens 47, 55, 68 and 122 derive from [Microsoft Global ML Building Footprints](https://github.com/microsoft/GlobalMLBuildingFootprints), Bulgaria tile 120322201 dated 2026-11-12, [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). The three-column entrance of [school 96](https://commons.wikimedia.org/wiki/File:96-th_high_school,_Sofia,_BG.JPG) spans the mapped walkway. The courtyard, facade finishes, storeys and roof sections are approximations. The original financial evidence and grounds remain independent of model changes.
+- On map refresh check [the shared visual sources](../public-money/README.md) and rerun the location tests. The supplemental footprints are disabled if the extract changes. The register also includes block 428 as a reference for a shared contract. That link opens the block without assigning the full multi-district price to one address.
+
 - **На жител** divides the displayed payments by **100,473** residents of Sofia’s Lyulin district (68134-19) on 31 December 2025, from [NSI, table 3](https://www.nsi.bg/press-release/administrativno-teritorialno-i-teritorialno-delenie-na-republika-balgariya-9010). This fixed population is a scale for comparing years. The figure is neither a tax bill nor a count of the people using the project. The NSI footnote discusses incomplete addresses.
 - The [Lyulin Garden statement](https://www.theprivilegedcompany.com/share/lyulin/?site=parcel-68134.4360.425) recomputes the average after each filter. Open a transfer for its individual share. The sum uses unique rows and the register's euro conversion before rounding. Internal metro movements are excluded from the average. Where only the registered contract completion report gives a paid value, its VAT basis carries through. Unreported amounts stay blank. A positive amount below one cent per person is marked **< 0,01 €**.
 - **AI коментар** contains prewritten analysis selected from the displayed evidence. The comments distinguish price comparisons, advances, open questions and the paperwork needed to check the work. When refreshing the register, review the comments against the cited transfers and reports. The personal answer buttons send nothing to a server and reset when the selection is replaced.
@@ -203,6 +207,7 @@ node dev/lyulin/tools/interiors.cjs
 node dev/lyulin/tools/crossing.cjs
 node dev/lyulin/tools/encounter.cjs
 node dev/lyulin/tools/neighbours.cjs
+node dev/lyulin/tools/landmarks.cjs
 node dev/lyulin/tools/life.cjs
 node dev/lyulin/tools/statement.cjs
 ```

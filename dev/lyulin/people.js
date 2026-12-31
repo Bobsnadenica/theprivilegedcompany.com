@@ -514,9 +514,11 @@ function resident(seed,shopping,officer,role){
       const pitch=walk*(-.135*stride*side+flight*(.226+.32*run))
       const lift=walk*(.083+run*.106)*flight+Math.max(-pitch*.09,pitch*.173)
       const drop=root.position.y-.076-lift,bend=2*Math.acos(clip(Math.hypot(drop,z)/.84))
-      hip.rotation.x=Math.atan2(-z,drop)-bend*.5
+      // Rebuild the entire pose, including lateral tilt, on every frame.
+      // Neighbours keep their skeleton when they return to the crowd.
+      hip.rotation.set(Math.atan2(-z,drop)-bend*.5,0,0)
       knee.rotation.x=bend
-      foot.rotation.x=pitch-hip.rotation.x-bend
+      foot.rotation.set(pitch-hip.rotation.x-bend,0,0)
       const speaking=side<0?talk*(.54+.34*sin(t*3.8)):0
       arm.rotation.set(.129+walk*stride*side*(bag?.105:.32+run*.245)-speaking*.36,0,side*(bag?.249:.111+.018*sin(2.4*t)+speaking*.25))
       elbow.rotation.x=bag?-.165:-.22-.126*walk-.39*run-speaking*1.05
@@ -553,23 +555,31 @@ function resident(seed,shopping,officer,role){
       arm.arm.rotation.z-=.32*gesture
       arm.elbow.rotation.x=mix(arm.elbow.rotation.x,-.74+.58*sin(t*9),gesture)
       head.rotation.x+=.12*gesture*sin(t*11)
-      if(kick!=null&&kick>-.57&&kick<.64){
-        const lift=smooth((kick+.57)/.35)*(1-smooth((kick-.1)/.54))
-        const extend=smooth((kick+.19)/.19)*(1-smooth((kick-.04)/.28))
-        // Transfer weight over the planted shoe, lift a bent knee and
-        // straighten it at contact. Recover the knee before lowering the leg.
-        root.position.x+=.081*lift
-        chest.rotation.x-=.4*lift
-        chest.rotation.z-=.19*lift
+      if(kick!=null&&kick>-.65&&kick<.82){
+        const [strike,stance]=legs
+        const weight=smooth((kick+.65)/.36)*(1-smooth((kick-.36)/.46))
+        const lift=smooth((kick+.53)/.34)*(1-smooth((kick-.17)/.46))
+        const snap=smooth((kick+.21)/.21)*(1-smooth((kick-.025)/.28))
+        // Keep the supporting ankle on the pavement through the weight shift.
+        // Its two 42 cm segments bend in a plane tilted toward the other hip.
+        root.position.x=mix(root.position.x,.073,weight)
+        root.position.y=mix(root.position.y,.884+.019*snap,weight)
+        const shift=root.position.x*weight,drop=root.position.y-.076
+        const roll=-Math.atan2(shift,drop)
+        const bend=2*Math.acos(clip(Math.hypot(shift,drop)/.84))
+        stance.hip.rotation.set(mix(stance.hip.rotation.x,-bend/2,weight),0,roll,'ZXY')
+        stance.knee.rotation.x=mix(stance.knee.rotation.x,bend,weight)
+        stance.foot.rotation.set(-stance.hip.rotation.x-stance.knee.rotation.x,0,-roll)
+        // Chamber the knee, reach the handset, then fold before lowering.
+        strike.hip.rotation.x=mix(strike.hip.rotation.x,-1.47-.78*snap,lift)
+        strike.hip.rotation.z=-(.1+.5*(part.offset||0))*lift
+        strike.knee.rotation.x=mix(strike.knee.rotation.x,1.64-1.24*snap,lift)
+        strike.foot.rotation.x=mix(strike.foot.rotation.x,.16+1.01*snap,lift)
+        chest.rotation.x-=.26*lift+.13*snap
+        chest.rotation.z-=.13*weight
         head.rotation.x+=.27*lift
-        arm.hip.rotation.x-=1.6*lift+.55*extend
-        arm.knee.rotation.x=mix(arm.knee.rotation.x,1.34*lift-.124*extend,lift)-1.12*extend
-        arm.foot.rotation.x=.58*lift+.94*extend
         arm.arm.rotation.x+=1.24*lift
-        for(const j of legs){
-          j.hip.rotation.z-=.093*lift
-          j.arm.rotation.z+=j.side*.88*lift
-        }
+        for(const j of legs)j.arm.rotation.z+=j.side*.8*weight
       }
     }
   }

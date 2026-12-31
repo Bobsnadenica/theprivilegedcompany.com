@@ -1,4 +1,5 @@
 import {designDetails} from './designs.js'
+import {siteView} from './site-view.js'
 import {badge,issueBox,ask} from './audit.js'
 import {breakdown,paidStatus,bills,projectEvidence} from './projects.js'
 import {$,curFor,esc,state,rows,labels,months,fields,unknown,unit,fx,money,sum,shareURL,date,sources,ids,data,link,group,subtotal,docs,jump} from './model.js'
@@ -24,7 +25,16 @@ function fitRadius(){
  if(iso)iso.fit(center,+near.radius.value)
  else map.fitBounds(L.latLng(center).toBounds(+near.radius.value*2))
 }
-const walkURL=id=>'/share/lyulin/?lang=bg&'+(id?'project='+encodeURIComponent(id):'explore=1')
+function walkURL(id){
+ const route='/share/lyulin/?lang=bg&'
+ // Multi-district contracts are not priced as projects at this address.
+ const row=ids[id]
+ if(row?.type==='shared'){
+  const ref=row.place?.match(/^бл\. (\d+[А-Я]?)$/)?.[1]
+  return route+(ref?'place=block-'+encodeURIComponent(ref):'explore=1')
+ }
+ return route+(id?'project='+encodeURIComponent(id):'explore=1')
+}
 function popup(rr,single){
  // Lead with flagged documents and project records even at a busy address.
  const sorted=[...rr].sort((a,b)=>Number(b===focusRecord)-Number(a===focusRecord)||Number(!!b.flags)-Number(!!a.flags)||Number(!!a.month)-Number(!!b.month))
@@ -333,6 +343,7 @@ export function detail(id){
  <div class="links">${docs(r).map(url=>link(url,url.includes('mrrb.bg')?'МРРБ · XLSX':url.includes('app.eop')?'Досие в ЦАИС':url.includes('data.egov.bg')?'СЕБРА · изходен файл':url.includes('sigma.midt')?'СИГМА':url.includes('reshava.sofia')?'Решава София':url.includes('lyulin.sofia')?(r.type==='school'||r.type==='schoolDeal'?'Адрес на институцията':'Документ на района'):url.includes('opdata')?'OPData · вторичен източник':url.includes('dv.parliament')?'Държавен вестник':'Оригинален документ')).join('')}</div>
  ${related.length?'<h3>Свързани записи по поръчка или решение</h3>'+related.map(t=>jump(t.id,t.year+' · '+t.title+(t.month?' · '+date(t.date):'')+(t.key?' · '+money(t[t.key],curFor(t,t.key)):''))).join('<br>'):''}
  <div class="links"><button id="copy">Копирай връзка</button></div>`
+ if(pt)$('#name').after(siteView(pt,r.place))
  if(r.design)$('#name').after(designDetails(r.design))
  if(!dlg.open)dlg.showModal()
  else dlg.querySelector('form button').focus({preventScroll:true})

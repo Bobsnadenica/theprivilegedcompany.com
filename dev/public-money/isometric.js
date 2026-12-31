@@ -1,5 +1,7 @@
 // Orthographic view at 35.26° elevation. Streets, building footprints and
 // interactive points all pass through the same rotation of Web Mercator.
+import {additionalBuildings,arcade96,reference,roofSections} from './landmarks.js'
+import {surroundings} from './surroundings.js'
 const angle=Math.PI/20, c=Math.cos(angle), s=Math.sin(angle)
 const tilt=1/Math.sqrt(3), scale=1.6, tile=512, origin=[42.718,23.254]
 const ground=[null,'#69bfd8','#b9d778','#93be66','#ed9063','#5cb582','#efc689','#c6bdad','#f1dc99','#e3d5bf','#dddfa9']
@@ -35,12 +37,28 @@ function prepare(raw){
  if(!crowns)crowns=Array.from({length:12},makeCrown)
  const areas=raw.ground.map(a=>project(a,1)).sort((a,b)=>b.k-a.k)
  const streets=raw.roads.map(a=>project(a,1)).sort((a,b)=>a.k-b.k)
- const scene=raw.blocks.map(b=>{
+ const block=(b,look)=>{
   const feature=project(b,3)
+  feature.look=look
   feature.floors=b[1];feature.seed=b[2]
   feature.h=b[1]*3.2*Math.sqrt(1-tilt*tilt)
+  if(look?.bands){
+   const points=[]
+   for(let i=3;i<b.length;i+=2)points.push([b[i],b[i+1]])
+   feature.panels=roofSections(points,look.bands).map(({ring,colour})=>({
+    xy:project([b[0],...ring.flat()],1).xy,colour
+   }))
+  }
   return feature
- })
+ }
+ const scene=raw.blocks.map(b=>block(b,reference(b[2],b[3],b[4])))
+ for(const {block:b,look} of additionalBuildings(raw)){
+  scene.push(block([...b.slice(0,3),...b.slice(3).map(v=>2*v)],look))
+  if(look.number==='96'){
+   const span=[[-13,0],[13,0],[13,12],[-13,12]].flatMap(([u,v])=>arcade96.point(u,v))
+   scene.push(block([2,3,804,...span.map(v=>2*v)],look))
+  }
+ }
  // Mapped tree points plus illustrative foliage confined to green spaces.
  function plant(x,y){
   const seed=Math.abs(Math.round(x*125+y*65))
@@ -139,16 +157,17 @@ function traffic(ctx,{xy,k}){
 }
 
 function building(ctx,b,z){
- const {xy,k,seed,h,floors,area}=b
- const tiled=k===0||k===2||k===1&&seed%3===0
- const roof=(tiled?roofs:tin)[seed%6]
+ const {xy,k,seed,h,floors,area,look}=b
+ const tiled=look?['137','37','77'].includes(look.number):k===0||k===2||k===1&&seed%3===0
+ const roof=look?.roof||(tiled?roofs:tin)[seed%6]
  for(let i=0,j=xy.length-2;i<xy.length;j=i,i+=2){
   const x=xy[j],y=xy[j+1],dx=xy[i]-x,dy=xy[i+1]-y
   if(dx*area>=0)continue
   const sunny=dx*dy<0
-  ctx.fillStyle=sunny?(seed%3===0?'#ffe4ac':'#fff8e7'):(seed%3===0?'#af9f92':'#afb2be')
+  ctx.fillStyle=look?.paint||(sunny?(seed%3===0?'#ffe4ac':'#fff8e7'):(seed%3===0?'#af9f92':'#afb2be'))
   outline(ctx,[x,y,x+dx,y+dy,x+dx,y+dy-h,x,y-h])
   ctx.fill()
+  if(!sunny&&look?.paint){ctx.fillStyle='#192e4652';ctx.fill()}
   if(z<16||k===3||Math.abs(dx)<2.8)continue
   const count=Math.floor(Math.hypot(dx,dy/tilt)/(k===4?6:3.5))
   if(!count)continue
@@ -156,6 +175,10 @@ function building(ctx,b,z){
   // Local facade coordinates keep every window parallel to the street.
   ctx.save()
   ctx.transform(u,v,0,1,x,y-h)
+  if(look?.trim){
+   ctx.fillStyle=look.trim
+   for(let f=0;f<floors;f++)ctx.fillRect(0,f*2.61+1.91,count,.52)
+  }
   ctx.fillStyle=sunny?'#7b9bab':'#465b71'
   for(let a=0;a<count;a++){
    for(let f=0;f<floors;f++)ctx.fillRect(a+.26,f*2.61+.56,.47,1.27)
@@ -182,6 +205,13 @@ function building(ctx,b,z){
  }
  outline(ctx,xy,0,-h)
  ctx.fillStyle=roof;ctx.fill()
+ if(b.panels){
+  for(const panel of b.panels){
+   outline(ctx,panel.xy,0,-h)
+   ctx.fillStyle=panel.colour;ctx.fill()
+  }
+  outline(ctx,xy,0,-h)
+ }
  if(z>=15){
   ctx.strokeStyle=tiled?'#a4593c':'#949798';ctx.lineWidth=.55;ctx.stroke()
  }
@@ -280,13 +310,63 @@ function paint(canvas,coords,base,data){
  }
 }
 
+// Only fetch the district once, on demand, even if a record was opened first.
+let pending
+function loadScene(){
+ return pending??=fetch(new URL('./data/iso-lyulin.json',import.meta.url)).then(r=>{
+  if(!r.ok)throw Error('Map '+r.status)
+  return r.json()
+ }).then(prepare).catch(error=>{pending=null;throw error})
+}
+
+export async function picture(canvas,point,close){
+ const data=await loadScene()
+ if(!canvas.isConnected)return
+ const rad=Math.PI/180,unit=6378137*Math.cos(origin[0]*rad)
+ const x=(point[1]-origin[1])*rad*unit
+ const y=(Math.asinh(Math.tan(origin[0]*rad))-Math.asinh(Math.tan(point[0]*rad)))*unit
+ const area=surroundings[point[2]]
+ const z=close?18:area?17.2:17.5,ppm=scale*256*2**z/(2*Math.PI*unit)
+ // Keep the focus on the actual map point, with space above it for the skyline.
+ paint(canvas,{x:0,y:0,z},{x:tile*.5-(c*x-s*y)*ppm,y:tile*.56-(s*x+c*y)*tilt*ppm},data)
+ if(!area)return
+ // paint() leaves the local metre transform in place. Mark only the
+ // referenced feature, never a guessed length of completed work.
+ const ctx=canvas.getContext('2d')
+ const xy=[]
+ for(let i=0;i<area.xy.length;i+=2){
+  const u=area.xy[i],v=area.xy[i+1]
+  xy.push(c*u-s*v,(s*u+c*v)*tilt)
+ }
+ if(area.kind==='doors'){
+  for(let i=0;i<xy.length;i+=2){
+   ctx.beginPath()
+   ctx.arc(xy[i],xy[i+1],4,0,Math.PI*2)
+   ctx.fillStyle='#17589c';ctx.fill()
+   ctx.lineWidth=1.6;ctx.strokeStyle='#fff';ctx.stroke()
+  }
+  return 'Сините точки са входове на метрото.'
+ }
+ const street=area.kind==='street',design=area.kind==='design'
+ outline(ctx,xy,0,0,!street)
+ ctx.lineWidth=street?4.6:2.55
+ ctx.strokeStyle='#fff';ctx.stroke()
+ ctx.lineWidth=street?2.7:1.55
+ ctx.strokeStyle=design?'#b32c20':'#006353'
+ if(!street)ctx.setLineDash([4.2,2])
+ ctx.stroke()
+ if(street)return 'Зелената линия следва улицата. Точният участък е описан в документа.'
+ if(design)return 'Червеният пунктир очертава плочата на паркинга по проект.'
+ return 'Зеленият пунктир показва границата на терена.'
+}
+
 // Keep source coordinates and distances geographic. Transform only points sent
 // to Leaflet, and unproject any clicks before doing a geographic lookup.
 // enable() changes marker projection immediately and resolves after loading.
 export function createIsometric(map,places){
  const base=map.project(origin,0)
  const originalBounds=map.options.maxBounds
- let active=false,layer,pending,ready=false
+ let active=false,layer,ready=false
  function convert(position,inverse){
   const point=L.latLng(position)
   if(!active)return [point.lat,point.lng]
@@ -322,12 +402,6 @@ export function createIsometric(map,places){
   }else map.setMaxBounds(originalBounds)
  }
  async function enable(){
-  if(!pending){
-   pending=fetch(new URL('./data/iso-lyulin.json',import.meta.url)).then(r=>{
-    if(!r.ok)throw Error('Map '+r.status)
-    return r.json()
-   }).then(prepare)
-  }
   if(!layer){
    layer=L.gridLayer({tileSize:tile,noWrap:true,keepBuffer:1,updateWhenIdle:true,updateWhenZooming:false})
    layer.createTile=()=>document.createElement('div')
@@ -335,7 +409,7 @@ export function createIsometric(map,places){
   switchMode(true)
   if(ready)return
   try{
-   const data=await pending
+   const data=await loadScene()
    if(ready)return
    layer.createTile=coords=>{
     const canvas=document.createElement('canvas')
@@ -345,7 +419,6 @@ export function createIsometric(map,places){
    if(active)layer.redraw()
    ready=true
   }catch(error){
-   pending=null
    if(active){switchMode(false);map.fire('isoerror',{error})}
   }
  }

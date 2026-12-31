@@ -40,7 +40,7 @@ function stage(g,scene,name,side,arrive){
   return road.d>road.w/2-.65
  }
  for(const offset of kicks?[0,.14,-.14]:[.78*side,1.3*side,-.86*side,.22,-1.48*side,1.82*side]){
-  const end=kicks?walk(h,angle,1.31,-.08+offset):walk(h,angle+offset,name===owner?1.85:2.33)
+  const end=kicks?walk(h,angle,1.44,-.08+offset):walk(h,angle+offset,name===owner?1.85:2.33)
   if(!free(end))continue
   for(const bend of [1.32,1.92,.76,2.42,.19,-.88,-1.68,-2.14]){
    const yaw=angle+side*bend
@@ -53,6 +53,7 @@ function stage(g,scene,name,side,arrive){
    if(length<1.73)continue
    const start=walk(end,yaw,length)
    const part={role,name,start,end,length,arrive,from:kicks?.58:0,...start,yaw:face(start,end)}
+   if(kicks)part.offset=offset
    scene.cast.push(part)
    return part
   }
@@ -156,9 +157,12 @@ export class StreetStories {
   }
   if(s.kicker&&!s.kicked){
    if(d>.32||Math.abs(turn(p.yaw,s.yaw))>.49||busy(s.kicker.actor||{})){
+    // Let a late dodge unwind the pose and lower the phone without
+    // teleporting the leg to idle or playing either impact sound.
+    s.miss=s.kicker;s.lowerAt=t
     s.kicker=null
     s.lines=s.lines.slice(0,1)
-    s.end=Math.min(t+.84,3.2)
+    s.end=t+.84
    }else if(t>=impactAt){
     s.kicked=true;g.sound('punt')
    }
@@ -173,16 +177,16 @@ export class StreetStories {
    const fraction=clamp((t-a.from)/(a.arrive-a.from),0,1)
    const u=fraction<.8?fraction/.9:1-(1-fraction)**2/.36
    const x=a.start.x+(a.end.x-a.start.x)*u,z=a.start.z+(a.end.z-a.start.z)*u
-   a.speed=Math.hypot(x-a.x,z-a.z)/dt
+   a.speed=dt>0?Math.hypot(x-a.x,z-a.z)/dt:0
    a.x=x;a.z=z
    const target=face(a,fraction<.86?a.end:p)
    a.yaw+=turn(a.yaw,target)*(1-Math.exp(-dt*12))
    a.talk=cue?.[1]===a.name
    a.point=ease((t-a.arrive+.3)*3)*ease((s.end-t)*2)*(a.talk?1:.27)
-   a.kick=a===s.kicker?elapsed:null
+   a.kick=a===s.kicker?elapsed:a===s.miss?s.lowerAt-impactAt-(t-s.lowerAt):null
   }
   s.tap=photo||s.lifted?0:Math.sin(Math.PI*clamp(t/.7,0,1))
-  s.hold=photo?ease(t/.45)*(1-ease((t-(s.kicker?impactAt:.94))/.44)):0
+  s.hold=photo?ease(t/.45)*(1-ease((t-(s.kicker?impactAt:s.lowerAt??.94))/.44)):0
   s.flinch=s.kicked?Math.sin(Math.PI*clamp(elapsed/.6,0,1)):0
   s.scoop=s.kicked&&d<.62?ease((elapsed-1.24)/.54)*(1-ease((elapsed-1.86)/.52)):0
   s.focus=s.cast.length?ease((t-(photo?.72:.16))/.8)*ease((s.end-t)/.8)*(1-ease((d-.45)/1.5)):0

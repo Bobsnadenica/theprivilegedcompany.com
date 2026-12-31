@@ -27,6 +27,7 @@ async function verify(browser,touch){
    await page.waitForSelector('#lastShot canvas')
    await snap('paparazzi')
    await line('самолетен режим')
+   assert.equal(await page.isVisible('#takeCar'),false)
    const overlaps=await page.evaluate(()=>{
     const box=s=>document.querySelector(s).getBoundingClientRect()
     return box('#dialogue').top<box('#job').bottom||box('#dialogue').right>box('#mute').left

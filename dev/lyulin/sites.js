@@ -1,4 +1,5 @@
 import {walk} from './world.js'
+import {arcade96} from '../public-money/landmarks.js'
 
 // The register identifies a building or a landmark, not necessarily a work site.
 // Keep its original coordinates; find a walkable approach for the beacon.
@@ -22,6 +23,20 @@ export function locateSites(game,records){
 function locate({city,cars},s){
  const clear=(q,r=.75)=>city.inside(q,9)&&!city.blocks(q.x,q.z,r)&&!city.obstacle(q.x,q.z,r)&&
   cars.every(v=>(v.x-q.x)**2+(v.z-q.z)**2>9)
+ // Face the open entrance, rather than a nearby side wall. Retain the
+ // general search when a tree or a vehicle obstructs the forecourt.
+ if(s.id==='w23736182'&&city.data.blocks.some((_,i)=>city.data.facts?.[i]?.look?.number==='96')){
+  const approach=v=>{
+   const [x,z]=arcade96.point(-3,v)
+   return {x,z}
+  }
+  const visit=approach(-15),pin=approach(-3)
+  if(Array.from({length:13},(_,i)=>approach(-15+i)).every(p=>clear(p,1.3))){
+   s.pin=pin
+   s.visit={...visit,door:[pin.x,pin.z],tilt:-.14}
+   return
+  }
+ }
  let score=-Infinity
  // Try each side of the building. A sightline over a road is fine, but
  // neither the viewer nor the start of a route should be in traffic.

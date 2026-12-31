@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {Scene} from '../wreckshift/vendor/three.module.min.js'
+import {Scene,Vector3} from '../wreckshift/vendor/three.module.min.js'
+import {createPerson} from './people.js'
 import {world,walk,dist} from './world.js'
 import {cityData} from './streetscape.js'
 import {barriers} from './barriers.js'
@@ -162,6 +163,60 @@ test('a resident who is already down cannot kick the phone from off screen',()=>
  assert.ok(s.active)
  assert.ok(!s.active.kicker)
  assert.ok(s.active.lines.every(row=>row[1]!=='Дядо Гошо'))
+})
+
+test('the kicking shoe reaches the handset and the planted ankle stays fixed across frame rates',()=>{
+ const hero=createPerson()
+ hero.userData.tick(4,0,false,false,0,0,null,null,{kind:'photo',hold:1})
+ const phone=hero.userData.grip.localToWorld(new Vector3(-.018,-.073,.049))
+ for(const fps of [15,30,60,120]){
+  const model=createPerson(31,false,false,'grandpa')
+  const [,kick,stance]=model.children.find(o=>o.isBone).children
+  const ankle=leg=>leg.children[0].children[0]
+  for(const offset of [0,.14,-.14]){
+   model.position.set(.08-offset,0,1.44)
+   model.rotation.y=Math.atan2(-model.position.x,-model.position.z)
+   let planted
+   for(let i=-fps;i<=fps;i++){
+    const time=i/fps
+    model.userData.tick(time+4,0,false,true,0,null,null,{kick:time,offset})
+    for(const hip of [kick,stance]){
+     assert.ok(Math.abs(hip.rotation.z)<.2)
+     assert.ok(hip.children[0].rotation.x>=0)
+    }
+    if(time>=-.28&&time<=.35){
+     const support=ankle(stance).getWorldPosition(new Vector3())
+     planted??=support
+     assert.ok(support.distanceTo(planted)<.001)
+    }
+    if(i===0){
+     const toe=ankle(kick).localToWorld(new Vector3(0,-.026,.17))
+     assert.ok(toe.distanceTo(phone)<.08,'the foot meets the bottom edge of the phone')
+    }
+   }
+   assert.equal(kick.rotation.z,0)
+   assert.equal(stance.rotation.z,0)
+   model.userData.tick(5.1,1.5)
+   assert.equal(ankle(stance).rotation.z,0)
+  }
+ }
+})
+
+test('a late dodge lowers both the leg and the phone without an impact',()=>{
+ const {s,g,advance,sounds}=setup()
+ s.picture(start.yaw)
+ advance(impactAt-.1)
+ const actor=s.active.kicker
+ const before=actor.kick
+ g.person.x+=.38
+ advance(.05)
+ assert.ok(s.active.hold>.9&&actor.kick<before)
+ advance(.65)
+ assert.ok(actor.kick<-.65)
+ assert.equal(s.active.hold,0)
+ advance(.3)
+ assert.equal(s.active,null)
+ assert.deepEqual(sounds,['shutter'])
 })
 
 test('the phone clears the hand, makes a smaller bounce and comes to rest',()=>{

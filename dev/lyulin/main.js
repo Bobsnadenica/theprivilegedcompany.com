@@ -383,12 +383,17 @@ function pursuitBlocksTravel(){
  notify('noTravel')
  return true
 }
-function atSite(site,item){
+let viewingFacade=null
+function atSite(site,item,lookAround=false){
  if(pursuitBlocksTravel())return
  if(!site?.visit)return
  destination=null;active=site;preferredRecord=item
  game.visit(site.visit)
- if($('receipt').classList.contains('folded'))$('receipt').querySelector('[data-fold]').click()
+ // On a narrow display let the visitor see the building after reading
+ // its dossier. Bring the receipt back on moving or opening the fold.
+ const receipt=$('receipt'),fold=lookAround&&(innerWidth<=600||innerHeight<480)
+ if(receipt.classList.contains('folded')!==fold)receipt.querySelector('[data-fold]').click()
+ viewingFacade=fold?{x:game.person.x,z:game.person.z,site}:null
  align();tilt=site.outline ? .025 : site.visit.tilt
  markProject(item)
  $('message').classList.remove('on')
@@ -660,7 +665,7 @@ function panel(which,page={}){
     }
    })
   }else{
-   spending({game,bg,open:p=>panel('spending',p),go:atSite,route:routeSite,visited,error:financeError})(html,page)
+   spending({game,bg,open:p=>panel('spending',p),go:(s,item)=>atSite(s,item,true),route:routeSite,visited,error:financeError})(html,page)
    if(onGround(page.site)){
     const history=document.createElement('button')
     history.className='pill field-history'
@@ -849,6 +854,7 @@ function panel(which,page={}){
    <p><b>Магазини</b> · Върви към вратата или избери „Влез“ в „Места“ (B). В мола влез в магазин или смени етажа от „Магазини и етажи“. Интериорите са игрови.</p>
    <p>Реални улици и номера на блокове. Фасадите, движението и сигнализацията са игрова възстановка. Сравни с панорамата от картата. <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap · ODbL</a></p>
    <details><summary>Източници за пейзажа</summary>
+   <p>Осем допълнителни контура при 96. СУ и детски градини № 47, 55, 68 и 122 · <a href="https://github.com/microsoft/GlobalMLBuildingFootprints" target="_blank" rel="noopener">© Microsoft Global ML Building Footprints</a> · ODbL 1.0. Височините и фасадите са приблизителни.</p>
    <p><a href="?place=vladigerov-51">Бул. „Панчо Владигеров“ 51</a> · Контурът е от <a href="https://www.openstreetmap.org/way/914158154" target="_blank" rel="noopener">OpenStreetMap</a>. Виж панорамата в „Места“ → „Архитектура“ и <a href="https://www.oink.bg/biz/ekont_ofis_sofiya112619" target="_blank" rel="noopener">снимките при входа на Еконт</a>. Височините и фасадата към двора са приблизителни.</p>
    <p><a href="?place=school-40">40. СУ „Луи Пастьор“</a> · Дворът следва <a href="https://www.openstreetmap.org/way/17340273" target="_blank" rel="noopener">картата</a> и <a href="https://40-su.com/" target="_blank" rel="noopener">снимките на училището</a>. Кадрите са илюстрации. Договорът се отнася до училището, без да посочваме конкретно игрище.</p>
    <p><a href="?place=school-56">56. СУ „Проф. Константин Иречек“</a> · Оградата и входовете са възстановени по <a href="https://spasisofia.org/wp-content/uploads/2025/05/5-uchilishta-patna-bezopasnost.pdf#page=28" target="_blank" rel="noopener">план на района</a> и <a href="https://commons.wikimedia.org/wiki/File:56-th_high_school,_Sofia,_BG_(1).JPG" target="_blank" rel="noopener">архивна снимка</a>. Размерите, спортното игрище и озеленяването са приблизителни.</p>
@@ -1045,7 +1051,8 @@ function currentAction(shop=streetEntrance()){
 function interact(carOnly=false){
  if(indoor){useGate(nearGate(indoor));return}
  if(game.encounter.locked)return
- if(!carOnly&&game.stories.active&&document.body.hasAttribute('data-story')&&!hall)return
+ if(game.stories.active&&document.body.hasAttribute('data-story')&&!hall&&
+    (!carOnly||game.stories.active.kind==='photo'))return
  if(hall){
   if(hall.ride)return
   const step=metroAction()
@@ -1326,7 +1333,8 @@ function hud(shop){
  const action=currentAction(shop),act=action?.key||''
  // Keep the car accessible even while E is assigned to a shop, metro,
  // transit stop or the owner is yelling over the regular action prompt.
- const alternate=(act!=='car'&&act!=='steal'||game.stories.active)&&game.nearbyCar
+ const photoScene=game.stories.active?.kind==='photo'&&document.body.hasAttribute('data-story')
+ const alternate=!photoScene&&(act!=='car'&&act!=='steal'||game.stories.active)&&game.nearbyCar
  const take=$('takeCar')
  take.hidden=!alternate
  if(alternate){
@@ -1400,9 +1408,17 @@ function hud(shop){
   nearest=nearbySite(game.sites,p,nearest,active)
   if(nearest&&game.city.data.park.contains(p.x,p.z)&&dist(p,nearest.pin)>100)nearest=null
   card(mission?null:nearest,p,!!game.nav||destination&&dist(destination,p)<18,active===nearest?preferredRecord:null)
+  if(viewingFacade){
+   const receipt=$('receipt')
+   if(!receipt.classList.contains('folded'))viewingFacade=null
+   else if(viewingFacade.site!==nearest||dist(p,viewingFacade)>2||ride||mission){
+    viewingFacade=null
+    receipt.querySelector('[data-fold]').click()
+   }
+  }
   if((active===nearest&&!ride)||game.nav?.site!==active)preferredRecord=null
  }
- tags(mission?[]:game.sites,view,bg,ride?null:nearest)
+ tags(mission||viewingFacade?[]:game.sites,view,bg,ride?null:nearest)
  const inspect=$('inspect')
  inspect.hidden=!!mission||!ride||!nearest||dist(p,nearest.pin)>48||nearest.shown&&Array.from($('beacons').children).some(b=>b.site===nearest&&!b.hidden)
  if(!inspect.hidden){
@@ -1638,7 +1654,7 @@ async function boot(){
    panel('spending',{site,item,requested:project,missing:!item})
   }else if(address){
    const site=game.sites.find(s=>s.id===address)
-   if(site?.visit)atSite(site)
+   if(site?.visit)atSite(site,null,true)
    markProject(null,new URLSearchParams({site:address}))
    view.frame(tick,0,look,tilt,mode,false,true,highView);hud()
    panel('spending',{site,missing:!site})

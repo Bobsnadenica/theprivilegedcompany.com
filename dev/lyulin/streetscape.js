@@ -2,6 +2,7 @@ import {school56} from './school56.js'
 import {pasteur} from './pasteur.js'
 import {yoanna} from './yoanna.js'
 import {cornerBuilding} from './vladigerov.js'
+import {additionalBuildings,reference} from '../public-money/landmarks.js'
 
 // OSM outlines continue to identify locations, searches and destinations.
 // Rendering can subdivide one outline into many surveyed building sections.
@@ -22,7 +23,13 @@ export function cityData(district,features,relief,shops,detail){
  const fronts=[...shops,...businesses.filter(s=>s.front)]
  const canopies=new Set(businesses.filter(s=>s.canopy).map(s=>s.block))
  const school=school56(district,facts),corner=cornerBuilding(district,facts,businesses)
- return {...district,...features,relief,shops,facts,businesses,blockViews,fronts,canopies,school,corner,
+ // Append only. Existing indices are used by shops, collision and funding links.
+ const blocks=district.blocks.slice()
+ for(const {look,block} of additionalBuildings(district)){
+  facts[blocks.length]={kind:look.number==='96'?'school':'kindergarten',look}
+  blocks.push(block)
+ }
+ return {...district,...features,blocks,relief,shops,facts,businesses,blockViews,fronts,canopies,school,corner,
   pasteur:pasteur(district,facts),yoanna:yoanna(district,facts),sections:detail.sections,gardens:detail.gardens||[],courtyards:detail.courtyards||[]}
 }
 
@@ -55,6 +62,13 @@ export function architecture(data){
   const parts=data.sections[id]||[null]
   for(const part of parts){
    const f={...base,...part,footprint:id}
+   // Keep the same identity across all wings of the original footprint.
+   const look=base.look||reference(block[2],block[3]*2,block[4]*2)
+   if(look){
+    f.look=look
+    if(look.number&&(!f.kind||f.kind==='yes'))f.kind='kindergarten'
+    if(look.number==='137'&&part?.xy.length===8)f.roof='gabled'
+   }
    if(part?.levels&&!part.height)delete f.height
    const floors=f.levels||(part?.height?Math.max(1,Math.round(part.height/3)):block[1])
    const kind=['apartments','residential'].includes(f.kind)?1:block[0]

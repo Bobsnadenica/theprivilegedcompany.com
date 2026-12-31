@@ -1,6 +1,7 @@
 import {boulevardFace} from './yoanna.js'
 import * as T from '../wreckshift/vendor/three.module.min.js'
 import {drawCorner,drawNeighbour} from './vladigerov.js'
+import {arcade96,roofSections} from '../public-money/landmarks.js'
 
 // One procedurally painted atlas for the entire district. One set of repeating
 // windows serves many shapes, but blinds, repairs and balcony glazing vary.
@@ -766,13 +767,13 @@ function profile(block,fact,shops){
   const renewed=(panel||tower)&&!fact.colour&&colorway%9===0
   const fresh=!panel&&home&&(!tower||fact.material==='brick')&&(!fact.ref||fact.material==='brick')
   const compact=fresh&&floors>=4&&floors<=9&&area<=700&&!pitch&&!fact.style&&!fact.ref
-  const roof=facadeTint(fact.roofColour,pitch?[0xffffff,0xdfb297,0xbb9480][seed%3]:industrial?0x9ca5a6:roofs[seed%roofs.length])
-  const paint=facadeTint(fact.colour,fact.material==='brick'?0xd5a387:
+  const roof=facadeTint(fact.roofColour||fact.look?.roof,pitch?[0xffffff,0xdfb297,0xbb9480][seed%3]:industrial?0x9ca5a6:roofs[seed%roofs.length])
+  const paint=facadeTint(fact.colour||fact.look?.paint,fact.material==='brick'?0xd5a387:
     cottage?limewash[colorway%limewash.length]:renewed?0xfff5dc:
     panel?newRender[colorway%newRender.length]:tower?[0xe8ecf1,0xffefd7,0xd4dce4][seed%3]:education?0xfff3dc:whites[seed%whites.length])
   // A continuous elevation uses a consistent finish. Small repairs and
   // different glazing remain local to each apartment in the atlas.
-  const accent=facadeTint(fact.colour,education?(use==='kindergarten'?0xe2a44a:0xaa6954):
+  const accent=facadeTint(fact.look?.trim||fact.colour,education?(use==='kindergarten'?0xe2a44a:0xaa6954):
     compact?[0xb39784,0x9a8072,0xb19a84,0xa6a7a4,0x778292][colorway%5]:
     renewed||tower||panel||fresh?renewals[(colorway>>>3)%renewals.length]:accents[seed%accents.length])
   return {fact,seed,floors,area,points,sides,main,longest,top,roof,rise,paint,accent,cottage,
@@ -931,6 +932,13 @@ function entrance(g,s,u,v,h,fine){
   }
   if(s.education&&w>2.6){
     for(const x of [u+.14,v-.24])g.ledge(x,x+.1,0,cap-.08,1.15,0x57595b,1.03)
+    if(s.fact.look?.number){
+      // Recessed gate, enamel number and the narrow lip above the canopy.
+      g.ledge(u-.12,v+.12,cap+.07,cap+.17,1.34,0x585e60)
+      g.face(u+.23,.34,u+.54,cap-.15,.17,0x505c60)
+      g.face(v-.54,.34,v-.23,cap-.15,.17,0x505c60)
+      address(g,s.fact.look.number,c,cap+.023,.213,1.37)
+    }
   }
   if(s.home&&s.floors>=5){
     // Put the lift head above its own shaft, independent of footprint order.
@@ -1198,6 +1206,19 @@ function elevation(g,s,e,left,right,base,fh,floors,fine){
           const x=left+len*i/rooms
           g.face(x-.062,base,x+.062,top,.033,0xb87b60)
         }
+      }else if(s.education&&s.fact.look){
+        const n=s.fact.look.number
+        const nursery=s.fact.kind==='kindergarten'
+        const band=n==='97'?.32:n==='96'?.16:nursery?.13:.226
+        for(let i=0;i<floors;i++){
+          const y=base+i*fh
+          g.face(left,y,right,y+fh*band,.03,nursery?s.paint:s.accent)
+          g.face(left,y+fh*.866,right,y+fh,.03,nursery?s.accent:0xfff3dd)
+        }
+        for(let i=1;i<rooms;i++){
+          const x=left+len*i/rooms,w=n==='96'?.19:.097
+          g.face(x-w,base,x+w,top,.045,n==='96'||nursery?s.accent:0xfff5e1)
+        }
       }
     }
   }
@@ -1209,7 +1230,7 @@ function elevation(g,s,e,left,right,base,fh,floors,fine){
     const spacing=s.office?2:s.fact.kind==='kindergarten'?1:3
     for(let i=0;i<rooms;i+=spacing){
       const x=left+i*len/rooms
-      const tone=s.office?0x5d696e:s.fact.kind==='kindergarten'?[0x78a4a6,0xc57750,0xe7bd62][i%3]:s.accent
+      const tone=s.office?0x5d696e:s.fact.kind==='kindergarten'&&!s.fact.look?[0x78a4a6,0xc57750,0xe7bd62][i%3]:s.accent
       g.ledge(x,x+(s.office?.109:.26),base,top,.16,tone)
     }
     for(let i=0;i<floors;i++){
@@ -1264,6 +1285,14 @@ function faceRun(g,s,e,l,r,hidden,fine){
     if(len>8&&s.home&&!e.shops){
       g.ledge(l+.16,l+.24,.15,top,.117,0x929b99)
       for(let y=.8;y<top;y+=5.6)g.face(l+.142,y,l+.256,y+.062,.134,0x545e61)
+      if(s.fact.look?.bands){
+        // Sheet-metal flashing and expansion joints on long panel facades.
+        g.ledge(l,r,top+.085,top+.142,.21,0x67696a)
+        for(let x=l+21.6;x<r-1;x+=21.6){
+          if(e.entries?.some(k=>Math.abs(k-x)<2))continue
+          g.ledge(x-.064,x+.064,base,top-.11,.118,0x646665)
+        }
+      }
     }
   }
   if(blank||len<1.63){
@@ -1370,7 +1399,34 @@ function siteFrame(g,s,fine){
   }
 }
 
+function schoolArcade(g,s,fine){
+  const {dx,dz,columns,depths}=arcade96
+  g.orient(...arcade96.point(0,0),dx,dz)
+  if(fine){
+    for(const v of [3,8])for(const x of [-10,-3.5,3.5,10])
+      g.face(x-.54,3.08,x+.54,3.17,-v,WHITE,tube)
+    g.ledge(-2.2,2.2,3.06,3.76,.18,0x964237)
+    address(g,'96',0,3.4,.33,.204)
+    return
+  }
+  for(const v of depths)for(const x of columns)
+    g.ledge(x-.23,x+.23,0,3.24,.23-v,s.paint,-v-.23)
+  g.ledge(-13,13,3.18,s.top,-.02,s.roof,-11.98)
+  for(const side of [1,-1]){
+    g.orient(...arcade96.point(0,side===1?0:12),dx*side,dz*side)
+    const fh=(s.top-3.18)/2
+    tile(g,-13,3.18,26,2*fh,8,2,wall(4),4,s.paint)
+    for(let i=0;i<8;i++){
+      const x=-13+i*3.25
+      g.face(x,3.18,x+.44,s.top,.026,s.accent)
+    }
+    for(const y of [3.18,3.18+fh,s.top-.52])
+      g.face(-13,y,13,y+.52,.05,s.paint)
+  }
+}
+
 function building(g,s,fine){
+  if(s.fact.look?.number==='96')schoolArcade(g,s,fine)
   if(s.fact.style==='vladigerov-51'){drawCorner(g,s,fine,officeGlass);return}
   if(s.fact.kind==='construction'){siteFrame(g,s,fine);return}
   if(fine&&s.longest>4){
@@ -1393,6 +1449,11 @@ function building(g,s,fine){
   }
   if(!fine){
     if(s.rise)g.pitch(s.points,s.main,s.top,s.rise,s.paint,s.fact.roof,s.roof)
+    else if(s.fact.look?.bands&&!s.fact.roofColour){
+      const points=s.points.map(p=>[p.x,p.y])
+      for(const {ring,colour} of roofSections(points,s.fact.look.bands))
+        g.roof(ring.map(([x,z])=>new T.Vector2(x,z)),s.top,facadeTint(colour,s.roof))
+    }
     else g.roof(s.points,s.top,s.roof)
   }
   for(const e of s.sides){

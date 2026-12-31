@@ -1,4 +1,5 @@
 import {Damage} from './damage.js'
+import {arcade96} from '../public-money/landmarks.js'
 
 // Local metres. East is +x, south is +z. A positive yaw turns to the left.
 export const clamp=(v,l,h)=>Math.max(l,Math.min(h,v))
@@ -126,6 +127,12 @@ export function world(data){
  }
  for(const [id,block] of data.blocks.entries()){
   if(data.canopies?.has(id)||data.facts?.[id]?.underground)continue
+  if(data.facts?.[id]?.look?.number==='96'){
+   for(const u of arcade96.columns)for(const v of arcade96.depths){
+    const [x,z]=arcade96.point(u,v)
+    addBarrier(x,z,x,z,.27,'wall','facade')
+   }
+  }
   const xs=[],zs=[]
   for(let i=3;i<block.length;i+=2){xs.push(block[i]);zs.push(block[i+1])}
   for(let i=3,j=block.length-2;i<block.length;j=i,i+=2){

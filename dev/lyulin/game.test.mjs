@@ -7,6 +7,7 @@ import {createCrowd} from './crowd.js'
 import {Scene} from '../wreckshift/vendor/three.module.min.js'
 import {Game} from './game.js'
 import {cityData,architecture,approach} from './streetscape.js'
+import {additionalBuildings,arcade96,roofSections} from '../public-money/landmarks.js'
 import {makeIndex,satellite,streetView,locationAt} from './places.js'
 import {moveCar} from './physics.js'
 import {wreckage} from './wreckage.js'
@@ -148,6 +149,39 @@ test('georeferencing and map links use in-game coordinates and compass headings'
  assert.equal(aerial.searchParams.get('center'),pano.searchParams.get('viewpoint'))
 })
 
+test('photographic references preserve covered passage, collisions and roof extents',()=>{
+ const extra=additionalBuildings(data)
+ assert.equal(extra.length,8)
+ assert.equal(new Set(extra.map(b=>b.look.id)).size,5)
+ assert.equal(additionalBuildings({...data,timestamp:'changed'}).length,0)
+ assert.equal(city.data.blocks.length,data.blocks.length+8)
+ assert.equal(city.data.blocks[data.blocks.length-1],data.blocks.at(-1))
+ for(const u of arcade96.columns)for(const v of arcade96.depths){
+  assert.equal(city.obstacle(...arcade96.point(u,v),.15)?.kind,'wall')
+ }
+ for(let v=-15;v<=40;v+=.25){
+  const p=arcade96.point(-3,v)
+  assert.equal(city.blocks(...p,.5),false)
+  assert.ok(!city.obstacle(...p,.5))
+ }
+ const [blocks,facts]=architecture(city.data)
+ const area=ring=>Math.abs(ring.reduce((n,[x,z],i)=>{
+  const [u,v]=ring[(i+1)%ring.length]
+  return n+x*v-u*z
+ },0))/2
+ let roofs=0
+ for(const [i,b] of blocks.entries()){
+  const bands=facts[i].look?.bands
+  if(!bands)continue
+  const pts=[]
+  for(let k=3;k<b.length;k+=2)pts.push([b[k],b[k+1]])
+  const split=roofSections(pts,bands)
+  assert.ok(Math.abs(area(pts)-split.reduce((n,s)=>n+area(s.ring),0))<.001)
+  roofs++
+ }
+ assert.ok(roofs>=43)
+})
+
 test('landmark data, block search and terrain agree with the playable district',()=>{
  const relief=JSON.parse(readFileSync(new URL('./relief.json',import.meta.url)))
  assert.deepEqual(relief.origin,data.origin)
@@ -211,7 +245,7 @@ test('mapped buildings retain their IDs while the renderer uses surveyed section
  assert.equal(sections.length,579)
  const underground=Object.values(city.data.facts).filter(f=>f.underground)
  assert.equal(underground.length,1)
- assert.equal(blocks.length,data.blocks.length-169+579-city.data.canopies.size-underground.length)
+ assert.equal(blocks.length,data.blocks.length+additionalBuildings(data).length-169+579-city.data.canopies.size-underground.length)
  assert.equal(Object.keys(facts).length,blocks.length)
  assert.equal(Object.values(detail.extra).reduce((n,f)=>n+(f.entrances?.length||0),0),1242)
  assert.throws(()=>cityData(data,features,null,shops,{...detail,timestamp:0}),/Mismatched/)

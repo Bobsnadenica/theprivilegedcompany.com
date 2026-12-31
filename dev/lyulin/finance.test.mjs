@@ -10,6 +10,9 @@ import {cents,rows,sources} from '../public-money/model.js'
 import {linkFunding,buildingEvidence} from './funding.js'
 import {footprints,snapshot} from './footprints.js'
 import {cityData} from './streetscape.js'
+import {siteViews} from '../public-money/site-view.js'
+import {additionalBuildings,reference} from '../public-money/landmarks.js'
+import {surroundings} from '../public-money/surroundings.js'
 
 const district=JSON.parse(await readFile(new URL('./district.json',import.meta.url)))
 const paths=new Set()
@@ -31,6 +34,31 @@ try{
 }
 const at=id=>entries.find(p=>p.id===id)
 const address=id=>({id,items:entries.filter(p=>p.site===id)})
+
+test('all register locations have a visual reference and a georeferenced model or area',async()=>{
+ const map=JSON.parse(await readFile(new URL('../public-money/data/iso-lyulin.json',import.meta.url)))
+ const features=new Set(Object.keys(surroundings))
+ for(const [,,seed,x,z] of map.blocks){
+  const look=reference(seed,x,z)
+  if(look)features.add(look.id)
+ }
+ for(const {look} of additionalBuildings(map))features.add(look.id)
+ const seen=new Set()
+ for(const r of rows){
+  const links=siteViews(r.point,r.place)
+  if(!r.point){assert.deepEqual(links,[]);continue}
+  assert.ok(features.has(r.point[2]),r.id)
+  seen.add(r.point[2])
+  const image=new URL(links[0][1])
+  assert.equal(image.hostname,'www.google.com')
+  assert.equal(image.searchParams.get('basemap'),'satellite')
+  assert.equal(image.searchParams.get('center'),r.point.slice(0,2).join(','))
+  assert.ok(links.every(([,url])=>new URL(url).protocol==='https:'))
+ }
+ assert.equal(seen.size,88)
+ assert.equal(new Set(entries.map(r=>r.site)).size,87)
+ assert.equal(at('c-468878'),undefined)
+})
 
 test('per-resident amounts track actual transfers and the evidence selected for review',()=>{
  assert.equal(residents,100473)
