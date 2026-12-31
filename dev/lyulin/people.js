@@ -709,7 +709,6 @@ export function createPerson(seed=0,shopping=false,officer=false,role=null){
     line(glasses,edge,.003,[[0,.004,.103],[.068*k,.006,.097],[.087*k,.002,.03],[.087*k,-.007,-.01]])
     line(glasses,0x829199,.002,[[.018*k,.012,.104],[.042*k,.014,.105],[.058*k,.009,.103]])
   }
-  cap.scale.setScalar(.001);glasses.scale.setScalar(.001)
   const motionState=motion(0)
   let last=0,phase=0
   function animate(time,speed=0,air,act,bank=0,slope=0,body=null,fight=null,story=null){
@@ -805,6 +804,9 @@ export function createPerson(seed=0,shopping=false,officer=false,role=null){
     else if(fight)upperBody(spine,head,joints,fight)
   }
   const model=finish(animate,'Investigator')
+  // Bind at full scale. Hiding accessories before binding makes their inverse
+  // bind matrices enlarge the hat and glasses a thousandfold when worn.
+  cap.scale.setScalar(.001);glasses.scale.setScalar(.001)
   let current
   model.userData.dress=life=>{
     if(!life||current===life)return

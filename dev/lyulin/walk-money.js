@@ -1,4 +1,5 @@
 import {money} from '../public-money/model.js'
+import {residentLabel} from './resident.js'
 import {colors} from './sites.js'
 import {dist} from './world.js'
 
@@ -69,6 +70,7 @@ export function streetCard(root,open,visit){
   set('amount',info.amount)
   set('scope',info.transfer)
   set('paid',info.paid)
+  set('resident',residentLabel(p))
   get('doc').parentNode.hidden=!info.amount&&!!info.paid
   set('all',site.items.some(p=>p.paid!=null)?'Виж плащанията':'Документи')
   set('position',(ordered.indexOf(p)+1)+' / '+ordered.length+'  ›')

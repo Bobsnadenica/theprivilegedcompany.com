@@ -37,15 +37,13 @@ export function parkedFleet(scene,game,low,shadow,individual){
   mesh.visible=mesh.count>0
   if(mesh.visible)mesh.instanceMatrix.needsUpdate=true
  }
- return (dt,p,brake)=>{
+ // The camera moves much more often than the set of visible parked cars.
+ // Keep their GPU buffers until a slot, pose or ownership actually changes.
+ const parked=[]
+ function rebuild(){
   for(const {body} of groups.values())body.count=0
   shadows.count=0
-  for(const car of game.nearCars(p,radius)){
-   if(!car.batch||(car.x-p.x)**2+(car.z-p.z)**2>radius*radius)continue
-   if(game.ride===car||car.damage||car.wipers||car.brokenWindow||game.carAction?.car===car||game.loose.has(car)||moving.has(car)){
-    if(!moving.has(car))moving.set(car,individual(car,car.batch-1))
-    continue
-   }
+  for(const {car} of parked){
    const {body,scale}=group(car)
    dummy.position.set(car.x,0,car.z);dummy.rotation.set(0,car.yaw,0,'YXZ')
    dummy.scale.copy(scale)
@@ -57,6 +55,26 @@ export function parkedFleet(scene,game,low,shadow,individual){
   }
   for(const {body} of groups.values())upload(body)
   upload(shadows)
+ }
+ return (dt,p,brake)=>{
+  let count=0,dirty=false
+  for(const car of game.nearCars(p,radius)){
+   if(!car.batch||(car.x-p.x)**2+(car.z-p.z)**2>radius*radius)continue
+   if(game.ride===car||car.damage||car.wipers||car.brokenWindow||game.carAction?.car===car||game.loose.has(car)||moving.has(car)){
+    if(!moving.has(car))moving.set(car,individual(car,car.batch-1))
+    continue
+   }
+   const slot=parked[count]
+   if(!slot||slot.car!==car||slot.x!==car.x||slot.z!==car.z||slot.yaw!==car.yaw){
+    parked[count]={car,x:car.x,z:car.z,yaw:car.yaw}
+    dirty=true
+   }
+   count++
+  }
+  if(dirty||count!==parked.length){
+   parked.length=count
+   rebuild()
+  }
   for(const [v,draw] of moving){
    if(game.ride!==v&&!game.loose.has(v)&&(v.x-p.x)**2+(v.z-p.z)**2>radius*radius){
     draw.remove();moving.delete(v)

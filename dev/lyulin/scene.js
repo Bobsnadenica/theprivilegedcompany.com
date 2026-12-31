@@ -31,6 +31,7 @@ import {streets} from './streets.js'
 import {clamp,walk,dist,turn} from './world.js'
 
 import {effects} from './effects.js'
+import {frameBudget,renderRatio} from './quality.js'
 import {panorama,daylight,sunset} from './horizon.js'
 
 function shadeTexture(){
@@ -120,7 +121,7 @@ function goalPost(scene,reduced){
  }
 }
 export function graphics(canvas,game,low,photo=null){
- const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance',alpha:false})
+ const renderer=new T.WebGLRenderer({canvas,antialias:!low,powerPreference:'high-performance',alpha:false})
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(56,1,.06,850)
  // The mirror camera lives below street level. Its view must never include
  // the staircase or the back of a tunnel under the reflective pavement.
@@ -286,15 +287,16 @@ export function graphics(canvas,game,low,photo=null){
  }
  const fleet=[...game.cars.filter(v=>!v.batch),game.tram,...game.traffic,...city.buses].map(individual)
  fleet.push(parkedFleet(scene,game,low,shadow,individual))
- let scale=1,quality="auto"
+ const budget=frameBudget()
+ let level=0,quality='auto'
  function resize(){
   const w=innerWidth,h=innerHeight
-  renderer.setPixelRatio(Math.min(devicePixelRatio||1,low?1.6:2,Math.sqrt((low?880000:2080000)/(w*h)))*scale)
+  renderer.setPixelRatio(renderRatio(w,h,devicePixelRatio,low,quality,level))
   renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()
   fx.resize()
  }
  resize()
- let lastShadow=-1,frames=0,total=0,zoom=0,duel=0,surround=0,lens=0,orbit=0
+ let lastShadow=-1,zoom=0,duel=0,surround=0,lens=0,orbit=0
  const target=new T.Vector3(),pos=new T.Vector3()
  function frame(time,dt,look,tilt,mode,braking,snap=false,highView=false,shutter=false,elapsed=0){
   if(mode==='menu')return
@@ -306,7 +308,7 @@ export function graphics(canvas,game,low,photo=null){
   const floor=surface?.y??step
   const incline=trip?trip.path.sample(trip.s+Math.cos(p.yaw-surface.yaw)*.5).y-floor:0
   key.intensity=trip?1.33:0
-  ground(p.x,p.z,game.trafficTime);buildings(p.x,p.z);signs(p.x,p.z);stores(p.x,p.z);outlets(p.x,p.z);pumps(p.x,p.z)
+  ground(p.x,p.z,game.trafficTime,snap||shutter);buildings(p.x,p.z);signs(p.x,p.z);stores(p.x,p.z);outlets(p.x,p.z);pumps(p.x,p.z)
   fences(p.x,p.z);parks(p.x,p.z);west(p,time);drawPlans(p,trip||game.nav?.field)
   damage.update(p,game.time)
   if(revision!==city.damage.revision){
@@ -475,14 +477,13 @@ export function graphics(canvas,game,low,photo=null){
   if(shutter&&game.nav?.field){
    try{game.nav.photo=fieldPhoto(canvas)}catch{ /* Continue with the record on low-memory devices. */ }
   }
-  if(dt>0&&!intro){
-   total+=dt;frames++
-   if(frames===90){
-    if(quality==='auto'&&total>3.1){
-     if(scale>.73){scale-=.14;resize()}
-     else if(total>3.75)fx.qualityMode(quality,true)
-    }
-    frames=total=0
+  if(quality==='auto'&&!intro&&!snap){
+   const next=budget.sample(dt)
+   if(next){
+    const previous=level
+    level=next
+    if(level===3)fx.qualityMode(quality,true)
+    if(previous<2)resize()
    }
   }
  }
@@ -493,8 +494,8 @@ export function graphics(canvas,game,low,photo=null){
  }
  function qualityMode(mode){
   quality=mode
-  scale=mode==='light'?.85:1
-  frames=total=0
+  level=0
+  budget.reset()
   fx.qualityMode(mode)
   resize()
  }

@@ -37,7 +37,7 @@
   margin: 14px 0 6px;
 }
 .finance-total>span {font-size: 13px; font-weight: 750}
-.finance-total>strong {
+.finance-total>strong,.finance-amounts>strong {
   display: block;
   color: #9af7d6;
   font-size: clamp(23px,4vw,30px);
@@ -154,6 +154,23 @@
 .statement-caption,.statement-heading {display:flex;align-items:center;justify-content:space-between;gap:4px 10px;flex-wrap:wrap}
 .statement-caption {color:#b4eddf;font-size:13px;font-weight:750}
 .statement-amount {display:block;color:#9af7d6;font-size:clamp(25px,7vw,34px);line-height:1.16;letter-spacing:-.035em;margin:4px 0}
+.resident-amounts,.finance-amounts {display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:0 6px}
+.resident-share,.finance-resident {display:block;color:#b1fae8;font-size:13px;font-weight:750;line-height:1.4}
+.resident-amounts .resident-share,.finance-amounts .finance-resident {border-radius:8px;padding:4px 7px;background:#082537a6;margin:3px 0}
+.price-review {margin:12px 0 16px;line-height:1.42;overflow-wrap:anywhere}
+.price-review:empty,.resident-share:empty,.finance-resident:empty {display:none}
+.resident-method,.price-review small {display:block;font-size:13px;color:#c0d8e9}
+.resident-method a {color:#96f4e3;text-decoration:underline;text-underline-offset:3px}
+.price-review fieldset {border:0;min-width:0;padding:0;margin:13px 0}
+.price-review legend {font-size:16px;font-weight:800;padding:0;color:#fff}
+.price-review fieldset div {display:flex;flex-wrap:wrap;gap:7px;margin:8px 0}
+.price-review button {min-height:44px;flex:1 0 48px;background:#1a3b54;border:1px solid #6091ac;border-radius:12px;color:#e3f6ff;font-size:14px;font-weight:750;padding:7px 10px}
+.price-review button:last-child {flex:2 0 auto}
+.price-review button[aria-pressed=true] {background:#94f9da;border-color:#94f9da;color:#092739}
+.price-review button:focus-visible {outline:3px solid #ffd474;outline-offset:2px}
+.price-review aside {background:#0b2035;border-radius:4px 12px 12px 4px;border-left:3px solid #fed072;padding:11px 14px;margin-top:12px}
+.price-review aside b {font-size:13px;color:#ffdb8d;font-weight:800}
+.price-review aside p {font-size:15px;line-height:1.48;color:#f1f8ff;margin:3px 0 0}
 .statement-dates,.finance-period {font-size:14px;font-weight:750;line-height:1.45}
 .statement-payer {margin-top:4px;color:#d4ede9;font-size:13px}
 .statement-total.unknown {background:#332e2b;color:#ffe1a0;border-color:#ffc14780}

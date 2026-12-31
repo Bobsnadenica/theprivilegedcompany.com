@@ -1,0 +1,29 @@
+// Only scale the WebGL canvas. Text, controls and the map keep their CSS size.
+export function renderRatio(width,height,dpr,portable,quality,level){
+ const lean=portable&&quality!=='high'
+ const cap=lean?540000:portable?880000:2080000
+ const scale=quality==='light'?.85:quality==='auto'?[1,.84,.72,.72][level]:1
+ return scale*Math.min(dpr||1,lean?1.35:portable?1.6:2,Math.sqrt(cap/(width*height)))
+}
+
+// Ignore isolated stalls (shader compilation, entering a new block). Respond
+// to sustained slow frames in seconds, even on a phone running at 12 FPS.
+export function frameBudget(){
+ let elapsed=0,frames=0,slow=0,level=0
+ function reset(){
+  elapsed=frames=slow=level=0
+ }
+ function sample(dt){
+  if(level===3||dt<=0||dt>.1)return
+  elapsed+=dt
+  frames++
+  if(dt>1/42)slow++
+  if(elapsed<.8||frames<8)return
+  const fps=frames/elapsed,limited=slow>frames*.45
+  elapsed=frames=slow=0
+  if(!limited||fps>=(level===2?32:42))return
+  level=fps<24?Math.min(3,level+2):level+1
+  return level
+ }
+ return {reset,sample}
+}

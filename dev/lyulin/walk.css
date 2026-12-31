@@ -78,6 +78,8 @@ body[data-ride=foot] #job #advice {display:none}
 #receipt .amount-row {font-size:12px;color:#c6d9eb;min-height:24px;padding:3px 0;line-height:1.26;border-top:1px solid #fff2}
 #receipt .amount-row b {font-weight:850;font-size:15px;color:#ffe0a6;white-space:nowrap}
 #receipt .payments b {color:#91f2d5}
+#receipt .receipt-paid {text-align:right;flex-shrink:0;max-width:51%}
+#receipt [data-resident] {display:block;font-size:12px;color:#d4fff2;font-weight:650}
 #receipt .file-link {display:block;color:#ffdc80;font-size:12px;font-weight:800;padding:6px 0}
 .record-controls {border-top:1px solid #fff2;gap:1px}
 .record-controls button {flex-grow:1;font-size:12px;min-height:41px;border-radius:10px;font-weight:750}

@@ -1,4 +1,5 @@
 import {headline,spendingLines} from './walk-money.js'
+import {residentLabel} from './resident.js'
 import {showStatement} from './site-statement.js'
 import {dist} from './world.js'
 import {colors,levels} from './sites.js'
@@ -148,11 +149,12 @@ export function spending({game,bg,open,go,route,visited,error}){
      if(p.level==='check')marker(pricing,p.level,label('check'))
      pricing.append(el('span','budget-basis',title))
      if(value!=null)pricing.append(el('b','',money.format(value)))
+     if(transfers&&bg&&p.paid!=null)pricing.append(el('span','resident-share',residentLabel(p)))
      if(level==='buildings'){
       const proof=s.funding.records.find(r=>r.item===p)
       if(proof.paid){
        const paid=el('div','budget-price budget-transfer')
-       paid.append(el('span','budget-basis',proof.grant?'Получено':proof.label),el('b','',money.format(p.paid)))
+       paid.append(el('span','budget-basis',proof.grant?'Преводи за проекта':proof.label),el('b','',money.format(p.paid)),el('span','resident-share',residentLabel(p)))
        pricing.append(paid)
       }else if(p.level!=='check')marker(copy,p.level,'Договор')
      }else if(!overview&&!transfers&&p.level!=='check')marker(copy,p.level,label(p.level))
@@ -219,6 +221,9 @@ export function siteLabels(container,open,receipt){
     const shift=innerWidth<380?82:94
     x=Math.round(pt.x+(pt.x+shift+53<innerWidth?shift:-shift))
     y=Math.round(pt.y+20)
+    // Keep the focused shortcut just below a taller receipt on phones.
+    // Hide distant pins instead of detaching their labels from the coin.
+    if(mobile&&focused===s&&x-55<edge+5&&bottom-pt.y<50)y=Math.max(y,Math.ceil(bottom)+48)
     if(x<55||x+55>innerWidth||x-55<edge+5&&y-42<bottom+4)continue
    }
    const blocked=x-w/2<edge+6&&y<176

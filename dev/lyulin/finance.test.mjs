@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 import {loadFinance} from './finance.js'
 import {figures,siteTransfers} from './site-statement.js'
+import {assessment,basis,residentLabel,residents} from './resident.js'
 import {purpose} from './finance-detail.js'
 import {nearbySite,spendingLines,headline} from './walk-money.js'
 import {cents,rows,sources} from '../public-money/model.js'
@@ -30,6 +31,31 @@ try{
 }
 const at=id=>entries.find(p=>p.id===id)
 const address=id=>({id,items:entries.filter(p=>p.site===id)})
+
+test('per-resident amounts track actual transfers and the evidence selected for review',()=>{
+ assert.equal(residents,100473)
+ for(const p of entries){
+  if(p.paid==null){
+   assert.equal(residentLabel(p),'')
+   assert.equal(assessment(p),'')
+  }else{
+   assert.match(residentLabel(p),/€ на жител/)
+   assert.doesNotMatch(assessment(p),/undefined|NaN|^$/)
+  }
+ }
+ const garden=siteTransfers(address('parcel-68134.4360.425'))
+ const selection=payments=>({payments,paid:figures(payments).total})
+ assert.match(residentLabel(selection(garden)),/^2,78/)
+ assert.match(assessment(selection(garden)),/93%.*аванс/)
+ assert.match(assessment(selection(garden.slice(1))),/Надзорът/)
+ assert.match(assessment(at('eu-c240837')),/0060/)
+ const metro=at('metro-extension')
+ assert.equal(basis(metro),1755834.36)
+ assert.match(residentLabel(metro),/^17,48.*без вътрешните/)
+ assert.equal(residentLabel(selection(metro.payments.filter(t=>t.metroInternal))),'')
+ assert.match(residentLabel({paid:.01}),/^< 0,01/)
+ assert.match(residentLabel({paid:1004.73}),/^0,01/)
+})
 
 test('Lyulin Garden shows three dated payments once, separately from its four documents',()=>{
  const garden=address('parcel-68134.4360.425')

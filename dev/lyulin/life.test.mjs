@@ -60,6 +60,21 @@ test('metro and store avatars use the same material changes as the street withou
  assert.deepEqual(before,colours.array)
 })
 
+test('caps and glasses stay on the head in all eight outfits, even after changing lives',()=>{
+ const model=createPerson(),mesh=model.children.find(m=>m.isSkinnedMesh)
+ const life=nextLife(city,{},rand(638))
+ model.position.set(-437,0,825)
+ for(const outfit of [2,3,7,0,1,4,5,6,2]){
+  model.userData.dress({...life,outfit})
+  model.userData.tick(1,.8)
+  model.updateMatrixWorld(true)
+  mesh.computeBoundingBox()
+  const {min,max}=mesh.boundingBox
+  assert.ok(min.y>-.2&&max.y<2.1&&max.y>1.5, 'height of outfit '+outfit)
+  for(const axis of ['x','z'])assert.ok(min[axis]>-.9&&max[axis]<.9,'width of outfit '+outfit)
+ }
+})
+
 test('every parked body has an accessible door, including batched cars, and can be taken then left',()=>{
  const g=new Game(city)
  g.park(parked(city,g.cars,460).map((v,i)=>({...v,batch:i%22+1})))

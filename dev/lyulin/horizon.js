@@ -57,10 +57,14 @@ export function panorama(scene,relief,photo,low,sunPosition){
   // The park reaches beyond the old 2.4 km rim. Keep the vertical skirt
   // outside every camera location while preserving the measured ridges.
   const first=Math.max(0,rings.findIndex(r=>r>=3800))
-  for(let i=0;i<=rings.length-first;i++){
+  // The long-range elevation grid spans 37 km. Preserve the inner skirt
+  // and outer rim, sampling fewer rows in the distance on small screens.
+  const step=low?3:1,last=rings.length-1,rows=Math.ceil((last-first)/step)+1
+  for(let i=0;i<=rows;i++){
+   const row=Math.min(last,first+Math.max(0,i-1)*step)
    for(let j=0;j<columns;j++){
-    const a=2*Math.PI*j/columns,r=rings[first+Math.max(0,i-1)]
-    const y=i===0?-1200:heights[(first+i-1)*steps+j*stride]-base
+    const a=2*Math.PI*j/columns,r=rings[row]
+    const y=i===0?-1200:heights[row*steps+j*stride]-base
     pts.push(Math.sin(a)*r,y,Math.cos(a)*r)
     if(i===0)continue
     const l=(i-1)*columns+j,k=(i-1)*columns+(j+1)%columns

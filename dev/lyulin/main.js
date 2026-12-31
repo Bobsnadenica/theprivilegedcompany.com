@@ -1476,7 +1476,8 @@ function hud(shop){
   const metres=dist(p,goal)
   const braking=taxi&&metres<10||ride&&speed>3&&metres<speed*speed/(rail?26:34)+speed*.31+1
   aim.classList.toggle('brake',!!braking)
-  aim.firstElementChild.textContent=(braking?'Спри · ':'')+(mission?Math.ceil(metres):Math.round(metres))+' м'
+  const distance=(braking?'Спри · ':'')+(mission?Math.ceil(metres):Math.round(metres))+' м'
+  if(aim.firstElementChild.textContent!==distance)aim.firstElementChild.textContent=distance
   aim.lastElementChild.style.transform='rotate('+(-angle)+'rad)'
  }
  if(tick>lastMap+.092||dirty){

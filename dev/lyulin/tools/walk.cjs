@@ -39,6 +39,7 @@ async function check(browser,width,height,touch){
   await reachable('#job')
   const compact=async selector=>(await p.textContent(selector)).replace(/\s/g,'')
   assert.equal(await compact('[data-paid]'),'279534,84€')
+  assert.equal(await compact('[data-resident]'),'2,78€нажител')
   assert.equal(await compact('[data-amount]'),'1185611,38€')
   assert.match(await p.textContent('[data-doc]'),/без ДДС/)
   assert.match(await p.textContent('[data-scope]'),/за обекта/)

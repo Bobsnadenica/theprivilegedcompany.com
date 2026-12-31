@@ -1,6 +1,7 @@
 import {execution} from '../public-money/execution.js'
 import {money,sum,date} from '../public-money/model.js'
 import {period,purpose,renderTransfers} from './finance-detail.js'
+import {residentLabel,priceReview} from './resident.js'
 
 // Different reports, tenders and the ledger can reference the same row.
 // Never infer that a project-wide transfer was spent at this particular pin.
@@ -89,6 +90,7 @@ export function showStatement(sheet,site,open){
  if(ledger)add(heading,'button','','По месеци ›').onclick=()=>open({site,item:ledger})
  const list=add(wrap,'div','statement-list')
  const more=add(wrap,'button','pill statement-more')
+ const review=add(wrap,'div','')
  const institutional=rows.some(t=>t.type==='school'||t.type==='social')
  const metro=site.items.some(p=>p.scope==='metro')
  add(wrap,'div','statement-note','Източник · СЕБРА, януари 2025 – септември 2026 г.')
@@ -99,11 +101,16 @@ export function showStatement(sheet,site,open){
    (!query||key([purpose(t),t.title,t.company,t.authority,t.invoice,t.contract,date(t.date)].join(' ')).includes(query)))
   const stats=figures(selected)
   box.replaceChildren()
+  review.replaceChildren()
   const label=add(box,'div','statement-caption')
   add(label,'span','',year?'Преведено през '+year+' г.':recipient||query?'Избрани преводи':'Общо преведено')
   add(label,'span','',count(stats.count))
   if(stats.count){
-   add(box,'strong','statement-amount',money(stats.total))
+   const record={paid:stats.total,payments:selected,scope:metro?'metro':'ledger'}
+   const amounts=add(box,'div','resident-amounts')
+   add(amounts,'strong','statement-amount',money(stats.total))
+   add(amounts,'span','resident-share',residentLabel(record))
+   review.append(priceReview(record))
    add(box,'div','statement-dates',stats.period)
    if(stats.payers.length===1)add(box,'div','statement-payer','Платец · '+stats.payers[0])
    if(stats.payers.length>1)add(box,'div','statement-payer','Платци · '+stats.payers.length)

@@ -1,4 +1,5 @@
 import {date,esc,link,money} from '../public-money/model.js'
+import {residentLabel,priceReview} from './resident.js'
 import {tours,progress,grounds} from './fieldwork.js'
 import {difference,findings,printReport} from './dispatch.js'
 
@@ -45,14 +46,14 @@ export function findRows(records,filter){
 }
 function totals(r){
  const value=r.amended??r.agreed
- const metric=(caption,amount)=>`<div><small>${caption}</small><strong>${amount==null?'Няма данни':money(amount)}</strong></div>`
- return `<div class="file-sums">${metric(r.amended?'След анекс':'Договорено',value)}${metric(r.paid==null?'Платено':r.paidSource,r.paid)}</div>`
+ const metric=(caption,amount,share)=>`<div><small>${caption}</small><strong>${amount==null?'Няма данни':money(amount)}</strong>${share?'<small class="resident-share">'+esc(share)+'</small>':''}</div>`
+ return `<div class="file-sums">${metric(r.amended?'След анекс':'Договорено',value)}${metric(r.paid==null?'Платено':r.paidSource,r.paid,residentLabel(r))}</div>`
 }
 // A historical entry is shown on arrival without changing site.items, which
 // feeds the existing spending totals and payment matches.
 export function streetFile(r){
  const deal=r.kind==='deal',value=r.amended??r.agreed
- return {archiveKey:r.key,id:r.item?.id||r.key,level:r.paid!=null?'paid':'planned',
+ return {archiveKey:r.key,id:r.item?.id||r.key,paid:r.paid,level:r.paid!=null?'paid':'planned',
   lines:{heading:(deal?'Договор C'+r.id:'№'+r.number)+' · '+date(r.date),title:r.title,
    note:deal?r.company:labels[r.kind],amount:value==null?'':money(value),
    label:(r.amended?'След анекс':'Договорено')+' · без ДДС',
@@ -156,6 +157,7 @@ export function mountFiles(root,data,game,page,api){
      ${r.site?btn('site','Всички разходи на мястото'):''}
      ${btn('missions','Мисии')}
     </div>`)
+  if(r.kind==='deal'&&r.paid!=null)dom('.file-facts').after(priceReview(r.report?r:r.item))
   api.address('records',r.key)
   action('investigate',()=>brief(task))
   action('visit',()=>r.plan?api.plan(r.plan):api.visit(r.site,streetFile(r)))
@@ -263,6 +265,7 @@ export function mountFiles(root,data,game,page,api){
    </div>
    <div class="actions">${next?btn('next','Следващ обект · '+next.name,true):btn('resume','Разгледай града',true)}${frame?btn('download','Свали репортажа'):''}${btn('copy','Копирай линк към договора')}${btn('deal','Виж договора')}${btn('missions','Мисии')}</div>
    <div role="status" class="file-note"></div>`)
+   if(r.paid!=null)dom('.field-success').after(priceReview(r.report?r:r.item))
    api.address('records',r.key)
    if(frame){
     frame.setAttribute('aria-label','Изглед от играта при '+task.name)

@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {answers,catalogue,findRows} from './records.js'
+import {assessment,residentLabel} from './resident.js'
 import {assignment,fieldRadius,tours,progress,scan,onGround,atLocation} from './fieldwork.js'
 import {difference,findings} from './dispatch.js'
 import {loadFinance} from './finance.js'
@@ -28,6 +29,18 @@ try{
 const index=catalogue(data,g)
 const byId=id=>index.find(r=>r.id===id)
 const byKey=k=>index.find(r=>r.key===k)
+
+test('archive uses the reported payment, including zero, never the agreed amount or the site ledger',()=>{
+ for(const r of index.filter(d=>d.kind==='deal'&&d.report)){
+  assert.match(residentLabel(r),/€ на жител/)
+  assert.doesNotMatch(assessment(r),/NaN|undefined|^$/)
+ }
+ assert.equal(residentLabel(byId(222662)),'')
+ assert.match(residentLabel(byId(96387)),/^0,00/)
+ assert.match(assessment(byId(96387)),/нула/)
+ assert.match(residentLabel(byId(104261)),/^0,69/)
+ assert.match(assessment(byId(104261)),/13,55/)
+})
 
 test('distinct dated documents and signed contracts, no proximity or private person joins',()=>{
  assert.equal(new Set(index.map(r=>r.key)).size,600)

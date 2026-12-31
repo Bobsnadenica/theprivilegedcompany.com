@@ -3,6 +3,7 @@ import {designDetails} from '../public-money/designs.js'
 import {labels,fields,docs,sources,ids,date,sum} from '../public-money/model.js'
 import {projectEvidence} from '../public-money/projects.js'
 import {draft,mailURL} from '../public-money/audit.js'
+import {residentLabel,priceReview} from './resident.js'
 
 const labelsEN={
  ledger:'Transfers at this location',site:'Site transfers',contract:'Linked transfers',
@@ -96,6 +97,7 @@ export function renderTransfers(parent,items,{bg=true,requestedId,expandOne=fals
    if(!item.open||item.childElementCount>1)return
    const details=add(item,'div',null,'evidence')
    if(t.title!==purpose(t))add(details,'b',t.title)
+   if(bg&&!t.metroInternal)add(details,'div',residentLabel({paid:sum([t],'paid')}),'resident')
    if(!showPayer)pair(details,tr('Payer','Наредител'),t.authority)
    pair(details,tr('Contract','Договор'),t.contract)
    pair(details,tr('Invoice','Фактура'),[t.invoice,t.invoiceDate&&date(t.invoiceDate)].filter(Boolean).join(' · '))
@@ -154,7 +156,12 @@ export function showDetail(host,p,bg,requestedId,{amountNames,kindNames,euros}){
  const total=add(root,'div',null,'total')
  if(p.paid!=null){
   add(total,'span',(bg?labelsBG:labelsEN)[p.scope]+' · '+p.payments.length)
-  add(total,'strong',fmt(p.paid))
+  const amounts=add(total,'div',null,'amounts')
+  add(amounts,'strong',fmt(p.paid))
+  if(bg){
+   add(amounts,'span',residentLabel(p),'resident')
+   total.after(priceReview(p))
+  }
   add(total,'div',period(p.payments),'period')
   if(statement[p.scope])note(total,tr(...statement[p.scope]))
  }else{
@@ -237,6 +244,10 @@ export function showDetail(host,p,bg,requestedId,{amountNames,kindNames,euros}){
     })
     label.textContent=(!selected&&!filters.length)?tr('Choose a bar to see that month’s transfers.','Избери колона, за да видиш преводите за месеца.'):
      (selected?format(selected)+' · ':'')+(matches.length?matches.length+(matches.length===1?tr(' transfer · ',' превод · '):tr(' transfers · ',' превода · '))+fmt(sum(matches,'paid')):tr('No match','Няма съвпадения'))
+    if(bg&&(selected||filters.length)&&matches.length){
+     const share=residentLabel({paid:sum(matches,'paid'),payments:matches})
+     if(share)add(label,'div',share,'resident')
+    }
     events.replaceChildren();events.scrollTop=0;timeline(events,matches)
    }
    for(let i=first;i<=end;i++){

@@ -184,7 +184,9 @@ export function effects(renderer,scene,camera,low,sunPosition){
  function draw(sun,time,snap,sheltered=false){
   storm.frame(time,renderer.domElement.height,economy,sheltered)
   const interval=quality==='high'?0:low?.098:.032
-  const wet=!economy&&!sheltered&&reflect.ground.length>0
+  // The pavement shader has a sky reflection. Use it on phones in Auto
+  // instead of rendering the whole district a second time for puddles.
+  const wet=(!low||quality==='high')&&!economy&&!sheltered&&reflect.ground.length>0
   reflect.enabled.value=wet?1:0
   if(wet&&(snap||time-previous>=interval))drawReflection(time)
   if(economy){
