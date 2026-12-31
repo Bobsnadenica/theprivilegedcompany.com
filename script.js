@@ -2,6 +2,11 @@
 import { languageMeta, translations } from './translations.js?v=site4';
 import { getSeo, pageMeta, routePath, serviceText, siteOrigin } from './site-seo.js?v=seo2';
 
+// A cached page can still set the old palette before loading this module.
+document.documentElement.removeAttribute('data-theme');
+document.getElementById('theme-toggle')?.remove();
+try { localStorage.removeItem('tpc-theme'); } catch { /* Storage is optional. */ }
+
 Object.assign(translations.bg.text, serviceText);
 const routes = Object.fromEntries(Object.keys(pageMeta).map(key => [key, key ? { view: key + '.html' } : { isStatic: true }]));
 

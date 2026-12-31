@@ -1,19 +1,4 @@
 :root {
-  color-scheme: light;
-  --bg: #f5f1e8;
-  --surface: rgba(255, 255, 255, 0.72);
-  --surface-strong: #fffdf8;
-  --ink: #171710;
-  --muted: #69675f;
-  --line: rgba(23, 23, 16, 0.14);
-  --accent: #a9d8ff;
-  --accent-soft: #e4f3ff;
-  --accent-ink: #174c75;
-  --focus: #6957ff;
-  --shadow: 0 28px 80px rgba(48, 42, 28, 0.14);
-}
-
-html[data-theme="dark"] {
   color-scheme: dark;
   --bg: #11130f;
   --surface: rgba(28, 31, 25, 0.78);
@@ -21,23 +6,11 @@ html[data-theme="dark"] {
   --ink: #f7f4ea;
   --muted: #aaa99f;
   --line: rgba(247, 244, 234, 0.14);
-  --accent: #4c91c7;
+  --accent: #8bc7f5;
   --accent-soft: #18374f;
   --accent-ink: #d3ecff;
   --focus: #b6adff;
   --shadow: 0 30px 90px rgba(0, 0, 0, 0.38);
-}
-
-body.accent-orange {
-  --accent: #ffcc70;
-  --accent-soft: #fff0ce;
-  --accent-ink: #704200;
-}
-
-html[data-theme="dark"] body.accent-orange {
-  --accent: #c8892d;
-  --accent-soft: #4a3215;
-  --accent-ink: #fff0c9;
 }
 
 * {
@@ -105,8 +78,7 @@ a {
 }
 
 .brand,
-.header-action,
-.theme-toggle {
+.header-action {
   display: inline-flex;
   align-items: center;
 }
@@ -140,8 +112,7 @@ a {
   gap: 10px;
 }
 
-.header-action,
-.theme-toggle {
+.header-action {
   min-height: 44px;
   justify-content: center;
   border: 1px solid var(--line);
@@ -149,9 +120,6 @@ a {
   color: var(--ink);
   backdrop-filter: blur(12px);
   transition: transform 160ms ease, border-color 160ms ease, background 160ms ease;
-}
-
-.header-action {
   gap: 8px;
   padding: 0 16px;
   border-radius: 999px;
@@ -160,24 +128,7 @@ a {
   font-weight: 750;
 }
 
-.theme-toggle {
-  width: 44px;
-  padding: 0;
-  border-radius: 50%;
-  cursor: pointer;
-}
-
-.theme-toggle .moon,
-html[data-theme="dark"] .theme-toggle .sun {
-  display: none;
-}
-
-html[data-theme="dark"] .theme-toggle .moon {
-  display: block;
-}
-
-.header-action:hover,
-.theme-toggle:hover {
+.header-action:hover {
   border-color: var(--ink);
   background: var(--surface-strong);
   transform: translateY(-2px);
@@ -371,6 +322,7 @@ input:focus {
 
 .swap-button:hover {
   background: var(--accent);
+  color: var(--bg);
   transform: rotate(180deg);
 }
 

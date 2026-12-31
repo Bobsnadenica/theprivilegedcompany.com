@@ -1,5 +1,8 @@
 (() => {
     const root = document.documentElement;
+    // Older offline copies of the catalogue still include the palette button.
+    document.getElementById('theme-toggle')?.remove();
+    try { localStorage.removeItem('tpc-theme'); } catch { /* Storage is optional. */ }
     const read = key => { try { return localStorage.getItem(key); } catch { return null; } };
     const save = (key, value) => { try { localStorage.setItem(key, value); } catch {} };
     const language = document.getElementById('language');

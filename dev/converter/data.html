@@ -3,7 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#f5f1e8" id="theme-color-meta">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#11130f">
   <title>Data Size Converter — Converter Lab</title>
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
 
@@ -18,17 +19,9 @@
   <meta name="twitter:description" content="Bytes through petabytes, without the mental math.">
   <meta name="twitter:image" content="https://www.theprivilegedcompany.com/assets/logo/sharelogo.png">
 
-  <script>
-    (() => {
-      let stored;
-      try { stored = localStorage.getItem('theme'); } catch { /* Theme stays local to this page. */ }
-      const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-      document.documentElement.dataset.theme = stored || (prefersDark ? 'dark' : 'light');
-    })();
-  </script>
-  <link rel="stylesheet" href="tool.css">
+  <link rel="stylesheet" href="tool.css?v=2">
 </head>
-<body class="accent-orange">
+<body>
   <header class="site-header shell">
     <a class="brand" href="index.html" aria-label="Converter Lab home">
       <span class="brand-mark" aria-hidden="true">C↔</span>
@@ -42,15 +35,6 @@
         </svg>
         <span>All converters</span>
       </a>
-      <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Switch to dark mode" aria-pressed="false">
-        <svg class="sun" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-          <circle cx="12" cy="12" r="4"></circle>
-          <path d="M12 2v2M12 20v2M4.93 4.93l1.42 1.42M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.42-1.42M17.66 6.34l1.41-1.41"></path>
-        </svg>
-        <svg class="moon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-          <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79Z"></path>
-        </svg>
-      </button>
     </div>
   </header>
 
@@ -135,8 +119,6 @@
     const leftUnit = document.getElementById('left-unit');
     const rightUnit = document.getElementById('right-unit');
     const status = document.getElementById('data-status');
-    const themeToggle = document.getElementById('theme-toggle');
-    const themeMeta = document.getElementById('theme-color-meta');
     let lastEdited = 'left';
 
     function currentSystem() {
@@ -226,23 +208,8 @@
       leftInput.focus();
     });
 
-    function updateThemeControl() {
-      const isDark = document.documentElement.dataset.theme === 'dark';
-      themeToggle.setAttribute('aria-pressed', String(isDark));
-      themeToggle.setAttribute('aria-label', isDark ? 'Switch to light mode' : 'Switch to dark mode');
-      themeMeta.setAttribute('content', isDark ? '#11130f' : '#f5f1e8');
-    }
-
-    themeToggle.addEventListener('click', () => {
-      const nextTheme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
-      document.documentElement.dataset.theme = nextTheme;
-      try { localStorage.setItem('theme', nextTheme); } catch { /* Theme still works without storage. */ }
-      updateThemeControl();
-    });
-
     fillUnitOptions();
     convertFrom('left');
-    updateThemeControl();
     document.getElementById('year').textContent = new Date().getFullYear();
   </script>
 </body>

@@ -11,6 +11,16 @@ const read = path => readFileSync(new URL(path, import.meta.url), 'utf8');
 let count = 0;
 const test = async (name, run) => { await run(); count++; console.log(`PASS ${name}`); };
 
+await test('converters and Spesti keep a single dark palette, including settings', () => {
+  for (const path of ['index.html', 'currency.html', 'data.html', 'eu_us.html', 'women_to_no_bs.html', '../cena/index.html']) {
+    const html = read(path);
+    assert.match(html, /name="color-scheme" content="dark"/, path);
+    assert.doesNotMatch(html, /theme-toggle|themeToggle|data-theme|dataset\.theme|setDark\b|prefers-color-scheme/, path);
+  }
+  assert.match(read('tool.css'), /:root\s*\{\s*color-scheme: dark/);
+  assert.doesNotMatch(read('tool.css'), /data-theme|theme-toggle|prefers-color-scheme/);
+});
+
 await test('currency: offline fixed conversions, zero and same-currency USD', () => {
   assert.equal(convertAmount(1, 'EUR', 'BGN'), 1.95583);
   assert.equal(convertAmount(1.95583, 'BGN', 'EUR'), 1);

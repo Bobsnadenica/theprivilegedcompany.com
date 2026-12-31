@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="light">
+<html lang="en">
 <head>
   <meta charset="UTF-8"/>
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
@@ -22,7 +22,8 @@
   <meta property="og:type" content="website"/>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🛒</text></svg>"/>
   <link rel="manifest" href="manifest.json"/>
-  <meta name="theme-color" content="#C4704B"/>
+  <meta name="color-scheme" content="dark"/>
+  <meta name="theme-color" content="#1A1816"/>
   <meta name="apple-mobile-web-app-capable" content="yes"/>
   <meta name="apple-mobile-web-app-status-bar-style" content="default"/>
   <meta name="apple-mobile-web-app-title" content="Spesti"/>
@@ -38,30 +39,18 @@
     ::-webkit-scrollbar-thumb{background:var(--scrollbar-thumb);border-radius:2px}
     html,body{height:100%;background:var(--bg);color:var(--text)}
     :root {
+      color-scheme:dark;
       --bg:#1A1816; --bg-nav:#1E1B18; --bg-card:#252220; --bg-deep:#151310; --bg-input:#252220;
-      --text:#E8E2D8; --text-2:#9A918A; --text-3:#6A6158; --text-muted:#5A524A; --text-4:#4A4238;
+      --text:#E8E2D8; --text-2:#C0B9B0; --text-3:#B2ABA3; --text-muted:#AAA399; --text-4:#A29A92;
       --border:#332E28; --border-2:#3D372F;
-      --accent:#D4835E; --accent-text:#1A1816; --green:#7DA882;
+      --accent:#D8AE69; --accent-text:#1A1816; --green:#7DA882;
       --scrollbar-track:#151310; --scrollbar-thumb:#3D372F;
       --deal-card-border:#332E28; --deal-card-in-list:#1E2E1E;
       --savings-bg:linear-gradient(90deg,#1A2A1A,#151F15);
-      --savings-border:#2A3A2A; --savings-label:#2A5030; --savings-divider:#2A3A2A;
+      --savings-border:#2A3A2A; --savings-label:#A3CBA8; --savings-divider:#2A3A2A;
       --savings-hero-bg:linear-gradient(135deg,#1A2A1A,#151F15);
-      --savings-hero-border:#2A3A2A; --savings-hero-label:#2A5A30;
-      --savings-hero-sublabel:#1A4020; --savings-hero-divider:#2A3A2A;
-    }
-    [data-theme="light"] {
-      --bg:#F5F1EB; --bg-nav:#FDFBF7; --bg-card:#FDFBF7; --bg-deep:#EDE8E0; --bg-input:#F0EBE3;
-      --text:#2C2C2C; --text-2:#5C5549; --text-3:#8A8279; --text-muted:#9A9289; --text-4:#B0A89F;
-      --border:#DDD8D0; --border-2:#E8E4DD;
-      --accent:#C4704B; --accent-text:#FFFFFF; --green:#6B8F71;
-      --scrollbar-track:#EDE8E0; --scrollbar-thumb:#C5BEB5;
-      --deal-card-border:#DDD8D0; --deal-card-in-list:#C5D8C8;
-      --savings-bg:linear-gradient(90deg,#EEF4EE,#E8F0E8);
-      --savings-border:#B0CCB0; --savings-label:#4A7A50; --savings-divider:#B0CCB0;
-      --savings-hero-bg:linear-gradient(135deg,#EEF4EE,#E8F0E8);
-      --savings-hero-border:#B0CCB0; --savings-hero-label:#4A7A50;
-      --savings-hero-sublabel:#3A6A40; --savings-hero-divider:#B0CCB0;
+      --savings-hero-border:#2A3A2A; --savings-hero-label:#A3CBA8;
+      --savings-hero-sublabel:#A3CBA8; --savings-hero-divider:#2A3A2A;
     }
   </style>
 </head>
@@ -794,7 +783,6 @@ const CSS=`
   .cat-pill.active{background:var(--accent);border-color:var(--accent);color:var(--accent-text);box-shadow:0 2px 8px rgba(196,112,75,0.15)}
   .cat-pill:hover:not(.active){border-color:var(--text-3);color:var(--text)}
   .best-value-hero{background:linear-gradient(135deg,#1C1E1C 0%,#252220 60%);border:1.5px solid var(--green);border-radius:16px;box-shadow:0 0 20px rgba(125,168,130,0.12),inset 0 1px 0 rgba(125,168,130,0.08);overflow:hidden}
-  [data-theme="light"] .best-value-hero{background:linear-gradient(135deg,#F0F4F0 0%,#FDFBF7 60%);border-color:var(--green);box-shadow:0 0 20px rgba(107,143,113,0.1)}
   .subcat-pill{background:transparent;border:1px solid var(--border);border-radius:14px;color:var(--text-2);padding:4px 10px;font-family:'Inter',-apple-system,sans-serif;font-size:11px;font-weight:600;cursor:pointer;white-space:nowrap;transition:all 0.15s}
   .subcat-pill:hover{border-color:var(--accent);color:var(--text)}
   .subcat-pill.active{background:var(--accent);color:var(--accent-text);border-color:var(--accent);font-weight:700}
@@ -909,7 +897,7 @@ function StoreBadge({chainId,size=18,showName=false}){
   return (
     <span style={{display:"inline-flex",alignItems:"center",gap:5,background:chain.color+"1A",border:`1px solid ${chain.color}33`,borderRadius:20,padding:showName?"3px 8px 3px 3px":"3px",flexShrink:0}}>
       <ChainLogo chainId={chainId} size={size}/>
-      {showName&&<span style={{fontSize:11,fontFamily:"'Inter',-apple-system,sans-serif",fontWeight:700,color:chain.color}}>{chain.name}</span>}
+      {showName&&<span style={{fontSize:11,fontFamily:"'Inter',-apple-system,sans-serif",fontWeight:700,color:"var(--text)"}}>{chain.name}</span>}
     </span>
   );
 }
@@ -1097,8 +1085,8 @@ function NearbyStores({userLoc,activeStores,setActiveStores,onDone,lang="BG"}){
               }}>
               <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:6}}>
                 <ChainLogo chainId={chain.id} size={28}/>
-                <div style={{fontFamily:"'Noto Serif JP',Georgia,serif",fontWeight:800,fontSize:14,color:isSel?chain.color:"var(--text)"}}>{chain.name}</div>
-                {isSel&&<span style={{marginLeft:"auto",fontSize:14,color:chain.color}}>✓</span>}
+                <div style={{fontFamily:"'Noto Serif JP',Georgia,serif",fontWeight:800,fontSize:14,color:"var(--text)"}}>{chain.name}</div>
+                {isSel&&<span style={{marginLeft:"auto",fontSize:14,color:"var(--text)"}}>✓</span>}
               </div>
               {nearby?<div style={{display:"flex",alignItems:"center",gap:5}}>
                 <div className="loc-pulse" style={{width:8,height:8,background:"var(--green)"}} />
@@ -1202,7 +1190,7 @@ function PriceBar({prod,activeStores,lang}){
             <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:showBar?5:0}}>
               <div style={{display:"flex",alignItems:"center",gap:7}}>
                 <ChainLogo chainId={store.id} size={20}/>
-                <span style={{fontFamily:"'Inter',-apple-system,sans-serif",fontSize:13,fontWeight:700,color:store.color}}>{store.name}</span>
+                <span style={{fontFamily:"'Inter',-apple-system,sans-serif",fontSize:13,fontWeight:700,color:"var(--text)"}}>{store.name}</span>
                 {hasSale&&<span className="sale-tag">SALE</span>}
               </div>
               <div style={{display:"flex",alignItems:"baseline",gap:6}}>
@@ -1398,7 +1386,7 @@ function SelectedStorePanel({storeId, listItems, activeArr, getQty, setQtys, lan
         <div style={{display:"flex",alignItems:"center",gap:10}}>
           <ChainLogo chainId={store.id} size={30}/>
           <div>
-            <div style={{fontFamily:"'Noto Serif JP',Georgia,serif",fontWeight:800,fontSize:15,color:store.color}}>{lang==="BG"?`Купи тези в ${store.name}`:`Buy these at ${store.name}`}</div>
+            <div style={{fontFamily:"'Noto Serif JP',Georgia,serif",fontWeight:800,fontSize:15,color:"var(--text)"}}>{lang==="BG"?`Купи тези в ${store.name}`:`Buy these at ${store.name}`}</div>
             <div style={{fontSize:10,color:"var(--text-3)",fontFamily:"'Inter',-apple-system,sans-serif",marginTop:2}}>{lang==="BG"?`${storeItems.length} продукта · спести ${fmt(altTotal-storeTotal)} vs. най-скъпо`:`${storeItems.length} items · save ${fmt(altTotal-storeTotal)} vs. priciest`}</div>
           </div>
         </div>
@@ -2009,7 +1997,6 @@ function Spesti(){
   const [showShare,setShowShare]   = useState(false);
   const [showMenu,setShowMenu]     = useState(false);
   const [toast,setToast]           = useState(null);
-  const [dark,setDark]             = useState(false); // Light mode only
   const [maxStores,setMaxStores]   = useState(null); // null = no limit (best savings)
   const [showAllProds,setShowAllProds] = useState(false);
   const [dealView,setDealView] = useState("topDeals");
@@ -2032,11 +2019,6 @@ function Spesti(){
   useEffect(()=>{ setSelSc2("All"); },[selSubcat]);
   useEffect(()=>{ if(!toast) return; const id=setTimeout(()=>setToast(null),2200); return ()=>clearTimeout(id); },[toast]);
   useEffect(()=>{ try{localStorage.setItem('spesti_loyalty_cards',JSON.stringify(loyaltyCards));}catch(e){} },[loyaltyCards]);
-  useEffect(()=>{
-    document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
-    document.body.style.background = '';
-    try{localStorage.setItem('spesti_dark',String(dark));}catch(e){}
-  },[dark]);
 
   const activeArr = [...activeStores];
   const activeChains = ALL_CHAINS.filter(c=>activeStores.has(c.id));
@@ -2777,13 +2759,11 @@ function Spesti(){
 
   // ── WELCOME ────────────────────────────────────────────────────────────────
   if(phase==="welcome") return (
-    <div style={{minHeight:"100vh",background:dark?"radial-gradient(ellipse at 18% 50%,#231F1C 0%,#1A1816 65%)":"radial-gradient(ellipse at 18% 50%,#F0EDE8 0%,#F5F1EB 65%)",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",padding:28}}>
+    <div style={{minHeight:"100vh",background:"radial-gradient(ellipse at 18% 50%,#231F1C 0%,#1A1816 65%)",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",padding:28}}>
       <style>{CSS}</style>
       <div style={{maxWidth:460,textAlign:"center",width:"100%"}}>
 
-        {/* Language + Theme toggle — top right */}
         <div style={{display:"flex",justifyContent:"flex-end",gap:8,marginBottom:18}}>
-          {/* Dark mode removed — light only */}
           <div className="lang-toggle">
             <button className={"lang-btn"+(lang==="BG"?" active":"")} onClick={()=>setLang("BG")}>БГ</button>
             <button className={"lang-btn"+(lang==="EN"?" active":"")} onClick={()=>setLang("EN")}>EN</button>
@@ -2800,7 +2780,7 @@ function Spesti(){
           {LIVE_CHAINS.map(s=><StoreBadge key={s.id} chainId={s.id} size={26} showName={true}/>)}
         </div>
 
-        <div style={{background:dark?"var(--bg-deep)":"#F0EBE3",border:"1px solid var(--border)",borderRadius:14,padding:20,marginBottom:20,textAlign:"left"}}>
+        <div style={{background:"var(--bg-deep)",border:"1px solid var(--border)",borderRadius:14,padding:20,marginBottom:20,textAlign:"left"}}>
           {lang==="BG"
             ? [["📍","Открива магазините близо до теб и показва само наличните цени"],["💰","Сравнява примерните разходи за твоя списък"],["🎯","Персонализирано по марки, мазнини и размери"],["📋","Изгражда седмичния ти списък → план за пазаруване по магазин"],["ℹ️","Ценова демонстрация, без гарантирани текущи оферти"]].map(([ic,tx])=>(
               <div key={tx} style={{display:"flex",gap:12,alignItems:"flex-start",marginBottom:10,fontFamily:"'Inter',-apple-system,sans-serif",fontSize:13,color:"var(--text-2)",lineHeight:1.4}}>
@@ -2850,11 +2830,7 @@ function Spesti(){
               </div>
             </div>
           </div>
-          {/* Dark mode toggle in settings */}
           <div style={{display:"flex",alignItems:"center",justifyContent:"flex-end",gap:10,marginTop:8}}>
-            <button onClick={()=>setDark(d=>!d)} style={{background:"var(--bg-card)",border:"1px solid var(--border)",borderRadius:8,padding:"5px 12px",cursor:"pointer",fontSize:12,color:"var(--text-2)",fontFamily:"'Inter',-apple-system,sans-serif",fontWeight:700,display:"flex",alignItems:"center",gap:6}}>
-              {dark?"☀️":"🌙"} {dark?(lang==="BG"?"Светъл":"Light"):(lang==="BG"?"Тъмен":"Dark")}
-            </button>
             <button onClick={()=>setPhase("app")} className="ctrl-btn" style={{fontSize:10}}>{lang==="BG"?"← Назад":"← Back"}</button>
           </div>
         </div>
@@ -3435,9 +3411,9 @@ function Spesti(){
                     style={{background:isSel?store.color+"20":"var(--bg-card)",border:`2px solid ${isSel?store.color:"var(--border)"}`,borderRadius:12,padding:"13px 11px",cursor:"pointer",textAlign:"left",transition:"all 0.2s",width:"100%"}}>
                     <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:8}}>
                       <ChainLogo chainId={store.id} size={28}/>
-                      <div style={{fontFamily:"'Noto Serif JP',Georgia,serif",fontWeight:800,fontSize:14,color:isSel?store.color:"var(--text)"}}>{store.name}</div>
+                      <div style={{fontFamily:"'Noto Serif JP',Georgia,serif",fontWeight:800,fontSize:14,color:"var(--text)"}}>{store.name}</div>
                     </div>
-                    <div style={{fontFamily:"'Noto Serif JP',Georgia,serif",fontWeight:900,fontSize:22,color:isSel?store.color:"var(--green)"}}>{fmt(store.total)}</div>
+                    <div style={{fontFamily:"'Noto Serif JP',Georgia,serif",fontWeight:900,fontSize:22,color:isSel?"var(--text)":"var(--green)"}}>{fmt(store.total)}</div>
                     <div style={{fontSize:10,color:"var(--text-2)",fontFamily:"'Inter',-apple-system,sans-serif",marginTop:2}}>{lang==="BG"?`${availCount} продукта най-евтини тук`:`${availCount} item${availCount!==1?"s":""} cheapest here`}</div>
                   </button>
                 );
@@ -3455,7 +3431,7 @@ function Spesti(){
               <div key={store.id} style={{marginBottom:14,opacity:allChecked?0.5:1,transition:"opacity 0.3s"}}>
                 <div style={{display:"flex",alignItems:"center",gap:9,marginBottom:7}}>
                   <ChainLogo chainId={store.id} size={24}/>
-                  <span style={{fontFamily:"'Noto Serif JP',Georgia,serif",fontWeight:800,fontSize:14,color:store.color}}>{store.name}</span>
+                  <span style={{fontFamily:"'Noto Serif JP',Georgia,serif",fontWeight:800,fontSize:14,color:"var(--text)"}}>{store.name}</span>
                   <span style={{fontSize:12,color:"var(--text-2)",fontFamily:"'Inter',-apple-system,sans-serif"}}>· {fmt(store.total)}</span>
                   {checkedCount>0&&<span style={{fontSize:10,color:allChecked?"var(--green)":"var(--accent)",fontWeight:700,fontFamily:"'Inter',-apple-system,sans-serif"}}>{allChecked?"✓ Готово":`${checkedCount}/${store.items.length}`}</span>}
                 </div>
@@ -3784,7 +3760,7 @@ ReactDOM.createRoot(document.getElementById("root")).render(<Spesti/>);
     setTimeout(()=>{
       const btn=document.createElement('button');
       btn.textContent='📲 Инсталирай Spesti';
-      btn.style.cssText='position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#C4704B;color:#fff;border:none;border-radius:14px;padding:12px 24px;font-family:"Inter",-apple-system,sans-serif;font-weight:800;font-size:14px;cursor:pointer;z-index:9999;box-shadow:0 4px 20px rgba(0,0,0,0.3)';
+      btn.style.cssText='position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--accent);color:var(--accent-text);border:none;border-radius:14px;padding:12px 24px;font-family:"Inter",-apple-system,sans-serif;font-weight:800;font-size:14px;cursor:pointer;z-index:9999;box-shadow:0 4px 20px rgba(0,0,0,0.3)';
       btn.onclick=()=>{deferredPrompt.prompt();deferredPrompt.userChoice.then(()=>{btn.remove();deferredPrompt=null;});};
       document.body.appendChild(btn);
       setTimeout(()=>{if(btn.parentNode)btn.remove();},15000);

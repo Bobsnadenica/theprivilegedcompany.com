@@ -3,7 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#f5f1e8" id="theme-color-meta">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#11130f">
   <title>Converter Lab — Useful tools, unserious energy</title>
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
 
@@ -24,37 +25,8 @@
   <meta name="twitter:image" content="https://www.theprivilegedcompany.com/assets/logo/sharelogo.png">
   <meta name="twitter:image:alt" content="ThePrivilegedCompany logo">
 
-  <script>
-    (() => {
-      let stored;
-      try { stored = localStorage.getItem('theme'); } catch { /* Theme stays local to this page. */ }
-      const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-      document.documentElement.dataset.theme = stored || (prefersDark ? 'dark' : 'light');
-    })();
-  </script>
-
   <style>
     :root {
-      color-scheme: light;
-      --bg: #f5f1e8;
-      --surface: rgba(255, 255, 255, 0.66);
-      --surface-strong: #fffdf8;
-      --ink: #171710;
-      --muted: #69675f;
-      --line: rgba(23, 23, 16, 0.14);
-      --shadow: 0 24px 70px rgba(48, 42, 28, 0.12);
-      --green: #b8f26d;
-      --green-deep: #365b12;
-      --blue: #a9d8ff;
-      --blue-deep: #174c75;
-      --pink: #f8b7d4;
-      --pink-deep: #7a1f4d;
-      --orange: #ffcc70;
-      --orange-deep: #704200;
-      --focus: #6957ff;
-    }
-
-    html[data-theme="dark"] {
       color-scheme: dark;
       --bg: #11130f;
       --surface: rgba(28, 31, 25, 0.72);
@@ -69,8 +41,8 @@
       --blue-deep: #d3ecff;
       --pink: #c66191;
       --pink-deep: #ffe0ef;
-      --orange: #c8892d;
-      --orange-deep: #fff0c9;
+      --gold: #d8ae69;
+      --gold-deep: #fff0c9;
       --focus: #b6adff;
     }
 
@@ -167,8 +139,7 @@
       gap: 10px;
     }
 
-    .back-button,
-    .theme-toggle {
+    .back-button {
       display: inline-flex;
       min-height: 44px;
       align-items: center;
@@ -179,9 +150,6 @@
       cursor: pointer;
       backdrop-filter: blur(12px);
       transition: transform 160ms ease, border-color 160ms ease, background-color 160ms ease;
-    }
-
-    .back-button {
       gap: 8px;
       padding: 0 16px;
       border-radius: 999px;
@@ -189,23 +157,7 @@
       font-weight: 750;
     }
 
-    .theme-toggle {
-      width: 44px;
-      padding: 0;
-      border-radius: 50%;
-    }
-
-    .theme-toggle .moon,
-    html[data-theme="dark"] .theme-toggle .sun {
-      display: none;
-    }
-
-    html[data-theme="dark"] .theme-toggle .moon {
-      display: block;
-    }
-
-    .back-button:hover,
-    .theme-toggle:hover {
+    .back-button:hover {
       border-color: var(--ink);
       background: var(--surface-strong);
       transform: translateY(-2px);
@@ -349,8 +301,8 @@
     }
 
     .converter-card.data {
-      --accent: var(--orange);
-      --accent-ink: var(--orange-deep);
+      --accent: var(--gold);
+      --accent-ink: var(--gold-deep);
     }
 
     .converter-card.fun {
@@ -541,16 +493,6 @@
         </svg>
         <span>Go back</span>
       </button>
-
-      <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Switch to dark mode" aria-pressed="false">
-        <svg class="sun" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-          <circle cx="12" cy="12" r="4"></circle>
-          <path d="M12 2v2M12 20v2M4.93 4.93l1.42 1.42M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.42-1.42M17.66 6.34l1.41-1.41"></path>
-        </svg>
-        <svg class="moon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-          <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79Z"></path>
-        </svg>
-      </button>
     </div>
   </header>
 
@@ -659,24 +601,6 @@
   </footer>
 
   <script>
-    const themeToggle = document.getElementById('theme-toggle');
-    const themeMeta = document.getElementById('theme-color-meta');
-
-    function updateThemeControl() {
-      const isDark = document.documentElement.dataset.theme === 'dark';
-      themeToggle.setAttribute('aria-pressed', String(isDark));
-      themeToggle.setAttribute('aria-label', isDark ? 'Switch to light mode' : 'Switch to dark mode');
-      themeMeta.setAttribute('content', isDark ? '#11130f' : '#f5f1e8');
-    }
-
-    themeToggle.addEventListener('click', () => {
-      const nextTheme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
-      document.documentElement.dataset.theme = nextTheme;
-      try { localStorage.setItem('theme', nextTheme); } catch { /* Theme still works without storage. */ }
-      updateThemeControl();
-    });
-
-    updateThemeControl();
     document.getElementById('year').textContent = new Date().getFullYear();
   </script>
 </body>

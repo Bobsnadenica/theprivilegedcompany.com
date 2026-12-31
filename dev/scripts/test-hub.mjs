@@ -50,8 +50,9 @@ test('back/forward pageshow clears fade state and pending navigation', () => {
   const nav=navigation();nav.click();nav.lifecycle.pageshow();nav.flush();assert.equal(nav.wrapper.classList.contains('explode'),false);assert.deepEqual(nav.assigned,[]);
 });
 
-function hub({search='',stored={},blocked=false}={}) {
+function hub({search='',stored={},blocked=false,legacy=false}={}) {
   const nodes=new Map();const node=id=>{if(!nodes.has(id))nodes.set(id,element());return nodes.get(id);};
+  if(legacy)node('theme-toggle').remove=()=>nodes.delete('theme-toggle');
   const english=element('Games');english.dataset.bg='Игри';
   const makeCard=(en,bg)=>{const card=element(en);const child=element(en);child.dataset.bg=bg;card.querySelectorAll=()=>[child];return {card,child};};
   const first=makeCard('Learn AI with a useful tool','Учи AI с полезен инструмент');
@@ -72,9 +73,9 @@ function hub({search='',stored={},blocked=false}={}) {
   const translated=[english,first.child,second.child];const writes=[];const registrations=[];const loaded=[];const network=[];const urls=[];
   const root=element();
   const selectors={'[data-bg]':translated,'.portal-tile':cards,'.portal-section':sections,'[data-category]':categories};
-  const document={documentElement:root,hidden:false,getElementById:node,querySelectorAll:selector=>selectors[selector]||[],addEventListener(){},createElement:()=>element(),head:{append:(...items)=>loaded.push(...items)}};
+  const document={documentElement:root,hidden:false,getElementById:id=>id==='theme-toggle'?nodes.get(id):node(id),querySelectorAll:selector=>selectors[selector]||[],addEventListener(){},createElement:()=>element(),head:{append:(...items)=>loaded.push(...items)}};
   const context={document,window:{addEventListener(){}},URL,URLSearchParams,location:{href:`https://example.com/dev/${search}`,search},history:{replaceState:(_,__,url)=>urls.push(String(url))},
-    localStorage:{getItem(key){if(blocked)throw new Error('denied');return stored[key]||null;},setItem(key,value){if(blocked)throw new Error('denied');writes.push([key,value]);},removeItem(){if(blocked)throw new Error('denied');}},
+    localStorage:{getItem(key){if(blocked)throw new Error('denied');return stored[key]||null;},setItem(key,value){if(blocked)throw new Error('denied');writes.push([key,value]);},removeItem(key){if(blocked)throw new Error('denied');delete stored[key];}},
     navigator:{serviceWorker:{register:url=>{registrations.push(url);return Promise.resolve();}}},fetch:(...args)=>{network.push(args);throw new Error('Unexpected network');},setTimeout,clearTimeout,AbortController};
   vm.runInNewContext(hubSource,context);
   return {nodes,node,root,english,cards,sections,writes,registrations,loaded,network,urls};
@@ -88,12 +89,16 @@ test('hub starts and switches EN/BG even when storage is denied', () => {
   assert.equal(page.nodes.has('theme-toggle'),false);
   assert.equal(page.network.length,0);assert.equal(page.loaded.length,0);
 });
-test('hub ignores retired light preferences and unsupported language overrides', () => {
-  const page = hub({search:'?lang=unknown', stored:{'tpc-language':'bg','tpc-theme':'light',theme:'light'}});
+test('hub cleans cached controls without losing language or unrelated storage', () => {
+  const stored = {'tpc-language':'bg','tpc-theme':'light',theme:'light'};
+  const page = hub({search:'?lang=unknown', stored, legacy:true});
+  assert.deepEqual(stored, {'tpc-language':'bg',theme:'light'});
+  assert.equal(page.nodes.has('theme-toggle'),false);
+  assert.equal(hub({legacy:true,blocked:true}).nodes.has('theme-toggle'),false);
   assert.equal(page.root.lang, 'bg');
   assert.match(source('../css/style.css'), /:root\{color-scheme:dark;/);
   assert.doesNotMatch(source('../index.html'), /theme-toggle/);
-  assert.doesNotMatch(hubSource, /tpc-theme|theme-toggle|read\('theme'\)/);
+  assert.doesNotMatch(hubSource, /(?:read|save)\('(?:tpc-)?theme'|prefers-color-scheme/);
   assert.deepEqual(page.writes, []);
   assert.equal(hub({search:'?lang=en',stored:{'tpc-language':'bg'}}).root.lang, 'en');
 });
@@ -132,7 +137,7 @@ test('hub search matches both languages, all words, sections and no-results stat
 });
 
 function worker({networkResponse=new Response('fresh'),networkError=false,openError=false,cached=null,putError=false}={}) {
-  const listeners={};const puts=[];const additions=[];const deletions=[];const fetches=[];const cacheKeys=['tpc-dev-portal-v9','tpc-dev-portal-v10','other-project-cache'];let claimed=false;let skipped=false;
+  const listeners={};const puts=[];const additions=[];const deletions=[];const fetches=[];const cacheKeys=['tpc-dev-portal-v10','tpc-dev-portal-v11','other-project-cache'];let claimed=false;let skipped=false;
   const cache={addAll:async urls=>additions.push(...urls),put:async(url,response)=>{if(putError)throw new Error('full');puts.push([url,await response.text()]);},match:async()=>cached?.clone()};
   const context={URL,Response,self:{registration:{scope:'https://example.com/dev/'},addEventListener:(name,fn)=>listeners[name]=fn,skipWaiting:async()=>{skipped=true;},clients:{claim:async()=>{claimed=true;}}},
     caches:{open:async()=>{if(openError)throw new Error('storage denied');return cache;},keys:async()=>cacheKeys,delete:async key=>deletions.push(key)},
@@ -144,7 +149,7 @@ function worker({networkResponse=new Response('fresh'),networkError=false,openEr
 test('worker install owns only explicit hub files and activation preserves other apps', async () => {
   const sw=worker();assert.equal((await sw.lifecycle('install')).skipped,true);
   assert.ok(sw.additions.includes('https://example.com/dev/index.html'));assert.ok(sw.additions.every(url=>!url.includes('/password_game/')));
-  assert.equal((await sw.lifecycle('activate')).claimed,true);assert.deepEqual(sw.deletions,['tpc-dev-portal-v9']);
+  assert.equal((await sw.lifecycle('activate')).claimed,true);assert.deepEqual(sw.deletions,['tpc-dev-portal-v10']);
 });
 test('worker leaves project routes, cross-origin requests and writes untouched',async()=>{
   const sw=worker();for(const [url,method] of [['https://example.com/dev/password_game/index.html','GET'],['https://example.com/dev/cena/products.json','GET'],['https://other.example/dev/index.html','GET'],['https://example.com/dev/index.html','POST']]) assert.equal(await sw.request(url,method),undefined);

@@ -522,13 +522,36 @@ const contactMarkup = await readFile(new URL('../views/contact.html', import.met
 assert.match(contactMarkup, /<form[^>]*method="post"/);
 assert.match(contactMarkup, /<button[^>]*type="submit"[^>]*disabled/);
 
+// Old documents can load today's script with yesterday's menu and stylesheet.
+const cleanup = source.slice(source.indexOf("document.documentElement.removeAttribute('data-theme')"), source.indexOf('Object.assign(translations.bg.text'));
+for (const blocked of [false, true]) {
+    const attributes = new Set(['lang', 'data-theme']);
+    const buttons = new Set(['theme-toggle', 'language-select']);
+    const stored = new Set(['tpc-theme', 'tpc-language']);
+    vm.runInNewContext(cleanup, {
+        document: {
+            documentElement: { removeAttribute: name => attributes.delete(name) },
+            getElementById: id => buttons.has(id) ? { remove: () => buttons.delete(id) } : null
+        },
+        get localStorage() {
+            if (blocked) throw new Error('Storage disabled');
+            return { removeItem: key => stored.delete(key) };
+        }
+    });
+    assert.deepEqual([...attributes], ['lang']);
+    assert.deepEqual([...buttons], ['language-select']);
+    assert.deepEqual([...stored], blocked ? ['tpc-theme', 'tpc-language'] : ['tpc-language']);
+}
+assert.doesNotMatch(source.replace(cleanup, ''), /tpc-theme|theme-toggle|data-theme/);
+const cachedButtonRule = /#theme-toggle\s*\{\s*display:\s*none;?\s*\}/;
+assert.match(css, cachedButtonRule);
+assert.doesNotMatch(css.replace(cachedButtonRule, ''), /\[data-theme|theme-toggle|prefers-color-scheme/);
+
 // Check palette contrast separately from the browser's layout checks.
 const luminance = hex => {
     const channels = hex.slice(1).match(/../g).map(pair => parseInt(pair, 16) / 255).map(c => c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
     return channels[0] * 0.2126 + channels[1] * 0.7152 + channels[2] * 0.0722;
 };
-assert.doesNotMatch(source, /tpc-theme|theme-toggle/);
-assert.doesNotMatch(css, /\[data-theme|theme-toggle|prefers-color-scheme/);
 const palette = css.match(/:root\s*\{([^}]+)\}/)[1];
 assert.match(palette, /color-scheme:\s*dark;/);
 const tokens = Object.fromEntries([...palette.matchAll(/(--c-[a-z-]+):\s*(#[a-f0-9]{6})/g)].map(([, key, value]) => [key, value]));

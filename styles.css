@@ -336,6 +336,9 @@ body.has-custom-cursor #cursor-follower {
     border-color: var(--c-accent-strong);
 }
 
+/* Keep the retired control out of cached headers even before the module runs. */
+#theme-toggle { display: none; }
+
 .hud-actions {
     display: flex;
     align-items: center;

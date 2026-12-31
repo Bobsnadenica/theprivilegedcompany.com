@@ -1,4 +1,4 @@
-const CACHE_NAME = 'tpc-dev-portal-v10';
+const CACHE_NAME = 'tpc-dev-portal-v11';
 const shell = ['./', './index.html', './css/style.css', './js/front_page_map.js', './js/explosion.js', './manifest.json', '../apple-touch-icon.png'];
 const allowed = new Set(shell.map(path => new URL(path, self.registration.scope).href));
 self.addEventListener('install', event => {

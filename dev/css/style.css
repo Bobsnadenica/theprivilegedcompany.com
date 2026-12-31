@@ -1,4 +1,5 @@
 *{box-sizing:border-box} [hidden]{display:none!important}
+#theme-toggle{display:none}
 :root{color-scheme:dark;--bg:#10100f;--panel:#191814;--ink:#faf2e2;--muted:#bcb3a4;--gold:#edb973;--line:#4b402e;--tile:#201e18}
 body{margin:0;padding:clamp(12px,3vw,42px);font-family:ui-sans-serif,system-ui,-apple-system,sans-serif;background:radial-gradient(ellipse at 85% 0,#b8782820,transparent 52%),var(--bg);color:var(--ink);line-height:1.6}
 a{color:inherit}button,input,select{font:inherit}button,select{cursor:pointer}button:disabled{cursor:wait;opacity:.65}
