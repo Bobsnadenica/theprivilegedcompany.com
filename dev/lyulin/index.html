@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <base href="/dev/lyulin/">
-<title>Люлин Експрес · Къде отиват парите в Люлин?</title>
+<title>Люлин City · Къде отиват парите в Люлин?</title>
 <meta name="description" content="Разгледай Люлин пеша, с кола или с трамвай. Избери светещ обект и провери плащанията, договорите и изпълнителите по документи.">
 <meta name="theme-color" content="#12233c">
 <meta name="robots" content="index, follow, max-image-preview:large">
@@ -13,26 +13,26 @@
 <meta property="og:locale" content="bg_BG">
 <meta property="og:site_name" content="The Privileged Company">
 <meta property="og:url" content="https://www.theprivilegedcompany.com/share/lyulin/">
-<meta property="og:title" content="Люлин Експрес · Проследи парите в 3D">
+<meta property="og:title" content="Люлин City · Проследи парите в 3D">
 <meta property="og:description" content="Карай трамвай №8 из Люлин и провери публичните разходи. Избери светещ обект за договори, плащания и документи.">
-<meta property="og:image" content="https://www.theprivilegedcompany.com/share/lyulin/lyulin-metro-3.jpg">
-<meta property="og:image:secure_url" content="https://www.theprivilegedcompany.com/share/lyulin/lyulin-metro-3.jpg">
+<meta property="og:image" content="https://www.theprivilegedcompany.com/share/lyulin/lyulin-city.jpg">
+<meta property="og:image:secure_url" content="https://www.theprivilegedcompany.com/share/lyulin/lyulin-city.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:type" content="image/jpeg">
-<meta property="og:image:alt" content="Люлин Експрес · Проследи парите. Репортер с папка, трамвай №8 и метрото на фона на софийския залез.">
+<meta property="og:image:alt" content="Люлин City · Проследи парите. Репортер с папка, трамвай №8 и метрото на фона на софийския залез.">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Люлин Експрес · Проследи парите в 3D">
+<meta name="twitter:title" content="Люлин City · Проследи парите в 3D">
 <meta name="twitter:description" content="Избери светещ обект в Люлин и провери договорите и плащанията.">
-<meta name="twitter:image" content="https://www.theprivilegedcompany.com/share/lyulin/lyulin-metro-3.jpg">
-<meta name="twitter:image:alt" content="Люлин Експрес · Проследи парите. Репортер с папка, трамвай №8 и метрото на фона на софийския залез.">
-<link rel="preload" href="./title.webp" as="image" fetchpriority="high">
+<meta name="twitter:image" content="https://www.theprivilegedcompany.com/share/lyulin/lyulin-city.jpg">
+<meta name="twitter:image:alt" content="Люлин City · Проследи парите. Репортер с папка, трамвай №8 и метрото на фона на софийския залез.">
+<link rel="preload" href="./title.webp?v=city1" as="image" fetchpriority="high">
 <link rel="icon" href="./icon.svg">
 <link rel="stylesheet" href="/assets/fonts/site.css">
 <link rel="stylesheet" href="./style.css">
 <link rel="stylesheet" href="./spending.css">
 <link rel="stylesheet" href="./finance-detail.css">
-<link rel="stylesheet" href="./walk.css?v=inside1">
+<link rel="stylesheet" href="./walk.css?v=skyline1">
 <link rel="stylesheet" href="/dev/public-money/vendor/leaflet.css">
 <link rel="stylesheet" href="/dev/public-money/pulse.css">
 <link rel="stylesheet" href="./records.css">
@@ -46,7 +46,7 @@
 <body data-mode="menu">
 <canvas id="city" aria-label="Люлин в 3D"></canvas>
 <main id="start">
- <img class="key-art" src="./title.webp" alt="" fetchpriority="high">
+ <img class="key-art" src="./title.webp?v=city1" alt="" fetchpriority="high">
  <div class="top">
   <a id="back" class="pill" href="../index.html?lang=bg">← <span>Проекти</span></a>
   <button id="records" class="pill" disabled>Строежи и сделки</button>
@@ -54,7 +54,7 @@
  </div>
  <div class="intro">
   <div class="eyebrow"><svg viewBox="0 0 40 20" aria-hidden="true"><path fill="#fff" d="M0 0h40v7H0z"/><path fill="#00966e" d="M0 7h40v6H0z"/><path fill="#e84632" d="M0 13h40v7H0z"/></svg> <span id="headline">София · Район „Люлин“</span></div>
-  <h1 aria-label="Люлин Експрес"><span>Люлин</span><strong>Експрес</strong></h1>
+  <h1 aria-label="Люлин City"><span>Люлин</span><strong>City</strong></h1>
   <p id="lead">Влез в ролята на репортер. Отиди до обекта, заснеми го и провери обществената поръчка по документи.</p>
   <div class="actions">
    <button id="reportStart" class="primary" disabled>Зареждане…</button>
@@ -70,7 +70,7 @@
 <section id="prologue" aria-labelledby="lifeTitle" hidden>
  <div class="frame-mark" aria-hidden="true"></div>
  <div class="chapter">
-  <div class="chapter-label"><i></i>Люлин Експрес <b id="lifeCount"></b></div>
+  <div class="chapter-label"><i></i>Люлин City <b id="lifeCount"></b></div>
   <h2 id="lifeTitle" tabindex="-1"><small id="lifeIntro">Ти си</small> <span id="lifeName"></span><em>.</em></h2>
   <p class="birth">На <b id="lifeAge"></b> години си. Роден си в Люлин, <b id="lifeBlock"></b>. <strong>Съжалявам.</strong></p>
   <p>Още живееш с майка си. Искаш най-после нещата в тази държава да се оправят.</p>
@@ -218,5 +218,5 @@
 </dialog>
 <a id="osm" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© Сътрудници на OpenStreetMap</a>
 <noscript>За играта е нужен JavaScript.</noscript>
-<script type="module" src="./main.js?v=street2"></script>
+<script type="module" src="./main.js?v=skyline1"></script>
 </body></html>

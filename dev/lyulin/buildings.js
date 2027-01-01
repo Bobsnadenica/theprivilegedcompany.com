@@ -2,6 +2,7 @@ import {boulevardFace} from './yoanna.js'
 import * as T from '../wreckshift/vendor/three.module.min.js'
 import {drawCorner,drawNeighbour} from './vladigerov.js'
 import {arcade96,roofSections} from '../public-money/landmarks.js'
+import {pitchFaces,roofFrame,slabBands} from './roofing.js?v=skyline1'
 
 // One procedurally painted atlas for the entire district. One set of repeating
 // windows serves many shapes, but blinds, repairs and balcony glazing vary.
@@ -624,38 +625,23 @@ function batch() {
       else index.push(start+d,start+b,start+a)
     }
   }
-  function pitch(points,main,y,rise,paint,shape,roofColor){
-    // Rectangle in clockwise view from above, two hips or gable ends.
-    const corners=points.map((_,j)=>points[(main+j)%4])
-    const ridgeA=corners[0].clone().lerp(corners[3],.5)
-    const ridgeB=corners[1].clone().lerp(corners[2],.5)
-    const inset=shape==='gabled'?0:shape==='pyramidal'?.5:.23
-    const left=ridgeA.clone().lerp(ridgeB,inset)
-    const right=ridgeB.clone().lerp(ridgeA,inset)
-    const tips=[right,right,left,left]
-    for(let i=0;i<4;i++){
-      const a=corners[i], b=corners[(i+1)%4]
-      const prev=tips[(i+3)%4], tip=tips[i]
-      const across=prev!==tip&&inset<.5
-      const e=new T.Vector3(b.x-a.x,0,b.y-a.y)
-      const t=new T.Vector3(tip.x-a.x,rise,tip.y-a.y)
-      const n=e.cross(t).normalize().multiplyScalar(127)
-      const gable=!across&&shape==='gabled'
-      const color=palette(gable?paint:roofColor)
-      const start=pos.length/3
-      function put(point,h,u,v){
-        pos.push(point.x,h,point.y)
-        normal.push(n.x,n.y,n.z)
-        uv.push(gable?.4941:(roofTile[0]+3+u*506)/SIZE,gable?.1:(3+v*250)/SIZE)
-        tint.push(color.r*255,color.g*255,color.b*255,255)
+  function pitch(s){
+    const edge=s.sides[s.main],frame=roofFrame(s.points,edge)
+    orient(edge.a.x,edge.a.y,edge.dx,edge.dz)
+    pitchFaces(frame,T.ShapeUtils.triangulateShape(s.points,[]),s.pitch,s.rise,(poly,n,end)=>{
+      const start=pos.length/3,scale=Math.hypot(...n)||1
+      const color=palette(end?s.paint:s.roof)
+      occupancy=255
+      for(const [x,z,rise] of poly){
+        const u=(x-frame.left)/frame.width,v=(z-frame.back)/frame.depth
+        point(x,s.top+rise,z,n[0]/scale,n[1]/scale,n[2]/scale,
+          end?1012:roofTile[0]+3+u*506,end?1842:roofTile[1]+3+v*250,color)
       }
-      put(a,y,0,0);put(b,y,1,0);put(tip,y+rise,across?1-inset:.5,1)
-      index.push(start,start+1,start+2)
-      if(across){
-        put(prev,y+rise,inset,1)
-        index.push(start,start+2,start+3)
+      for(let j=2;j<poly.length;j++){
+        if(end)index.push(start,start+j-1,start+j)
+        else index.push(start,start+j,start+j-1)
       }
-    }
+    })
   }
   function finish(mat){
     if (!pos.length)return null
@@ -726,12 +712,20 @@ export function roofStructure(data,index){
 }
 function profile(block,fact,shops){
   const [kind,estimated,seed]=block
-  const floors=Math.max(1,Math.min(45,Math.round(Number(fact.levels)||estimated)))
   const points=[]
   for(let i=3;i<block.length;i+=2)points.push(new T.Vector2(block[i],block[i+1]))
   if(!T.ShapeUtils.isClockWise(points))points.reverse()
   const area=Math.abs(T.ShapeUtils.area(points))
-  const use=fact.kind
+  const known=fact.kind&&fact.kind!=='yes'
+  let use=known?fact.kind:fact.model
+  // An untyped outline could be a one-storey shed, not a row of flats.
+  // Keep the zoning assumptions out of the places index and public records.
+  if(!use&&!shops?.length&&!fact.ref&&!fact.look&&!fact.entrances?.length){
+    if(fact.zone==='industrial')use=area<68?'shed':'industrial'
+    else if(fact.zone==='commercial'||fact.zone==='retail')use=area>110?'commercial':'service'
+    else if(fact.zone==='residential'&&kind===0&&area<250&&(!fact.levels||fact.levels<=3))use='house'
+  }
+  const floors=Math.max(1,Math.min(45,Math.round(Number(fact.levels)||fact.levelHint||estimated)))
   const cottage=['house','detached','semidetached_house'].includes(use)
   const office=use==='office'||fact.material==='glass'
   const residential=kind===1||use==='apartments'||use==='residential'||fact.style==='panel'
@@ -740,7 +734,7 @@ function profile(block,fact,shops){
   const industrial=['warehouse','industrial','hangar','manufacture','sports_centre','fire_station'].includes(use)
   const canopy=use==='roof'||use==='carport'
   const garage=use==='garage'||use==='garages'
-  const serviceBox=!cottage&&!retail&&!residential&&!industrial&&!canopy&&!garage&&(kind===3||use==='service')
+  const serviceBox=!cottage&&!retail&&!residential&&!industrial&&!canopy&&!garage&&(kind===3||use==='service'||use==='shed')
   const home=residential&&!office&&!cottage
   // Height alone is a poor proxy for prefab construction, particularly
   // for compact, unnumbered apartment houses along the boulevards.
@@ -756,8 +750,10 @@ function profile(block,fact,shops){
   let main=0
   for(let i=1;i<sides.length;i++)if(sides[i].len>sides[main].len)main=i
   const longest=sides[main].len
-  const pitch=points.length===4&&(fact.roof?['hipped','gabled','pyramidal','half-hipped'].includes(fact.roof):cottage)
-  const rise=pitch?Math.min(longest*.16,3.3):0
+  const shape=fact.roof||(cottage?(seed%3?'hipped':'gabled'):fact.attic?'hipped':'flat')
+  const pitch=['hipped','gabled','pyramidal','half-hipped','round','quadruple_saltbox'].includes(shape)&&area>9?shape:null
+  const depth=area/Math.max(longest,1)
+  const rise=pitch?Math.min(Math.max(1,depth*.23),fact.attic?3.9:3.15):0
   let estimate=floors*levels[kind]
   if(panel)estimate=floors*2.8+1.12
   else if(tower)estimate=floors*2.86+1.02
@@ -770,7 +766,8 @@ function profile(block,fact,shops){
   const renewed=(panel||tower)&&!fact.colour&&colorway%9===0
   const fresh=!panel&&home&&(!tower||fact.material==='brick')&&(!fact.ref||fact.material==='brick')
   const compact=fresh&&floors>=4&&floors<=9&&area<=700&&!pitch&&!fact.style&&!fact.ref
-  const roof=facadeTint(fact.roofColour||fact.look?.roof,pitch?[0xffffff,0xdfb297,0xbb9480][seed%3]:industrial?0x9ca5a6:roofs[seed%roofs.length])
+  const roof=facadeTint(fact.roofColour||fact.look?.roof,pitch?[0xffe6d2,0xf5c1a8,0xdaaa95][seed%3]:
+    industrial?0x9ca5a6:panel?0x959293:tower?0x818994:roofs[seed%roofs.length])
   const paint=facadeTint(fact.colour||fact.look?.paint,fact.material==='brick'?0xd5a387:
     cottage?limewash[colorway%limewash.length]:renewed?0xfff5dc:
     panel?newRender[colorway%newRender.length]:tower?[0xe8ecf1,0xffefd7,0xd4dce4][seed%3]:education?0xfff3dc:whites[seed%whites.length])
@@ -779,8 +776,27 @@ function profile(block,fact,shops){
   const accent=facadeTint(fact.look?.trim||fact.colour,education?(use==='kindergarten'?0xe2a44a:0xaa6954):
     compact?[0xb39784,0x9a8072,0xb19a84,0xa6a7a4,0x778292][colorway%5]:
     renewed||tower||panel||fresh?renewals[(colorway>>>3)%renewals.length]:accents[seed%accents.length])
-  return {fact,seed,floors,area,points,sides,main,longest,top,roof,rise,paint,accent,cottage,
+  const s={fact,seed,floors,area,points,sides,main,longest,top,roof,pitch,rise,paint,accent,cottage,
     home,panel,tower,office,retail,education,industrial,canopy,garage,serviceBox,fresh,compact,renewed}
+  if(panel||fact.look?.bands){
+    const frame=roofFrame(points,sides[main])
+    s.bands=slabBands(s,frame)
+    if(s.bands?.length>1)s.frame=frame
+  }
+  return s
+}
+
+// Pick up the same section on opposite facades, even where individual
+// balcony returns split the perimeter into a dozen short edges.
+function section(s,e,u){
+  if(!s.frame)return 0
+  const {left,width,local}=s.frame
+  const x=local(e.a.x+e.dx*u,e.a.y+e.dz*u)[0]
+  return Math.min(s.bands.length-1,Math.max(0,Math.floor((x-left)*s.bands.length/width)))
+}
+function sectionTrim(s,e,u){
+  const k=section(s,e,u)
+  return !k||s.fact.colour||s.fact.look?.trim?s.accent:renewals[mix(s.seed+37*k)%renewals.length]
 }
 
 const along=(s,x,z)=>(x-s.a.x)*s.dx+(z-s.a.y)*s.dz
@@ -972,7 +988,7 @@ function loggia(g,s,e,u,v,y,fh,floors,fine){
     return
   }
   const depth=e.projected?.095:s.panel?1.18:s.tower?.94:.75
-  const tone=s.renewed||s.fresh?s.accent:s.tower?0xd4d8d6:0xd9d6c9
+  const tone=s.renewed||s.fresh?sectionTrim(s,e,u):s.tower?0xd4d8d6:0xd9d6c9
   if(!fine){
     // Use the surveyed projection once. A plan already tracing a loggia
     // should not get a second metre-deep balcony projecting out from it.
@@ -1080,12 +1096,14 @@ function apartments(g,s,e,l,r,base,fh,floors,fine){
         const batch=wall(s.tower?1:s.panel?((variation>>>7)&1):2)
         const offset=(variation>>>5)%(5-count)
         const row=(variation>>>10)%(5-n)
-        g.face(l+j*w,base+fh*f,l+(j+count)*w,base+(f+n)*fh,0,s.paint,
+        const k=s.frame&&section(s,e,l+(j+count*.5)*w)
+        const tone=k&&!s.fact.colour&&!s.fact.look?.paint?newRender[mix(s.seed+k*121)%newRender.length]:s.paint
+        g.face(l+j*w,base+fh*f,l+(j+count)*w,base+(f+n)*fh,0,tone,
           [batch[0]+CELL*offset,batch[1]+CELL*row,CELL*count,CELL*n])
         if(s.renewed||s.fresh){
           if(s.compact||(j+f+s.seed)%3!==1){
             const first=s.compact?0:(variation>>>4)%count, width=Math.min(s.fresh&&!s.compact?2:1,count-first)
-            g.face(l+(j+first)*w,base+fh*f,l+(j+first+width)*w,base+fh*(f+n),.032,s.accent,
+            g.face(l+(j+first)*w,base+fh*f,l+(j+first+width)*w,base+fh*(f+n),.032,sectionTrim(s,e,l+j*w),
               [batch[0]+CELL*(offset+first),batch[1]+CELL*row,CELL*width,CELL*n])
           }
         }else if((s.panel||s.tower)&&!s.fact.colour){
@@ -1288,7 +1306,7 @@ function faceRun(g,s,e,l,r,hidden,fine){
     if(len>8&&s.home&&!e.shops){
       g.ledge(l+.16,l+.24,.15,top,.117,0x929b99)
       for(let y=.8;y<top;y+=5.6)g.face(l+.142,y,l+.256,y+.062,.134,0x545e61)
-      if(s.fact.look?.bands){
+      if(s.bands){
         // Sheet-metal flashing and expansion joints on long panel facades.
         g.ledge(l,r,top+.085,top+.142,.21,0x67696a)
         for(let x=l+21.6;x<r-1;x+=21.6){
@@ -1360,12 +1378,28 @@ function faceRun(g,s,e,l,r,hidden,fine){
       entrance(g,s,start,b,end,fine)
       if(s.floors>1){
         if(s.home){
+          const trimColor=sectionTrim(s,e,(start+b)*.5)
           if(!fine){
             const w=b-start,trim=w*.195
-            g.face(start,end,b,top,0,s.accent,concrete(1))
+            g.face(start,end,b,top,0,trimColor,concrete(1))
             tile(g,start+trim,end,w-trim*2,fh*(s.floors-1),1,s.floors-1,stairs,1,WHITE,.072)
           }else{
-            for(const x of [start,b-.15])g.ledge(x,x+.15,end,top,.215,s.accent)
+            for(const x of [start,b-.15])g.ledge(x,x+.15,end,top,.215,trimColor)
+            if((s.panel||s.tower)&&b-start>2.42){
+              // Recessed stair glazing, precast side fins and enamel
+              // number plate visible above the parked cars.
+              const center=(start+b)/2
+              for(const x of [start+.14,b-.32]){
+                g.ledge(x,x+.18,end,top+.23,.49,0xece9dc)
+                g.face(x,end,x+.18,top+.23,.499,trimColor)
+              }
+              for(let i=1;i<s.floors;i++){
+                const y=base+i*fh
+                g.ledge(start+.21,b-.21,y,y+.15,.245,0xe3e1d7)
+              }
+              g.ledge(start-.05,b+.05,top-.11,top+.32,.53,0xe0ded4)
+              if(s.floors>=6)address(g,s.fact.ref,center,top-.52*fh,Math.min(.53,(b-start)*.172),.265)
+            }
           }
         }else elevation(g,s,e,start,b,end,fh,s.floors-1,fine)
       }else if(!fine&&end<top)g.face(start,end,b,top,0,s.paint)
@@ -1477,10 +1511,10 @@ function building(g,s,fine){
     }
   }
   if(!fine){
-    if(s.rise)g.pitch(s.points,s.main,s.top,s.rise,s.paint,s.fact.roof,s.roof)
-    else if(s.fact.look?.bands&&!s.fact.roofColour){
+    if(s.rise)g.pitch(s)
+    else if(s.bands){
       const points=s.points.map(p=>[p.x,p.y])
-      for(const {ring,colour} of roofSections(points,s.fact.look.bands))
+      for(const {ring,colour} of roofSections(points,s.bands))
         g.roof(ring.map(([x,z])=>new T.Vector2(x,z)),s.top,facadeTint(colour,s.roof))
     }
     else g.roof(s.points,s.top,s.roof)

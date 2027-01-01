@@ -505,7 +505,7 @@ function printable(info,r,shot){
  img{width:100%;height:auto;max-height:400px;object-fit:contain;background:#10243a}
  figure{margin:18px 0;break-inside:avoid}aside{white-space:pre-wrap;border-left:4px solid #ca950e;padding-left:16px}
  a{display:block;margin:8px 0}@media print{body{font-size:12pt;margin:0;padding:0}img{max-height:280px}a:after{font:9pt system-ui;content:' ' attr(href)}}
- </style><header>ЛЮЛИН ЕКСПРЕС ・ ЛИЧЕН РЕПОРТАЖ</header>
+ </style><header>ЛЮЛИН CITY ・ ЛИЧЕН РЕПОРТАЖ</header>
  <h1>${esc(r.title)}</h1>${esc(r.place)} · ${esc(when(r))}
  <strong>${esc(valueText(r))}</strong>${esc(kindText(r))} ${esc(r.vat||'')}
  <p>${esc(r.authority||'')} → ${esc(company(r))}</p>

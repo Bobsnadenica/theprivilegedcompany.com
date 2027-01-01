@@ -1,9 +1,9 @@
 import {terrace,pace} from './rooftop.js?v=city4'
-import {roofStructure} from './buildings.js?v=street1'
+import {roofStructure} from './buildings.js?v=skyline1'
 import {neighbour} from './street-leads.js?v=city4'
 import {cityWatch} from './city-watch.js?v=city4'
 import {speakers} from './street-speaker.js?v=street1'
-import {reporter} from './newsroom.js?v=street1'
+import {reporter} from './newsroom.js?v=skyline1'
 import {district,drives,chassis,clockText} from './neighborhood.js?v=street1'
 import {dist,walk} from './world.js'
 import {money,ids} from '../public-money/model.js'
@@ -78,7 +78,11 @@ export function newsroom(game,api){
  const roof=()=>{
   if(blocked())return blocked()
   const home=game.life.home
-  const deck=terrace(roofStructure(game.city.data,home.block),home)
+  // A block can have multiple roof levels. Use a real upper section,
+  // never a terrace floating above a lower wing or inside a taller one.
+  const shells=game.city.shells?.get(home.block)
+  const deck=shells?.length?[...shells].sort((a,b)=>b.top-a.top).map(s=>terrace(s,home)).find(Boolean):
+   terrace(roofStructure(game.city.data,home.block),home)
   if(!deck)return 'Няма достъпна тераса на този блок.'
   api.goHome()
   const err=camera()

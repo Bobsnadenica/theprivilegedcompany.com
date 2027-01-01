@@ -27,7 +27,8 @@ async function visit(browser,width,height,lang,touch){
  assert.equal(await page.locator('#language').count(),0)
  assert.ok(await page.evaluate(()=>document.querySelector('#city').getContext('webgl2')?.drawingBufferWidth>0))
  await click('#shops')
- assert.match(await page.textContent('#results'),/^1231 /)
+ // Includes the four street views around school 56 and Tarnovo.
+ assert.match(await page.textContent('#results'),/^1235 /)
  assert.equal(await page.locator('[data-visit]').count(),28)
  await click('#shopList > button')
  assert.equal(await page.locator('[data-visit]').count(),56)
@@ -242,7 +243,7 @@ async function visit(browser,width,height,lang,touch){
   await click('#open4d')
   await page.waitForSelector('#money-query:visible')
   assert.equal(new URL(page.url()).pathname,'/share/lyulin/')
-  assert.equal(await page.getAttribute('meta[property="og:image"]','content'),'https://www.theprivilegedcompany.com/share/lyulin/lyulin-metro-3.jpg')
+  assert.equal(await page.getAttribute('meta[property="og:image"]','content'),'https://www.theprivilegedcompany.com/share/lyulin/lyulin-city.jpg')
   await page.goto(host+'/share/public-money/#map?focus=c-478421')
   await page.waitForSelector('#open4d[href*="project=c-478421"]')
   await click('#open4d')
@@ -270,7 +271,7 @@ async function visit(browser,width,height,lang,touch){
   await page.waitForSelector('.finance-selected[open][data-payment="p-251-86635"]')
  }
  assert.deepEqual(errors,[])
- console.log('Passed Projects → Lyulin Express',width,height,lang,touch?'touch':'keyboard')
+ console.log('Passed Projects → Lyulin City',width,height,lang,touch?'touch':'keyboard')
  await page.close()
 }
 

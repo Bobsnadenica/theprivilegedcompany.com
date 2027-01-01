@@ -26,7 +26,7 @@ const {writeFileSync}=require('node:fs')
     #poster footer i{height:13px;width:13px;border-radius:50%;background:#ffcb43;box-shadow:0 0 19px #ffbd52}
     #poster aside{position:absolute;right:24px;bottom:15px;color:white;font-size:13px;letter-spacing:.015em;text-shadow:0 1px 5px #0e1e35}
    </style>
-   <div id="poster"><header><img class="brandicon" src="icon.svg" alt="">ЛЮЛИН ЕКСПРЕС</header>
+   <div id="poster"><header><img class="brandicon" src="icon.svg" alt="">ЛЮЛИН CITY</header>
     <div class="name">Люлин в 4D</div>
     <h2>Къде отиват<br>парите ни?</h2>
     <footer><i></i> Проекти · Договори · Плащания</footer><aside>© Сътрудници на OpenStreetMap</aside>

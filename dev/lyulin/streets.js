@@ -6,9 +6,10 @@ import {sidewalkPlan,stampWalks,crossingEdges,tileIndex} from './sidewalks.js?v=
 import {pavementDetails} from './pavement-details.js'
 import {paintYard} from './school56.js'
 import {paintTarnovo} from './tarnovo.js?v=street2'
-import {paintPasteur} from './pasteur.js'
+import {mappedCourts,paintCourts,paintPasteur} from './pasteur.js?v=skyline1'
 import {paintBays} from './metro-parking.js'
 import {paintForecourt} from './vladigerov.js'
+import {carriageway,paintCarriageway} from './lanes.js?v=skyline1'
 
 import {streetLife} from './street-life.js?v=street1'
 import {forest} from './canopy.js'
@@ -158,6 +159,7 @@ function terrain(scene,city,low,points,reflection){
  }
  const palette=['','#6ba5af','#879452','#687943','#be785a','#6a9c60','#d7a367','#818585','#b5b1a7','#a8aba0']
  for(const k of [9,8,2,3,7,5,4,6,1])for(const [kind,...xy] of ground)if(k===kind)shape(xy,palette[k])
+ paintCourts(mappedCourts(city.data),shape)
  if(city.data.school)paintYard(city.data.school,shape)
  if(city.data.tarnovo)paintTarnovo(city.data.school,shape)
  if(city.data.pasteur)paintPasteur(city.data.pasteur,shape)
@@ -228,26 +230,7 @@ function terrain(scene,city,low,points,reflection){
   }
  }
  for(const road of paved)if(road[0]>=6){
-  const [w,one,, ...xy]=road,offsetLane=city.data.metroLanes?.get(road)?.offset
-  const n=offsetLane!=null?1:Math.max(2,Math.round(w/3.5))
-  const offset=k=>{
-   const path=[]
-   for(let i=0;i<xy.length;i+=2){
-    const a=Math.max(i-2,0),b=Math.min(xy.length-2,i+2),yaw=Math.atan2(xy[b]-xy[a],xy[b+1]-xy[a+1])
-    const m=walk({x:xy[i],z:xy[i+1]},yaw,0,k)
-    path.push(m.x,m.z)
-   }
-   return path
-  }
-  for(let j=0;j<n;j++){
-   const lane=offsetLane??w*((j+.5)/n-.5)
-   for(const dx of [-.78,.78])shape(offset(lane+dx),null,'#19213228',.48)
-  }
-  for(let j=1;j<n;j++){
-   const center=!one&&j===n/2
-   shape(offset(w*(j/n-.5)),null,center?'#f4eed764':'#f6f2ea65',center?.19:.16,[3.2,4.6],'butt')
-  }
-  if(w>9)for(const d of [-1,1])shape(offset(d*(w/2-.34)),null,'#dedace54',.15)
+  paintCarriageway(city.data,road,shape)
  }
  for(const p of points)if(p.cross){
   const {w,yaw}=p
@@ -292,6 +275,9 @@ function terrain(scene,city,low,points,reflection){
  reflection?.ground?.push(far)
  far.position.y=-7;far.rotation.x=-Math.PI/2;far.receiveShadow=true;scene.add(far)
  const atTile=tileIndex(features,walks.bands,size,m)
+ // Reuse the same vector paths in the overhead view, without reading the
+ // GPU or allocating another set of tiles. The game already retains these.
+ city.cartography=features
  function paint(tile,x,z){
   const local=atTile(x,z)
   const {mesh,map,index,c}=tile
@@ -635,6 +621,9 @@ export function streets(scene,city,low,reflection,clearView){
  // Clear sightlines through the last few metres of each shop approach.
  const {nearShop}=city
  const planted=new Set()
+ // Keep the actual accepted positions. This includes the boulevard trees
+ // and excludes candidates that did not clear a door, lane or building.
+ city.crowns=[]
  const park=city.data.park
  function tree(x,z,courtyard=false){
   if(park&&z>100&&park.contains(x,z)){
@@ -652,6 +641,7 @@ export function streets(scene,city,low,reflection,clearView){
   const height=(tall?courtyard?12:9:5.7)+random()*5,wide=height*(tall?.29+random()*.095:.56+random()*.224)
   const add=object(x,z,low?114:160),c=foliage[Math.floor(random()*foliage.length)],yaw=random()*tau
   const span=fir?Math.min(6,height*.525):wide
+  city.crowns.push(x,z,span)
   city.addBarrier(x,z,x,z,Math.min(.4,span*.05),'tree')
   if(fir){
    add(poles,0x5c4a3d,0,height*.435,0,span*.082,height*.87,span*.082,yaw)
@@ -841,7 +831,7 @@ export function streets(scene,city,low,reflection,clearView){
   if(w<6)continue
   const layout=city.data.metroLanes?.get(road)
   let travel=0
-  const lanes=layout?.offset!=null?1:Math.max(2,Math.round(w/3.5))
+  const lanes=carriageway(city.data,road)
   for(let i=2;i<xy.length;i+=2){
    const p={x:xy[i-2],z:xy[i-1]},len=Math.hypot(xy[i]-p.x,xy[i+1]-p.z),yaw=Math.atan2(xy[i]-p.x,xy[i+1]-p.z)
    const section=layout?.sections.get(i)
@@ -851,13 +841,14 @@ export function streets(scene,city,low,reflection,clearView){
     const a=Math.max(0,j),b=Math.min(len,j+3.2)
     if(b-a<.08)continue
     const m=walk(p,yaw,(a+b)*.5),add=object(m.x,m.z,96)
-    for(let k=1;k<lanes;k++){
-     const q=walk({x:0,z:0},yaw,0,w*(k/lanes-.5))
-     add(lines,0xeae8df,q.x,.012,q.z,!one&&k===lanes/2?.17:.135,1,b-a,yaw)
+    for(let k=1;k<lanes.paint;k++){
+     if(k===lanes.split&&w>=12)continue
+     const q=walk({x:0,z:0},yaw,0,lanes.boundary(k))
+     add(lines,0xeae8df,q.x,.012,q.z,k===lanes.split?.17:.135,1,b-a,yaw)
     }
    }
    travel+=len
-   if(len<5)continue
+   if(len<5||lanes.info?.expressway)continue
    // Leave the curb open across junctions and pedestrian crossings.
    const count=Math.ceil(len/5.5),step=len/count
    for(const side of [-1,1])for(let j=0;j<count;j++){
@@ -953,6 +944,7 @@ export function streets(scene,city,low,reflection,clearView){
    if(planted.has(key))continue
    planted.add(key)
    parts.push({x,z,r:low?146:184,seed:seed++,grove:true})
+   city.crowns.push(x,z,7)
    city.addBarrier(x,z,x,z,.29,'tree')
   }
   for(const [x,z] of park.benches){

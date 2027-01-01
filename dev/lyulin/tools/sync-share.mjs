@@ -1,7 +1,7 @@
 import {readFile,mkdir,writeFile} from 'node:fs/promises'
 import assert from 'node:assert/strict'
 const game=new URL('../',import.meta.url),share=new URL('../../share/lyulin/',game)
-const poster="lyulin-metro-3.jpg"
+const poster="lyulin-city.jpg"
 const check=process.argv.includes('--check')
 if(!check)await mkdir(share,{recursive:true})
 for(const name of ['index.html','cover.jpg',poster]){

@@ -105,7 +105,7 @@ export function streetPhoto(canvas,pedal=false){
   c.fillText(pedalSite,1.56*size,h-2.75*size,w-3*size)
  }
  c.font='900 '+size+'px Arial, sans-serif';c.fillStyle='#ffcb4b'
- c.fillText('ЛЮЛИН ЕКСПРЕС',size,h-size*1.72,w*.41)
+ c.fillText('ЛЮЛИН CITY',size,h-size*1.72,w*.41)
  c.font='600 '+size*.71+'px Arial, sans-serif';c.textAlign='right';c.fillStyle='#fff9e2'
  c.fillText('КАДЪР ОТ ИГРАТА',w-size,h-size*1.72,w*.41)
  c.font='500 '+Math.max(10,size*.6)+'px Arial, sans-serif'

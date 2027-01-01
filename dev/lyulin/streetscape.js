@@ -6,12 +6,46 @@ import {metroLanes} from './metro-parking.js'
 import {cornerBuilding} from './vladigerov.js'
 import {additionalBuildings,reference} from '../public-money/landmarks.js'
 
+// Never renumber the original arrays: funding, metro forecourts and shop
+// entrances use those keys. Secondary sources affect only the scenic model.
+function extendCity(district,features,facts,city){
+ if(!city)return {}
+ for(const [zone,ids] of Object.entries(city.zones)){
+  for(const id of ids)facts[id]={...facts[id],zone}
+ }
+ for(const [id,[levelHint,model]] of Object.entries(city.hints))
+  facts[id]={...facts[id],levelHint,model}
+ for(const [id,attic] of Object.entries(city.attics))
+  facts[id]={...facts[id],attic}
+ const streets=district.streets.slice(),roads=district.roads.slice()
+ const kerbs={...features.kerbs},walkways={...features.walkways}
+ for(const [width,one,name,...xy] of city.links){
+  if(!streets.includes(name))streets.push(name)
+  kerbs[roads.length]={left:'no',right:'no'}
+  roads.push([width,one,streets.indexOf(name),...xy])
+ }
+ const roadInfo=new Map()
+ for(const [id,info] of Object.entries(city.roads)){
+  const road=roads[id]
+  // The old exporter stopped at five lanes, even at wide junctions.
+  if(info.lanes>5)roads[id]=[info.lanes*3.25,...road.slice(1)]
+  roadInfo.set(roads[id],info)
+ }
+ for(const [kind,...xy] of city.paths){
+  const steps=kind==='steps'
+  walkways[roads.length]={surface:steps?'concrete':'ground',footway:kind}
+  roads.push([steps?1.8:2.65,0,0,...xy])
+ }
+ return {roads,roadInfo,streets,kerbs,walkways,pitches:city.pitches}
+}
+
 // OSM outlines continue to identify locations, searches and destinations.
 // Rendering can subdivide one outline into many surveyed building sections.
 export function cityData(district,features,relief,shops,detail){
  if([features,detail].some(layer=>district.timestamp!==layer.timestamp))throw Error('Mismatched map snapshots')
  const facts={...features.facts}
  for(const [id,f] of Object.entries(detail.extra))facts[id]={...facts[id],...f}
+ const extension=extendCity(district,features,facts,detail.city)
  const businesses=detail.businesses.map(s=>({
   ...s,source:s.category==='tenant'?'https://www.westmall.bg/bg/magazini/'+s.id.slice(3):
    'https://www.openstreetmap.org/'+(s.id.startsWith('n')?'node':'way')+'/'+s.id.slice(1)
@@ -33,8 +67,8 @@ export function cityData(district,features,relief,shops,detail){
  }
  const tarnovo=refineStreet(school,blocks,facts)
  const courtyards=(detail.courtyards||[]).filter(([x,z])=>!tarnovo||Math.hypot(x-524.8,z+726)>10)
- return {...district,...features,metroLanes:metroLanes(district.roads),blocks,relief,shops,facts,businesses,blockViews,fronts,canopies,school,corner,tarnovo,
-  pasteur:pasteur(district,facts),yoanna:yoanna(district,facts),sections:detail.sections,gardens:detail.gardens||[],courtyards}
+ return {...district,...features,...extension,metroLanes:metroLanes(extension.roads||district.roads),blocks,relief,shops,facts,businesses,blockViews,fronts,canopies,school,corner,tarnovo,
+  pasteur:pasteur(district,facts),yoanna:yoanna(district,facts),sections:{...detail.city?.wings,...detail.sections},gardens:detail.gardens||[],courtyards}
 }
 
 // Frame large exteriors from a clear spot on the car park or plaza.
@@ -74,7 +108,7 @@ export function architecture(data){
     if(look.number==='137'&&part?.xy.length===8)f.roof='gabled'
    }
    if(part?.levels&&!part.height)delete f.height
-   const floors=f.levels||(part?.height?Math.max(1,Math.round(part.height/3)):block[1])
+   const floors=f.levels||(part?.height?Math.max(1,Math.round(part.height/3)):f.levelHint||block[1])
    const kind=['apartments','residential'].includes(f.kind)?1:block[0]
    if(kind===1&&f.material==='concrete'&&floors>=5)f.style='panel'
    const n=blocks.length

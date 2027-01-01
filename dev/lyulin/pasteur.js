@@ -65,7 +65,33 @@ export function paintPasteur(yard,shape){
  shape(yard.outline,'#aaa79f')
  for(const [x,z] of yard.trees)shape([x-1,z,x+1,z],null,'#758450',3.65)
  for(const s of yard.segments)shape(s,null,'#47342266',.55)
- for(const c of yard.courts){
+ paintCourts(yard.courts,shape)
+}
+
+// Keep the painted lines inside each mapped pitch, parallel to its long
+// edge. The two individually modelled schools paint their own grounds last.
+export function mappedCourts(data){
+ const result=[]
+ for(const [id,sport] of Object.entries(data.pitches||{})){
+  const [,...xy]=data.ground[id]
+  if(xy.length!==8)continue
+  const corners=Array.from({length:4},(_,i)=>point(xy[i*2],xy[i*2+1]))
+  const mid=i=>{
+   const a=corners[i],b=corners[(i+1)%4]
+   return point((a.x+b.x)/2,(a.z+b.z)/2)
+  }
+  const span=i=>Math.hypot(mid(i).x-mid(i+2).x,mid(i).z-mid(i+2).z)
+  const i=span(0)>span(1)?0:1
+  const a=mid(i),b=mid(i+2),width=span(1-i),length=span(i)
+  if(width<6||length<12)continue
+  result.push({sport:({basketball:'basket',volleyball:'volley'})[sport]||sport,
+   yaw:line(a,b),x:(a.x+b.x)/2,z:(a.z+b.z)/2,width,length})
+ }
+ return result
+}
+
+export function paintCourts(courts,shape){
+ for(const c of courts){
   const l=c.width*.5-.55,d=c.length*.5-.8
   function path(points,fill=null,color='#f7eed1',width=.15){
    shape(points.flatMap(([u,v])=>{const p=walk(c,c.yaw,v,u);return [p.x,p.z]}),fill,color,width)
@@ -76,6 +102,14 @@ export function paintPasteur(yard,shape){
    rect(-l,-d,l,d,'#ad5840')
    for(let j=1;j<6;j++)path([[-l+j*l/3,-d],[-l+j*l/3,d]])
    for(const s of [-1,1])path([[-l,s*(d-2)],[l,s*(d-2)]])
+   continue
+  }
+  if(c.sport==='tennis'){
+   rect(-l,-d,l,d,'#507781')
+   rect(-l*.76,-d,l*.76,d)
+   rect(-l*.76,-d*.54,l*.76,d*.54)
+   path([[0,-d*.54],[0,d*.54]])
+   path([[-l,0],[l,0]],null,'#f8f6dd',.29)
    continue
   }
   const basket=c.sport==='basket',volley=c.sport==='volley'

@@ -2,7 +2,7 @@ import {arcade} from './market.js?v=city4'
 import {roomAtHome} from './flat.js?v=city4'
 import {residence,moveHome,walkingHome,approachHome,zone,homeHint,homeAction,talkAtHome} from './residence.js?v=inside1'
 import {homeScene} from './residence-scene.js?v=inside1'
-import {newsroom} from './pocket.js?v=street1'
+import {newsroom} from './pocket.js?v=skyline1'
 import {pedalSite} from './street-stories.js?v=pedal2'
 import {linkFunding} from './funding.js?v=street1'
 import {linkPassages,fromPlatform,nearStall,passageGuide} from './passage.js?v=inside1'
@@ -18,19 +18,19 @@ import {retailScene} from './retail-scene.js?v=city4'
 import {locateSites,lookup,colors} from './sites.js'
 import {nearbySite,streetCard} from './walk-money.js?v=street1'
 import {spending,siteLabels,atlasURL} from './spending.js'
-import {world,dist,turn,clamp,walk} from './world.js?v=street1'
+import {world,dist,turn,clamp,walk} from './world.js?v=skyline1'
 import {planting} from './woodland.js'
 import {Pedals} from './pedals.js'
 import {nearbyBike,toggleBike} from './bmx.js?v=city4'
 import {taxiToggle} from './rides.js'
 import {withPark,startSprint,canSprint,gates} from './west-park.js?v=park1'
 import {laneVisits} from './metro-parking.js'
-import {cityData,approach} from './streetscape.js?v=street2'
+import {cityData,approach} from './streetscape.js?v=skyline1'
 import {makeIndex,metroViews,shopTerms,shopMatcher,categoryOf,categories,streetView,satellite} from './places.js'
 import {Game} from './game.js?v=street1'
 import {castLife} from './life.js?v=inside1'
-import {graphics,loadSky} from './scene.js?v=street2'
-import {navigator as mapUI} from './map.js?v=street1'
+import {graphics,loadSky} from './scene.js?v=skyline1'
+import {navigator as mapUI} from './map.js?v=skyline1'
 import {createSound} from './sound.js?v=city4'
 import {connect,board} from './service.js'
 import {plans,approachPlan,planCard,nearbyPlan} from './planning.js?v=street2'
@@ -356,9 +356,9 @@ function switchView(){
 $('camera').onclick=switchView
 let phone,game,view,map,findPlace,mode='menu',look=0,tilt=0,drag=null,orbit=0,dirty=true,muted=store.get('silent')==='1'
 let toastTimer,tick=0,closed=false
-let dusk=store.get('lighting')!=='day'
+let dusk=store.get('lighting')==='sunset'
 let quality=['high','light'].includes(store.get('graphics'))?store.get('graphics'):'auto'
-let rainy=store.get('rain')!=='off',financeError=false,nearest=null,active=null
+let rainy=store.get('rain')==='on',financeError=false,nearest=null,active=null
 const visited=new Set()
 const tags=siteLabels($('beacons'),openSite,$('receipt'))
 const card=streetCard($('receipt'),openSite,atSite)
@@ -799,7 +799,7 @@ function panel(which,page={}){
   text('heading','Разгледай Люлин')
   directory(html,gameOn)
  }else if(which==='map'){
-  text('heading','Люлин')
+  text('heading','Люлин City')
   const p=game.player
   const road=game.city.street(p.x,p.z,true)
   const prompt='Парк, блок, улица или спирка'
@@ -813,7 +813,15 @@ function panel(which,page={}){
     <button data-map-mode="inspect" aria-pressed="false">Досиета</button>
     <button data-map-mode="plans" aria-pressed="false">Строежи</button>
    </div>
-   <div id="parkMap"><button id="parkToggle"></button><button id="gateJump">До Западна порта ↗</button></div>
+   <div id="parkMap">
+    <button id="cityView" aria-pressed="false" aria-controls="atlasMap">3D изглед</button>
+    <button id="parkToggle"></button><button id="gateJump">Западна порта ↗</button>
+    <div id="skylineControls" hidden>
+     <select aria-label="Изглед към място" id="skylinePlace"></select>
+     <button aria-label="Отдалечи">−</button><button aria-label="Приближи">+</button>
+     <button aria-label="Завърти на 90 градуса">↻</button>
+    </div>
+   </div>
    <canvas id="atlasMap" width="1600" height="1280" aria-label="Карта на Люлин. Избери точка или потърси място по име."></canvas>
    <p id="mapHelp" role="status"></p>
    <div id="constructionList" hidden></div>
@@ -831,9 +839,11 @@ function panel(which,page={}){
   }
   const chart=$('atlasMap')
   if(!dialog.open)dialog.showModal()
-  let extended=here
+  let extended=here,skyline=null
+  const toggle=$('cityView'),toolbar=$('skylineControls')
   const redraw=()=>{
-   text('parkToggle',extended?'Само Люлин':'Виж и Западен парк')
+   if(skyline)return skyline.draw(action)
+   text('parkToggle',extended?'Само Люлин':'+ Западен парк')
    map.large(chart,{extended,plans:action==='plans'})
   }
   $('parkToggle').onclick=()=>{extended=!extended;redraw()}
@@ -846,7 +856,57 @@ function panel(which,page={}){
    plans:'Червено · разрешение по имот. Оранжево · открита площадка или строеж по карта. Избери точка за документите и източника.',
    inspect:'Избери цветна точка за документи и плащания. Жълто — има превод, оранжево — договор или план, червено — за проверка.'
   }
-  text('mapHelp',tips[action])
+  const help=()=>{
+   text('mapHelp',skyline?'Плъзни за оглед или използвай стрелките. '+({
+    jump:'Докосни блок или улица за телепорт.',
+    route:'Избери цел за маршрут.',
+    inspect:'Избери точка или оцветен покрив. Жълто — плащане, оранжево — договор или план, червено — за проверка.',
+    plans:tips.plans
+   })[action]:tips[action])
+   if(!skyline)return
+   const osm=document.createElement('a')
+   osm.href='https://www.openstreetmap.org/copyright'
+   osm.target='_blank';osm.rel='noopener noreferrer';osm.textContent='© OpenStreetMap'
+   const note=document.createElement('a')
+   note.href='https://urbandata.sofia.bg/dataset/buildings-gross-floor-area-800-m'
+   note.target='_blank';note.rel='noopener noreferrer';note.textContent='Софияплан, 2019 г. ↗'
+   $('mapHelp').append(document.createElement('br'),osm,' · ',note,document.createElement('br'),'Част от височините и цветовете са приблизителни.')
+  }
+  help()
+  unmount=()=>{
+   skyline?.close()
+   const url=new URL(location.href)
+   if(url.searchParams.get('view')==='city'){
+    url.searchParams.delete('view')
+    history.replaceState(null,'',url)
+   }
+  }
+  toggle.onclick=async()=>{
+   toggle.disabled=true
+   try{
+    if(skyline){skyline.close();skyline=null}
+    else{
+     const {birdseye}=await import('./birdseye.js?v=skyline1')
+     if(!chart.isConnected||!dialog.open)return
+     skyline=birdseye(game,chart,toolbar,select)
+    }
+    redraw()
+    help()
+   }catch(error){
+    console.error(error)
+    skyline?.close();skyline=null
+    redraw()
+    text('mapHelp','3D изгледът не се зареди. Можеш да използваш обикновената карта.')
+   }finally{
+    toolbar.hidden=!skyline
+    if(chart.isConnected){
+     $('parkToggle').hidden=$('gateJump').hidden=!!skyline
+     toggle.setAttribute('aria-pressed',String(!!skyline))
+     toggle.textContent=skyline?'2D карта':'3D изглед'
+     toggle.disabled=false
+    }
+   }
+  }
   const input=$('findPlace'),results=$('matches')
   for(const control of $('mapModes').children)control.onclick=()=>{
    action=control.dataset.mapMode
@@ -869,23 +929,30 @@ function panel(which,page={}){
     list.append(select)
    }
    input.value=''
-   text('mapHelp',tips[action])
+   help()
   }
   if(page.plans)html.querySelector('[data-map-mode="plans"]').click()
-  function select(point,site,place){
+  if(page.city)toggle.click()
+  function select(point,site,place,selectedPlan){
    if(action==='plans'){
+    if(skyline){
+     if(selectedPlan)panel('plan',{plan:selectedPlan})
+     else text('mapHelp','Избери червена или оранжева точка или ползвай списъка.')
+     return
+    }
     const plan=game.city.plans.filter(q=>dist(q,point)<Math.max(61,52000/chart.clientWidth)).sort((a,b)=>dist(a,point)-dist(b,point))[0]
     if(plan)panel('plan',{plan})
     else text('mapHelp','Избери червена или оранжева точка или ползвай списъка.')
     return
    }
    if(action==='inspect'){
-    if(site)openSite(site)
+    if(site)openSite(site,site.sportsHall?site.funding.primary.item:null)
     else text('mapHelp','Тук няма светеща точка. Избери цветен маркер или отвори „Публични финанси“.')
     return
    }
    if(action==='route'){
     if(site)return routeSite(site)
+    if(!game.city.inside(point))return text('mapHelp','Избери цел в Люлин или в Западен парк.')
     game.nav={...game.city.clear(point,1),place}
     navigate()
     return
@@ -909,6 +976,7 @@ function panel(which,page={}){
    notify('here')
   }
   chart.onclick=e=>{
+   if(skyline)return
    const rect=chart.getBoundingClientRect()
    const {point,site,visit}=map.pick((e.clientX-rect.left)/rect.width,(e.clientY-rect.top)/rect.height,chart,action==='jump')
    if(visit&&(action==='jump'||action==='route'))select(visit,null,{bg:visit.bg,shop:visit})
@@ -946,7 +1014,7 @@ function panel(which,page={}){
    [row('Ходене и бягане','Ляв стик'),row('Завой с кола','← / →'),row('Огледай се','Плъзни по екрана'),row('Газ','▲'),row('Спиране и заден ход','Задръж ▼ R'),row('Курс с пътник','Стани максимче')]:
    [row('Движение и шофиране','W A S D · ↑ ← ↓ →'),row('Спиране и заден ход','Задръж S или ↓'),row('Огледай се','Плъзни или Q / C'),row('Поглед назад при шофиране','Задръж X или огледалото'),row('Стани максимче · започни или откажи курс','T в лека кола'),row('Качи се или слез · кола, BMX и транспорт','E'),row('Бягай · Скочи или прескочи ограда','Shift · Space'),row('Ръчна спирачка в кола','Space'),row('Карта · Клаксон · Повикай буса','M · H · R'),row('Телефон · Разследване','Y · U'),row('Клек · Претъркулване · Защита','K · L · O'),row('Финанси · Близък обект','I · F'),row('Магазини и блокове','B'),row('Пауза','Esc')]
   html.innerHTML=`<p><b>Телефон</b> · От иконата горе отвори „Разходи“. Избери документ, натисни „Следи“ и го запази в редакцията. „Сигнали“ предлага задачи по истински преводи. В „Действия“ включи разследване за суми до теб. Точките, услугите и разговорите са игрови.</p><p>Докато вървиш, виждаш най-близкия обект и сумите по документи. Избери знак € за всички записи. Докосни светеща фасада за договора или финансирането на обекта. При училища и градини контурът обозначава сградите в двора. Жълто означава плащане, оранжево — договор или план, червено — данни за проверка. Можеш да караш всяка лека кола. Приближи се до паркиран автомобил или спри до изчакващ шофьор. Избери „Открадни колата“. Ако патрул види кражбата, тръгва след теб. От картата можеш и да повикаш буса.</p>
-   ${controls.join('')}${row('Висок или близък изглед от трето лице',touch.matches?'Камера':'V')}<p>Кликни върху картата за телепорт или избери „Маршрут“. Качи се на трамвай 8, погали куче или разгледай магазините и блоковете. Отвори запис за сумите, участниците и източниците.</p>
+   ${controls.join('')}${row('Висок или близък изглед от трето лице',touch.matches?'Камера':'V')}<p>Отвори „Карта“ → „3D изглед“. Избери микрорайон и докосни блок за телепорт или задай маршрут. В „Досиета“ докосни точка или оцветен покрив за сумите и документите.</p>
    ${row('Мисии „На терен“',touch.matches?'Карта → Мисии':'N')}
    ${row('Снимка пеша · до паркирана кола „Снимай за ПЕДАЛ“',touch.matches?'Фотоапарат':'X')}
    ${row('Вдигни или свали чистачките',touch.matches?'Бутон до паркирана кола':'Z')}
@@ -1804,7 +1872,7 @@ async function boot(){
  const groves=fetch('./groves.json').then(r=>r.ok?r.json():null).catch(()=>null)
  const permits=fetch('./permits.json').then(r=>r.ok?r.json():null).catch(()=>null)
  const [photo,district,features,relief,shops,detail,park]=await Promise.all([loadSky(),...['district','features','relief','shops','streetscape','west-park'].map(async name=>{
-  const response=await fetch('./'+name+'.json')
+  const response=await fetch('./'+name+'.json'+(name==='streetscape'?'?v=skyline1':''))
   if(!response.ok)throw Error('Missing '+name)
   return response.json()
  })])
@@ -1882,8 +1950,10 @@ async function boot(){
    else panel('journeys')
   }else if(requested&&params.get('inside')==='1'&&retail.places.has(requested.id)){
    visitInside(retail.places.get(requested.id),Number(params.get('floor')))
-  }else if(requested)startWalk(requested)
-  else if(project){
+  }else if(requested){
+   startWalk(requested)
+   if(params.get('view')==='city')panel('map',{city:true})
+  }else if(project){
    const item=lookup(game.sites.flatMap(s=>s.items),project)
    const site=item&&game.sites.find(s=>s.id===item.site)
    if(site?.pin)atSite(site,item)

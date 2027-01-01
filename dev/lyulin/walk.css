@@ -296,6 +296,27 @@ body:not([data-ride=foot]) #entranceCue {display:none}
 
 #parkMap{display:flex;justify-content:space-between;align-items:center;gap:4px;padding-top:5px}
 #parkMap button{min-height:36px;color:#b1f5da;font-weight:800;font-size:clamp(11px,2.4vw,14px);padding:4px 6px}
+#parkMap #cityView{background:#184253;border:1px solid #6bdfcc8f;border-radius:10px;padding:4px 10px;white-space:nowrap;color:#cffff4}
+#parkMap #cityView[aria-pressed=true]{color:#10283a;background:#95efda}
+#skylineControls{display:flex;align-items:center;gap:4px;min-width:0;justify-content:flex-end}
+#skylineControls select{border:1px solid #ffffff3d;border-radius:9px;color:#fff4db;font:700 13px system-ui;min-width:0;max-width:175px;background:#10273d;height:38px;padding:0 6px}
+#skylineControls button{background:#28465c;color:#fff;border-radius:9px;font-size:22px;line-height:1;width:38px;height:38px;flex-shrink:0}
+#skylineControls button:disabled{opacity:.5}
+#atlasMap[data-span]{touch-action:none;cursor:grab}
+#atlasMap[data-span]:active{cursor:grabbing}
+@media(min-width:950px) and (min-height:570px){
+ #panel.map:has(#atlasMap[data-span]){width:min(96vw,calc(112dvh + 242px),1370px)}
+ #panel.map:has(#atlasMap[data-span]) #sheet{display:grid;grid-template-columns:minmax(0,1fr) clamp(340px,31vw,392px);column-gap:20px;align-items:start;grid-template-rows:repeat(6,auto) 1fr}
+ #panel.map #atlasMap[data-span]{grid-column:1;grid-row:1/8;margin:0}
+ #panel.map:has(#atlasMap[data-span]) .actions{gap:7px;justify-content:flex-start}
+ #panel.map:has(#atlasMap[data-span]) .actions button{font-size:13px;padding:8px 11px;min-height:38px}
+ #panel.map:has(#atlasMap[data-span]) .location{flex-wrap:wrap;gap:6px 12px}
+ #panel.map:has(#atlasMap[data-span]) #current{flex:1}
+}
+@media(max-width:370px){
+ #skylineControls button{width:32px}
+ #parkMap #cityView,#parkMap button{padding-inline:4px}
+}
 #gateJump{background:#184738;border-radius:10px}
 #clock:has(#rear:not([hidden])){padding:4px 5px 4px 10px;gap:6px}
 .dashboard {display:grid;line-height:1.15;white-space:nowrap}

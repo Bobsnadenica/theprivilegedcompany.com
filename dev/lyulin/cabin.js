@@ -178,7 +178,7 @@ function instruments(){
   }
   dial(129,kph,tram?80:160,'km/h')
   dial(639,tram?kph*.94:1+Math.min(5,kph*.093),tram?80:8,tram?'A':'×1000')
-  text(384,39,tram?'08   ·   ЛЮЛИН':type==='van'?'LYULIN EXPRESS':'SPORT','#e1e9ed',23)
+  text(384,39,tram?'08   ·   ЛЮЛИН':type==='van'?'LYULIN CITY':'SPORT','#e1e9ed',23)
   text(369,128,kph,'#fffae5',116)
   text(454,134,gear,accent,32)
   text(384,210,'km/h',accent,26)
