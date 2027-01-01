@@ -1,5 +1,5 @@
 import {fieldShader} from './district-light.js?v=street30'
-import {swatch} from './finishes.js?v=ride40'
+import {swatch} from './finishes.js?v=links51'
 import {boulevardFace} from './yoanna.js?v=ride40'
 import * as T from '../wreckshift/vendor/three.module.min.js'
 import {drawCorner,drawNeighbour} from './vladigerov.js'

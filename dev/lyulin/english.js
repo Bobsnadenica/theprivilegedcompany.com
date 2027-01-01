@@ -1726,6 +1726,10 @@ export const english={
  "Има плащане":"Payment recorded",
  // sound
  "Собственикът":"Car owner",
+ "Добре де, местя я.":"All right, I’ll move it.",
+ "Извинявай, с количка не се минава, нали?":"Sorry, there’s no room for a stroller, is there?",
+ "Ей сега освобождавам тротоара.":"I’ll clear the pavement right away.",
+ "Паркомясто още търся.":"Still looking for a parking space.",
  "Дядо Гошо":"Grandpa Gosho",
  // street-speaker
  "Баба Недка":"Granny Nedka",

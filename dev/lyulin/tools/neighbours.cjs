@@ -5,6 +5,12 @@ const site=process.env.SITE||'http://127.0.0.1:5393'
 
 async function verify(browser,touch){
  const page=await browser.newPage({viewport:touch?{width:390,height:844}:{width:1000,height:640},hasTouch:touch,isMobile:touch})
+ // This flow exercises the loud, filming owner. Calm and unseen lifts are
+ // covered independently without altering gameplay probabilities.
+ await page.route(/\/street-stories\.js(?:\?|$)/,async route=>{
+  const response=await route.fetch()
+  await route.fulfill({response,body:(await response.text()).replace('const roll=this.random()', 'const roll=.99').replace('1-this.random())*scripts.length','1-.99)*scripts.length')})
+ })
  const errors=[]
  const snap=async label=>{if(process.env.SHOTS)await page.screenshot({path:process.env.SHOTS+'/'+label+'.png'})}
  const click=selector=>page.locator(selector)[touch?'tap':'click']()

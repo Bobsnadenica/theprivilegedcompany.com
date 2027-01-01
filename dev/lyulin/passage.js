@@ -1,4 +1,4 @@
-import {connectWalkways,junction} from './concourse.js?v=walk3'
+import {connectWalkways,connectStation,junction} from './concourse.js?v=links51'
 import {clamp,dist,turn,walk} from './world.js'
 
 // Pairs of mapped OSM nodes on opposite sides. The connections, street-level
@@ -98,6 +98,7 @@ export function linkPassages(line){
    routes.push(route)
   }
   for(const end of station.ends)connectWalkways(end,routes)
+  connectStation(station)
  }
  return routes
 }
@@ -132,8 +133,11 @@ export function advancePassage(trip,person,angle,distance){
  // pressing across the corridor just short of (or just past) the junction.
  // A straight walk across the boulevard must never turn into the station.
  if(!path.inner&&Math.abs(side)>Math.abs(along)*2&&trip.side*Math.sign(side)>.65){
-  const offset=path.length/2-trip.s
-  if((side>0||path.outward)&&Math.abs(offset)<2.35){
+  let offset=side>0||path.outward?path.length/2-trip.s:Infinity
+  for(const gate of path.branches||[]){
+   if(gate.side*side>0&&Math.abs(gate.at-trip.s)<Math.abs(offset))offset=gate.at-trip.s
+  }
+  if(Math.abs(offset)<2.35){
    along=clamp(offset,-distance*.9,distance*.9)
   }
  }
@@ -168,7 +172,7 @@ export function passageGuide(trip,look){
  if(path.inner){
   const next=forward?path.outer:path.inner,distance=forward?path.length-s:s
   return {task:'До разклона · '+Math.ceil(distance)+' м',
-   hint:next.label+(forward?'':' · М · Каси'),street:next.a.station.name,station:next.a.station}
+   hint:path.through?next.end.toward+' · '+next.label:next.label+(forward?'':' · М · Каси'),street:next.a.station.name,station:next.a.station}
  }
  const door=forward?path.b:path.a
  let task=door.label+' · '+Math.ceil(forward?path.length-s:s)+' м'
@@ -188,5 +192,7 @@ export function passageGuide(trip,look){
   signs.push(arrow(yaw-Math.PI/2)+' М · Каси')
   hint=signs.join('   ·   ')
  }
+ const nearby=path.branches?.filter(gate=>Math.abs(gate.at-s)<3.15)
+ if(nearby?.length)hint=nearby.map(g=>arrow(yaw-g.side*Math.PI/2)+' '+(g.link.through?g.next.end.toward:g.next.label)).join('   ·   ')
  return {task,hint,street:door.street,station:door.station}
 }

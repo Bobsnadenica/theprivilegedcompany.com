@@ -1,6 +1,6 @@
-import {t as ui} from './language.js?v=morning1'
+import {t as ui} from './language.js?v=links51'
 import * as T from '../wreckshift/vendor/three.module.min.js'
-import {impactAt,ease,pedalSite} from './street-stories.js?v=pedal2'
+import {impactAt,ease,pedalSite} from './street-stories.js?v=links51'
 
 // One prop for the whole walk. Take the launch point from the animated palm.
 // A short rebound and a smaller skip follow the first free flight.

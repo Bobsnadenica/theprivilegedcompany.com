@@ -88,3 +88,12 @@ function locate({city,cars},s){
 export function lookup(records,id){
  return id&&(records.find(r=>r.id===id)||records.find(r=>r.kind==='ledger'&&r.relatedIds?.includes(id))||records.find(r=>r.relatedIds?.includes(id)))
 }
+
+// Preserve all existing building and street indices. These features come
+// from the public atlas and have already been converted to game metres.
+export function westernSites(city,west){
+ if(!west||west.timestamp!==city.timestamp||west.origin.join()!==city.origin.join())return
+ city.coreBounds=city.bounds
+ city.bounds=[west.edge,...city.bounds.slice(1)]
+ for(const k of ['blocks','ground','roads','trees'])city[k]=city[k].concat(west[k])
+}

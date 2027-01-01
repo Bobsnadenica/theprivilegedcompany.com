@@ -1,26 +1,27 @@
 import {setHidden,viewport} from './hud.js?v=fast1'
-import {bg,t,latin,homeAddress,streetName} from './language.js?v=morning1'
-import {arcade} from './market.js?v=ride40'
-import {roomAtHome} from './flat.js?v=ride40'
+import {bg,t,latin,homeAddress,streetName} from './language.js?v=links51'
+import {arcade} from './market.js?v=links51'
+import {roomAtHome} from './flat.js?v=links51'
 import {residence,moveHome,guideOut,walkingHome,approachHome,zone,homeHint,homeAction,talkAtHome} from './residence.js?v=real1'
-import {materialRevision} from './finishes.js?v=ride40'
-import {homeScene} from './residence-scene.js?v=ride40'
-import {newsroom} from './pocket.js?v=film50'
-import {pedalSite} from './street-stories.js?v=pedal2'
+import {materialRevision} from './finishes.js?v=links51'
+import {homeScene} from './residence-scene.js?v=links51'
+import {newsroom} from './pocket.js?v=links51'
+import {pedalSite} from './street-stories.js?v=links51'
 import {linkFunding} from './funding.js?v=street1'
-import {linkPassages,fromPlatform,nearStall,passageGuide} from './passage.js?v=morning1'
+import {linkPassages,fromPlatform,nearStall,passageGuide} from './passage.js?v=links51'
 import {mapping} from './coordinates.js'
-import {transitData,placeTransit,arrive} from './transit.js'
+import {transitData,placeTransit,arrive} from './transit.js?v=links51'
 import {extra,mountPulse} from '../public-money/pulse.js'
 import {ids} from '../public-money/model.js'
 import {loadFinance,renderFinance} from './finance.js?v=parks1'
-import {metroLine,nearEntrance,enterMetro,metroZone,onIsland,axis,platformEnd,platformGuide,moveMetro,boardMetro,stationMenu,trainFrame} from './metro.js?v=morning1'
-import {underground} from './platform.js?v=ride40'
+import {metroLine,nearEntrance,enterMetro,metroZone,onIsland,axis,platformEnd,platformGuide,moveMetro,boardMetro,stationMenu,trainFrame} from './metro.js?v=links51'
+import {underground} from './platform.js?v=links51'
 import {retailDirectory,nearStore,walkingIn,roomFor,moveInside,nearGate,directoryPanel} from './interiors.js?v=halls42'
-import {retailScene} from './retail-scene.js?v=halls42'
-import {locateSites,lookup,colors} from './sites.js'
-import {nearbySite,streetCard} from './walk-money.js?v=morning1'
-import {spending,siteLabels,atlasURL} from './spending.js?v=morning1'
+import {retailScene} from './retail-scene.js?v=links51'
+import {paymentMap,paidPanel} from './paid-map.js?v=links51'
+import {westernSites,locateSites,lookup,colors} from './sites.js?v=links51'
+import {nearbySite,streetCard} from './walk-money.js?v=links51'
+import {spending,siteLabels,atlasURL} from './spending.js?v=links51'
 import {followRoad} from './chase.js?v=film50'
 import {simulationSteps,frameCounter} from './quality.js?v=life22'
 import {world,dist,turn,clamp,walk} from './world.js?v=life22'
@@ -32,11 +33,11 @@ import {withPark,startSprint,canSprint,gates} from './west-park.js?v=park1'
 import {laneVisits} from './metro-parking.js?v=ride40'
 import {cityData,approach} from './streetscape.js?v=halls42'
 import {makeIndex,metroViews,shopTerms,shopMatcher,categoryOf,categories,streetView,satellite} from './places.js?v=halls42'
-import {Game} from './game.js?v=guide41'
+import {Game} from './game.js?v=links51'
 import {castLife} from './life.js?v=morning1'
-import {departureShot,windowView,leavingView,duration} from './departure.js?v=real1'
-import {graphics,loadSky,preloadModels} from './scene.js?v=film50'
-import {navigator as mapUI} from './map.js?v=halls42'
+import {departureShot,windowView,leavingView,duration} from './departure.js?v=links51'
+import {graphics,loadSky,preloadModels} from './scene.js?v=links51'
+import {navigator as mapUI} from './map.js?v=links51'
 import {createSound} from './sound.js?v=city4'
 import {connect,board} from './service.js'
 import {plans,approachPlan,planCard,nearbyPlan} from './planning.js?v=street2'
@@ -490,7 +491,7 @@ function controls(){
  text('headline',next?'Репортер · '+next.name+'  /  '+next.topic:'София · Район „Люлин“')
  text('lead',next?next.lead+' Спри в синия кръг за снимка и провери обществената поръчка по документи.':'Всички проверки са готови! Избери нов маршрут от картата или повтори любимия си репортаж.')
  text('reportStart',view?(next?done.size?'Продължи проверките  →':'Започни проверка  →':'Всички проверки  →'):'Зареждане…')
- for(const [id,title] of Object.entries({how:'Как се играе',pause:'Пауза',atlas:'Карта',camera:'Висока камера (V)',radar:'Отвори картата',close:'Затвори',gas:'Газ',reverse:'Задръж за спиране и заден ход',honk:'Клаксон'})){
+ for(const [id,title] of Object.entries({how:'Как се играе',pause:'Пауза',atlas:'Карта',camera:'Висока камера (V)',radar:bg?'Карта на плащанията и метрото':'Payment and metro map',close:'Затвори',gas:'Газ',reverse:'Задръж за спиране и заден ход',honk:'Клаксон'})){
   $(id).ariaLabel=title;$(id).title=title
  }
 }
@@ -740,7 +741,7 @@ function files(html,page){
  let live=true
  text('heading',page.missions||page.task?'На терен':'Строежи и сделки')
  html.innerHTML='<p role="status">Зареждане на документите…</p>'
- import('./records.js?v=guide41').then(async mod=>{
+ import('./records.js?v=links51').then(async mod=>{
   const data=await mod.records()
   if(!live)return
   mod.mountFiles(html,data,game,page,{
@@ -926,6 +927,10 @@ function panel(which,page={}){
  }else if(which==='shops'){
   text('heading','Разгледай Люлин')
   directory(html,gameOn)
+ }else if(which==='paid'){
+  text('heading',bg?'Къде е платено?':'Where did the money go?')
+  if(!dialog.open)dialog.showModal()
+  paidPanel(html,game,map,walks,{bg,latin,atSite,openSite,startWalk,all:()=>panel('map')})
  }else if(which==='map'){
   text('heading','Люлин City')
   const p=game.player
@@ -942,6 +947,7 @@ function panel(which,page={}){
     <button data-map-mode="plans" aria-pressed="false">Строежи</button>
    </div>
    <div id="parkMap">
+    <button data-do="paid">€ ${bg?'Платено':'Payments'}</button>
     <button id="cityView" aria-pressed="false" aria-controls="atlasMap">3D изглед</button>
     <button id="parkToggle"></button><button id="gateJump">Западна порта ↗</button>
     <div id="skylineControls" hidden>
@@ -1014,7 +1020,7 @@ function panel(which,page={}){
    try{
     if(skyline){skyline.close();skyline=null}
     else{
-     const {birdseye}=await import('./birdseye.js?v=morning1')
+     const {birdseye}=await import('./birdseye.js?v=links51')
      if(!chart.isConnected||!dialog.open)return
      skyline=birdseye(game,chart,toolbar,select)
     }
@@ -1228,7 +1234,7 @@ $('sheet').onclick=e=>{
  if(key==='resume'){resume();return}
  if(key==='block'){startWalk(game.life.home,false);return}
  if(key==='missions'||key==='records'){panel('records',{missions:key==='missions'});return}
- if(key==='help'||key==='journeys'||key==='map'||key==='shops'||key==='spending'){panel(key);return}
+ if(key==='help'||key==='journeys'||key==='map'||key==='paid'||key==='shops'||key==='spending'){panel(key);return}
  resume()
  if(['home','van','tram'].includes(key)&&pursuitBlocksTravel())return
  if(['home','restart','route'].includes(key)){
@@ -1258,7 +1264,8 @@ $('reportStart').onclick=()=>startLife('report')
 $('job').onclick=()=>game.nav?.field?panel('records',{task:game.nav.field}):panel('spending')
 $('inspect').onclick=()=>openSite(nearest)
 $('pause').onclick=()=>panel('pause')
-$('radar').onclick=$('atlas').onclick=()=>panel('map')
+$('radar').onclick=()=>panel('paid')
+$('atlas').onclick=()=>panel('map')
 function enterCity(){
  if(mode==='play')return
  mode='play';document.body.dataset.mode=mode
@@ -1312,7 +1319,7 @@ function departHome(){
  const screen=$('prologue')
  screen.dataset.stage='landing'
  screen.style.setProperty('--played','0')
- screen.style.setProperty('--fade','0')
+ screen.style.opacity='1'
  screen.hidden=false
  $('beginLife').focus({preventScroll:true})
  sound.play('exit')
@@ -1320,6 +1327,9 @@ function departHome(){
 }
 function beginLife(){
  if(mode!=='prologue')return
+ // Continue on the precise last footfall, including skip and reduced motion.
+ Object.assign(game.person,leavingView(game.life.home,1,innerWidth/innerHeight<.94).actor)
+ destination=null
  opening=null
  clear()
  $('prologue').hidden=true
@@ -1343,12 +1353,13 @@ function openingFrame(dt){
   if(shot.stage==='street')sound.play('exit')
  }
  if(shot.stage==='lift')text('floorDial','↓  '+(shot.floor||(bg?'П':'G')))
- if(shot.stage==='street')screen.style.setProperty('--fade',clamp((shot.exitProgress-.8)*5,0,1))
+ if(shot.stage==='street')screen.style.opacity=String(Math.min(1,(1-shot.exitProgress)*2.5))
  screen.style.setProperty('--played',sceneTime/duration)
  if(shot.outside||shot.stage==='street'){
   const home=game.life.home
   const lens=shot.outside?windowView(home,shot):leavingView(home,shot.exitProgress,aspect<.94)
-  view.frame(tick,dt,look,0,mode,false,changed||dirty,false,false,lens)
+  if(lens.actor)Object.assign(game.person,lens.actor)
+  view.frame(tick,dt,lens.actor?.yaw??look,0,mode,false,changed||dirty,false,false,lens)
  }
  if(shot.stage!=='street')drawHome(opening,tick,shot)
  dirty=false
@@ -2072,9 +2083,22 @@ function animate(now){
   tilt*=Math.exp(-dt*2.1)
  }
  sound.update(dt,game.bike?'bike':p.type,Math.abs(p.speed),Math.abs(key.go),0,rainy&&!game.passage,game.person.gait,p.rpm,game,look)
+ // Ease the view down the connecting tunnel on a sustained lateral turn.
+ // Retain the world bearing for held movement, and yield to manual orbit.
+ const trip=game.passage
+ if(trip){
+  let angle=0
+  if(trip.path.inner&&!drag&&orbit<=0&&!reduced){
+   const tangent=trip.path.sample(trip.s).yaw+(trip.forward?0:Math.PI)
+   const change=turn(look,tangent)
+   const reach=Math.min(trip.s,trip.path.length-trip.s)
+   if(Math.abs(change)<1.86)angle=change*clamp((reach-1.1)/3.2,0,1)
+  }
+  trip.bend=((trip.bend||0)-angle)*Math.exp(-dt*5)+angle
+ }
  const rear=down('KeyX')&&(p.type==='car'||p.type==='van')
  const inspected=!game.lens&&scan(game,dt)
- view.frame(tick,dt,look+(rear?Math.PI:0),tilt,mode,key.stop||key.brake||key.go*game.player.speed<0,dirty,highView,inspected)
+ view.frame(tick,dt,look+(trip?.bend||0)+(rear?Math.PI:0),tilt,mode,key.stop||key.brake||key.go*game.player.speed<0,dirty,highView,inspected)
  hud(shop||null)
  phone.hud()
  dirty=false
@@ -2102,6 +2126,8 @@ async function boot(){
  preloadModels()
  text('reportStart',bg?'Карта на Люлин…':'Loading map…')
  const finance=loadFinance().catch(err=>{financeError=true;console.error('Spending register',err);return []})
+ const western=fetch('./west-sites.json?v=links51').then(r=>r.ok?r.json():null).catch(()=>null)
+ const paymentHistory=extra('history').catch(()=>null)
  const mobilityData=extra('mobility').catch(()=>null)
  const services=extra('services').catch(()=>null)
  const groves=fetch('./groves.json').then(r=>r.ok?r.json():null).catch(()=>null)
@@ -2116,6 +2142,7 @@ async function boot(){
  })])
  await stage(bg?'Улици и сгради…':'Building streets…')
  const raw=withPark(cityData(district,features,relief,shops,detail),park)
+ westernSites(raw,await western)
  const plantingPlan=await greenery
  if(plantingPlan?.timestamp===district.timestamp)raw.greenery=plantingPlan
  raw.park.planting=planting(raw.park,await groves)
@@ -2141,6 +2168,7 @@ async function boot(){
  progress()
  await stage(bg?'Данни за обектите…':'Loading records…')
  game.sites=locateSites(game,await finance)
+ game.paidMap=paymentMap(game.sites,await paymentHistory)
  phone=newsroom(game,{panel,resume,store,align,canvas,dusk,rainy,insideScene,say:announce,look:()=>look,active:()=>active,project:view.project,openSite,atSite,routeSite,
   goHome:()=>startWalk(game.life.home,false),face(a){look=a;tilt=.12},
   arriveHome(){startWalk(approachHome(game.life.home),false)},

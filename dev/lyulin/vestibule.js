@@ -27,11 +27,12 @@ export function corridor({path,ground,flat,side,sign}){
  // The numbered exits swap left/right when approaching from the far side.
  for(const reverse of [false,true]){
   const next=reverse?inner:outer
-  const left=reverse?next.b:next.a,right=reverse?next.a:next.b
+  const swap=reverse&&!path.through
+  const left=swap?next.b:next.a,right=swap?next.a:next.b
   const at=d=>reverse?d:length-d,angle=reverse?0:Math.PI
   sign(at(4.5),0,ground+2.71,angle,'← №'+left.ref+'       №'+right.ref+' →',
-   reverse?'↑ М':next.outward?'↑ още':'')
-  const label=reverse?'М    Каси':next.label
+   path.through?next.end.toward:reverse?'↑ М':next.outward?'↑ още':'')
+  const label=path.through?next.end.toward:reverse?'М    Каси':next.label
   for(let d=length-6;d>11;d-=23)sign(at(d),0,ground+2.78,angle,label,'↑')
  }
 }

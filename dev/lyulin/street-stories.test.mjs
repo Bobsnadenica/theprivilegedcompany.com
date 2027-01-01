@@ -55,7 +55,7 @@ test('brushing a car leaves its wipers, owner, dialogue and cooldown untouched',
  const yaw=Math.atan2(car.x-start.x,car.z-start.z)
  advance(3,{go:1,steer:0},yaw)
  assert.ok(g.vehicleGap(car,g.person)<.34)
- assert.ok(!s.active&&!car.wipers&&s.firstCar&&!s.nextCar)
+ assert.ok(!s.active&&!car.wipers&&!s.last.has(car)&&!s.nextCar)
  assert.ok(!sounds.includes('alarm')&&!lines.size)
  assert.equal(s.liftable,car)
  g.liftWipers()
@@ -160,7 +160,7 @@ test('a PEDAL photo keeps the selected car without lifting the blades or summoni
  advance(.74)
  assert.equal(s.active.pedal,car)
  assert.ok(s.active.capture&&!s.active.kicker)
- assert.ok(!car.wipers&&!car.claimed&&s.firstCar&&!s.nextCar)
+ assert.ok(!car.wipers&&!car.claimed&&!s.last.has(car)&&!s.nextCar)
  assert.ok(sounds.includes('shutter')&&!sounds.includes('alarm'))
  advance(1)
  assert.equal(s.parkingTarget,car)
@@ -311,4 +311,19 @@ test('the phone clears the hand, makes a smaller bounce and comes to rest',()=>{
  assert.ok(flight(1.12,1.44)>.1&&flight(1.12,1.44)<.3)
  assert.equal(flight(1.6,1.44),0)
  for(let t=0;t<1.6;t+=.01)assert.ok(flight(t,1.44)>=0)
+})
+
+test('even a first wiper lift can be unseen or receive a calm, unfilmed reply',()=>{
+ for(const roll of [.1,.6,.98]){
+  const {g,car,s,advance,sounds,lines}=setup(()=>roll)
+  Object.assign(g.person,walk(car,car.yaw,.08,1.56))
+  g.liftWipers()
+  advance(3)
+  assert.ok(car.wipers)
+  assert.equal(sounds.includes('alarm'),roll>.67)
+  if(roll<.34){assert.ok(!s.active&&!lines.size);continue}
+  assert.equal(s.active.reaction,roll>.67?'angry':'calm')
+  assert.equal(s.active.owner.film>0,roll>.67)
+  assert.ok(lines.size)
+ }
 })

@@ -1,6 +1,6 @@
 import {clamp,walk,dist} from './world.js'
 import {toggleBike} from './bmx.js?v=city4'
-import {approachSpeaker,speakerStep} from './street-speaker.js?v=street1'
+import {approachSpeaker,speakerStep} from './street-speaker.js?v=links51'
 
 export const weatherNames=['Ясно','Дъжд','Буря','Сняг']
 export const clockText=h=>[Math.floor(h)%24,Math.floor(h*60)%60].map(n=>String(n).padStart(2,'0')).join(':')
@@ -11,18 +11,23 @@ const updates=[
  'Прогноза · Край спирките се очакват локални превалявания от преминаващи автомобили.',
  'Обява · Разменям две плочки за тротоар за една, която не пръска.'
 ]
+// Keep old event numbers stable for existing saves. Parking belongs to wiper lifts only.
 const stories=[
  ['Ти от телевизията ли си?','„Снимай и нашия вход.“','Баба Недка пази тетрадка с датите на три ремонта.','Прегледай договорите','Питай за точния обект и годината.','payments','Поискай рецептата за мекици','Записа я на гърба на протокола.','meal'],
- ['Мястото е мое','Туба пази паркомястото.','Върху нея някой е написал „Частна собственост на входа“.','Премести тубата','Отдолу пишеше „Резервирано“.','energy','Мини пеша','Бензинът пак поскъпна.','rest'],
+ null,
  ['Ремонт на ремонта','„Това тук вече го разкопаваха.“','Съсед иска да провериш кой е получил парите.','Виж преводите','Провери по име на обект.','payments','Започни проверка','Избери сигнал и свери сумата.','mail'],
  ['Контрола!','„Билетчето, моля.“','Контрольорът те заговаря на спирката.','Вземи билет · 1 €','За следващото пътуване.','ticket','Продължи пеша','Този път ще спестиш един билет.','rest'],
  ['Домоуправителят','„Събираме за асансьора.“','Пликът е празен. До него пише „Фонд бъдеще“.','Дай 2 €','Асансьорът стига до втория.','dues','Поискай отчет','Касиерът спешно излезе в отпуск.','desk'],
- ['Не съм спрял','„Чакам човек.“','Колата е на аварийни от вчера.','Провери маршрута','Избери обход през картата.','map','Изчакай човека','Вече чакаш и ти.','rest'],
+ null,
  ['Мама звъни','„И да вземеш хляб!“','Сирените заглушават списъка за пазаруване.','Вдигни','„Сложи си поне шапка като тичаш!“','rest','Пропусни','Ще ти остави бележка.','home'],
  ['Това куче не хапе','Кучето има друго мнение.','Погледът му е прикован в закуската ти.','Сподели закуската','Спечели приятел. Изгуби баничка.','energy','Отдалечи се бавно','Сега то разхожда теб.','rest'],
  ['Обществено обсъждане','Петима говорят едновременно.','„Парк!“ • „Гаражи!“ • „Магазин!“ • „Тишина!“ • „Кой ми запуши колата?“','Виж документите','Провери какво е записано.','desk','Избери сигнал','Провери твърдение по източник.','mail'],
- ['Знаеш ли кой съм аз?','„Колата я взех вчера!“','Водачът оглежда одрасканата броня.','Предложи сервиз','Запази адреса на сервиза.','car','Извини се','Прие извинението след дълга лекция.','rest']
-].map(([t,q,s,a,b,c,x,y,z])=>[t,q,s,[a,b,c],[x,y,z]])
+ null,
+].map(row=>{
+ if(!row)return null
+ const [t,q,s,a,b,c,x,y,z]=row
+ return [t,q,s,[a,b,c],[x,y,z]]
+})
 import {chassis} from './ride-dynamics.js?v=city4'
 export {chassis}
 export const drives=['Предно','Задно','4×4','Бус']
@@ -177,6 +182,7 @@ export function district(game,api){
   }
  }
  d.meet=i=>{
+  if(!stories[i]||d.speaker)return 'Изчакай свободен момент на улицата, пеша.'
   if(i===6)return 'Мама ще се обади по телефона.'
   if(game.nav||game.stories.active||game.encounter.wanted||game.ride||game.carAction||game.bike||game.passage||game.jumped||game.vault)
    return 'Излез пеша на улицата и приключи текущата задача.'
@@ -248,10 +254,10 @@ export function district(game,api){
   if(!priorWanted&&c.wanted){d.event=6;next=clock+55}
   if(priorWanted&&!c.wanted)d.event=null
   priorWanted=c.wanted
-  speakerStep(game,d,dt)
+  speakerStep(game,d,dt,api.look?.())
   if(v)d.arrivedBy=v.type
   if(clock>=next&&foot&&!game.nav&&!c.wanted&&!game.stories.active&&!game.passage){
-   const i=d.arrivedBy==='bus'?3:d.arrivedBy==='car'?5:dist(game.life.home,p)<30?4:game.dogs.some(x=>dist(x,p)<8)?7:[0,1,2,8][Math.floor(clock/75)%4]
+   const i=d.arrivedBy==='bus'?3:dist(game.life.home,p)<30?4:game.dogs.some(x=>dist(x,p)<8)?7:[0,2,8][Math.floor(clock/75)%3]
    if(d.meet(i))next=clock+4
    else d.arrivedBy=null
   }

@@ -1,9 +1,9 @@
 import * as T from '../wreckshift/vendor/three.module.min.js'
 import {roomLight} from './room-light.js?v=street30'
 import {clamp,dist,walk,rand} from './world.js'
-import {interior,interiorKit,walker,follow,batch} from './indoor-kit.js?v=ride40'
-import {decorate,paving,finish} from './finishes.js?v=ride40'
-import {kilim,windows,landings,study,entryway,library,controller,television,kitchen,bedroom} from './household.js?v=ride40'
+import {interior,interiorKit,walker,follow,batch} from './indoor-kit.js?v=links51'
+import {decorate,paving,finish} from './finishes.js?v=links51'
+import {kilim,windows,landings,study,entryway,library,controller,television,kitchen,bedroom} from './household.js?v=links51'
 import {H,TOP,FRONT,BACK,DOOR,JAMB,CAB,flatDoorAngle,frontDoor,footing} from './residence.js?v=real1'
 import {frontWalk} from './gardens.js?v=entry1'
 
@@ -53,7 +53,7 @@ export function porch(scene,city){
  // One instanced draw for weathered concrete panels, joints and edging.
  // The path shares the door transform, including on oblique facades.
  const paving=new T.Group(),tiles=batch(paving,finish('chips')),rng=rand(637)
- group.add(paving)
+ scene.add(paving)
  tiles(0x696964,0,.002,-.5,2,.026,1)
  const shades=[0xbab5a8,0xb3ada0,0xaaa799,0xc0baac,0xaea99f]
  for(let row=0;row<14;row++){
@@ -65,17 +65,18 @@ export function porch(scene,city){
  }
  tiles.end()
  let current,path
- return (home,p,hidden)=>{
+ return (home,p,hidden,portal=false)=>{
   if(current!==home){
    current=home
    path=home?frontWalk(frontDoor(home),city):null
    if(path){
     group.position.set(path.x,0,path.z);group.rotation.y=path.yaw
-    paving.visible=path.length>.75
+    paving.position.copy(group.position);paving.rotation.copy(group.rotation)
     paving.scale.set(path.half,1,Math.max(.1,path.length))
    }
   }
   group.visible=!!home&&!hidden&&Math.hypot(p.x-home.door[0],p.z-home.door[1])<110
+  paving.visible=!!path&&path.length>.75&&(portal||group.visible)
   if(!group.visible)return path
   const open=clamp((4.25-dist(path,p))/2.5,0,1)
   for(const {door,s} of hinges)door.rotation.y=-s*open*open*(3-2*open)*pi*.48
@@ -411,6 +412,12 @@ export function homeScene(renderer,person,bg,district){
  const pane=interiorKit(glass),street=interiorKit(exit),leaf=domestic(door)
  pane.lit(0xbad8de,0,TOP+1.54,-.15,2.52,2.25,.04);pane.end()
  street.lit(0xffedc4,0,1.31,-.23,2.58,2.68,.04);street.end()
+ // A solid sill and an exterior apron bridge the two depth buffers.
+ const sill=domestic(scene)
+ sill.chips(0x887d70,0,-.076,-.54,2.5,.15,1.15)
+ sill.steel(0x95897b,0,.005,-.025,2.39,.012,.14)
+ for(const x of [-.61,0,.61])sill.box(0x56514b,x,0,-.58,.008,.003,1.04)
+ sill.end()
  const streetDoors=[-1,1].map(s=>{
   const panel=new T.Group(),k=domestic(panel)
   scene.add(panel);panel.position.set(s*1.17,0,.03)
@@ -483,7 +490,7 @@ export function homeScene(renderer,person,bg,district){
   exit.visible=shot?.stage!=='lobby'
   const m=p.mother
   lift(p.lift)
-  hero(scene,p.x,p.y,p.z,p.yaw,time,p.speed)
+  hero(scene,p.x,p.y,p.z,p.yaw,time,p.speed,true,false,p.exitGait==null?null:{gait:p.exitGait})
   mother(scene,m.x,TOP,m.z,m.yaw,time,m.speed,p.y>=TOP-H,p.speech>0)
   camera.aspect=innerWidth/innerHeight
   if(shot){

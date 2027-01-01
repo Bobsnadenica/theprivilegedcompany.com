@@ -1,4 +1,4 @@
-import {t as ui,bg as bulgarian} from './language.js?v=morning1'
+import {t as ui,bg as bulgarian} from './language.js?v=links51'
 import {dossier,localLead} from './street-leads.js?v=city4'
 import {rows,ids,sources,docs,esc,money,fields,date,labels,sum,months} from '../public-money/model.js'
 import {projectEvidence} from '../public-money/projects.js'
@@ -9,9 +9,9 @@ import {sectors,rank as groupRank} from '../public-money/flows.js'
 import {assessment,residentLabel,populationSource} from './resident.js'
 import {activity,latestPeriod,notebook,rankAt,ranks,findRows,statement,watched,snapshot,changes,changeCount,earlierPayment,recordValue,euros,firm,isContract,isPayment,siteOf,comparable} from './notebook.js?v=city4'
 import {dist} from './world.js'
-import {pedalSite} from './street-stories.js?v=pedal2'
+import {pedalSite} from './street-stories.js?v=links51'
 import {tours,progress} from './fieldwork.js'
-import {clockText,weatherNames} from './neighborhood.js?v=civic5'
+import {clockText,weatherNames} from './neighborhood.js?v=links51'
 
 const base='https://www.theprivilegedcompany.com/share/public-money/'
 const url=r=>base+'?id='+encodeURIComponent(r.id)
@@ -400,7 +400,7 @@ export function reporter(game,api){
    out+=sub('Записът е по избор и остава само в паметта. Натисни отново за последните секунди. Работи в съвместими браузъри.')
    out+=actions(btn(info.camera?'Камерата е подобрена':'Подобри камерата · 25 €',()=>{
     if(!info.camera&&book.credit('Камера',-25)){info.camera=true;book.save();screen(tab)}else toast(info.camera?'Вече е подобрена.':'Недостатъчна сума.')
-   }))+heading('Квартални случки')+sub('Избери среща на улицата. Докосни репликата над човека, за да отговориш.')+actions(...local.events.map((e,i)=>btn(esc(e[0]),i===6?()=>screen('event',{i}):run(()=>local.meet(i)))))
+   }))+heading('Квартални случки')+sub('Избери среща на улицата. Докосни репликата над човека, за да отговориш.')+actions(...local.events.map((e,i)=>e&&btn(esc(e[0]),i===6?()=>screen('event',{i}):run(()=>local.meet(i)))).filter(Boolean))
   }else if(tab==='assign'||tab==='interview'){
    title=tab==='assign'?'Обекти за репортаж':'Разговор на улицата'
    const lead=tab==='interview'&&localLead(game,rows)

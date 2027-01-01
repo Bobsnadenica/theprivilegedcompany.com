@@ -2,17 +2,18 @@ import {walk,dist,turn} from './world.js'
 
 // The phone can request a meeting, but the speaker must have room to walk
 // up to the player. Keep one resident at a time, outside the traffic lanes.
+// Keep old event numbers stable for existing saves. Parking belongs to wiper lifts only.
 export const speakers=[
  ['Баба Недка','Ти от телевизията ли си?'],
- ['Съседът','Мястото е мое! Не видя ли тубата?'],
+ null,
  ['Съседът','Това тук вече го разкопаваха.'],
  ['Контрольорът','Билетчето, моля.'],
  ['Домоуправителят','Събираме за асансьора.'],
- ['Шофьорът','Не съм спрял. Чакам човек.'],
+ null,
  null,
  ['Стопанинът','Спокойно, това куче не хапе.'],
  ['Съседката','Парк или гаражи? Ти как мислиш?'],
- ['Шофьорът','Колата я взех вчера!']
+ null,
 ]
 function clear(game,p){
  const {city}=game
@@ -44,24 +45,44 @@ export function approachSpeaker(game,i,look){
     if(road.d<road.w*.5-.25){safe=false;break}
    }
    if(safe&&game.encounter.actors.some(a=>a.model?.visible&&dist(target,a)<.86))continue
-   if(safe)return {...far,origin:far,target,yaw:bearing+Math.PI,speed:0,i,age:0,ready:false}
+   if(safe)return {...far,origin:far,target,yaw:bearing+Math.PI,speed:0,i,age:0,ready:false,last:{x:p.x,z:p.z}}
   }
  }
 }
-export function speakerStep(game,d,dt){
+// Keep a departing neighbour walking on the pavement until out of view.
+function nextStretch(game,s){
+ const bearing=Math.atan2(s.origin.x-s.target.x,s.origin.z-s.target.z)
+ for(const bend of [0,.5,-.5,1.1,-1.1,1.57,-1.57]){
+  let q
+  for(let n=.38;n<3.6;n+=.38){
+   const point=walk(s,bearing+bend,n),road=game.city.street(point.x,point.z)
+   if(!clear(game,point)||road.d<road.w*.5-.25)break
+   q=point
+  }
+  if(q&&dist(q,s)>1.1)return q
+ }
+}
+export function speakerStep(game,d,dt,look=game.person.yaw){
  const s=d.speaker
  if(!s)return
  const p=game.person,distance=dist(s,p)
- if(game.ride||game.bike||game.passage||game.carAction||game.stories.active||game.encounter.over||
-    game.encounter.wanted||game.nav||s.life!==game.life||distance>10||!clear(game,s)){
-  if(s.i===d.event)d.event=null
+ const behind=(s.x-p.x)*Math.sin(look)+(s.z-p.z)*Math.cos(look)<-5
+ if(game.passage||game.encounter.over||s.life!==game.life||distance>52||
+    (s.leaving&&distance>8&&behind)||game.city.blocks(s.x,s.z,.33)||
+    (s.last&&dist(p,s.last)>16)){  if(s.i===d.event)d.event=null
   d.speaker=null
   return
  }
+ s.last??={}
+ s.last.x=p.x;s.last.z=p.z
  s.age+=dt
- if(s.age>35||distance>6.2||d.event!==s.i)s.leaving=true
+ if(game.ride||game.bike||game.carAction||game.stories.active||game.nav||game.encounter.wanted||s.age>35||distance>6.2||d.event!==s.i)s.leaving=true
  if(s.leaving&&d.event===s.i)d.event=null
- const goal=s.leaving?s.origin:s.target
+ if(s.leaving&&dist(s,s.away||s.origin)<.2&&s.age>=(s.retry||0)){
+  s.away=nextStretch(game,s)||s.away||s.origin
+  s.retry=s.age+.8
+ }
+ const goal=s.leaving?s.away||s.origin:s.target
  const remaining=dist(s,goal)
  const moving=remaining>.075&&(s.leaving||distance>1.92)
  const to=moving?goal:p
@@ -71,6 +92,6 @@ export function speakerStep(game,d,dt){
  if(moving){
   const k=Math.min(1,s.speed*dt/remaining)
   s.x+=(goal.x-s.x)*k;s.z+=(goal.z-s.z)*k
- }else if(s.leaving){d.speaker=null;return}
+ }
  s.ready=!s.leaving&&distance<3.45&&sight(game,s)
 }

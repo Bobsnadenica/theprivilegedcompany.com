@@ -1,4 +1,4 @@
-import {ease} from './street-stories.js'
+import {ease} from './street-stories.js?v=links51'
 import {dist,walk,clamp,turn} from './world.js'
 
 // Times are simulation seconds. A swing has a wind-up, one contact frame

@@ -1,10 +1,10 @@
-import {t as ui,bg as bulgarian} from './language.js?v=morning1'
+import {t as ui,bg as bulgarian} from './language.js?v=links51'
 // The atlas borrows the street renderer’s vector layers, surveyed shells
 // and parked vehicles. No extra map tiles, 3D scene or graphics context.
 import {ShapeUtils} from '../wreckshift/vendor/three.module.min.js'
 import {roofSections} from '../public-money/landmarks.js'
 import {pitchFaces,roofFrame} from './roofing.js?v=skyline1'
-import {colors} from './sites.js'
+import {colors} from './sites.js?v=links51'
 import {rand,clamp} from './world.js'
 
 const tilt=.71,up=Math.sqrt(1-tilt*tilt)

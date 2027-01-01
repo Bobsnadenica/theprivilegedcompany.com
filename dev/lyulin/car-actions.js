@@ -1,6 +1,6 @@
 import {clamp,dist,turn,walk} from './world.js'
 import {stop} from './physics.js'
-import {ease} from './street-stories.js'
+import {ease} from './street-stories.js?v=links51'
 
 const sideOf=(car,p)=>(p.x-car.x)*Math.cos(car.yaw)-(p.z-car.z)*Math.sin(car.yaw)>=0?1:-1
 

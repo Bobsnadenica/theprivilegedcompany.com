@@ -1,10 +1,10 @@
 import {viewport} from './hud.js?v=fast1'
-import {headline,spendingLines} from './walk-money.js?v=morning1'
-import {t} from './language.js?v=morning1'
+import {headline,spendingLines} from './walk-money.js?v=links51'
+import {t} from './language.js?v=links51'
 import {residentLabel} from './resident.js'
 import {showStatement} from './site-statement.js?v=parks1'
 import {dist} from './world.js'
-import {colors,levels} from './sites.js'
+import {colors,levels} from './sites.js?v=links51'
 import {renderFinance} from './finance.js?v=parks1'
 import {siteView} from '../public-money/site-view.js'
 

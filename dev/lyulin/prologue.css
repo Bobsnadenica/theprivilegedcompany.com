@@ -67,7 +67,6 @@
  .from-home p,.assignment p,#lifeTitle span{animation:roll-in .4s ease-out both}
  .salute{animation:roll-in .42s .66s ease-out both}
  .salute span{animation:roll-in .34s 1.52s ease-out both}
- #prologue[data-stage=street]::after{content:'';position:absolute;inset:0;background:#06101a;opacity:var(--fade,0);pointer-events:none}
 }
 @keyframes roll-in{from{opacity:0;translate:0 10px}}
 

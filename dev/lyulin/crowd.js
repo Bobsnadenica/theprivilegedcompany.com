@@ -3,7 +3,7 @@ import {faceMaterial} from './faces.js?v=human23'
 import {tailored} from './tailoring.js?v=human23'
 import {createPerson} from './people.js?v=ride40'
 import {rand,turn,clamp,dist} from './world.js'
-import {maxReserves} from './encounter.js?v=city4'
+import {maxReserves} from './encounter.js?v=links51'
 import {footRoute,readyToCross} from './crosswalk.js'
 
 // The pool is recycled beyond the player’s immediate neighbourhood. Sampling
@@ -145,8 +145,8 @@ export function createCrowd(scene,city,low,encounter,soften){
   const parties=[],actors=[],count=low?10:19
   const stores=(city.data.shops||[]).filter(s=>s.door&&s.outside),mapped=new Map()
   const maxDrivers=3,patrols=2,reserves=[]
-  const neighbours=new Map()
-  const shade=shadows(count+maxDrivers+patrols+maxReserves+3),matrix=new T.Matrix4(),prone=new T.Vector3(1.05,1,1.96)
+  const neighbours=[]
+  const shade=shadows(count+maxDrivers+patrols+maxReserves+6),matrix=new T.Matrix4(),prone=new T.Vector3(1.05,1,1.96)
   scene.add(shade)
   for(let i=0;i<count+patrols;){
     const officer=i>=count
@@ -580,14 +580,14 @@ export function createCrowd(scene,city,low,encounter,soften){
     if(!story)return
     for(const part of story.cast){
       if(part.actor)continue
-      let g=neighbours.get(part.role)
+      let g=neighbours.find(({members:[a],active})=>a.resident===part.role&&(!active||dist(story.origin,a)>=40))
       if(!g){
         const seed={grandpa:31,owner:36}[part.role]
         const model=createPerson(seed,false,false,part.role)
         const a={model,lateral:0,noise:seed,resident:part.role}
         scene.add(model);actors.push(a)
         g={members:[a],neighbour:true}
-        neighbours.set(part.role,g);parties.push(g)
+        neighbours.push(g);parties.push(g)
       }
       const a=g.members[0]
       if(a.hit||a.dead||a.fight)continue
@@ -606,7 +606,7 @@ export function createCrowd(scene,city,low,encounter,soften){
       const distance=s=>(s.x-player.x)**2+(s.z-player.z)**2
       shops=stores.filter(s=>distance(s)<88**2).sort((a,b)=>distance(a)-distance(b))
       // Reassign distant shoppers as a new district comes into range.
-      for(const g of parties)if(g.shopping&&shops.length&&!g.shop&&!g.members[0].hit&&!g.members[0].dead&&distance(g.members[0])>47**2){
+      for(const g of parties)if(g.shopping&&shops.length&&!g.shop&&!g.members[0].hit&&!g.members[0].dead&&distance(g.members[0])>96**2){
         recycle(g.members[0])
         g.active=false;g.retry=0
       }

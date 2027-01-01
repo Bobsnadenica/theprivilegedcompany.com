@@ -138,13 +138,13 @@ export function walker(seed=0,bag=false,person,role){
  const shadow=new T.Mesh(new T.PlaneGeometry(1.8,1.45),new T.MeshBasicMaterial({map,transparent:true,depthWrite:false}))
  shadow.rotation.x=-Math.PI/2
  footContact(shadow,model)
- return (scene,x,y,z,yaw,t,speed=0,visible=true,talking=false)=>{
+ return (scene,x,y,z,yaw,t,speed=0,visible=true,talking=false,body=null)=>{
   if(model.parent!==scene)scene.add(model,shadow)
   if(person)model.userData.dress(person.life)
   model.visible=shadow.visible=visible
   if(!visible)return
   model.position.set(x,y+.033,z);model.rotation.y=yaw
-  model.userData.tick(t,speed,false,talking)
+  model.userData.tick(t,speed,false,talking,0,0,body)
   shadow.position.set(x,y+.046,z)
   shadow.rotation.z=yaw
  }

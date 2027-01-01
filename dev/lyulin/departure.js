@@ -3,7 +3,11 @@ import {TOP,H,DOOR,CAB,frontDoor} from './residence.js?v=real1'
 
 const pi=Math.PI
 const ease=n=>{const t=clamp(n,0,1);return t*t*(3-2*t)}
-export const duration=17.82
+// The last camera follows the same stride through both render passes.
+// Switch rigs only after even the lens has cleared the open door.
+const threshold=16.22, pace=(CAB-.03)/(threshold-13.93)
+const handoff=threshold+3.68/pace, run=1.28
+export const duration=handoff+run
 // Pick up at the exact point where the player crossed the threshold.
 const corridor=[
  [.34,0,9.02],[.77,-.68,8.33],[1.48,-2.17,7.99],[1.86,-2.54,7.27],[3.1,-2.54,3.8],
@@ -32,6 +36,8 @@ export function departureShot(p,time,aspect){
  l.y=TOP*(1-ease((time-10.61)/2.86))
  l.door=ease((time-7.86)/.66)-ease((time-10.02)/.59)+ease((time-13.47)/.46)
  p.y=l.y
+ if(time>=threshold)p.z=.03-pace*(time-threshold)
+ p.exitGait=time>=13.93?(CAB-p.z)/1.94:undefined
  const shot=(stage,eye,aim,fov)=>({stage,eye,aim,fov})
  if(time<4.4){
   const u=ease(time/1.76),v=ease((time-2.25)/2.15)
@@ -45,26 +51,34 @@ export function departureShot(p,time,aspect){
  }
  if(time<9.91)return {...shot('board',[.23,1.65,6.22],[p.x,1.34,p.z],narrow?81:69),outside:true}
  if(time<13.93)return {...shot('lift',[-.7,1.73,4.71],[.22,1.42,5.75],narrow?76:69),floor:Math.round(l.y/H)}
- if(time<16.22)return {...shot('lobby',[.16,1.62,Math.min(p.z+3.42,6.21)],[p.x,1.24,p.z],narrow?76:61),outside:true}
- return {stage:'street',exitProgress:(time-16.22)/(duration-16.22)}
+ if(time<handoff){
+  return {...shot('lobby',[.16,1.62,Math.min(p.z+3.42,6.21)],[p.x,1.24,p.z],narrow?76:61),outside:true}
+ }
+ return {stage:'street',exitProgress:clamp((time-handoff)/run,0,1)}
+
 }
 
 // Convert an interior view to the facade's coordinates. The wall in the
-// street model is solid, so place the exterior lens just outside that wall.
+// street model is solid. Clip it at the lobby door, keeping one perspective.
 export function windowView(home,shot){
  const door=frontDoor(home)
  const [x,y,z]=shot.eye,[a,b,c]=shot.aim
  const side=shot.stage==='mum'?-1:1
- const eye=walk(door,door.yaw,-1.34,-x*side)
+ const lobby=shot.stage==='lobby'
+ const eye=walk(door,door.yaw,(lobby?z:0)-1.34,-x*side)
  const aim=walk(eye,door.yaw,(c-z)*side,(x-a)*side)
  const floor=shot.stage==='lobby'?0:TOP
- return {eye:[eye.x,y+floor,eye.z],aim:[aim.x,b+floor,aim.z],fov:shot.fov}
+ return {eye:[eye.x,y+floor,eye.z],aim:[aim.x,b+floor,aim.z],fov:shot.fov,
+  // Leave the pavement visible through the portal even while inside the block.
+  portal:lobby?Math.max(.06,(z-.46)*1.14):0}
 }
 export function leavingView(home,u,narrow){
  const d=frontDoor(home)
- const actor=walk(d,d.yaw,-1.34-u*4.4)
- // Keep the doorway and both edges of the path in portrait framing.
- const eye=walk(d,d.yaw,-6.8-2.41*u,narrow?.48:2.4)
- return {actor:{...actor,yaw:d.yaw+pi},eye:[eye.x,1.13+.61*u,eye.z],
-  aim:[actor.x,1.14,actor.z],fov:narrow?61:49}
+ // Integrate an eased stop, keeping the velocity at the join constant.
+ const v=clamp((u-.35)/.65,0,1)
+ const travelled=pace*run*(u-.65*(v**3-.5*v**4))
+ const actor=walk(d,d.yaw,-1.34-3.65-travelled)
+ const eye=walk(actor,d.yaw,3.42,-.16)
+ return {actor:{...actor,yaw:d.yaw+pi,speed:pace*(1-ease(v)),gait:(CAB+3.65+travelled)/1.94},
+  eye:[eye.x,1.62,eye.z],aim:[actor.x,1.24,actor.z],fov:narrow?76:61,blend:ease(u)}
 }

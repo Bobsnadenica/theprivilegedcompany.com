@@ -1,5 +1,5 @@
 import * as T from '../wreckshift/vendor/three.module.min.js'
-import {colors} from './sites.js'
+import {colors} from './sites.js?v=links51'
 import {dist} from './world.js'
 
 // One translucent draw per site. Use the actual extruded wall perimeters

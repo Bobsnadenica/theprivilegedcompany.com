@@ -287,3 +287,19 @@ test('limb recoil has a second contact impulse and settles independently of the 
  assert.notEqual(recoil(.5,.41,.8,13),recoil(.5,.67,.8,13))
  assert.equal(recoil(3,.41,1,13),0)
 })
+
+test('parking scripts cannot be triggered from the phone or by leaving a car, speakers walk away',()=>{
+ const person={x:0,z:0,speed:0,yaw:0}
+ const city={data:{},blocks:()=>false,obstacle:()=>null,street:()=>({d:7,w:6})}
+ const game={time:0,tram:{x:50,z:30},traffic:[],nearCars:()=>[],person,life:{home:person},
+  encounter:{health:100,actors:[]},stories:{},dogs:[],city}
+ const book=notebook(storage()),d=district(game,{say(){},book:()=>book,look:()=>0})
+ for(const i of [1,5,9]){assert.equal(d.events[i],null);assert.ok(d.meet(i));assert.ok(!d.speaker)}
+ d.meet(0)
+ for(let i=0;i<120;i++)d.step(1/30,{})
+ const s=d.speaker
+ assert.ok(s.ready)
+ d.event=null
+ for(let i=0;i<300;i++)d.step(1/30,{})
+ assert.ok(s.leaving&&!s.ready&&d.speaker===s&&s.z>s.origin.z+2)
+})

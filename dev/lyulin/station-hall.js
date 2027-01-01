@@ -1,11 +1,11 @@
 import * as T from '../wreckshift/vendor/three.module.min.js'
-import {batch,walker} from './indoor-kit.js?v=ride40'
-import {axis,run,rise,gate,booth,hallLength,beltSpeed} from './metro.js?v=morning1'
+import {batch,walker} from './indoor-kit.js?v=links51'
+import {axis,run,rise,gate,booth,hallLength,beltSpeed} from './metro.js?v=links51'
 import {clamp} from './world.js'
 
 // One continuous walkable space from the threshold to the tracks.
 // Positive local v always points out towards the street, on either end.
-import {paving,rounded,finish} from './finishes.js?v=ride40'
+import {paving,rounded,finish} from './finishes.js?v=links51'
 const pi=Math.PI,brass=0xe6b94c,stone=0xc9c5b9,metal=0xa9b8bf,ink=0x203342
 export function entranceHall(kit,station,style,exit){
  const {scene,box,lit,sign,glass,tube,grid,stone:slab,steel}=kit

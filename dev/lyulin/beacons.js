@@ -1,6 +1,6 @@
 import * as T from '../wreckshift/vendor/three.module.min.js'
 import {dist} from './world.js'
-import {colors} from './sites.js'
+import {colors} from './sites.js?v=links51'
 
 // The survey describes a slab at a nominal level, not a finished building.
 // Draw a passable floor plan. The short dashed guides are a map symbol.

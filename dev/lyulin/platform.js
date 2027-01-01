@@ -1,11 +1,11 @@
-import {entranceHall} from './station-hall.js?v=ride40'
+import {entranceHall} from './station-hall.js?v=links51'
 import * as T from '../wreckshift/vendor/three.module.min.js'
 import {roomLight} from './room-light.js?v=street30'
 import {clamp} from './world.js'
-import {axis,bay,stairRise,blockedPlatform} from './metro.js?v=morning1'
-import {interior,batch,walker,follow,signs} from './indoor-kit.js?v=ride40'
+import {axis,bay,stairRise,blockedPlatform} from './metro.js?v=links51'
+import {interior,batch,walker,follow,signs} from './indoor-kit.js?v=links51'
 
-import {decorate,paving,finish,rounded} from './finishes.js?v=ride40'
+import {decorate,paving,finish,rounded} from './finishes.js?v=links51'
 
 const steel=0x9ca9ab,dark=0x152636,cream=0xefeede,gold=0xffbd36
 const graphite=0x383d43,marble=0xebe2d2,pi=Math.PI

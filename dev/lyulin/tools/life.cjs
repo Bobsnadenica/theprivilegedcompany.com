@@ -68,7 +68,7 @@ async function check(browser,touch){
   assert.ok((await page.textContent('#address')).includes(first[2]))
   await click('[data-do=block]')
   await visible('#pause')
-  await checkHome(page,click,first[2])
+  await checkHome(page,click,first[2],true)
   await click('#pause')
   await click('[data-do=restart]')
   const second=await read()
@@ -97,7 +97,8 @@ async function check(browser,touch){
   else await page.keyboard.press('z')
   await visible('body[data-car-action=wipers]')
   assert.equal(await page.isVisible('#takeCar'),false)
-  await visible('#dialogue')
+  // A lift can go unnoticed. Wait for either reply or the unlocked controls.
+  await page.waitForSelector('#dialogue:visible, #takeCar:visible')
   await visible('#takeCar')
   await snap('owner-doors')
   if(touch)await click('#takeCar')

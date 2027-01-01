@@ -1,7 +1,7 @@
 import * as T from '../wreckshift/vendor/three.module.min.js'
-import {walker} from './indoor-kit.js?v=ride40'
+import {walker} from './indoor-kit.js?v=links51'
 import {clamp,dist} from './world.js'
-import {flight} from './passage.js'
+import {flight} from './passage.js?v=links51'
 
 // Fictional kiosks. Everything is built in a local window frame, with +Z
 // looking into the pedestrian aisle and the stock recessed behind the glass.
@@ -107,32 +107,45 @@ export function kiosk(kit,x,y,z,yaw,index,width=3.64){
  for(const a of [-1.284,1.284])box(0xa5ccde,a,1.571,.113,.717,1.237,.015,kit.glass)
 }
 
-// Recycle one small cast between all crossings. The clock stops with the game.
-// People stay in their own lane and take a half-step past the camera shoulder.
+// Keep the cast in world space when a player turns down a side passage.
+// Return trips reverse at a bend instead of wrapping to the other staircase.
+export function commuterPose(path,t,i,count){
+ const edge=path.inner?2:flight-3,span=path.length-2*edge
+ const speed=1.21+.135*(i%2)
+ const phase=(t*speed/span+i/count+.24+(i%2?0:1))%2
+ const dir=phase<1?1:-1
+ const at=edge+span*(dir>0?phase:2-phase)
+ const end=Math.min(at-edge,path.length-edge-at)
+ const turn=clamp(end/1.35,0,1)
+ const gap=(.55+.065*Math.sin(.63*at+i))*dir*turn
+ const yaw=(dir>0?0:Math.PI)+(1-turn)*(dir>0?1:-1)*Math.PI/2
+ return {at,dir,speed,gap,yaw}
+}
 export function commuters(scene,low,reduced){
  const group=new T.Group()
  scene.add(group)
  let draw
  return (trip,t,eye)=>{
   group.visible=!!trip
-  if(!trip)return
+  if(!trip){if(draw)for(const a of draw)a.route=null;return}
   const {path,s,side}=trip
   const count=low?6:10
-  draw??=Array.from({length:count},(_,i)=>walker(46+i,i%3===0))
-  const span=path.length-2*flight+6
-  for(const [i,show] of draw.entries()){
-   const dir=i%2?1:-1
-   const speed=reduced?0:1.21+.135*(i%2)
-   const phase=(t*speed/span+i/count+.24)%1
-   const at=flight-3+span*(dir>0?phase:1-phase)
-   const diff=at-s
-   const gap=(.55+.065*Math.sin(.63*at+i))*dir
-   const pass=clamp(1-Math.abs(diff)/2.4,0,1)
+  draw??=Array.from({length:count},(_,i)=>({show:walker(46+i,i%3===0)}))
+  const now=reduced?0:t
+  for(const [i,a] of draw.entries()){
+   let route=a.route||path
+   let pose=commuterPose(route,now,i,count)
+   if(route!==path&&dist(route.sample(pose.at),eye)>23){
+    route=path;pose=commuterPose(route,now,i,count)
+   }
+   a.route=route
+   const {at,gap,yaw,speed}=pose
+   const pass=route===path?clamp(1-Math.abs(at-s)/2.4,0,1):0
    const away=gap-side<0?-1:1
    const lane=gap+away*clamp(.65-Math.abs(gap-side),0,.42)*pass
-   const p=path.sample(at,lane)
-   const visible=Math.abs(diff)<28&&Math.hypot(diff,lane-side)>.49&&dist(p,eye)>1.05
-   show(group,p.x,p.y,p.z,p.yaw+(dir>0?0:Math.PI),reduced?0:t,speed,visible)
+   const p=route.sample(at,lane)
+   const distance=dist(p,eye)
+   a.show(group,p.x,p.y,p.z,p.yaw+yaw,now,reduced?0:speed,distance<44&&distance>.34)
   }
   if(group.layers.isEnabled(0))group.traverse(o=>o.layers.set(1))
  }

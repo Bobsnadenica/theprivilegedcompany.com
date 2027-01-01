@@ -343,3 +343,25 @@ body[data-car-action] #maneuver,body[data-story] #maneuver{display:none}
 #arcade>div{display:flex;align-items:center;justify-content:space-between;gap:8px;color:#eddfbb;font:600 13px/1.2 system-ui,sans-serif;padding:calc(5px + env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) 5px max(12px,env(safe-area-inset-left));border-bottom:1px solid #eddfbb40}
 #arcade .pill{min-height:42px;border-color:#eddfbb65;color:#fff4d7;font-size:14px}
 #arcade iframe{flex:1;min-height:0;border:0;width:100%;background:#061c1a}
+
+/* The small radar opens the receipts first. The city atlas remains separate. */
+.paid-atlas{display:grid;grid-template-columns:1fr;gap:14px}
+.paid-atlas canvas{width:100%;display:block;cursor:pointer;border-radius:14px;margin:12px 0}
+.paid-atlas .paid-range,.paid-atlas .paid-buttons{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.paid-atlas .paid-range{justify-content:space-between;font-size:14px}
+.paid-atlas .paid-range strong,.paid-atlas a{color:#ffdc68;font-variant-numeric:tabular-nums}
+.paid-atlas .paid-range span,.paid-atlas small{color:#b4cee0;font-size:13px}
+.paid-atlas .paid-buttons{margin-top:9px}
+.paid-atlas .paid-buttons button{font:inherit;font-weight:650;font-size:13px;padding:8px 11px;min-height:42px}
+.paid-atlas article .paid-buttons button:first-child{background:#ffdc68;color:#0c2437}
+.paid-atlas .paid-browser{min-width:0}
+.paid-atlas input{box-sizing:border-box;width:100%;padding:12px;border-radius:12px;background:#102840;color:#fff;border:1px solid #446077;font-size:16px}
+.paid-atlas article{padding:14px 0;border-bottom:1px solid #ffffff24}
+.paid-atlas a,.paid-atlas small{display:block;margin:6px 0;overflow-wrap:anywhere}
+.paid-atlas summary{font-weight:bold;cursor:pointer;margin:12px 0;color:#80ece7}
+.paid-atlas p,.paid-atlas a{font-size:14px;line-height:1.45}
+@media(min-width:870px){
+ #panel:has(.paid-atlas){width:min(95vw,1070px);max-width:95vw}
+ .paid-atlas{grid-template-columns:1.12fr 1fr;gap:24px}
+ .paid-results{max-height:62vh;overflow:auto;padding-right:8px}
+}

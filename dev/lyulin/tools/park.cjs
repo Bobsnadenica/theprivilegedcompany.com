@@ -56,7 +56,7 @@ async function tour(browser,touch){
   await page.waitForSelector('#task:has-text("Горска пътека")')
   assert.equal(new URL(page.url()).searchParams.get('place'),'park-forest')
   await shot('woods')
-  await click('#radar')
+  await click('#atlas')
   await click('#gateJump')
   await page.waitForSelector('#action:has-text("спринт")')
   assert.equal(await page.evaluate(()=>document.querySelector('#city').getContext('webgl2').getError()),0)

@@ -10,9 +10,16 @@ const complaints=[
   [9.18,owner,'Знам си правата! Тротоарът да си търси неговите!']],
  [[.38,owner,'Аз съм за пет минути, бе!'],[2.62,owner,'Снимам те! Нямаш право да ми пипаш колата!'],
   [5.74,owner,'Знам си правата! Тротоарът да си търси неговите!']],
+ [[.38,owner,'Мястото е мое! Не видя ли тубата?'],
+  [3.4,owner,'Снимам те! Нямаш право да ми пипаш колата!']],
  [[.38,owner,'Тук си паркирах още преди да има тротоар!'],
   [3.95,owner,'Снимам те! Нямаш право да ми пипаш колата!'],
   [7.05,owner,'Знам си правата! Тротоарът да си търси неговите!']]
+]
+const friendly=[
+ [[.38,owner,'Не съм спрял. Чакам човек.'],[2.65,owner,'Добре де, местя я.']],
+ [[.38,owner,'Извинявай, с количка не се минава, нали?'],[3.2,owner,'Ей сега освобождавам тротоара.']],
+ [[.38,owner,'Колата я взех вчера!'],[2.7,owner,'Паркомясто още търся.']]
 ]
 const snapshots=[[.78,grandpa,'Кво снимаш бе, папарак?!'],[2.5,grandpa,'Я дай да ти пусна самолетен режим!']]
 export const impactAt=3.92
@@ -31,7 +38,8 @@ function stage(g,scene,name,side,arrive){
  const kicks=name===grandpa
  const role=kicks?'grandpa':'owner'
  // The actor may still be recovering from a previous street incident.
- if(g.encounter.actors.some(a=>a.resident===role&&busy(a)))return
+ const residents=g.encounter.actors.filter(a=>a.resident===role)
+ if(residents.some(busy)||residents.filter(a=>a.model.visible&&dist(h,a)<40).length>=3)return
  const occupied=[...g.nearCars(h),...g.traffic,g.tram,...(c.buses||[])].filter(v=>dist(v,h)<14)
  function free(p,parking=false){
   if(!c.inside(p,1)||c.obstacle(p.x,p.z,.37)||c.blocks(p.x,p.z,.37))return false
@@ -73,7 +81,7 @@ export class StreetStories {
  newLife(){
   this.photo=null
   this.last=new WeakMap()
-  this.firstCar=true;this.firstPicture=true
+  this.firstPicture=true
   this.nextCar=0;this.nextPicture=0
   this.reset()
  }
@@ -112,26 +120,28 @@ export class StreetStories {
   const g=this.game
   if(!car.wipers||car.claimed||!this.available||this.active||g.time<this.nextCar||!parked(car)||
     g.time<(this.last.get(car)||0)||g.vehicleGap(car,g.person)>1.06||!g.clearPath(g.person,car))return
-  const react=this.firstCar||this.random()<.8
-  this.last.set(car,g.time+(react?30:6))
-  this.nextCar=g.time+(react?10:1.6)
+  // A lift can go unnoticed, including the first one. No camera takeover in that case.
+  const roll=this.random(),seen=roll>=.34,angry=roll>=.67
+  this.last.set(car,g.time+(seen?30:6))
+  this.nextCar=g.time+(seen?10:1.6)
+  if(!seen)return
   const p=g.person
   // Choreograph the exchange along the car, not straight into its door.
   const along=Math.cos(p.yaw-car.yaw)<0?car.yaw+Math.PI:car.yaw
   const side=Math.sin(turn(along,face(p,car)))>0?-1:1
   const s=this.start('car',along)
   s.car=car;s.reach=face(p,car)
-  if(!react){s.end=.72;return}
-  const index=this.firstCar?0:Math.floor(this.random()*complaints.length)
+  s.reaction=angry?'angry':'calm'
+  const scripts=angry?complaints:friendly
+  const index=Math.min(scripts.length-1,Math.floor((1-this.random())*scripts.length))
   const speaker=stage(g,s,owner,side,1.83)
   if(!speaker){s.end=.72;return}
-  this.firstCar=false
   s.owner=speaker
   s.yaw=face(p,speaker.end)
   s.side=side
-  s.lines=complaints[index]
+  s.lines=scripts[index]
   s.end=s.lines.at(-1)[0]+3.85
-  g.sound('alarm')
+  if(angry)g.sound('alarm')
  }
  start(kind,yaw){
   return this.active={kind,age:0,yaw,origin:{...this.game.person},cast:[],lines:[],end:1.6}
@@ -208,7 +218,7 @@ export class StreetStories {
    a.speed=dt>0?Math.hypot(x-a.x,z-a.z)/dt:0
    a.x=x;a.z=z
    if(a===s.owner){
-    a.film=ease((t-.18)/.77)*ease((s.end-t)/.55)
+    a.film=s.reaction==='calm'?0:ease((t-.18)/.77)*ease((s.end-t)/.55)
     if(d<.3&&p.speed<.1)p.yaw+=turn(p.yaw,s.yaw)*(1-Math.exp(-dt*7))
    }
    const target=face(a,fraction<(a===s.owner?.68:.86)?a.end:p)

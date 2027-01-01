@@ -24,7 +24,7 @@ city.passages=linkPassages(line)
 // A transition must not skip the space between neighbouring pavements.
 function through(trip,angle,until){
  const person=trip.path.sample(trip.s,trip.side)
- for(let i=0;i<1800;i++){
+ for(let i=0;i<2600;i++){
   const before={...person}
   const {exit,delta}=advancePassage(trip,person,angle,.08)
   angle+=delta
@@ -165,4 +165,30 @@ test('each crossing has four distinct counters, a clear through route and no pha
    }
   }
  }
+})
+
+test('twin station walks and paired exits join in both directions without touching the ticket gate',()=>{
+ let count=0
+ for(const station of line){
+  assert.equal(station.walkways.filter(w=>w.through).length,2)
+  for(const link of station.walkways){
+   count++
+   for(const start of [true,false]){
+    const path=start?link.inner:link.outer,dest=start?link.outer:link.inner
+    const at=start?link.from:link.to,k=start?link.entry:1
+    assert.ok(path.stalls.every(w=>w.side!==k||Math.abs(at-w.center)>w.width/2+1.6))
+    const trip=beginPassage(path.a,at+.46)
+    const yaw=path.sample(at).yaw-k*Math.PI/2
+    through(trip,yaw,()=>trip.path===link)
+    const view=passageGuide(trip,yaw)
+    assert.equal(view.station,station)
+    assert.ok(view.hint.includes(dest.label))
+    const tangent=link.sample(trip.s).yaw+(start?0:Math.PI)
+    through(trip,tangent,()=>trip.path===dest)
+    assert.ok(!trip.platform)
+    assert.ok(Math.abs(trip.s-(start?link.to:link.from))<1)
+   }
+  }
+ }
+ assert.equal(count,20)
 })

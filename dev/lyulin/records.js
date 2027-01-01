@@ -1,8 +1,8 @@
 import {date,esc,link,money} from '../public-money/model.js'
 import {residentLabel,priceReview} from './resident.js'
 import {tours,progress,grounds} from './fieldwork.js?v=street1'
-import {bg,exact} from './language.js?v=morning1'
-import {difference,findings,printReport} from './dispatch.js?v=morning1'
+import {bg,exact} from './language.js?v=links51'
+import {difference,findings,printReport} from './dispatch.js?v=links51'
 
 const titles={deal:'Договори',permits:'Разрешения',act16:'В експлоатация'}
 const labels={deal:'Договор',permits:'Разрешение за строеж',act16:'Удостоверение за въвеждане в експлоатация'}

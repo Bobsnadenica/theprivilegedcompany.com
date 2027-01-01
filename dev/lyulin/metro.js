@@ -1,5 +1,5 @@
 import {dist,walk,turn,clamp} from './world.js'
-import {arrange} from './concourse.js?v=walk3'
+import {arrange} from './concourse.js?v=links51'
 
 // Mapped doors and game-only stairs keep separate sources. The hall is
 // compressed for play, and its layout is not a survey of Sofia's tunnels.

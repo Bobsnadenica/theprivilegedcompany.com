@@ -1,5 +1,5 @@
 import * as T from '../wreckshift/vendor/three.module.min.js'
-import {interior,texture} from './indoor-kit.js?v=ride40'
+import {interior,texture} from './indoor-kit.js?v=links51'
 
 const gold=0xffce73,ink=0x171323,burgundy=0x782038,brass=0xb48044
 const tau=2*Math.PI

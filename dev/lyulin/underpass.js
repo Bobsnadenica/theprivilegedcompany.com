@@ -1,11 +1,11 @@
 import * as T from '../wreckshift/vendor/three.module.min.js'
 import {dist,clamp,walk} from './world.js'
-import {interiorKit} from './indoor-kit.js?v=ride40'
-import {kiosk,commuters} from './arcade.js?v=ride40'
-import {corridor} from './vestibule.js?v=inside1'
-import {depth,lip,steps,tread,riser,flight} from './passage.js?v=morning1'
+import {interiorKit} from './indoor-kit.js?v=links51'
+import {kiosk,commuters} from './arcade.js?v=links51'
+import {corridor} from './vestibule.js?v=links51'
+import {depth,lip,steps,tread,riser,flight} from './passage.js?v=links51'
 
-import {passageFinish} from './finishes.js?v=ride40'
+import {passageFinish} from './finishes.js?v=links51'
 
 // Build the two flights and the curved connection in street coordinates.
 // All solid surfaces, handrails and inlays share one indexed vertex buffer.
@@ -117,7 +117,8 @@ function build(path){
    for(const k of [-1,1]){
     const x=k*1.465
     const shop=stalls.some(w=>w.side===k&&i>=w.start&&i<w.start+7)
-    const low=shop?ground+2.59:opening&&(k>0||path.outward)?ground+2.53:ground
+    const branch=path.branches?.some(gate=>gate.side===k&&Math.abs(mid-gate.at)<1.53)
+    const low=shop?ground+2.59:branch||opening&&(k>0||path.outward)?ground+2.53:ground
     quad(0xbfc4bd,point(a,x,low),point(b,x,low),point(b,x,g+.055),point(a,x,h+.055),.36*lit,lit)
     if(low===ground){
      for(let j=0;j<7;j++){
@@ -153,7 +154,7 @@ function build(path){
       side(a,b,k*1.45,ground+1.81,ground+1.855,0xeeb641,lit)
       side(a,b,k*1.45,ground+.12,ground+.15,0xedc074,lit)
      }
-    }else if(!shop&&k>0&&!path.inward){
+    }else if(opening&&!shop&&k>0&&!path.inward){
      // Level threshold to the ticket hall. A short flared vestibule
      // continues at this height before the descent to the island.
      flat(a,b,ground,1.45,7.6,0xb7b8ae)
@@ -189,6 +190,12 @@ function build(path){
     flat(s,t,ground+.013,-1.43,1.43,0xfac450)
     for(let j=-5;j<=5;j++)flat(s+.017,t-.017,ground+.02,j*.243-.034,j*.243+.034,0xffdb82)
    }
+  }
+  for(const {at,side:k,link,next} of path.branches||[]){
+   const tint=link.through?0x5de6d7:0xffcc51
+   for(const jamb of [at-1.42,at+1.42])side(jamb-.068,jamb+.068,k*1.36,ground,ground+2.56,tint,.58,1.14)
+   flat(at-.084,at+.084,ground+.024,0,k*1.45,tint)
+   sign(at,k*1.355,ground+2.725,k*Math.PI*.5,link.through?next.end.toward:next.label,'↓')
   }
   const more=path.outward?.outer
   for(const k of [-1,1]){
@@ -243,14 +250,25 @@ export function underpass(scene,city,low,reduced){
   // granite and flipping the ground mask as two entrances trade places.
   if(trip?.path!==lastPath||Math.abs(lastX-p.x)>2||Math.abs(lastZ-p.z)>2){
    lastX=p.x;lastZ=p.z;lastPath=trip?.path
-   const cluster=trip?.path.end
+   const current=trip?.path
+   // A through corridor can see the crossing at both ends. Only cut out
+   // the nearest stair mouths in the street surface (fixed shader budget).
+   const cluster=current?.through&&trip.s>current.length/2?current.outer.end:current?.end
    const selected=[]
    for(const route of city.passages||[]){
     const d=cluster&&route.end===cluster?-1:Math.min(dist(p,route.a),dist(p,route.b))
     if(d<(active.has(route)?73:58))selected.push({route,d})
    }
    const keep=new Set(selected.sort((a,b)=>a.d-b.d).slice(0,cuts.length/2).map(item=>item.route))
+   const apertures=new Set(keep)
    for(const link of cluster?.links||[])keep.add(link)
+   if(cluster){
+    for(const path of cluster.paths)for(const {link} of path.branches)keep.add(link)
+    if(current.inner){
+     keep.add(current.inner)
+     keep.add(current.outer)
+    }
+   }
    for(const [route,mesh] of active)if(!keep.has(route)){
     scene.remove(mesh);active.delete(route)
     for(const child of mesh.children){
@@ -263,13 +281,15 @@ export function underpass(scene,city,low,reduced){
      const mesh=build(path)
      active.set(path,mesh);scene.add(mesh)
     }
-    if(!path.inner)for(const d of [path.a,path.b])cuts[n++].set(d.x,d.z,Math.sin(d.yaw),Math.cos(d.yaw))
+    if(apertures.has(path))for(const d of [path.a,path.b])cuts[n++].set(d.x,d.z,Math.sin(d.yaw),Math.cos(d.yaw))
    }
    while(n<cuts.length)cuts[n++].set(1e6,1e6,0,1)
   }
   for(const [route,mesh] of active){
    const inside=trip?.path===route
-   mesh.visible=!trip||trip.path.end===route.end||eye.y>-.6
+   const current=trip?.path
+   mesh.visible=!current||eye.y>-.6||current.end===route.end||
+    current.outer?.end===route.end||route.outer?.end===current.end||current===route
    if(inside&&!route.inner&&!mesh.userData.shops)furnish(mesh,route)
    if(mesh.userData.shops)for(const child of mesh.userData.shops)child.visible=inside
    for(const child of mesh.children)if(child.userData.sign)child.visible=child.position.distanceToSquared(eye)>1.95
@@ -286,14 +306,16 @@ export function followStairs(trip,look,tilt,pos,target){
  // At a junction the camera can stay in the corridor behind you.
  // Reeling it all the way in here hides one of the arrows on phones.
  const along=Math.cos(angle)
- const behind=across>0?path.inward:path.outward
- const off=s-path.length/2
+ const gate=path.branches?.find(g=>g.side*across>0&&Math.abs(g.at-s)<3)
+ const behind=gate?.link||(across>0?path.inward:path.outward)
+ const at=gate?.at??path.length/2,off=s-at
  const opening=behind&&Math.abs(across)>.88
  const reach=opening?clamp((1.17-Math.abs(off-along*2.35))/.5,0,1)*2.65:0
  const back=Math.min(3.47,Math.abs(across)<.01?10:(1.23+reach-Math.sign(across)*side)/Math.abs(across))
  const t=s-along*back,shift=side+across*back+.29*along
  const eye=reach&&Math.abs(shift)>1.46?
-  behind.sample(across>0?behind.length-shift:-shift,clamp(t-path.length/2,-1.2,1.2)):
+  behind.sample(gate?.start||across<0?Math.abs(shift):behind.length-shift,
+   clamp((t-at)*(gate?.start?-gate.side:1),-1.2,1.2)):
   path.sample(t,clamp(shift,-1.23,1.23))
  const near=path.inner?12:Math.min(t,path.length-t)
  // Start ducking under the lintel before the camera reaches it. Ease

@@ -7,24 +7,24 @@ import {loadFaces} from './faces.js?v=human23'
 import {loadFabric} from './tailoring.js?v=human23'
 import {viewport} from './hud.js?v=fast1'
 import {createCabin} from './cabin.js?v=skyline1'
-import {porch} from './residence-scene.js?v=ride40'
+import {porch} from './residence-scene.js?v=links51'
 import {streetEffects} from './street-effects.js?v=street30'
 import {flock} from './park-birds.js'
 import {bikes} from './bike-model.js?v=city4'
-import {facades} from './facades.js?v=street1'
-import {underpass,followStairs} from './underpass.js?v=ride40'
+import {facades} from './facades.js?v=links51'
+import {underpass,followStairs} from './underpass.js?v=links51'
 import * as T from '../wreckshift/vendor/three.module.min.js'
 import {roomLight} from './room-light.js?v=street30'
 import {blueprint} from './planning.js?v=street2'
 import {tyreMarks} from './tyre-marks.js'
-import {parkScene} from './park-scene.js?v=ride40'
+import {parkScene} from './park-scene.js?v=links51'
 import {playparks} from './playparks.js?v=ride40'
-import {beacons} from './beacons.js?v=ride40'
+import {beacons} from './beacons.js?v=links51'
 import {fieldRadius} from './fieldwork.js?v=street1'
-import {fieldPhoto} from './dispatch.js?v=morning1'
-import {handset,streetPhoto} from './handset.js?v=morning1'
-import {ease} from './street-stories.js?v=pedal2'
-import {carShot} from './car-shot.js'
+import {fieldPhoto} from './dispatch.js?v=links51'
+import {handset,streetPhoto} from './handset.js?v=links51'
+import {ease} from './street-stories.js?v=links51'
+import {carShot} from './car-shot.js?v=links51'
 import {glassBurst} from './glass.js'
 import {stationCars} from './yoanna.js?v=ride40'
 import {parked,curbPose,curbRows,slivnitsaParking,CarIndex} from './parking.js?v=city20'
@@ -37,14 +37,14 @@ import {architecture} from './streetscape.js?v=halls42'
 import {forecourts} from './forecourts.js'
 import {localShops} from './local-shops.js?v=halls42'
 import {shopfronts} from './shopfronts.js'
-import {createBuildings} from './buildings.js?v=film50'
+import {createBuildings} from './buildings.js?v=links51'
 import {createVehicle,busDisplay,vehicleSkin} from './vehicles.js?v=film50'
 import {createPerson,createDog,footContact} from './people.js?v=ride40'
-import {createCrowd} from './crowd.js?v=film50'
-import {walker} from './indoor-kit.js?v=ride40'
-import {tarnovoScene} from './tarnovo-scene.js?v=ride40'
+import {createCrowd} from './crowd.js?v=links51'
+import {walker} from './indoor-kit.js?v=links51'
+import {tarnovoScene} from './tarnovo-scene.js?v=links51'
 import {schoolParking} from './school-parking.js?v=street2'
-import {landmarks} from './landmarks.js?v=ride40'
+import {landmarks} from './landmarks.js?v=links51'
 import {streets,softenForeground} from './streets.js?v=film50'
 import {clamp,walk,dist,turn} from './world.js'
 
@@ -432,7 +432,7 @@ export function graphics(canvas,game,low,photo=null,guidance=()=>null){
    }
   }
   const trip=game.passage
-  const homeWalk=homeEntrance(game.life?.home,shotView?.actor||p,!!trip||intro&&!shotView?.actor)
+  const homeWalk=homeEntrance(game.life?.home,shotView?.actor||p,!!trip||intro&&!shotView?.actor,!!shotView?.portal)
   drawTarnovo(p.x,p.z)
   const surface=trip?.path.sample(trip.s)
   const step=onFoot&&!trip?city.data.school?.stairHeight(p)||city.data.park?.deckHeight(p.x,p.z)||0:0
@@ -491,7 +491,7 @@ export function graphics(canvas,game,low,photo=null,guidance=()=>null){
   if(story?.kind==='bike')story.variant=game.bike.variant
   if(district?.seat&&onFoot&&!trip)hero.position.set(district.seat.x,0,district.seat.z)
   if(intro){
-   if(outside)hero.userData.tick(time,2.75,false,false)
+   if(outside||shotView?.portal)hero.userData.tick(time,shotView.actor?.speed??2.4,false,false,0,0,shotView.actor)
   }else if(deck){
    hero.position.set(deck.x,deck.y,deck.z);hero.rotation.y=deck.yaw
    hero.userData.tick(time,deck.speed,false,false,0,0)
@@ -601,8 +601,13 @@ export function graphics(canvas,game,low,photo=null,guidance=()=>null){
   if(!intro&&!trip&&!highView&&!reduced)shot(pos,target,portrait)
   if(trip)followStairs(trip,look,tilt,pos,target)
   if(shotView){
-   pos.fromArray(shotView.eye);target.fromArray(shotView.aim)
-   fov=shotView.fov
+   const mix=1-(shotView.blend||0)
+   for(let i=0;i<3;i++){
+    const axis='xyz'[i]
+    pos[axis]+=(shotView.eye[i]-pos[axis])*mix
+    target[axis]+=(shotView.aim[i]-target[axis])*mix
+   }
+   fov+=(shotView.fov-fov)*mix
   }
   if(!reduced&&!intro){
    const bounce=(p.rattle||0)*Math.sin(time*53)*.048
@@ -634,13 +639,13 @@ export function graphics(canvas,game,low,photo=null,guidance=()=>null){
   tunnels(p,trip,camera.position,game.time)
   clearView.value=pos.distanceTo(target)+.75
   const following=onFoot&&!trip&&!intro&&!highView&&!game.lens?.deck
-  passers.value=following?Math.max(0,clearView.value-1.6):0
+  passers.value=following?Math.min(1.38,Math.max(0,clearView.value-2.7)):0
   rainCover.value=following?clearView.value:0
   if(chase)camera.rotateZ(chase.bank)
   if(jolt)camera.rotateZ(.023*jolt)
   camera.fov+=(fov-camera.fov)*(snap||intro?1:1-Math.exp(-dt*5))
   // Spread depth precision over markings, curb edges and distant facades.
-  camera.near=driver||intro||trip||deck||length<1 ? .06 : onFoot ? .105 : .21
+  camera.near=shotView?.portal||(driver||intro||trip||deck||length<1 ? .06 : onFoot ? .105 : .21)
   camera.updateProjectionMatrix()
   camera.userData.wipe=p.wipe
   dashboard(driver?p.type:null,p.speed,p.steering||0,dt,camera.aspect)

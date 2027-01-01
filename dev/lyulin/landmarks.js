@@ -1,4 +1,4 @@
-import {stairAxes} from './passage.js'
+import {stairAxes} from './passage.js?v=links51'
 import * as T from '../wreckshift/vendor/three.module.min.js'
 import {dist,walk,start} from './world.js'
 import {stairApron} from './sidewalks.js'

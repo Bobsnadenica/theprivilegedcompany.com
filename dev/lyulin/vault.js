@@ -1,5 +1,5 @@
 import {walk,turn,dist,clamp,project} from './world.js'
-import {ease} from './street-stories.js'
+import {ease} from './street-stories.js?v=links51'
 
 const heights={fence:1.55,school:2.01,railing:1.09,guard_rail:.83}
 

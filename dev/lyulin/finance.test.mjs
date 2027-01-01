@@ -2,6 +2,10 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 import {loadFinance} from './finance.js'
+import {paymentMap} from './paid-map.js'
+import {locateSites,westernSites} from './sites.js'
+import {world} from './world.js'
+import {Game} from './game.js'
 import {figures,siteTransfers} from './site-statement.js'
 import {assessment,basis,residentLabel,residents} from './resident.js'
 import {purpose} from './finance-detail.js'
@@ -294,4 +298,33 @@ test('Lit buildings use mapped premises and specific works or disbursed grants',
  assert.equal(buildingEvidence(newBuilding).label,'Договор')
  assert.equal(buildingEvidence({...newBuilding,kind:'notice'}),null)
  assert.equal(buildingEvidence({...newBuilding,contract:null}),null)
+})
+
+test('paid radar covers every mapped settlement once, with walkable landings in the western extension',async()=>{
+ const read=async n=>JSON.parse(await readFile(new URL('./'+n+'.json',import.meta.url)))
+ const data=cityData(district,await read('features'),null,await read('shops'),await read('streetscape'))
+ westernSites(data,await read('west-sites'))
+ const game=new Game(world(data),()=>{},()=>{})
+ const sites=locateSites(game,entries)
+ const archive=await read('../public-money/data/history')
+ const paid=paymentMap(sites,archive)
+ assert.equal(paid.points.length,38)
+ assert.equal(paid.count,1551)
+ const expected=rows.filter(r=>r.paid>0&&r.point&&r.type!=='shared').map(r=>r.id)
+ expected.push('hist-244-133368')
+ assert.deepEqual(paid.points.flatMap(s=>s.rows.map(r=>r.id)).sort(),expected.sort())
+ assert.equal(paid.first,'2024-12-17')
+ assert.equal(paid.last,'2026-09-29')
+ for(const {site,record,rows} of paid.points){
+  assert.ok(site.pin&&site.visit&&game.city.inside(site.visit))
+  assert.ok(!game.city.blocks(site.visit.x,site.visit.z,.43))
+  assert.equal(record.kind,'ledger')
+  assert.ok(rows.every(r=>r.paid>0&&r.source&&r.date))
+ }
+ const sample=paid.points[0],row=sample.rows.at(-1)
+ const fake={...sample.site,items:[{kind:'ledger',payments:[row,row,
+  {...row,id:'negative',paid:-3},{...row,id:'zero',paid:0},{...row,id:'noLink',source:null},
+  {...row,id:'noLocation',point:null},{...row,id:'wrongLocation',point:[0,0,'other']}]}]}
+ assert.equal(paymentMap([fake]).count,1)
+ assert.equal(paymentMap(sites).count,1550)
 })

@@ -1,5 +1,5 @@
 import {walk,turn,dist,clamp} from './world.js'
-import {ease} from './street-stories.js'
+import {ease} from './street-stories.js?v=links51'
 
 // Move around the subject, never through it. Keep the impact in profile
 // and ease back to the driving camera after the door has shut.
