@@ -1,6 +1,6 @@
 import {viewport} from './hud.js?v=fast1'
 import {createCabin} from './cabin.js?v=skyline1'
-import {porch} from './residence-scene.js?v=playhome1'
+import {porch} from './residence-scene.js?v=entry1'
 import {streetEffects} from './street-effects.js?v=civic5'
 import {flock} from './park-birds.js'
 import {bikes} from './bike-model.js?v=city4'
@@ -38,7 +38,7 @@ import {walker} from './indoor-kit.js?v=finish1'
 import {tarnovoScene} from './tarnovo-scene.js?v=street2'
 import {schoolParking} from './school-parking.js?v=street2'
 import {landmarks} from './landmarks.js?v=morning1'
-import {streets,softenForeground} from './streets.js?v=godech1'
+import {streets,softenForeground} from './streets.js?v=entry1'
 import {clamp,walk,dist,turn} from './world.js'
 
 import {effects} from './effects.js?v=fast1'
@@ -178,7 +178,7 @@ export function graphics(canvas,game,low,photo=null){
  const ground=streets(scene,city,low,fx.reflect,clearView)
  const signs=landmarks(scene,city,low)
  const drawTarnovo=tarnovoScene(scene,city)
- const homeEntrance=porch(scene)
+ const homeEntrance=porch(scene,city)
  const speakers=new Map()
  let talking
  const tunnels=underpass(scene,city,low,reduced)
@@ -353,7 +353,7 @@ export function graphics(canvas,game,low,photo=null){
   const intro=mode==='prologue'
   const p=game.player,tram=p===game.tram||p.type==='bus',onFoot=!game.ride,portrait=camera.aspect<.95
   const trip=game.passage
-  homeEntrance(game.life?.home,shotView?.actor||p,!!trip||intro&&!shotView?.actor)
+  const homeWalk=homeEntrance(game.life?.home,shotView?.actor||p,!!trip||intro&&!shotView?.actor)
   drawTarnovo(p.x,p.z)
   const surface=trip?.path.sample(trip.s)
   const step=onFoot&&!trip?city.data.school?.stairHeight(p)||city.data.park?.deckHeight(p.x,p.z)||0:0
@@ -361,7 +361,7 @@ export function graphics(canvas,game,low,photo=null){
   const incline=trip?trip.path.sample(trip.s+Math.cos(p.yaw-surface.yaw)*.5).y-floor:0
   key.intensity=trip?1.33:0
   const lean=quality==='light'||level>=2
-  ground(p.x,p.z,game.trafficTime,snap||shutter)
+  ground(p.x,p.z,game.trafficTime,snap||shutter,homeWalk)
   buildings(p.x,p.z,lean)
   signs(p.x,p.z);stores(p.x,p.z);outlets(p.x,p.z);pumps(p.x,p.z)
   fences(p.x,p.z);parks(p.x,p.z);west(p,time);drawPlans(p,trip||game.nav?.field)

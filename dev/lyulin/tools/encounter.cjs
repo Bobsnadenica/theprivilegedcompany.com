@@ -25,12 +25,32 @@ async function play(browser,touch,combat){
   }
   const first=await identity()
   assert.equal(await page.isVisible('#punch'),touch)
+  // Follow the school investigation without teleporting away from the NPCs.
+  if(combat){
+   await click('#pause')
+   await click('[data-do="missions"]')
+   await click('[data-case="6533"]')
+   await click('[data-field="route"]')
+   await page.waitForSelector('body[data-mission] #briefing:visible')
+   assert.match(await page.textContent('#counter'),/4\/8/)
+   assert.equal(await page.isVisible('#punch'),touch)
+   if(touch){
+    for(const [width,height] of [[320,568],[844,390],[390,844]]){
+     await page.setViewportSize({width,height})
+     assert.ok(await page.locator('#punch').evaluate(el=>{
+      const b=el.getBoundingClientRect()
+      return b.width>=44&&b.height>=44&&el.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2))
+     }),'punch reachable at '+width)
+    }
+   }
+  }
   if(touch){
    const b=await page.locator('#stick').boundingBox()
    await page.mouse.move(b.x+b.width/2,b.y+b.height/2-30)
    await page.mouse.down()
   }else await page.keyboard.down('w')
   await page.waitForSelector('#targetCue:visible')
+  if(combat)assert.ok(await page.locator('#punch').evaluate(el=>el.classList.contains('ready')))
   assert.equal(await page.textContent('#hitPoints'),'100')
   if(touch){
    await page.mouse.up()
@@ -45,6 +65,7 @@ async function play(browser,touch,combat){
    else await page.keyboard.press('g')
   }
   await page.waitForSelector('body[data-pursuit=chase] #pursuit')
+  if(combat)assert.ok(await page.locator('body').evaluate(el=>el.hasAttribute('data-mission')))
   assert.equal(await page.locator('#wantedStars .earned').count(),1)
   const distance=parseInt(await page.textContent('#alertValue'))
   assert.ok(distance>1&&distance<=32)

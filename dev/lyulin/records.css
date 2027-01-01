@@ -83,7 +83,6 @@ body[data-mission] #counter{letter-spacing:.03em;text-transform:none;font-size:1
  var(--bracket) left top,var(--bracket) right top,var(--bracket) left bottom,var(--bracket) right bottom;
  background-size:28px 3px,28px 3px,28px 3px,28px 3px,3px 28px,3px 28px,3px 28px,3px 28px;
  background-repeat:no-repeat;filter:drop-shadow(0 1px 3px #03172780)}
-body[data-mission]:not([data-pursuit]) #hud .touch #punch{display:none}
 body:not([data-ride=foot]) #hud :is(#finder,#briefing){display:none}
 @media(max-width:980px){
  #start .intro .actions button:not(#how){padding:11px;font-size:13px}

@@ -70,6 +70,56 @@ export function gardenSites(runs,low,parts){
  }
 }
 
+// One temporary approach per life, in metres along the actual porch normal.
+// Join a crossing footpath where possible and always stop before the road.
+export function frontWalk(door,city){
+ const {x,z,yaw}=door,nx=-Math.sin(yaw),nz=-Math.cos(yaw)
+ let length=14
+ for(const row of city.data.roads){
+  if(row[0]>=4)continue
+  for(let i=3;i<row.length-2;i+=2){
+   const a=row[i]-x,b=row[i+1]-z,c=row[i+2]-x,d=row[i+3]-z
+   const u=a*nz-b*nx,v=c*nz-d*nx
+   if(u*v>0||Math.abs(u-v)<.001)continue
+   const t=u/(u-v),s=(a+t*(c-a))*nx+(b+t*(d-b))*nz
+   if(s>1.3&&s<length)length=s
+  }
+ }
+ for(let i=.5;i<length+.25;i+=.25){
+  const r=city.street(x+i*nx,z+i*nz)
+  if(r.d<r.w/2+.18){length=Math.max(0,i-.25);break}
+ }
+ return {x,z,yaw,nx,nz,length,half:1.45,clear:Math.max(6,length)}
+}
+
+// Clip the whole planted strip, including its stone border and ground shadow.
+// Keep the two surviving ends in their original positions. Source data is shared
+// with the map and must stay intact when the next character gets a new block.
+export function plantBesideWalk(part,near,path,plant){
+ const {x,z,bed}=part,half=bed.length/2
+ const dx=x-path.x,dz=z-path.z
+ if(dx*dx+dz*dz>(half+path.clear+4)**2)return plant(part,near)
+ const s=Math.sin(bed.yaw),c=Math.cos(bed.yaw)
+ // Foliage extends up to 1 m from a stem and jitters by 0.275 m.
+ const margin=bed.kind===1?1.65:1.3
+ let lo=-half,hi=half
+ function clip(offset,dir,min,max){
+  if(Math.abs(dir)<1e-8)return offset>=min&&offset<=max
+  const a=(min-offset)/dir,b=(max-offset)/dir
+  lo=Math.max(lo,Math.min(a,b));hi=Math.min(hi,Math.max(a,b))
+  return hi>lo
+ }
+ const w=path.half+margin
+ if(!clip(dx*path.nz-dz*path.nx,s*path.nz-c*path.nx,-w,w)||
+    !clip(dx*path.nx+dz*path.nz,s*path.nx+c*path.nz,-margin,path.clear+margin))return plant(part,near)
+ function keep(a,b){
+  if(b-a<.35)return
+  const k=(a+b)*.5
+  plant({x:x+k*s,z:z+k*c,bed:{...bed,length:b-a}},near)
+ }
+ keep(-half,lo);keep(hi,half)
+}
+
 export function gardens(batch,low,batches,tuft,soften){
  const a=sprays(false,low),b=sprays(true,low)
  for(const spray of [a,b])soften(spray.mat,'garden-view')

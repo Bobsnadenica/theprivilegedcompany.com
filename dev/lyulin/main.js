@@ -4,7 +4,7 @@ import {arcade} from './market.js?v=city4'
 import {roomAtHome} from './flat.js?v=city4'
 import {residence,moveHome,guideOut,walkingHome,approachHome,zone,homeHint,homeAction,talkAtHome} from './residence.js?v=playhome1'
 import {materialRevision} from './finishes.js?v=finish1'
-import {homeScene} from './residence-scene.js?v=playhome1'
+import {homeScene} from './residence-scene.js?v=entry1'
 import {newsroom} from './pocket.js?v=finish1'
 import {pedalSite} from './street-stories.js?v=pedal2'
 import {linkFunding} from './funding.js?v=street1'
@@ -33,8 +33,8 @@ import {cityData,approach} from './streetscape.js?v=godech1'
 import {makeIndex,metroViews,shopTerms,shopMatcher,categoryOf,categories,streetView,satellite} from './places.js?v=godech1'
 import {Game} from './game.js?v=morning1'
 import {castLife} from './life.js?v=morning1'
-import {departureShot,windowView,leavingView,duration} from './departure.js?v=playhome1'
-import {graphics,loadSky} from './scene.js?v=playhome1'
+import {departureShot,windowView,leavingView,duration} from './departure.js?v=entry1'
+import {graphics,loadSky} from './scene.js?v=entry1'
 import {navigator as mapUI} from './map.js?v=morning1'
 import {createSound} from './sound.js?v=city4'
 import {connect,board} from './service.js'
@@ -1453,7 +1453,7 @@ function press(code){
   else openSite(nearest)
  }
  if(code==='Space')game.jump()
- if(code==='KeyG'&&!game.bike&&(!game.nav?.field||game.encounter.wanted))game.encounter.punch()
+ if(code==='KeyG'&&!game.bike)game.encounter.punch()
  if(code==='KeyH')game.horn()
  if(code==='KeyT')taxiToggle(game)
  if(code==='KeyV')switchView()
@@ -1551,7 +1551,7 @@ function input(){
  return {steer:clamp(down('KeyA','ArrowLeft')-down('KeyD','ArrowRight')-stick.x,-1,1),
  go:touchDrive?pedals.read(game,down('Space')):clamp(down('KeyW','ArrowUp')-down('KeyS','ArrowDown')-stick.y,-1,1),
  manual:!!game.bike&&!!down('KeyG'),
- punchHeld:!game.bike&&!!down('KeyG')&&(!game.nav?.field||!!game.encounter.wanted),
+ punchHeld:!game.bike&&!!down('KeyG'),
  brake:!!down('Space'),run:down('ShiftLeft','ShiftRight')||Math.hypot(stick.x,stick.y)>.82}
 }
 
@@ -1559,7 +1559,7 @@ function input(){
 let lastMap=-1,previousAction='',prevType=''
 function fightHUD(){
  const f=game.encounter
- const target=(game.nav?.field||game.stories.active)&&!f.wanted?null:f.target()
+ const target=game.stories.active&&!f.wanted?null:f.target()
  const cue=$('targetCue')
  $('punch').classList.toggle('ready',!!target&&!f.locked)
  const hp=Math.ceil(f.health)

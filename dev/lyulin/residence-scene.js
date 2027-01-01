@@ -5,10 +5,11 @@ import {interior,interiorKit,walker,follow,batch} from './indoor-kit.js?v=finish
 import {decorate,paving,finish} from './finishes.js?v=finish1'
 import {kilim,windows,landings,study,entryway,library,controller,television,kitchen,bedroom} from './household.js?v=playhome1'
 import {H,TOP,FRONT,BACK,DOOR,frontDoor,footing} from './residence.js?v=playhome1'
+import {frontWalk} from './gardens.js?v=entry1'
 
 const pi=Math.PI,teal=0x608580,cream=0xf2e5ce,iron=0x42494b,brass=0xc89555,oak=0x9a613d
 function domestic(group){return decorate(interiorKit(group),true)}
-export function porch(scene){
+export function porch(scene,city){
  const group=new T.Group()
  scene.add(group)
  const kit=decorate(interiorKit(group)),{box:b,lit,sign}=kit
@@ -20,8 +21,17 @@ export function porch(scene){
  b(0x79766d,0,3.196,-2.104,4.27,.079,.014)
  b(iron,0,1.34,-.51,2.52,2.68,.22)
  lit(0xfbc776,0,2.98,-1.34,1.94,.04,.3)
- lit(0xffdfab,0,1.28,-.632,2.27,2.52,.012)
- b(0x44796c,0,.62,-.646,2.27,1.24,.01)
+ // Recessed glimpse of the lobby while the exterior doors swing open.
+ kit.paint(0xe4d2ad,0,1.28,-.632,2.27,2.52,.012)
+ kit.paint(0x50746e,0,.62,-.644,2.27,1.24,.01)
+ kit.steel(0x414a49,0,1.24,-.651,2.26,.037,.012)
+ kit.steel(0x40494b,0,1.07,-.656,1.42,2.12,.012)
+ for(const s of [-1,1])kit.steel(0x969b96,.325*s,1.036,-.667,.63,2.02,.012)
+ kit.steel(0x292f30,0,2.208,-.651,.27,.112,.021)
+ lit(0xffb375,0,2.21,-.668,.042,.063,.012)
+ kit.chips(0xaca694,0,.023,-.876,2.31,.044,.54)
+ b(0x47423b,0,.039,-1.47,1.7,.015,.59)
+ for(let i=0;i<8;i++)b(0x332f2c,0,.049,-1.71+i*.068,1.62,.007,.024)
  const hinges=[]
  for(const s of [-1,1]){
   const door=new T.Group(),k=decorate(interiorKit(door))
@@ -38,13 +48,36 @@ export function porch(scene){
  for(let row=0;row<5;row++)for(let col=-1;col<=1;col++)lit(cream,-1.51+col*.068,1.54-row*.09,-.62,.043,.039,.025)
  sign('↑   У ДОМА   ·   ЕТ. 3',0,2.75,-.78,2.81,.44,pi,'#105952')
  kit.end()
+ // One instanced draw for weathered concrete panels, joints and edging.
+ // The path shares the door transform, including on oblique facades.
+ const paving=new T.Group(),tiles=batch(paving,finish('chips')),rng=rand(637)
+ group.add(paving)
+ tiles(0x696964,0,.002,-.5,2,.026,1)
+ const shades=[0xbab5a8,0xb3ada0,0xaaa799,0xc0baac,0xaea99f]
+ for(let row=0;row<14;row++){
+  const z=-(row+.5)/14
+  for(let col=-2;col<=2;col++){
+   tiles(shades[Math.floor(rng()*shades.length)],col*.36,.014+rng()*.003,z,.351,.031,.07)
+  }
+  for(const s of [-1,1])tiles(0x918e85,.95*s,.015,z,.095,.044,.0705)
+ }
+ tiles.end()
+ let current,path
  return (home,p,hidden)=>{
+  if(current!==home){
+   current=home
+   path=home?frontWalk(frontDoor(home),city):null
+   if(path){
+    group.position.set(path.x,0,path.z);group.rotation.y=path.yaw
+    paving.visible=path.length>.75
+    paving.scale.set(path.half,1,Math.max(.1,path.length))
+   }
+  }
   group.visible=!!home&&!hidden&&Math.hypot(p.x-home.door[0],p.z-home.door[1])<110
-  if(!group.visible)return
-  const d=frontDoor(home)
-  group.position.set(d.x,0,d.z);group.rotation.y=d.yaw
-  const open=clamp((4.25-dist(d,p))/2.5,0,1)
+  if(!group.visible)return path
+  const open=clamp((4.25-dist(path,p))/2.5,0,1)
   for(const {door,s} of hinges)door.rotation.y=-s*open*open*(3-2*open)*pi*.48
+  return path
  }
 }
 

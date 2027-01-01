@@ -62,7 +62,8 @@ export function windowView(home,shot){
 export function leavingView(home,u,narrow){
  const d=frontDoor(home)
  const actor=walk(d,d.yaw,-1.34-u*4.4)
- const eye=walk(d,d.yaw,-6.8-2.41*u,narrow?1:2.4)
+ // Keep the doorway and both edges of the path in portrait framing.
+ const eye=walk(d,d.yaw,-6.8-2.41*u,narrow?.48:2.4)
  return {actor:{...actor,yaw:d.yaw+pi},eye:[eye.x,1.13+.61*u,eye.z],
-  aim:[actor.x,1.14,actor.z],fov:narrow?54:49}
+  aim:[actor.x,1.14,actor.z],fov:narrow?61:49}
 }

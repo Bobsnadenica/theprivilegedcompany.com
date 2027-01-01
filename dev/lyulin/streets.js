@@ -13,7 +13,7 @@ import {carriageway,paintCarriageway} from './lanes.js?v=skyline1'
 
 import {streetLife} from './street-life.js?v=street1'
 import {forest} from './canopy.js'
-import {gardenSites,gardens} from './gardens.js'
+import {gardenSites,gardens,plantBesideWalk} from './gardens.js?v=entry1'
 
 const tau=Math.PI*2
 function texture(n,draw,repeat=false){
@@ -1058,7 +1058,7 @@ export function streets(scene,city,low,reflection,clearView){
   if(!cells.has(key))cells.set(key,[])
   cells.get(key).push(part)
  }
- let last={x:Infinity,z:Infinity},phase=-1,revision=-1
+ let last={x:Infinity,z:Infinity},phase=-1,revision=-1,lastWalk
  const bright=[0xff3820,0xffb521,0x56f78b].map(c=>new T.Color(c).multiplyScalar(3.55)),dark=new T.Color(0x282926)
  function updateSignal(seconds){
   const time=Math.floor(seconds)%24
@@ -1071,9 +1071,11 @@ export function streets(scene,city,low,reflection,clearView){
   }
   for(const id of [lens,...people])if(batches[id].count)batches[id].instanceColor.needsUpdate=true
  }
- return (x,z,time=0,snap=false)=>{
+ return (x,z,time=0,snap=false,path)=>{
   ground(x,z,snap)
-  if(revision===city.damage.revision&&dist(last,{x,z})<10){updateSignal(time);return}
+  if(lastWalk===path&&revision===city.damage.revision&&dist(last,{x,z})<10){updateSignal(time);return}
+  lastWalk=path
+  const atHome=path&&Math.hypot(path.x-x,path.z-z)<130
   revision=city.damage.revision
   last={x,z};phase=-1;lights.length=0
   for(const mesh of batches)mesh.count=0
@@ -1084,9 +1086,21 @@ export function streets(scene,city,low,reflection,clearView){
     for(const part of bucket){
      const distance2=(x-part.x)**2+(z-part.z)**2
      if(distance2>part.r**2||part.barrier?.broken)continue
-     if(part.bed){plant(part,distance2<(low?35:53)**2);continue}
+     if(part.bed){
+      const near=distance2<(low?35:53)**2
+      if(atHome)plantBesideWalk(part,near,path,plant)
+      else plant(part,near)
+      continue
+     }
      if(part.grove){woods.draw(part.x,part.z,part.seed,distance2);continue}
      for(const [id,m,c,d,k] of part.instances){
+      // Ground tufts and small decorative shrubs next to trees are independent
+      // of the garden strips. Keep the actual trees and their collisions.
+      if(atHome&&(id===grass||id===canopy&&m.elements[13]<0)){
+       const dx=m.elements[12]-path.x,dz=m.elements[14]-path.z
+       const depth=dx*path.nx+dz*path.nz
+       if(depth>=-1&&depth<=path.clear+1&&Math.abs(dx*path.nz-dz*path.nx)<path.half+1)continue
+      }
       const mesh=batches[id===trunk&&distance2>(low?48:68)**2?distantTrunk:id]
       if(mesh.count>=mesh.instanceMatrix.count)continue
       if(d!==undefined)lights.push([mesh,mesh.count,d,k])
