@@ -85,7 +85,7 @@ test('metro and store avatars use the same material changes as the street withou
  assert.deepEqual(before,colours.array)
 })
 
-test('caps and glasses stay on the head in all eight outfits, even after changing lives',()=>{
+test('caps stay on the head in all eight outfits, even after changing lives',()=>{
  const model=createPerson(),mesh=model.children.find(m=>m.isSkinnedMesh)
  const life=nextLife(city,{},rand(638))
  model.position.set(-437,0,825)

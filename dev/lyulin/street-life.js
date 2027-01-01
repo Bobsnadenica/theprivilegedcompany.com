@@ -1,8 +1,17 @@
 import {walk,rand,dist} from './world.js'
 
+// Half span along the kerb, collision radius, clearance from other assets.
+// Reserve the full footprint before emitting *any* instance, including shade.
+// Do not guess a new street address for a fixture inside a widened road.
+const footprint={
+ waste_disposal:[.31,.49,.93,'bin'],recycling:[0,.585,.61,'bin'],
+ waste_basket:[0,.236,.26],parcel_locker:[.83,.385,1.24],
+ carpet_hanger:[1.53,.1,1.66],bench:[.68,.275,.98,'bench']
+}
+
 // Keep the mapped positions. Materials, dimensions and the state of repair
 // are illustrative. Use the existing near-cell batches, no per-prop draws.
-export function streetLife(city,object,{shapes,poles,shade,grass,paint}){
+export function streetLife(city,object,{shapes,poles,shade,paint,containers}){
  const rng=rand(610)
  city.bins=[]
  for(const [x,z,kind,material] of city.data.fixtures||[]){
@@ -14,18 +23,22 @@ export function streetLife(city,object,{shapes,poles,shade,grass,paint}){
   }
   const side=Math.sign((road.x-x)*Math.cos(road.yaw)+(z-road.z)*Math.sin(road.yaw))||1
   const yaw=(road.yaw||0)+(side===-1?Math.PI:0)
+  const spec=footprint[kind]
+  if(!spec)continue
+  const [half,radius,clearance,surface]=spec
+  if(!city.clearKerb(x,z,clearance)||city.blocks(x,z,clearance)||city.nearShop(x,z,clearance+.72))continue
+  const a=walk(p,yaw,-half),b=walk(p,yaw,half)
+  if([a,p,b].some(q=>city.obstacle(q.x,q.z,radius+.065)))continue
+  const barrier=city.addBarrier(a.x,a.z,b.x,b.z,radius,'metal',surface)
+  // Jumping must not skip the side of a container or a two-metre locker.
+  if(surface==='bin'||kind==='parcel_locker'||kind==='carpet_hanger')barrier.tall=true
   const add=object(x,z,kind==='carpet_hanger'?110:68)
   const piece=(type,color,u,y,v,w,h,l,angle=0)=>{
    const q=walk({x:0,z:0},yaw,v,u)
    add(type,color,q.x,y,q.z,w,h,l,yaw+angle)
   }
   const rect=(...args)=>piece(shapes,...args),tube=(...args)=>piece(poles,...args)
-  const block=(r,w,surface)=>{
-   // The road mesh slightly overestimates width on some parallel service lanes.
-   if(road.d<road.w/2+.24)return
-   const a=walk(p,yaw,-w),b=walk(p,yaw,w)
-   return city.addBarrier(a.x,a.z,b.x,b.z,r,'metal',surface)
-  }
+  add.part.barrier=barrier
   if(kind==='carpet_hanger'){
    const steel=rng()<.5?0x467972:0x9b6244
    for(const k of [-1,1]){
@@ -41,21 +54,17 @@ export function streetLife(city,object,{shapes,poles,shade,grass,paint}){
      rect(0xc39668,0,1.553+k*.787,0,.122,.115,1.49)
     }
    }
-   block(.07,1.55)
   }else if(kind==='bench'){
-   if(road.d<road.w/2+.24)continue
    for(const k of [-1,1])rect(0x8b8880,0,.23,k*.732,.49,.457,.139)
    for(let j=0;j<4;j++)rect(0x945632,-.19+.129*j,.461,0,.114,.061,1.843)
    for(const k of [-1,1])rect(0x455657,.209,.68,k*.732,.054,.66,.054)
    for(let j=0;j<2;j++)rect(0xae7247,.198,.743+j*.149,0,.072,.118,1.843)
-   add.part.barrier=block(.25,.68,'bench')
   }else if(kind==='parcel_locker'){
    rect(0x464e4d,0,1,0,.637,1.98,2.2)
    for(let i=0;i<5;i++)for(let j=0;j<4;j++){
     rect(j===3&&i===2?0x9b2625:0xb8bec3,-.331,.309+j*.456,(i-2)*.423,.05,.444,.412)
    }
    rect(0xf39b16,0,1.963,0,.82,.133,2.29)
-   block(.32,.84)
   }else if(kind==='waste_disposal'||kind==='recycling'){
    const recycle=kind==='recycling'
    const c=recycle?({glass:0x277451,paper:0x245d98,plastic:0xf7ba15}[material]||0x32956b):0x8d9996
@@ -67,23 +76,11 @@ export function streetLife(city,object,{shapes,poles,shade,grass,paint}){
     rect(0x212f35,-.487,.957,0,.055,.156,.465)
     rect(0xf1edce,-.531,.59,0,.045,.36,.33)
    }else{
-    rect(c,0,.655,0,.827,.896,1.234)
-    rect(0x59645f,0,1.118,0,.935,.083,1.31)
-    for(let i=-1;i<=1;i++)rect(0xa6afaa,i*.279,1.211-.034*Math.abs(i),0,.278,.154,1.253)
-    for(const k of [-1,1]){
-     for(const j of [-1,1])tube(0x263336,.337*j,.151,k*.469,.155,.235,.155)
-     rect(0x626e68,0,1.003,k*.691,.182,.086,.165)
-     rect(0xce3125,-.423,.897,k*.51,.033,.23,.087)
-    }
-    for(let j=-1;j<2;j++)rect(0x657370,-.42,.545,j*.288,.034,.45,.054)
+    piece(containers,0xffffff,0,0,0,1,1,1)
    }
    piece(shade,0x646554,0,.026,0,1.791,1,2.284)
-   const bin=block(.47,.23,'bin')
-   if(bin){
-    bin.tint=c
-    add.part.barrier=bin
-    city.bins.push({x,z,yaw,bin})
-   }
+   barrier.tint=c
+   city.bins.push({x,z,yaw,bin:barrier})
   }else{
    tube(0x424e56,0,.47,0,.078,.94,.078)
    tube(0x5d7453,0,.572,0,.471,.631,.471)

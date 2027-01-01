@@ -1,3 +1,4 @@
+import {municipalContainer} from './container.js?v=life22'
 import * as T from '../wreckshift/vendor/three.module.min.js'
 import {dist,walk,rand,start,signalAt} from './world.js'
 import {walkLight} from './crosswalk.js'
@@ -11,7 +12,7 @@ import {paintBays} from './metro-parking.js?v=motors21'
 import {paintForecourt} from './vladigerov.js'
 import {carriageway,paintCarriageway} from './lanes.js?v=skyline1'
 
-import {streetLife} from './street-life.js?v=street1'
+import {streetLife} from './street-life.js?v=life22'
 import {forest} from './canopy.js'
 import {gardenSites,gardens,plantBesideWalk} from './gardens.js?v=entry1'
 
@@ -385,20 +386,30 @@ function foliageMap(grass=false,spruce=false){
    return
   }
   p.lineCap='round'
-  for(let i=0;i<74;i++){
-   const a=tau*rng(),r=Math.sqrt(rng())*.37*n
+  // Radiating branchlets with leaf pairs and irregular gaps for daylight.
+  // Alpha holes also reach the depth pass, breaking up the pavement shadows.
+  for(let i=0;i<78;i++){
+   const a=tau*rng(),r=Math.sqrt(rng())*.375*n
    const x=n*.49+r*Math.cos(a),y=n*.51+r*Math.sin(a)
-   const light=.5+.4*(1-y/n)+rng()*.17
-   p.strokeStyle='#524d41';p.lineWidth=1.6
-   p.beginPath();p.moveTo(n*.48,n*.65);p.lineTo(x,y);p.stroke()
-   p.fillStyle=`rgb(${116*light},${132*light},${119*light})`
-   p.beginPath();p.ellipse(x,y,24,17,a,0,tau);p.fill()
-   for(let j=0;j<68;j++){
-    const t=rng()*tau,d=Math.sqrt(rng())*51
-    const u=x+d*Math.cos(t),v=y+d*Math.sin(t)
-    const b=light*(.63+rng()*.75)+(y-v)*.003
-    p.fillStyle=`rgb(${251*b},${253*b},${226*b})`
-    p.beginPath();p.ellipse(u,v,4+rng()*7,2.7+rng()*3.5,t+.5,0,tau);p.fill()
+   const light=.54+.36*(1-y/n)+rng()*.23
+   p.strokeStyle='#514940';p.lineWidth=1.6
+   p.beginPath();p.moveTo(n*.48,n*.65);p.quadraticCurveTo(.44*n+x*.12,.64*n,x,y);p.stroke()
+   for(let j=0;j<7;j++){
+    const t=j*2.39+a,dx=Math.cos(t),dy=Math.sin(t),len=25+24*rng()
+    p.lineWidth=1;p.strokeStyle='#727452'
+    p.beginPath();p.moveTo(x,y);p.lineTo(x+dx*len,y+dy*len);p.stroke()
+    for(let k=0;k<11;k++){
+     const tip=k/11,side=k%2?-1:1,along=len*tip
+     const u=x+dx*along-dy*side*6,v=y+dy*along+dx*side*6
+     const b=light*(.53+rng()*.58+tip*.22)+(y-v)*.003
+     const tilt=t+side*(.29+rng()*1.14),w=4.5+rng()*5.6,h=w*(.29+rng()*.33)
+     p.fillStyle=`rgb(${235*b},${249*b},${214*b})`
+     p.beginPath();p.ellipse(u,v,w,h,tilt,0,tau);p.fill()
+     if(k%3===0){
+      p.fillStyle=`rgb(${281*b},${296*b},${258*b})`
+      p.beginPath();p.ellipse(u,v-1,w*.86,h*.52,tilt,0,tau);p.fill()
+     }
+    }
    }
   }
  })
@@ -435,10 +446,11 @@ function leaves(grass=false,low=false,spruce=false){
   for(const [n,height,radius,size] of [[7,.48,.263,.5],[8,.663,.282,.543],[5,.813,.174,.412],[3,.888,.081,.311]]){
    for(let j=0;j<n;j++){
     const a=tau*j/n+height*4+rng()*.3
-    const x=Math.cos(a)*radius,z=Math.sin(a)*radius,y=height+(rng()-.5)*.084
+    const spread=radius*(.93+.21*Math.sin(a*3+height*13))
+    const x=Math.cos(a)*spread,z=Math.sin(a)*spread,y=height+(rng()-.5)*.139
     const angle=a+Math.PI*.5+(rng()-.5)*.93
     const shade=.55+height*.69+rng()*.16
-    card(x,y,z,size,size*.782,angle,.24+rng()*.58,shade)
+    card(x,y,z,size,size*(.804+Math.sin(7*a)*.12),angle,.24+rng()*.58,shade)
     if(!low||j%3===0)card(x,y,z,size*.88,size*.76,angle+Math.PI*.49,rng()-.5,shade*.95)
    }
   }
@@ -454,23 +466,57 @@ function leaves(grass=false,low=false,spruce=false){
  }
  return {g,mat}
 }
+// A tile of vein ridges and small lichen patches, wrapped in branch space.
+function barkMap(){
+ return texture(256,(p,n)=>{
+  const rng=rand(8962)
+  p.fillStyle='#ccc7c1';p.fillRect(0,0,n,n)
+  p.lineCap='round'
+  for(let i=0;i<1150;i++){
+   const x=rng()*n,y=rng()*n,h=3+rng()**2*84,w=1+3*rng(),k=rng()*6-3
+   const ridge=()=>{p.beginPath();p.moveTo(x,y);p.lineTo(x+k,y+h*.34);p.lineTo(x+k*.31,y+h*.9);p.stroke()}
+   p.save()
+   for(let j=0;j<(y+h>n?2:1);j++){
+    p.lineWidth=w;p.strokeStyle='rgba(56,48,41,.30)';ridge()
+    p.translate(1,0);p.lineWidth=w*.47;p.strokeStyle='rgba(247,238,200,.39)';ridge()
+    p.translate(-1,-n)
+   }
+   p.restore()
+  }
+  for(let i=0;i<2400;i++){
+   p.fillStyle=i%3?'#3c372d69':'#b3c393ac'
+   p.fillRect(rng()*n,rng()*n,1+rng()*3,1+rng()*2)
+  }
+ },true)
+}
 function branches(distant=false){
- const pos=[],rgb=[],ix=[],rng=rand(92342)
+ const pos=[],rgb=[],uv=[],ix=[],rng=rand(92342)
  function branch(p,q,r,t,n){
   const a=new T.Vector3(...p),b=new T.Vector3(...q)
   const d=b.clone().sub(a).normalize(),u=d.clone().cross(new T.Vector3(1,0,0)).normalize(),v=d.clone().cross(u)
   const start=pos.length/3
-  for(let i=0;i<n;i++){
+  for(let i=0;i<=n;i++){
    const off=u.clone().multiplyScalar(Math.cos(tau*i/n)).addScaledVector(v,Math.sin(tau*i/n))
    for(const [c,w] of [[a,r],[b,t]]){
-    const l=.54+rng()*.54
-    pos.push(...c.clone().addScaledVector(off,w).toArray());rgb.push(l,l,l)
+    const l=(.76+rng()*.43)*(c.y<.01?.66:1)
+    const flute=1+.071*Math.sin(i*tau*5/n)+.042*Math.cos(i*tau*3/n)
+    pos.push(...c.clone().addScaledVector(off,w*flute).toArray());rgb.push(l,l,l)
+    uv.push(i/n*(r>.02?1:.4),c.y*8)
    }
-   const j=start+i*2,k=start+((i+1)%n)*2
+   if(i===n)break
+   const j=start+i*2,k=j+2
    ix.push(j,k,j+1,k,k+1,j+1)
   }
  }
- branch([0,0,0],[.01,.26,0],.038,.023,8)
+ if(distant)branch([0,0,0],[.01,.26,0],.038,.023,8)
+ else{
+  branch([0,0,0],[.002,.035,0],.054,.035,12)
+  branch([.002,.035,0],[.01,.26,0],.035,.023,12)
+  for(let i=0;i<6;i++){
+   const a=tau*i/6
+   branch([0,.045,0],[.074*Math.cos(a),-.004,.074*Math.sin(a)],.016,.005,4)
+  }
+ }
  branch([.01,.26,0],[-.021,.76,.024],.024,.008,7)
  for(let i=0;!distant&&i<8;i++){
   const a=i*2.39,c=Math.cos(a),s=Math.sin(a),h=.235+i*.042
@@ -481,7 +527,9 @@ function branches(distant=false){
  }
  const geo=new T.BufferGeometry()
  geo.setAttribute('position',new T.Float32BufferAttribute(pos,3))
- geo.setAttribute('color',new T.Float32BufferAttribute(rgb,3));geo.setIndex(ix);geo.computeVertexNormals()
+ geo.setAttribute('color',new T.Float32BufferAttribute(rgb,3))
+ geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+ geo.setIndex(ix);geo.computeVertexNormals()
  return geo
 }
 function shadeMap(){
@@ -605,7 +653,7 @@ export function streets(scene,city,low,reflection,clearView){
  }
  const farCanopy=outerCrown(leaf),farConifer=outerCrown(spruce)
  const grass=batch(tuft.g,low?240:530,false,tuft.mat)
- const trunk=batch(branches(),low?300:545,true,new T.MeshLambertMaterial({vertexColors:true}))
+ const trunk=batch(branches(),low?300:545,true,new T.MeshLambertMaterial({vertexColors:true,map:barkMap()}))
  // The canopy hides the fine twigs from across the street. Keep the two
  // main trunk segments in the same position, without a second shadow pass.
  const distantTrunk=batch(branches(true),low?300:545,false,batches[trunk].material)
@@ -647,7 +695,7 @@ export function streets(scene,city,low,reflection,clearView){
   add.part=part
   return add
  }
- const foliage=['#91a45a','#819261','#6c914f','#9da84a','#a5ac54','#63805b','#bc9852','#739454']
+ const foliage=['#9caa72','#809a72','#82a067','#a9b568','#a5ae69','#789572','#baa060','#86a565']
  // Clear sightlines through the last few metres of each shop approach.
  const {nearShop}=city
  const planted=new Set()
@@ -678,7 +726,7 @@ export function streets(scene,city,low,reflection,clearView){
    add(conifer,species()<.5?0x477355:0x537572,0,0,0,span,height,span,yaw)
   }else{
    const taper=.84+species()*.32
-   add(trunk,0x69513f,0,0,0,wide,height,wide*taper,yaw)
+   add(trunk,0x8e8070,0,0,0,wide,height,wide*taper,yaw)
    add(canopy,c,0,0,0,wide,height,wide*taper,yaw)
   }
   add(shade,0xcccccc,0,.027,0,span*.99,.01,span*.98)
@@ -734,7 +782,7 @@ export function streets(scene,city,low,reflection,clearView){
   if(Number.isFinite(p.d))lamp({x,z},p.yaw,Math.sign((p.x-x)*Math.cos(p.yaw)-(p.z-z)*Math.sin(p.yaw))||1)
  }
  function bench(p,yaw,side){
-  if(nearShop(p.x,p.z,3))return
+  if(nearShop(p.x,p.z,3)||!city.clearKerb(p.x,p.z,1.08))return
   const a=walk(p,yaw,-.87),b=walk(p,yaw,.87)
   const add=object(p.x,p.z,82)
   const barrier=add.part.barrier=city.addBarrier(a.x,a.z,b.x,b.z,.26,'metal','bench')
@@ -749,14 +797,17 @@ export function streets(scene,city,low,reflection,clearView){
    add(shapes,0xb47744,s*.187*dx,.48,s*.187*dz,.178,.065,1.998,yaw)
    add(shapes,0xa7643a,-dx*.266,.815+s*.143,-dz*.266,.056,.127,1.998,yaw)
   }
-  const bin=walk(p,yaw,1.62),litter=object(bin.x,bin.z,82)
+  add(shade,0xcacaca,0,.035,0,1.67,.01,2.4,yaw)
+  const bin=walk(p,yaw,1.62)
+  if(!city.clearKerb(bin.x,bin.z,.25)||city.obstacle(bin.x,bin.z,.26)||city.blocks(bin.x,bin.z,.26)||nearShop(bin.x,bin.z,1))return
+  const litter=object(bin.x,bin.z,82)
   city.addBarrier(bin.x,bin.z,bin.x,bin.z,.22,'metal')
   litter(poles,0x3a6060,0,.37,0,.451,.695,.451)
   litter(poles,0x283632,0,.706,0,.439,.061,.439)
   litter(poles,0x8e9da0,0,.781,0,.477,.094,.477)
-  add(shade,0xcacaca,0,.035,0,1.67,.01,2.4,yaw)
  }
- streetLife(city,object,{shapes,poles,shade,paint})
+ const containers=batch(municipalContainer(),198,true,new T.MeshLambertMaterial({vertexColors:true}))
+ streetLife(city,object,{shapes,poles,shade,paint,containers})
  const details=pavementDetails(city,batch,texture,object)
  const crossings=crossingEdges(city)
  const tramSignals=[]

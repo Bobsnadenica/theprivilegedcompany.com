@@ -104,7 +104,7 @@ export function world(data){
   for(const segment of barriers.at(x,z)){
    if(segment.broken||ignore?.(segment))continue
    const {a,b,c,d,kind}=segment,r=radius+segment.radius
-   if(skipLow&&kind==='metal'||x<Math.min(a,c)-r||x>Math.max(a,c)+r||z<Math.min(b,d)-r||z>Math.max(b,d)+r)continue
+   if(skipLow&&kind==='metal'&&!segment.tall||x<Math.min(a,c)-r||x>Math.max(a,c)+r||z<Math.min(b,d)-r||z>Math.max(b,d)+r)continue
    const pt=project(x,z,a,b,c,d),depth=r-pt.d
    if(depth>0&&(!nearest||depth>nearest.depth))nearest={...pt,depth,kind,segment}
   }
@@ -192,6 +192,17 @@ export function world(data){
     from=to
    }
   }
+ }
+ // The nearest centreline is often a narrow access road alongside a
+ // much wider boulevard. Check the edges of every overlapping carriageway.
+ function clearKerb(x,z,radius){
+  for(const e of streets.at(x,z)){
+   if(project(x,z,e.a,e.b,e.c,e.d).d<e.w*.5+radius+.24)return false
+  }
+  for(const e of tracks.at(x,z)){
+   if(project(x,z,e.a,e.b,e.c,e.d).d<1.38+radius)return false
+  }
+  return true
  }
  function street(x,z,named=false){
   let nearest={d:Infinity,w:0,name:''}
@@ -293,5 +304,5 @@ export function world(data){
    return forward>2.7&&forward<ahead&&Math.abs(x*c-z*s)<j.w/2+.5
   })
  }
- return {data,damage,blocks,nearShop,addBarrier,obstacle,railContact,street,edges,track,stops,inside,routes,onNetwork,clear,junctions,redAhead}
+ return {data,damage,blocks,nearShop,addBarrier,obstacle,railContact,street,clearKerb,edges,track,stops,inside,routes,onNetwork,clear,junctions,redAhead}
 }

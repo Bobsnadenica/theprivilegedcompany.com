@@ -1,6 +1,6 @@
 import * as T from '../wreckshift/vendor/three.module.min.js'
 import {clamp,walk,rand} from './world.js'
-import {createPerson} from './people.js?v=motors21'
+import {createPerson,footContact} from './people.js?v=life22'
 
 export function texture(w,h,draw){
  const canvas=document.createElement('canvas')
@@ -135,8 +135,9 @@ export function walker(seed=0,bag=false,person,role){
   g.addColorStop(0,'#141521b0');g.addColorStop(1,'#14152100')
   c.fillStyle=g;c.fillRect(0,0,64,64)
  })
- const shadow=new T.Mesh(new T.PlaneGeometry(1.75,1.62),new T.MeshBasicMaterial({map,transparent:true,depthWrite:false}))
+ const shadow=new T.Mesh(new T.PlaneGeometry(1.8,1.45),new T.MeshBasicMaterial({map,transparent:true,depthWrite:false}))
  shadow.rotation.x=-Math.PI/2
+ footContact(shadow,model)
  return (scene,x,y,z,yaw,t,speed=0,visible=true,talking=false)=>{
   if(model.parent!==scene)scene.add(model,shadow)
   if(person)model.userData.dress(person.life)
@@ -145,6 +146,7 @@ export function walker(seed=0,bag=false,person,role){
   model.position.set(x,y+.033,z);model.rotation.y=yaw
   model.userData.tick(t,speed,false,talking)
   shadow.position.set(x,y+.046,z)
+  shadow.rotation.z=yaw
  }
 }
 

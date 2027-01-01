@@ -155,7 +155,7 @@ Buildings, road markings, trees and props are batched or instanced. Road and pav
 
 The apartment, block, deep passages and metro have a separate resolution budget. In Auto the maximum is 1.68 megapixels on small or touch devices and 3.1 on desktop. High allows up to 3.2 and 4.9 respectively. A shared, resizable depth buffer provides soft contact shadows and edge smoothing. Light mode bypasses this pass. The street keeps its own render targets and the interior target is released outdoors. Local [interior textures](textures/README.md) load on demand and a neutral fallback remains usable during loading.
 
-On touch devices and small screens automatic street rendering starts at up to 540,000 pixels. It samples fewer distant elevation rings, simplifies far tree trunks and uses the sky for wet asphalt. High quality retains the mirrored camera. Street tiles and walk masks refresh one per frame while travelling. Teleports load the nearby ground immediately. Detailed building batches start up to 50 metres ahead of their visibility threshold. They yield after each building. A jump to a new district finishes the visible batches immediately.
+On touch devices and small screens automatic street rendering starts at up to 960,000 pixels with a density cap of 1.85. High allows 1.88 million street pixels with a density cap of 2.5. Light keeps its smaller budget. It samples fewer distant elevation rings, simplifies far tree trunks and uses the sky for wet asphalt. High quality retains the mirrored camera. Street tiles and walk masks refresh one per frame while travelling. Teleports load the nearby ground immediately. Detailed building batches start up to 50 metres ahead of their visibility threshold. They yield after each building. A jump to a new district finishes the visible batches immediately.
 
 The renderer culls stationary vehicles and relief outside the current view, allowing for the camera offset, road reflection and the depth of the measured landscape. The collision model retains the full fleet. Traffic checks share a local list of potential obstacles between braking and overlap tests. Simulation substeps allow for the rounding of display timestamps, so alternating 16.6 and 16.7 ms frames each need one traffic update.
 
@@ -235,6 +235,13 @@ The fence follows the [school grounds](https://www.openstreetmap.org/way/1734057
 
 When updating the OSM export, check the plot and wing keys in `school56.js`. The collision model and map share the same fence segments. Test the direct approach, all three gates and the stairs with `node --test dev/lyulin/game.test.mjs`.
 
+### Lyulin City 2.2 · at street level
+
+- Eye surfaces, lids, speech and small glances share the existing portrait draw. The investigator has several face variants. A compact [skin chart](textures/skin.webp) adds close-range detail from the two head maps credited below. The base mesh retains baked colour if this extra texture is unavailable.
+- The jacket has a fitted collar, zip and continuous strap. Two moving shoe contacts share the investigator’s existing shadow decal. Tree trunks use bark, roots and tapered limbs. Leaf clusters cast broken shadows.
+- The fixture pass checks the full envelope against nearby roads, rails and entrances. An incompatible map point is omitted from the 3D scene, never shifted to an invented address. The same barrier governs visibility after impact and whether a player can pass. The source records remain intact.
+- Auto steps back up after four stable sampling windows and waits longer after an unsuccessful increase. The street pass filters along diagonal edges and keeps the HUD at native resolution. The optional FPS counter moves above the health meter during encounters.
+
 ### Lyulin City 2.1 · street cars
 
 To check your device, turn on **Show FPS on the minimap** in Pause or open [the station with the counter enabled](https://www.theprivilegedcompany.com/share/lyulin/?lang=en&place=metro-Lyulin&fps=1). The optional display counts animation frames over one second of gameplay. It stays on the device.
@@ -253,10 +260,10 @@ Start at [Lyulin metro, exit 1](https://www.theprivilegedcompany.com/share/lyuli
 
 The first frames and distant pedestrians use the lightweight face described below. A single optional 108,148-byte [head asset](textures/portraits.bin) adds eleven reusable appearances, eye closure and speech movement near the camera. Each face attaches to the existing head joint. Fingers, laces and faces can change detail independently of the underlying animation. A missing or malformed asset leaves the lightweight model usable.
 
-To rebuild the head, supply the hm08 OBJ linked below and two diffuse textures from the [CC0 MakeHuman skins02 pack](https://static.makehumancommunity.org/assets/assetpacks/skins02.html). Use MargaretToigo’s light Freckles map first and jartur69’s lighter middle-aged Slavic map second. The [offline compiler](tools/portraits.cjs) checks the three inputs and retains just the head positions, indices and sampled colours. With Node and pngjs available, run the following from the repository root.
+To rebuild the head, supply the hm08 OBJ linked below and two diffuse textures from the [CC0 MakeHuman skins02 pack](https://static.makehumancommunity.org/assets/assetpacks/skins02.html). Use MargaretToigo’s light Freckles map first and jartur69’s lighter middle-aged Slavic map second. The [offline compiler](tools/portraits.cjs) verifies the three inputs and retains only head geometry, sampled colours and the two face charts. With Node, pngjs and sharp available, run the following from the repository root. Omit the final flag to rebuild the vertex data alone.
 
 ```sh
-node dev/lyulin/tools/portraits.cjs base.obj young_lightskinned_male_diffuse_Freckles.png Jartur_mid_old_Slavic_Male_with_Genitals_and_Beard_lsdif_lighter.png
+node dev/lyulin/tools/portraits.cjs base.obj young_lightskinned_male_diffuse_Freckles.png Jartur_mid_old_Slavic_Male_with_Genitals_and_Beard_lsdif_lighter.png --atlas
 ```
 
 [Vehicle reflections](textures/metro-reflection.webp) use a single 1024 × 512 equirectangular image rendered from the game at local coordinates (249.8, 1.51, −21.6) near the station. The image contains the game’s interpretation of the neighbourhood using the map and material credits on this page. The reflections follow the view angle and daylight. Surroundings in the reflection remain those of the station. Rain on the road still has its own reflection pass.

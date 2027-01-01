@@ -83,10 +83,24 @@ uniform vec3 sun;
 float brightness(vec3 c){return dot(c,vec3(.2126,.7152,.0722));}
 vec3 antialias(){
  vec3 c=texture2D(frame,vUv).rgb;
- vec3 a=texture2D(frame,vUv+.55*pixel).rgb,b=texture2D(frame,vUv-.55*pixel).rgb;
- vec3 d=texture2D(frame,vUv+.55*pixel*vec2(1.,-1.)).rgb,e=texture2D(frame,vUv-.55*pixel*vec2(1.,-1.)).rgb;
- float diff=abs(brightness(a-b))+abs(brightness(d-e));
- return mix(c,(a+b+d+e)*.25,smoothstep(.058,.37,diff)*.46);
+ // Resolve stair steps along the edge, never across it. Reuse the
+ // same four neighbours for a bounded microcontrast boost in texture.
+ vec2 q=.81*pixel;
+ vec3 a=texture2D(frame,vUv+q).rgb,b=texture2D(frame,vUv-q).rgb;
+ vec3 d=texture2D(frame,vUv+vec2(q.x,-q.y)).rgb,e=texture2D(frame,vUv+vec2(-q.x,q.y)).rgb;
+ float l=brightness(c);
+ vec2 grad=vec2(brightness(a-b),brightness(d-e));
+ float span=max(abs(grad.x),abs(grad.y));
+ vec3 mean=(a+b+d+e)*.25;
+ float scale=max(.055,l+brightness(mean));
+ vec3 limit=.088*c+.003;
+ vec3 fine=c+clamp(.32*(c-mean),-limit,limit);
+ float edge=smoothstep(.15,.55,span/scale);
+ if(edge<.01)return fine;
+ vec2 dir=vec2(grad.x-grad.y,-grad.x-grad.y);
+ dir*=.79*pixel/max(.001,max(abs(dir.x),abs(dir.y)));
+ vec3 along=.5*(texture2D(frame,vUv+dir).rgb+texture2D(frame,vUv-dir).rgb);
+ return mix(fine,along,.61*edge);
 }
 void main(){
  vec3 base=strength>0.?antialias():texture2D(frame,vUv).rgb;
@@ -101,28 +115,30 @@ void main(){
  if(localShadows>0.){
   vec3 p=viewPoint(vUv);
   vec3 n=normalize(cross(dFdx(p),dFdy(p))+vec3(1.e-10));
-  distanceFade=smoothstep(8.,38.,-p.z);
+  distanceFade=smoothstep(21.,84.,-p.z);
   // A small lens falloff for distant scenery only. In-world signs,
   // nearby subjects, the dashboard and all DOM overlays stay sharp.
-  if(distanceFade>.0){
+  if(distanceFade>.0&&localShadows>.9){
    vec2 d=pixel*(.65+distanceFade);
    vec3 farCol=texture2D(frame,vUv+vec2(.36,.86)*d).rgb
               +texture2D(frame,vUv+vec2(-.86,.36)*d).rgb
               +texture2D(frame,vUv-vec2(.36,.86)*d).rgb
               +texture2D(frame,vUv-vec2(-.86,.36)*d).rgb;
-   c=mix(c,farCol*.25,distanceFade*.54);
+   c=mix(c,farCol*.25,distanceFade*.27);
   }
   if(p.z> -13.){
    float radius=clamp(.17/(-p.z*invP[1][1]*pixel.y),2.,58.);
    float occlusion=0.;
    vec2 dir=vec2(.913,.408);
+   float taps=localShadows>.9?10.:5.;
    for(int i=0;i<10;i++){
-    vec3 dp=viewPoint(vUv+dir*pixel*max(1.4,radius*(.038+.091*float(i))))-p;
+    if(float(i)>=taps)break;
+    vec3 dp=viewPoint(vUv+dir*pixel*max(1.4,radius*(.038+.91*float(i)/taps)))-p;
     float len=max(.00001,length(dp));
     occlusion+=max(0.,dot(n,dp)/len-.07)*(1.-smoothstep(.012,.43,len));
     dir=mat2(-.73737,.67549,-.67549,-.73737)*dir;
    }
-   c*=mix(exp(-.49*occlusion),1.,smoothstep(6.,13.,-p.z));
+   c*=mix(max(.33,exp(-4.9*occlusion/taps)),1.,smoothstep(6.,13.,-p.z));
   }
  }
  float luma=brightness(c);
@@ -130,7 +146,9 @@ void main(){
  float day=smoothstep(.22,.5,sun.y);
  c=mix(vec3(luma),c,mix(.91,.78,day)-.18*distanceFade);
  c*=mix(vec3(.884,.984,1.061),vec3(1.09,1.044,.92),smoothstep(.022,.52,luma));
- c=1.18*max(vec3(0.),c-.004*day);
+ // Cooler open shadows, warm sun and a softer shoulder on pale concrete.
+ c*=mix(vec3(1.),mix(vec3(.86,.95,1.04),vec3(1.045,1.012,.98),smoothstep(.056,.41,luma)),day);
+ c=1.16*max(vec3(0.),c-.006*day);
  c=(c*(2.35*c+.2))/(c*(2.14*c+.95)+.19)+vec3(.004,.007,.012);
  vec2 q=vUv-.5;
  c*=1.-.59*dot(q,q);
@@ -261,7 +279,7 @@ export function effects(renderer,scene,camera,low,sunPosition){
    filter.uniforms.stepUv.value.set(0,1.4/haze.height)
    filter.draw(haze)
   }
-  finish.uniforms.localShadows.value=quality==='high'||(!low&&level===0)?1:0
+  finish.uniforms.localShadows.value=quality==='high'||(!low&&level===0)?1:level===0?.5:0
   finish.uniforms.strength.value=tex?1:0
   finish.draw(null)
  }

@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {createPerson} from './people.js'
-import {decodeHead,loadFaces} from './faces.js?v=motors21'
+import {decodeHead,loadFaces} from './faces.js?v=life22'
 import {parkedTier} from './park-fleet.js'
 import {curbPose} from './parking.js'
 import {walk} from './world.js'
@@ -39,6 +39,12 @@ test('One optional load, reusable articulated faces, complete fallback and rever
  const face=owner.getObjectByName('Portrait'),geo=face.geometry
  assert.ok(face.parent.isBone&&face.visible&&face.morphTargetInfluences[1]>0)
  assert.equal(geo.attributes.position.count,geo.attributes.grain.count)
+ assert.equal(geo.attributes.position.count,geo.attributes.complexion.count)
+ assert.ok(geo.attributes.complexion.array.every(Number.isFinite))
+ for(const morph of geo.morphAttributes.position){
+  assert.equal(geo.attributes.position.count,morph.count)
+  assert.ok(morph.array.every(Number.isFinite))
+ }
  assert.ok(geo.attributes.normal.array.every(Number.isFinite))
  assert.ok(g.drawRange.start>0)
  const start=g.drawRange.start
@@ -58,7 +64,26 @@ test('One optional load, reusable articulated faces, complete fallback and rever
   assert.ok(f.visible)
   if(role==='owner')assert.equal(f.geometry,geo)
   else assert.notEqual(f.geometry,geo)
-  if(!seed)assert.ok(f.morphTargetInfluences[0]>.8)
+  if(!seed){
+   assert.ok(f.morphTargetInfluences[0]>.8)
+   const poses=new Set()
+   const attrs=f.geometry.attributes
+   for(const outfit of [0,1,2,3,4,5,6,7,0]){
+    model.userData.dress({outfit,age:35,colours:new Map()})
+    model.userData.tick(2.17)
+    assert.equal(f.parent,model.getObjectByName('Portrait').parent)
+    poses.add(f.geometry)
+    assert.ok(f.morphTargetInfluences[0]===0&&Math.abs(f.morphTargetInfluences[2])<1)
+    const full=f.geometry
+    model.userData.detail(true,false,true)
+    assert.equal(full.attributes.position,f.geometry.attributes.position)
+    assert.ok(f.geometry.index.count<full.index.count)
+    model.userData.detail(true)
+    assert.equal(f.geometry,full)
+    assert.equal(f.geometry.attributes.complexion.count,attrs.position.count)
+   }
+   assert.ok(poses.size>=5)
+  }
  }
 })
 

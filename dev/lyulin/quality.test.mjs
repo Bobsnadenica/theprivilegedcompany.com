@@ -3,14 +3,14 @@ import assert from 'node:assert/strict'
 import {frameBudget,renderRatio,interiorRatio} from './quality.js'
 import {terrainWindow} from './streets.js'
 
-test('mobile auto reduces fill rate, explicit high and desktop keep their resolution',()=>{
+test('mobile auto budgets high density displays and Light retains the low fill-rate path',()=>{
  const phone=(mode,level=0)=>renderRatio(390,700,3,true,mode,level)
- assert.equal(phone('auto'),1.35)
- assert.equal(phone('high',2),1.6)
+ assert.equal(phone('auto'),1.85)
+ assert.equal(phone('high',2),2.5)
  assert.equal(phone('light'),1.35*.85)
  assert.equal(renderRatio(900,500,2,false,'auto',0),2)
  assert.ok(phone('auto',2)<phone('auto',1))
- for(const [w,h] of [[430,936],[936,430],[1280,920]])assert.ok(w*h*renderRatio(w,h,3,true,'auto',0)**2<=540001)
+ for(const [w,h] of [[430,936],[936,430],[1280,920]])assert.ok(w*h*renderRatio(w,h,3,true,'auto',0)**2<=960001)
 })
 test('indoor detail has a separate pixel budget, respects light mode and fits landscape as well',()=>{
  for(const [w,h] of [[390,844],[844,390],[430,926],[1280,920]]){
@@ -33,6 +33,20 @@ test('budget ignores isolated stalls, adapts to sustained load and resets on req
  assert.deepEqual(run(60,1/28),[3])
  b.reset()
  assert.deepEqual(run(24,1/12),[2,3])
+})
+
+test('Auto sharpens again after a temporary slowdown, including level zero',()=>{
+ const b=frameBudget()
+ const run=(frames,dt)=>Array.from({length:frames},()=>b.sample(dt)).filter(n=>n!==undefined)
+ assert.deepEqual(run(24,1/12),[2,3])
+ assert.deepEqual(run(140,1/60),[])
+ assert.deepEqual(run(500,1/60),[2,1,0])
+ assert.deepEqual(run(100,1/60),[])
+ b.reset()
+ assert.deepEqual(run(31,1/38),[1])
+ assert.deepEqual(run(192,1/60),[0])
+ assert.deepEqual(run(29,1/36),[1])
+ assert.deepEqual(run(270,1/60),[],'avoid repeated resolution changes')
 })
 
 test('phone terrain streams one far tile per frame and refreshes immediately after a jump',()=>{

@@ -1,5 +1,5 @@
 import * as T from '../wreckshift/vendor/three.module.min.js'
-import {walker} from './indoor-kit.js?v=motors21'
+import {walker} from './indoor-kit.js?v=life22'
 import {clamp,dist} from './world.js'
 import {flight} from './passage.js'
 

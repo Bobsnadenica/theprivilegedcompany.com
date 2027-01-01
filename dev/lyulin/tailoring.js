@@ -48,11 +48,13 @@ export function tailored(){
      float folds=pow(max(0.,wrinkles),3.)*(.25+.75*crease);
      float drape=sin(67.*p.y+11.*p.x+2.7*sin(13.*p.x+27.*p.z+2.*worn)-21.*p.z);
      folds+=.78*pow(max(0.,drape),4.)*smoothstep(.64,.83,p.y);
-     float faded=clamp(.17+1.17*twill+.43*worn,.42,1.36);
+     float cuff=1.-smoothstep(.004,.033,min(abs(p.y-.116),abs(p.y-.915)));
+     float knit=sin(630.*(p.x+p.z*.49))*(1.-smoothstep(.002,.006,fwidth(p.x)))*cuff;
+     float faded=clamp(.285+.97*twill+.38*worn+.042*knit,.52,1.28);
      float dirt=1.-smoothstep(.01,.32,p.y);
-     diffuseColor.rgb*=mix(1.,faded*(1.-folds*.28),textile);
+     diffuseColor.rgb*=mix(1.,faded*(1.-folds*.19),textile);
      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.112,.084,.061),dirt*.38*worn);
-     relief=textile*(folds*.0038+(twill-.5)*.0014+(worn-.5)*.002);
+     relief=textile*(folds*.0027+(twill-.5)*.0014+(worn-.5)*.002);
     #endif`)
    .replace('#include <roughnessmap_fragment>','float roughnessFactor=mix(.59,.87,textile);')
    .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>

@@ -1,4 +1,4 @@
-import {interior,tileFloor} from './indoor-kit.js?v=motors21'
+import {interior,tileFloor} from './indoor-kit.js?v=life22'
 import {money,ids} from '../public-money/model.js'
 import {euros} from './notebook.js?v=city4'
 import {rand} from './world.js'

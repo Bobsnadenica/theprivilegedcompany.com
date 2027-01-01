@@ -1,9 +1,9 @@
 import * as T from '../wreckshift/vendor/three.module.min.js'
 import {roomLight} from './room-light.js?v=finish1'
 import {clamp,dist,walk,rand} from './world.js'
-import {interior,interiorKit,walker,follow,batch} from './indoor-kit.js?v=motors21'
-import {decorate,paving,finish} from './finishes.js?v=motors21'
-import {kilim,windows,landings,study,entryway,library,controller,television,kitchen,bedroom} from './household.js?v=motors21'
+import {interior,interiorKit,walker,follow,batch} from './indoor-kit.js?v=life22'
+import {decorate,paving,finish} from './finishes.js?v=life22'
+import {kilim,windows,landings,study,entryway,library,controller,television,kitchen,bedroom} from './household.js?v=life22'
 import {H,TOP,FRONT,BACK,DOOR,JAMB,CAB,flatDoorAngle,frontDoor,footing} from './residence.js?v=real1'
 import {frontWalk} from './gardens.js?v=entry1'
 

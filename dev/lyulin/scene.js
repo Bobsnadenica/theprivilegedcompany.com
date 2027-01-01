@@ -1,19 +1,19 @@
 import {loadRoadCars} from './road-cars.js?v=motors21'
-import {loadFaces} from './faces.js?v=motors21'
-import {loadFabric} from './tailoring.js?v=city20'
+import {loadFaces} from './faces.js?v=life22'
+import {loadFabric} from './tailoring.js?v=life22'
 import {viewport} from './hud.js?v=fast1'
 import {createCabin} from './cabin.js?v=skyline1'
-import {porch} from './residence-scene.js?v=motors21'
+import {porch} from './residence-scene.js?v=life22'
 import {streetEffects} from './street-effects.js?v=city20'
 import {flock} from './park-birds.js'
 import {bikes} from './bike-model.js?v=city4'
 import {facades} from './facades.js?v=street1'
-import {underpass,followStairs} from './underpass.js?v=motors21'
+import {underpass,followStairs} from './underpass.js?v=life22'
 import * as T from '../wreckshift/vendor/three.module.min.js'
 import {roomLight} from './room-light.js?v=finish1'
 import {blueprint} from './planning.js?v=street2'
 import {tyreMarks} from './tyre-marks.js'
-import {parkScene} from './park-scene.js?v=motors21'
+import {parkScene} from './park-scene.js?v=life22'
 import {playparks} from './playparks.js?v=parks1'
 import {beacons} from './beacons.js?v=fast1'
 import {fieldRadius} from './fieldwork.js?v=street1'
@@ -33,19 +33,19 @@ import {architecture} from './streetscape.js?v=motors21'
 import {forecourts} from './forecourts.js'
 import {localShops} from './local-shops.js'
 import {shopfronts} from './shopfronts.js'
-import {createBuildings} from './buildings.js?v=motors21'
+import {createBuildings} from './buildings.js?v=life22'
 import {createVehicle,busDisplay,vehicleSkin} from './vehicles.js?v=motors21'
-import {createPerson,createDog} from './people.js?v=motors21'
-import {createCrowd} from './crowd.js?v=motors21'
-import {walker} from './indoor-kit.js?v=motors21'
-import {tarnovoScene} from './tarnovo-scene.js?v=motors21'
+import {createPerson,createDog,footContact} from './people.js?v=life22'
+import {createCrowd} from './crowd.js?v=life22'
+import {walker} from './indoor-kit.js?v=life22'
+import {tarnovoScene} from './tarnovo-scene.js?v=life22'
 import {schoolParking} from './school-parking.js?v=street2'
 import {landmarks} from './landmarks.js?v=motors21'
-import {streets,softenForeground} from './streets.js?v=motors21'
+import {streets,softenForeground} from './streets.js?v=life22'
 import {clamp,walk,dist,turn} from './world.js'
 
-import {effects} from './effects.js?v=motors21'
-import {frameBudget,renderRatio,interiorRatio} from './quality.js?v=motors21'
+import {effects} from './effects.js?v=life22'
+import {frameBudget,renderRatio,interiorRatio} from './quality.js?v=life22'
 import {panorama,daylight,sunset} from './horizon.js?v=city20'
 
 // The underbody and four tyre patches share one decal and shadow draw.
@@ -257,6 +257,8 @@ export function graphics(canvas,game,low,photo=null){
   blob.rotation.x=-Math.PI/2
   scene.add(mesh,blob)
   if(obj===game.person){
+   blob.material=shadow.clone()
+   footContact(blob,mesh)
    mesh.traverse(part=>part.layers.enable(1))
    blob.layers.enable(1)
   }
@@ -358,7 +360,7 @@ export function graphics(canvas,game,low,photo=null){
    setResolution()
   }else if(active&&quality==='auto'){
    const next=roomBudget.sample(dt)
-   if(next){roomLevel=next;setResolution()}
+   if(next!==undefined){roomLevel=next;setResolution()}
   }
  }
  function resize(){
@@ -640,12 +642,12 @@ export function graphics(canvas,game,low,photo=null){
   }
   if(quality==='auto'&&!inside&&!intro&&!snap){
    const next=budget.sample(dt)
-   if(next){
+   if(next!==undefined){
     const previous=level
     level=next
     shadowBudget()
     fx.qualityMode(quality,level)
-    if(previous<2)resize()
+    if(low||Math.min(previous,level)<2)resize()
    }
   }
  }

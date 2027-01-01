@@ -1,9 +1,9 @@
 import * as T from '../wreckshift/vendor/three.module.min.js'
 import {rand,clamp} from './world.js'
 import {blocked,format} from './interiors.js'
-import {courtyard} from './market.js?v=motors21'
-import {suite} from './flat.js?v=motors21'
-import {interior,batch,tileFloor,walker,follow} from './indoor-kit.js?v=motors21'
+import {courtyard} from './market.js?v=life22'
+import {suite} from './flat.js?v=life22'
+import {interior,batch,tileFloor,walker,follow} from './indoor-kit.js?v=life22'
 
 const pi=Math.PI,ink=0x20323d,steel=0xa9b8bf,wood=0xb88454,oak=0xd6ac75,white=0xf5f2e7,cream=0xfff0cc
 const palettes={
