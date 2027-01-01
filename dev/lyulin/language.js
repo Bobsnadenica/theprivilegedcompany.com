@@ -92,7 +92,7 @@ async function install(){
   document.getElementById('languageError').textContent=''
   art.src=lang==='en'?'./title-en.webp?v=parks1':'./title.webp?v=city1'
   if(lang==='en'){
-   try{english??=await import('./english.js?v=morning1')}
+   try{english??=await import('./english.js?v=real1')}
    catch{
     if(id!==request)return
     lang='bg'

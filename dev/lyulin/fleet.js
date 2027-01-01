@@ -1,6 +1,7 @@
 // Local +Z points towards the front. Build each body as one shared mesh.
 // Body dimensions exclude mirrors, aerials and the taxi beacon. Ground is y=0.
 // Source sheets in README. These original meshes have fictional plates and liveries.
+import {models,streetCar} from './motorpool.js?v=real1'
 const paint=-1,black=0x141d25,steel=0xadb6ba,white=0xffffff,carbon=0x2f373c
 const both=[-1,1]
 export const variants=['hatch','estate','sedan','tourer','saloon','suv','taxi']
@@ -11,6 +12,7 @@ export const variant=n=>variants[(n*3+Math.floor(n/7))%variants.length]
 const proportions={
  hatch:[[4.232,1.832,1.56],[4.149,1.735,1.444]],       // Golf IV
  saloon:[[4.332,1.844,1.417],[4.471,1.739,1.415]],    // 320i E46
+ sedan:[[4.332,1.844,1.497],[4.586,1.772,1.427]],    // A4 B7
  taxi:[[4.332,1.844,1.497],[4.25,1.742,1.534]],       // Logan I
  bus:[[12.004,2.486,3.104],[12.04,2.55,3.025]],       // ZK6126HGA
  trolley:[[12.004,2.486,3.104],[12,2.55,3.104]]       // 26Tr, collector height follows local wires
@@ -45,6 +47,7 @@ export function carSurface(car,x,z){
 }
 
 export function passengerCar(m,style,cheap,arches){
+ if(models[style])return streetCar(m,style,cheap,arches,profiles[style])
  const {side,end,box,shell,beam}=m
  const {long,utility,taxi,sport,roof,belt,rear,tip,top}=profiles[style],h=roof-belt-.073
  const rail=utility||long,edge=utility?carbon:paint

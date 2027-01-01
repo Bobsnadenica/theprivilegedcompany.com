@@ -1,8 +1,9 @@
 import {collisionShell} from './bodywork.js'
-import {doorway,blade} from './coachwork.js'
+import {doorway,blade} from './coachwork.js?v=real1'
 import * as T from '../wreckshift/vendor/three.module.min.js'
 
-import {fitBody,cityBus,passengerCar,variant} from './fleet.js'
+import {models} from './motorpool.js?v=real1'
+import {fitBody,cityBus,passengerCar,variant} from './fleet.js?v=real1'
 
 // Metres, ground pivot, nose towards local +Z. One shared atlas for the fleet.
 const paint = -1, ivory = 0xfff0cc, trim = 0x243344, tyre = 0x171f2a, chrome = 0xb9c6c7
@@ -285,19 +286,39 @@ function builder(){
   const p=(j,k)=>[s*(x+dx*k),y+k*h,j*s>0?f+k*df:b+k*db]
   quad(p(1,0),p(-1,0),p(-1,1),p(1,1),color,tex)
  }
- function finish(){
+ function finish(roundPaint=false){
   const g=new T.BufferGeometry()
   g.setAttribute('position',new T.Float32BufferAttribute(pos,3))
   g.setAttribute('color',new T.Float32BufferAttribute(rgb,3))
   g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
   g.setIndex(ix);g.computeVertexNormals();g.computeBoundingSphere()
+  if(roundPaint)blendPanels(g.attributes.normal,pos,painted)
   return {g,painted,plates,driver,panels}
  }
  return {box,shell,side,end,beam,quad,finish,windshield}
 }
 
+// The atlas requires separate UVs per quad. Smooth only contiguous,
+// similarly angled painted panels once per template, preserving creases.
+function blendPanels(normal,pos,painted){
+ const seams=new Map()
+ for(const start of painted)for(let i=start;i<start+4;i++){
+  const k=3*i,key=pos[k]+','+pos[k+1]+','+pos[k+2]
+  if(!seams.has(key))seams.set(key,[])
+  seams.get(key).push([i,new T.Vector3().fromBufferAttribute(normal,i)])
+ }
+ const sum=new T.Vector3()
+ for(const seam of seams.values())if(seam.length>1)for(const [i,n] of seam){
+  sum.copy(n)
+  for(const [j,m] of seam)if(i!==j&&m.dot(n)>.58)sum.add(m)
+  sum.normalize()
+  normal.setXYZ(i,sum.x,sum.y,sum.z)
+ }
+}
+
 function wheels(model,x,y,z,r,cheap,rail=false,faces=sides){
- const n=cheap?10:16,step=2*Math.PI/n
+ const alloy=!rail&&r===.33
+ const n=alloy?(cheap?12:20):cheap?10:16,step=2*Math.PI/n
  for(const s of faces){
   const pt=(off,rad,i)=>[s*(x+off*r),y+r*rad*Math.cos(step*i),z+r*rad*Math.sin(step*i)]
   for(let i=0;i<n;i++){
@@ -305,16 +326,27 @@ function wheels(model,x,y,z,r,cheap,rail=false,faces=sides){
    function ring(offset,r1,end,r2,color){
     model.quad(pt(offset,r1,i),pt(offset,r1,j),pt(end,r2,j),pt(end,r2,i),color)
    }
+   if(alloy)ring(-.64,0,-.64,1,tyre)
    ring(-.64,1,-.12,1,tyre)
    ring(-.12,1,0,.91,rail?chrome:0x2a2a33)
    ring(0,.91,0,.64,tyre)
+   if(alloy){
+    ring(0,.64,.023,.562,0xacb5c3)
+    ring(.013,.562,.013,0,0x293039)
+    if(i%(cheap?2:4)===0){
+     const u=s*(cheap?.45:.74)
+     model.quad(pt(.031,.58,i-u),pt(.031,.58,i+u),pt(.054,.109,i+u*1.7),pt(.054,.109,i-u*1.7),0xc9ccd1)
+    }
+    if(!cheap)ring(.058,.167,.058,0,0xc0c6d0)
+    continue
+   }
    ring(0,.64,.024,.51,chrome)
    ring(.024,.51,.024,0,cheap?0x8594a1:i%2?trim:chrome)
    if(!cheap)ring(.045,.22,.045,0,0x899aa3)
   }
  }
 }
-function wheelArch(model,x,y,z,r,half,cheap){
+function wheelArch(model,x,y,z,r,half,cheap,rounded=false){
  // The inset chassis leaves space for each tyre. Bridge the cutouts with a lip.
  for(const s of sides){
   let back=-half
@@ -337,73 +369,10 @@ function wheelArch(model,x,y,z,r,half,cheap){
   model.box(s*(x-.06),y,0,.115,.07,2*(z-r),trim)
  }
  model.box(0,y+.105,0,(x-.24)*2,.36,half*2,tyre)
+ if(rounded)return
  for(const s of sides)model.box(0,y+r/2+.011,s*(half-.135),x*2-.005,r+.021,.28,paint)
 }
 
-function compact(m,cheap){
- const {side,end,box,shell}=m
- wheelArch(m,.91,.33,1.31,.405,1.98,cheap)
- shell([[.75,.91,-2,2,.095],[.85,.916,-2.015,2.035,.112],[.93,.89,-1.98,2,.105],[.96,.86,-1.94,.97,.09]],paint)
- shell([[.954,.855,-1.89,.94,.085],[1.49,.726,-1.52,.244,.092]],trim)
- shell([[1.46,.75,-1.59,.29,.095],[1.52,.73,-1.56,.26,.1],[1.56,.645,-1.4,.15,.13]],paint)
- end(1,0,.982,.917,1.46,.455,white,'driver',-.587,-.195)
- end(-1,0,1.001,-1.871,1.47,.422,white,'glass',.289,-.209)
- for(const s of sides){
-  side(s,.858,.986,-.334,.79,.448,white,s>0?'side':'glass',-.106,-.024,-.578)
-  side(s,.858,.986,-1.67,-.41,.448,white,'glass',-.106,.297,-.016)
-  if(!cheap){
-   side(s,.86,.968,-1.78,-1.693,.489,paint,'plain',-.116,.33,.32)
-   side(s,.86,.968,.812,.867,.489,paint,'plain',-.116,-.625,-.62)
-   box(s*.917,.785,-.086,.03,.044,3.54,trim)
-   box(s*.915,.705,-.382,.02,.52,.014,trim)
-   box(s*.918,.89,-.207,.034,.048,.178,chrome)
-   box(s*.945,1.003,.594,.22,.104,.14,trim)
-   box(s*.972,1.043,.613,.182,.056,.134,paint)
-   box(s*.97,1.018,.519,.139,.073,.01,chrome)
-   box(s*.82,.28,0,.11,.08,1.69,trim)
-  }
-  box(0,.411,2.028*s,1.765,.202,.167,trim)
-  box(0,.519,2.036*s,1.731,.036,.151,chrome)
-  end(s,0,.569,s*2.013,1.637,.286,tyre)
-  end(s,0,.358,s*2.116,.485,.109,white,'plate')
-  end(1,s*.57,.615,2.021,.336,.182,white,'light')
-  end(1,s*.78,.615,2.023,.066,.182,0xff8822)
-  end(-1,s*.593,.605,-2.026,.405,.198,white,'stop')
-  end(-1,s*.762,.73,-2.028,.084,.072,0xffb227)
-  if(!cheap){
-   end(-1,s*.46,.622,-2.028,.101,.063,ivory)
-   box(s*.669,.246,-2.013,.11,.092,.13,tyre)
-  }
- }
- end(1,0,.596,2.025,.695,.211,white,'grille')
- end(1,0,.65,2.034,.095,.086,chrome)
- end(-1,0,.666,-2.023,.124,.076,chrome)
- end(-1,0,.92,-1.996,.289,.035,trim)
- if(!cheap){
-  // Quarter lights and bright slats inside the reversing lamps.
-  for(const s of sides){
-   end(-1,s*.59,.685,-2.029,.251,.014,0x972737)
-   end(-1,s*.59,.649,-2.029,.251,.014,0x972737)
-   side(s,.914,.647,-1.968,-1.831,.081,0xd64432)
-  }
- }
- box(0,1.481,-1.565,1.519,.049,.223,trim)
- box(0,1.517,-1.565,1.511,.043,.213,paint)
- end(-1,0,1.458,-1.654,.397,.036,white,'stop')
- if(!cheap){
-  box(0,1.563,-.492,.978,.015,.777,trim)
-  box(0,1.572,-.492,.938,.011,.738,0x526d7c)
-  m.beam([.42,1.02,-1.874],[-.057,1.08,-1.851],.022,trim)
-  m.beam([-.34,1.041,-1.885],[.25,1.11,-1.842],.015,tyre)
-  for(const s of sides){
-   box(s*.895,.327,-1.792,.148,.247,.043,tyre)
-   box(s*.582,.473,-2.116,.147,.025,.02,0xc53428)
-   m.beam([s*.605,.965,1.877],[s*.478,.968,.948],.012,chrome)
-  }
-  m.beam([-.407,1.542,-1.32],[-.407,1.813,-1.526],.012,tyre)
-  end(-1,0,.543,-2.121,1.52,.038,trim,'wear')
- }
-}
 function van(m,cheap){
  const {side,end,box,shell}=m
  wheelArch(m,.976,.365,1.461,.442,2.211,cheap)
@@ -598,8 +567,7 @@ function template(type,cheap,broken,raised,swing){
   else if(type==='tram')tram(m,cheap)
   else if(type==='van')van(m,cheap)
   else{
-   if(type==='hatch')compact(m,cheap)
-   else passengerCar(m,type,cheap,wheelArch)
+   passengerCar(m,type,cheap,wheelArch)
    const {y,z,slope}=m.windshield
    if(cheap){
     // The parked fleet draws a shared, single-piece body. Three strips
@@ -618,12 +586,15 @@ function template(type,cheap,broken,raised,swing){
      strip(.165,.686,h+.007,h+.044,.011,0x96a6b0)
     }
    }else{
-    pivots=sides.map(s=>[s*.655,y+.024+(s>0?.038:0),z+.033])
+    pivots=sides.map(s=>{
+     const h=s>0?.039:.009
+     return [s*.655,y+h,z+.024+h*slope]
+    })
     if(raised){
      const wiper=builder()
-     blade(wiper)
+     blade(wiper,1,0,0,0,slope)
      arm=wiper.finish().g
-    }else pivots.forEach((pivot,i)=>blade(m,sides[i],...pivot))
+    }else pivots.forEach((pivot,i)=>blade(m,sides[i],...pivot,slope))
    }
   }
   let wheel,front
@@ -638,9 +609,10 @@ function template(type,cheap,broken,raised,swing){
     return {shape:tyre.finish().g,x:side*(width-.31*radius)}
    })
   }
-  const flap=door&&door.finish()
+  const roundPaint=!!models[type]
+  const flap=door&&door.finish(roundPaint)
   if(flap)flap.g.translate(...m.hinge.map(n=>-n))
-  templates.set(key,{...m.finish(),radius,axles,wheel,front,flap,hinge:m.hinge,pane:m.pane,pivots,arm})
+  templates.set(key,{...m.finish(roundPaint),radius,axles,wheel,front,flap,hinge:m.hinge,pane:m.pane,pivots,arm})
  }
  return templates.get(key)
 }
@@ -734,7 +706,7 @@ export function createVehicle(type,color,number=1,cheap=false,broken=0,raised=fa
   if(lastMarks)lastMarks=undefined
   frame.material=running?body:parked
  }
- root.name='Lyulin '+type
+ root.name=models[type]||'Lyulin '+type
  const axles=cheap?[]:base.axles.flatMap(z=>{
   if(base.front)return base.front.map(({shape,x})=>{
    const tyre=add(shape)

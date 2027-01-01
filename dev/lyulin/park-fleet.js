@@ -1,5 +1,5 @@
 import * as T from '../wreckshift/vendor/three.module.min.js'
-import {createVehicle} from './vehicles.js?v=civic5'
+import {createVehicle} from './vehicles.js?v=real1'
 import {curbPose} from './parking.js'
 
 // Share the shell, tyres and paint of stationary cars. Only a moving or

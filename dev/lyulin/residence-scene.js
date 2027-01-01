@@ -1,10 +1,10 @@
 import * as T from '../wreckshift/vendor/three.module.min.js'
 import {roomLight} from './room-light.js?v=finish1'
 import {clamp,dist,walk,rand} from './world.js'
-import {interior,interiorKit,walker,follow,batch} from './indoor-kit.js?v=finish1'
+import {interior,interiorKit,walker,follow,batch} from './indoor-kit.js?v=real1'
 import {decorate,paving,finish} from './finishes.js?v=finish1'
-import {kilim,windows,landings,study,entryway,library,controller,television,kitchen,bedroom} from './household.js?v=playhome1'
-import {H,TOP,FRONT,BACK,DOOR,frontDoor,footing} from './residence.js?v=playhome1'
+import {kilim,windows,landings,study,entryway,library,controller,television,kitchen,bedroom} from './household.js?v=real1'
+import {H,TOP,FRONT,BACK,DOOR,JAMB,CAB,flatDoorAngle,frontDoor,footing} from './residence.js?v=real1'
 import {frontWalk} from './gardens.js?v=entry1'
 
 const pi=Math.PI,teal=0x608580,cream=0xf2e5ce,iron=0x42494b,brass=0xc89555,oak=0x9a613d
@@ -96,9 +96,8 @@ function stairs({box:b,lit,sign,tube,paint,wood,steel,chips}){
   }
   chips(0xb6aaa0,-.4,y-.09,3.75,8.8,.18,1.5)
   // Keep the entire lift shaft clear between floors.
-  chips(0xb6aaa0,-3.15,y-.09,6.05,3.3,.18,3.1)
-  chips(0xb6aaa0,2.75,y-.09,6.05,2.5,.18,3.1)
-  chips(0xb6aaa0,-.4,y-.09,8.6,8.8,.18,2)
+  for(const [x,w] of [[-2.9,3.8],[2.5,3]])chips(0xb6aaa0,x,y-.09,CAB,w,.18,BACK-FRONT)
+  chips(0xb6aaa0,-.4,y-.09,(BACK+DOOR)/2,8.8,.18,DOOR-BACK)
   paint(cream,4,y+1.65,6.29,.19,H,6.62)
   paint(teal,3.89,y+.69,6.29,.05,1.38,6.62)
   paint(cream,1.85,y+2.94,0,13.28,.75,.19)
@@ -120,15 +119,33 @@ function stairs({box:b,lit,sign,tube,paint,wood,steel,chips}){
    lit(0xbad8de,0,y+1.35,-.1,2.55,2.64,.11)
    steel(iron,0,y+1.25,0,.074,2.6,.12)
   }
-  for(const side of [-1,1]){
-   const z=side<0?FRONT:BACK
-   steel(iron,0,y+2.93,z,3.28,.88,.15)
-   if(f===1||f===2)steel(0x758289,0,y+1.29,z,3,2.58,.11)
-   for(const s of [-1,1]){
-    steel(iron,s*1.52,y+1.28,z,.29,2.55,.19)
-    steel(0x78838b,s*1.59,y+1.62,6.05,.16,H,3.11)
-   }
-   sign((f||'П')+'   ·   '+(f===3?'↓ ПАРТЕР':'↑ ЕТАЖ 3'),0,y+2.78,z+side*.119,2.54,.4,side<0?pi:0,'#1c3734','#ffd87d')
+  // The lift opens only towards the stairwell. The back is a plastered
+  // wall with services, leaving a separate corridor for the flats.
+  for(const s of [-1,1]){
+   paint(cream,s*.997,y+H/2,CAB,.17,H,BACK-FRONT+.18)
+   paint(teal,s*1.092,y+.69,CAB,.04,1.38,BACK-FRONT+.19)
+   paint(cream,s*.793,y+1.125,FRONT,.593,2.25,.182)
+   paint(teal,s*.793,y+.69,FRONT-.098,.594,1.38,.023)
+   steel(iron,s*.527,y+1.09,FRONT-.102,.063,2.18,.076)
+  }
+  paint(cream,0,y+H/2,BACK+.046,2.18,H,.184)
+  paint(teal,0,y+.69,BACK+.152,2.18,1.38,.034)
+  steel(iron,0,y+1.39,BACK+.169,2.18,.038,.037)
+  wood(oak,.18,y+1.674,BACK+.191,.716,.53,.041)
+  for(const k of [-1,1]){
+   b(k>0?0xe9e5d7:0xdfcf9f,.18+k*.148,y+1.67,BACK+.218,.244,.381,.012)
+   for(let j=0;j<7;j++)b(0x788083,.18+k*.148,y+1.79-.026*j,BACK+.226,.167-.018*(j%3),.007,.005)
+  }
+  tube(0x858483,-.811,y+H/2,BACK+.226,.061,H,.061)
+  for(const h of [.46,2.22])steel(iron,-.811,y+h,BACK+.22,.09,.062,.105)
+  lit(0xffedc1,-1.7,y+3.16,8.22,.84,.069,.203)
+  paint(cream,0,y+(H+2.17)/2,FRONT,2.17,H-2.17,.186)
+  steel(iron,0,y+2.174,FRONT-.1,1.124,.087,.08)
+  if(f===1||f===2)steel(0x758289,0,y+1.09,FRONT,1.028,2.19,.087)
+  sign((f||'П')+'   ·   '+(f===3?'↓ ПАРТЕР':'↑ ЕТАЖ 3'),0,y+2.398,FRONT-.113,1.27,.214,pi,'#1c3734','#ffd87d')
+  if(f===3){
+   sign('АПАРТАМЕНТИ   →',-.78,y+1.69,FRONT-.12,.53,.11,pi,'#28544f')
+   sign('←   АСАНСЬОР',-1.128,y+1.64,5.83,.64,.14,-pi/2,'#28544f')
   }
   // Stair and street signs can be read from either direction of travel.
   paint(teal,3.15,y+2.86,3.84,2.54,.48,.14)
@@ -136,11 +153,19 @@ function stairs({box:b,lit,sign,tube,paint,wood,steel,chips}){
   sign(f?'ЕТАЖ '+f:'↓ УЛИЦА',0,y+2.92,.14,2.52,.42)
   sign('  '+(f||'П')+'  ',6.23,y+1.88,.14,1.17,.82,0,'#23554e')
   for(const x of [-2.7,0,5.8])lit(0xfff0cf,x,y+3.1,1.78,1.29,.061,.32)
-  for(const [x,w] of [[-3.09,3.47],[2.65,2.62]]){
+  for(const [x,w] of [[-2.655,4.29],[2.24,3.46]]){
    paint(cream,x,y+1.68,DOOR,w,H,.16)
    paint(teal,x,y+.69,DOOR-.1,w,1.38,.05)
   }
-  if(f!==3)paint(cream,0,y+1.68,DOOR,2.8,H,.18)
+  if(f!==3)paint(cream,0,y+1.68,DOOR,1.02,H,.18)
+  for(const x of [-3.34,2.72]){
+   wood(0x453731,x,y+1.066,DOOR-.129,1.08,2.132,.084)
+   wood(x<0?0x865841:0x566664,x,y+1.036,DOOR-.177,.926,2.072,.043)
+   for(const h of [.66,1.615])wood(0x4a3830,x,y+h,DOOR-.202,.72,.012,.014)
+   steel(brass,x+.308,y+1.02,DOOR-.24,.152,.036,.089)
+   tube(brass,x,y+1.5,DOOR-.211,.031,.023,.031,0,pi/2)
+   b(0x47372d,x,y+.008,DOOR-.525,.85,.016,.454)
+  }
   paint(cream,6.22,y+1.68,DOOR,4.4,H,.22)
   lit(0xa6cdd5,6.16,y+1.96,9.46,3.44,2.09,.05)
   for(const x of [4.5,5.62,6.71,7.84])paint(cream,x,y+1.96,9.41,.074,2.16,.057)
@@ -177,47 +202,48 @@ function elevator(scene){
  const cabin=new T.Group()
  scene.add(cabin)
  const kit=domestic(cabin),{box:b,lit,steel,wood,tube}=kit
- kit.chips(0x515962,0,-.082,6.05,3.05,.16,3.15)
- b(iron,0,2.86,6.05,3.05,.13,3.1)
- lit(0xffefcb,0,2.77,6.05,2.4,.035,1.93)
+ kit.chips(0x555756,0,-.069,CAB,1.83,.139,BACK-FRONT)
+ b(iron,0,2.414,CAB,1.83,.113,BACK-FRONT)
+ lit(0xffefcb,0,2.334,CAB,1.34,.036,.86)
  for(const s of [-1,1]){
-  steel(0x91968d,s*1.44,1.42,6.05,.076,2.83,3)
-  tube(brass,s*1.33,1.06,6.05,.061,2.76,.061,pi/2,pi/2)
-  for(const z of [4.71,7.39])steel(brass,s*1.376,1.06,z,.13,.073,.06)
+  steel(0x91968d,s*.858,1.18,CAB,.064,2.36,2)
+  tube(brass,s*.768,.934,CAB,.039,1.66,.039,pi/2,pi/2)
+  for(const z of [4.78,6.26])steel(brass,s*.79,.934,z,.103,.057,.055)
   for(let i=0;i<5;i++){
-   const z=4.874+i*.59
-   wood(0xa17958,s*1.389,1.39,z,.037,2.53,.575)
-   steel(0xc0c0b9,s*1.368,1.37,z-.293,.02,2.56,.022)
+   const z=FRONT+.221+i*.397
+   wood(0xa17958,s*.81,1.2,z,.031,2.18,.381)
+   steel(0xc0c0b9,s*.795,1.2,z-.196,.018,2.22,.016)
   }
-  for(const h of [.106,2.683])steel(0x646965,s*1.37,h,6.05,.088,.133,2.98)
-  for(let i=0;i<11;i++)b(0x27241f,s*1.355,2.396,5.63+i*.067,.026,.072,.026)
-  steel(0xb1b1a9,s*1.341,1.43,5.2,.051,1.3,.27)
-  for(let i=0;i<4;i++)tube(0x343032,s*1.297,1.21+.11*i,5.2,.088,.034,.088,pi/2)
-  for(let i=0;i<4;i++)lit(0xffd574,s*1.277,1.21+.11*i,5.2,.012,.046,.048)
+  for(const h of [.072,2.28])steel(0x646965,s*.81,h,CAB,.084,.132,2)
+  steel(0x72787a,s*.68,1.12,FRONT+.089,.342,2.24,.043)
  }
- for(const z of [5.14,5.48,5.82,6.16,6.5,6.84])b(0x77705a,0,2.742,z,2.41,.03,.017)
- kit.sign('4 ЛИЦА   ·   320 кг',1.31,1.884,5.965,.836,.153,-pi/2,'#c7c2af','#363432')
- steel(0xb8b8b2,1.341,1.865,5.96,.044,.282,.89)
+ wood(0x805f4b,0,1.17,BACK-.1,1.66,2.34,.092)
+ for(const x of [-.61,-.3,0,.3,.61])steel(0xb9b2a4,x,1.18,BACK-.15,.012,2.27,.014)
+ steel(0x71777c,0,1.649,BACK-.165,1.19,.915,.025)
+ steel(0xc2cec9,0,1.649,BACK-.184,1.154,.871,.021)
+ steel(0x92989c,0,.913,BACK-.207,1.489,.052,.059)
+ steel(0xb1b1a9,.77,1.427,5.03,.044,.847,.243)
+ for(let i=0;i<4;i++){
+  tube(0x343032,.737,1.183+.099*i,5.03,.065,.028,.065,pi/2)
+  lit(0xffd574,.718,1.183+.099*i,5.03,.01,.03,.03)
+ }
+ kit.sign('4 ЛИЦА   ·   320 кг',.735,1.726,5.048,.48,.096,-pi/2,'#463c30','#fff3cd')
  kit.end()
  const leaves=[]
  const stops=[0,TOP].map(y=>{
   const shutter=new T.Group(),k=domestic(shutter)
   scene.add(shutter)
-  for(const z of [FRONT,BACK]){
-   k.steel(0x707a7e,0,y+1.3,z,3,2.6,.062)
-   k.box(iron,0,y+1.3,z,.065,2.6,.07)
-  }
+  k.steel(0x707a7e,0,y+1.086,FRONT,1.034,2.172,.055)
+  k.box(iron,0,y+1.086,FRONT-.036,.028,2.172,.021)
   k.end()
   return {shutter,y}
  })
  for(const s of [-1,1]){
   const panel=new T.Group(),k=domestic(panel)
   cabin.add(panel)
-  for(const z of [FRONT,BACK]){
-   k.steel(0x939fa1,0,1.32,z,1.53,2.65,.043)
-   k.box(iron,-s*.737,1.32,z,.058,2.65,.052)
-   k.lit(0xffd799,-s*.67,1.28,z-.025,.019,2.55,.014)
-  }
+  k.steel(0x939fa1,0,1.09,FRONT,.514,2.18,.041)
+  k.box(iron,-s*.241,1.09,FRONT,.031,2.18,.052)
+  k.lit(0xffd799,-s*.216,1.08,FRONT-.025,.009,2.14,.014)
   k.end()
   leaves.push([panel,s])
  }
@@ -225,8 +251,7 @@ function elevator(scene){
   cabin.position.y=l.y
   for(const {shutter,y} of stops)shutter.visible=Math.abs(l.y-y)>.025
   for(const [panel,s] of leaves){
-   panel.scale.x=1-l.door*.99
-   panel.position.x=s*(.76+l.door*.76)
+   panel.position.x=s*(.257+l.door*.515)
   }
  }
 }
@@ -249,8 +274,9 @@ function apartment(kit,plan){
  paint(0xf0e3c9,0,y+3.36,15.3,18,.27,11.4)
  for(const s of [-1,1]){
   paint(cream,s*9,y+1.68,15.3,.16,H,11.4)
-  paint(cream,s*5.15,y+1.68,9.6,7.77,H,.12)
-  b(0x275449,s*1.27,y+1.36,9.6,.19,2.77,.27)
+  paint(cream,s*4.76,y+1.68,DOOR+.091,8.48,H,.062)
+  wood(0x4c392d,s*(JAMB+.035),y+1.072,DOOR,.071,2.144,.318)
+  wood(oak,s*(JAMB+.035),y+1.072,DOOR+.17,.082,2.144,.033)
   for(const [z,len] of [[11.1,3],[18.35,5.3]]){
    paint(0xe4cfa8,s*5,y+1.68,z,.16,H,len)
    wood(oak,s*5,y+.094,z,.23,.18,len)
@@ -259,9 +285,14 @@ function apartment(kit,plan){
   wood(oak,s*5,y+2.97,14.15,.22,.71,3.2)
   sign(s>0?'КУХНЯ':'СПАЛНЯ',s*4.86,y+2.92,14.15,1.81,.32,-s*pi/2,'#67422e')
  }
- b(teal,0,y+3,9.6,2.73,.77,.25)
- sign('АП. '+unit+'   ·   ДОБРЕ ДОШЪЛ',0,y+2.95,9.42,2.45,.42,pi,'#154b44')
- sign('АП. '+unit,0,y+2.95,9.78,.642,.169,0,'#392c21','#efd4a7')
+ paint(cream,0,y+(H+2.10)/2,DOOR,1.115,H-2.10,.23)
+ wood(0x4c392d,0,y+2.114,DOOR,1.127,.074,.322)
+ kit.steel(0xbab6a7,0,y+.016,DOOR,.985,.025,.209)
+ cloth(0x513728,0,y+.009,DOOR-.55,.81,.018,.49)
+ for(let row=0;row<8;row++)cloth(0x936a45,0,y+.021,DOOR-.744+.055*row,.746,.005,.037)
+ kit.steel(0x504840,-.681,y+1.37,DOOR-.151,.066,.108,.038)
+ lit(0xf1d88f,-.681,y+1.369,DOOR-.176,.042,.037,.018)
+ sign('АП. '+unit,-.683,y+1.499,DOOR-.158,.197,.074,pi,'#453432','#fff1d2')
  // Separate reveals and sill. The world behind the curtains is the live neighbourhood.
  for(const s of [-1,1]){
   paint(wall,s*8.64,y+1.67,21,.78,H,.2)
@@ -355,22 +386,24 @@ export function homeScene(renderer,person,bg){
   k.end()
   return {s,panel}
  })
- door.position.set(1.16,TOP,DOOR)
- leaf.wood(0x755136,-1.16,1.31,0,2.32,2.62,.08)
- for(const x of [-1.72,-.61]){
-  leaf.wood(0x926947,x,1.55,0,.98,1.9,.12)
-  leaf.wood(0x583620,x,1.49,0,.84,1.69,.13)
+ // One inward-opening leaf, hinged at its edge. Model the lever, escutcheon,
+ // peephole and raised panels on the same transform as the timber.
+ door.position.set(JAMB,TOP,DOOR+.084)
+ leaf.wood(0x67432e,-JAMB,1.054,0,JAMB*2-.014,2.045,.056)
+ for(const s of [-1,1]){
+  for(const [h,height] of [[.498,.711],[1.477,.924]]){
+   leaf.wood(0x563925,-JAMB,h,s*.03,.759,height,.014)
+   leaf.wood(0x885e42,-JAMB,h,s*.037,.723,height-.039,.018)
+   leaf.wood(0x795237,-JAMB,h,s*.041,.661,height-.098,.019)
+  }
+  leaf.steel(0x473528,-.881,1.004,s*.045,.059,.207,.04)
+  leaf.steel(brass,-.88,1.048,s*.073,.034,.033,.055)
+  leaf.steel(brass,-.824,1.048,s*.101,.145,.024,.027)
+  leaf.box(0x252326,-.88,.958,s*.068,.012,.027,.014)
+  leaf.steel(brass,-JAMB,1.548,s*.052,.035,.035,.019)
+  leaf.box(0x24201d,-JAMB,1.548,s*.064,.019,.019,.009)
  }
- for(const k of [-1,1]){
-  leaf.steel(0x593720,-2.19,1.04,k*.083,.108,.352,.05)
-  leaf.steel(brass,-2.14,1.112,k*.14,.24,.05,.052)
-  leaf.box(0x37302b,-2.19,.989,k*.111,.024,.056,.04)
-  leaf.steel(0xb18a57,-1.16,1.564,k*.077,.065,.065,.022)
-  leaf.box(0x30291d,-1.16,1.564,k*.094,.039,.039,.019)
- }
- for(const x of [-1.72,-.61])for(const h of [.636,1.168,2.284]){
-  leaf.wood(0xaf784e,x,h,0,.944,.045,.147)
- }
+ for(const h of [.235,1.05,1.85])leaf.tube(brass,-.005,h,.051,.028,.098,.028)
  leaf.end()
  const remote=controller(scene),screen=television(scene,bg)
  let seed
@@ -401,8 +434,7 @@ export function homeScene(renderer,person,bg){
   remote.position.set(p.remote.x,TOP+p.remote.y,p.remote.z)
   screen.visible=p.household.tv
   for(const {panel,s} of streetDoors)panel.rotation.y=-s*1.52*clamp((4.3-p.z)/2.64,0,1)
-  const doorOpen=clamp((3.82-Math.hypot(p.z-DOOR,p.x))/1.17,0,1)
-  door.rotation.y=1.53*doorOpen
+  door.rotation.y=flatDoorAngle(p)
   glass.visible=!(shot?.outside&&p.y===TOP)
   exit.visible=shot?.stage!=='lobby'
   const m=p.mother
@@ -417,10 +449,10 @@ export function homeScene(renderer,person,bg){
    camera.fov=shot.fov
    return render(shot.outside)
   }
-  const confined=p.lift.trip?.rider||Math.abs(p.x)<1.17&&p.z>=FRONT&&p.z<=BACK
+  const confined=p.lift.trip?.rider||Math.abs(p.x)<.61&&p.z>=FRONT&&p.z<=BACK
   follow(camera,p,(x,z)=>{
-   if(confined)return Math.abs(x)>1.34||z<FRONT+.1||z>BACK-.1
-   if(p.y===TOP&&doorOpen<1&&Math.abs(z-DOOR)<.26)return true
+   if(confined)return Math.abs(x)>.68||z<FRONT+.18||z>BACK-.32
+   if(p.y===TOP&&door.rotation.y<1.53&&Math.abs(z-DOOR)<.26)return true
    const y=footing(p,x,z,true)
    return y===undefined||p.y-y>1.23||y-p.y>1.3
   },p.y)
@@ -430,10 +462,12 @@ export function homeScene(renderer,person,bg){
    const weight=clamp((4-dist(p,m))*.29,0,.46)*clamp(Math.cos(p.look),0,1)
    focus.x+=(m.x-p.x)*weight
   }
-  const ground=footing(p,camera.position.x,camera.position.z,true)??p.y
+  // Inside the lift the floor travels continuously with the cabin.
+  // Snapping to a landing here drops the camera at every half-storey.
+  const ground=confined?p.y:footing(p,camera.position.x,camera.position.z,true)??p.y
   const underFrame=p.y===TOP&&(Math.abs(camera.position.z-DOOR)<.3||
    Math.abs(Math.abs(camera.position.x)-5)<.3)
-  camera.position.y=Math.min(camera.position.y,p.y+(underFrame?2.31:confined?2.45:2.86),ground+H-.44)
+  camera.position.y=Math.min(camera.position.y,p.y+(underFrame?1.946:2.86),ground+H-.44,confined?p.y+2.11:Infinity)
   camera.lookAt(focus.x,p.y+1.22-p.tilt,focus.z)
   // On later visits only draw the district at the window or street door.
   const livingRoom=p.y===TOP&&p.z>=DOOR&&Math.cos(p.look)>-.09

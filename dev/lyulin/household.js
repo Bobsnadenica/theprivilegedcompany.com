@@ -1,7 +1,7 @@
 import * as T from '../wreckshift/vendor/three.module.min.js'
-import {texture,batch} from './indoor-kit.js?v=finish1'
+import {texture,batch} from './indoor-kit.js?v=real1'
 import {rand} from './world.js'
-import {TOP} from './residence.js?v=playhome1'
+import {TOP} from './residence.js?v=real1'
 import {finish,swatch} from './finishes.js?v=finish1'
 
 // Woven runner with stepped diamonds, rows of hooked leaves and a wool nap.
@@ -241,11 +241,8 @@ export function landings({paint,box,wood,steel,tube,sign,lit},H){
   steel(0xba935a,x+.171,y+1.028,3.57,.064,.043,.221)
   sign(f===3?'ЗВЪНЕЦ':f?'АП. '+(f*4-1):'МАЗЕ',x+.139,y+1.693,3.922,.501,.116,Math.PI/2,'#483426','#ffe3a9')
   box(0x544134,-4.126,y+.012,3.92,.694,.021,1.044)
-  for(const side of [-1,1]){
-   const z=side===1?7.731:4.381
-   steel(0x555453,-1.546,y+1.28,z,.206,.375,.047)
-   tube(0xc9bd93,-1.546,y+1.28,z+side*.041,.091,.052,.091,Math.PI/2,Math.PI/2)
-  }
+  steel(0x555453,-.773,y+1.19,4.364,.135,.255,.047)
+  tube(0xc9bd93,-.773,y+1.19,4.326,.075,.038,.075,Math.PI/2,Math.PI/2)
  }
 }
 

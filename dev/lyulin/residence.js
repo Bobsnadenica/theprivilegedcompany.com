@@ -1,7 +1,13 @@
 import {walk,turn,clamp,dist,rand} from './world.js'
 
 // Dimensions in metres. Only the outside position belongs to the city map.
-export const H=3.36,TOP=3*H,FRONT=4.5,BACK=7.6,DOOR=9.6
+export const H=3.36,TOP=3*H,FRONT=4.5,BACK=6.54,DOOR=9.6
+export const JAMB=.49,CAB=(FRONT+BACK)/2
+export function flatDoorAngle(p){
+ // Approach along the doorway, not past it or from inside the lift.
+ const t=clamp((2.12-Math.hypot(p.z-DOOR,1.9*p.x,TOP-p.y))/1.51,0,1)
+ return 1.55*t*t*(3-2*t)
+}
 export const furniture=[
  ['sofa',-3.98,17.12,1.52,4.52],['table',-2.27,17.3,1.09,2.38],
  ['tv',4.49,17.28,.8,3.38],['desk',0,20.12,3.45,1.04],
@@ -73,8 +79,8 @@ export function homeHint(p){
   return 'Стълби · '+(level?'етаж '+level:'партер')+' ↔ '+(level+1)
  }
  if(p.lift.trip)return 'Асансьорът идва'
- if(p.lift.locked)return p.y?'Напред към дома':'Назад към улицата'
- if(p.y===TOP)return 'Етаж 3 · вкъщи през зелената врата'
+ if(p.lift.locked)return p.y?'Излез към прозореца и заобиколи асансьора':'Към улицата през входа'
+ if(p.y===TOP)return 'Етаж 3 · апартаментът е зад асансьора'
  if(!p.y)return 'Асансьор ↑ 3 · стълби вляво'
  return 'Етаж '+floor(p.y)+' · още '+(3-floor(p.y))+' до дома'
 }
@@ -84,11 +90,11 @@ export function homeHint(p){
 export function footing(p,x,z,camera=false,pad=0){
  if(z>DOOR-.29){
   if(p.y!==TOP||Math.abs(x)>8.62||z>20.06)return
-  if(z<DOOR+.3+pad&&Math.abs(x)>1.03-pad)return
+  if(z<DOOR+.3+pad&&Math.abs(x)>JAMB-.22-pad)return
   // The space behind the wardrobe is narrower than a person.
   if(x< -5&&z<10.36)return
   // The door opens inwards along the right jamb.
-  if(z<DOOR+2.55+pad&&Math.abs(x-1.11)<.33+pad)return
+  if(z<DOOR+1.15+pad&&Math.abs(x-JAMB)<.23+pad)return
   if(Math.abs(Math.abs(x)-5)<.37+pad&&(z<13.02+pad||z>15.37-pad))return
   if(p.plan.layout.some(([item,a,b,w,d])=>{
    if(camera&&(item==='bed'||item==='table'||item==='dining'||item==='desk'||item==='cabinet'||item==='sofa'))return false
@@ -106,9 +112,9 @@ export function footing(p,x,z,camera=false,pad=0){
   if(y<0||y>TOP)return
   return y
  }
- if(z>FRONT-.24&&z<BACK+.24&&Math.abs(x)<1.86){
-  if(Math.abs(x)>1.14||p.lift.y!==p.y)return
-  if(p.lift.door<.87)return
+ if(z>FRONT-.24-pad&&z<BACK+.43+pad&&Math.abs(x)<1.36+pad){
+  if(z>BACK-.26-pad||Math.abs(x)>.56-pad||p.lift.y!==p.y)return
+  if(z<FRONT+.3+pad&&(Math.abs(x)>.29-pad||p.lift.door<.87))return
  }
  return floor(p.y)*H
 }
@@ -120,19 +126,25 @@ function elevator(p,dt){
   const f=clamp((t.time-.43)/3.7,0,1)
   l.y=t.from+(t.to-t.from)*f*f*(3-2*f)
   l.door=clamp(Math.max(1-t.time/.43,(t.time-4.13)/.46),0,1)
-  if(t.rider){p.y=l.y;p.speed=0}
+  if(t.rider){
+   p.y=l.y;p.speed=0
+   if(t.guided){
+    p.look+=turn(p.look,Math.PI)*(1-Math.exp(-dt*2))
+    p.yaw=p.look
+   }
+  }
   if(t.time>4.59){l.y=t.to;l.door=1;l.trip=null}
   return t.rider
  }
- const near=Math.abs(p.x)<1.86&&p.z>2.03&&p.z<9.5&&(p.y===0||p.y===TOP)
- const inside=p.z>FRONT-.24&&p.z<BACK+.24&&Math.abs(p.x)<1.2
+ const near=Math.abs(p.x)<1.52&&p.z>2.03&&p.z<BACK&&(p.y===0||p.y===TOP)
+ const inside=p.z>FRONT-.24&&p.z<BACK&&Math.abs(p.x)<.61
  if(!inside)l.locked=false
  if(near&&p.y!==l.y){
   l.trip={from:l.y,to:p.y,time:0,rider:false}
- }else if(!l.locked&&inside&&Math.abs(p.z-(FRONT+BACK)/2)<.15){
-  l.trip={from:l.y,to:TOP-l.y,time:0,rider:true}
+ }else if(!l.locked&&inside&&Math.abs(p.z-CAB)<.15){
+  l.trip={from:l.y,to:TOP-l.y,time:0,rider:true,guided:!!p.route}
   l.locked=true
-  p.speed=0
+  p.speed=0;p.route=null
   return true
  }else l.door=clamp(l.door+(near?1:-1)*dt*2.7,0,1)
  return false
@@ -160,15 +172,19 @@ function clearPath(p,a,b){
  return true
 }
 export function guideOut(p){
- if(!p.first||p.route){p.route=null;return}
- const door={x:0,z:DOOR-.12}
+ if(p.y!==TOP||p.lift.trip||p.route){p.route=null;return}
+ const leaving=p.z>DOOR
+ // On a return visit walk around the blind back of the shaft. Plan through
+ // the front gate, which opens on approach, but never through the shaft.
+ const plan=p.first?p:{...p,lift:{...p.lift,y:TOP,door:1}}
+ const door={x:0,z:p.first?DOOR-.12:leaving?CAB:13.9}
  const queue=[{x:p.x,z:p.z,i:0,j:0}],seen=new Set([0])
  for(let k=0;k<queue.length;k++){
   const at=queue[k]
-  if(at.z<DOOR+3&&Math.abs(at.x)<.65&&clearPath(p,at,door)){
+  if(dist(at,door)<3&&clearPath(plan,at,door)){
    const route=[door]
    for(let v=at;v.prev;v=v.prev){
-    if(!clearPath(p,v.prev,route[0]))route.unshift(v)
+    if(!clearPath(plan,v.prev,route[0]))route.unshift(v)
    }
    p.route=route
    return
@@ -177,7 +193,7 @@ export function guideOut(p){
    const i=at.i+di,j=at.j+dj,id=i+200*j
    if(seen.has(id))continue
    const x=p.x+i*.2,z=p.z+j*.2
-   if(z>=DOOR&&footing(p,x,z)===TOP){
+   if((p.first?z>=DOOR:x<3.65)&&footing(plan,x,z)===TOP){
     if(Math.hypot(x-p.mother.x,z-p.mother.z)<.85&&
        Math.hypot((x+at.x)*.5-p.mother.x,(z+at.z)*.5-p.mother.z)<.642)continue
     queue.push({x,z,i,j,prev:at})
@@ -210,16 +226,25 @@ export function moveHome(p,key,dt){
  for(let i=0;i<steps;i++){
   if(target)attempt(p.x+(q.x-x)/steps,p.z+(q.z-z)/steps)
   else{
+   // Ease a shoulder past the jamb when walking almost straight at a
+   // narrow door. Sideways movement and the collision boundary still win.
+   const gate=p.y===TOP&&p.z>BACK?DOOR:FRONT
+   if(Math.abs(p.x)<.88&&Math.abs(q.x-x)<Math.abs(q.z-z)*.26&&
+      Math.abs(p.z-gate)<1.36&&(gate-p.z)*(q.z-z)>0)
+    attempt(p.x*Math.exp(-dt*9/steps),p.z)
    attempt(p.x+(q.x-x)/steps,p.z)
    attempt(p.x,p.z+(q.z-z)/steps)
   }
   if(p.first&&p.z<=DOOR){p.z=DOOR;p.route=null;p.speech=0;return 'departure'}
-  if(!p.lift.locked&&Math.abs(p.x)<1.15&&Math.abs(p.z-(FRONT+BACK)/2)<.11)break
+  if(!p.lift.locked&&Math.abs(p.x)<.6&&Math.abs(p.z-CAB)<.11)break
  }
  p.speed=Math.hypot(p.x-x,p.z-z)/dt
  if(target){
-  if(dist(p,target)<.001)p.route.shift()
-  else if(p.speed<.01)p.route=null
+  if(dist(p,target)<.001){
+   p.route.shift()
+   if(!p.route.length)p.route=null
+  }
+  else if(p.speed<.01&&!p.lift.trip&&!(Math.abs(p.x)<.38&&Math.abs(p.z-FRONT)<.4&&p.lift.door<.87))p.route=null
  }
  return p.y===0&&p.z<.48&&q.z<z&&Math.abs(p.x)<1.04
 }

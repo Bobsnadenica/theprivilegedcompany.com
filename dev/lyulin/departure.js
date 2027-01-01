@@ -1,15 +1,15 @@
 import {clamp,turn,walk} from './world.js'
-import {TOP,H,DOOR,frontDoor} from './residence.js?v=playhome1'
+import {TOP,H,DOOR,CAB,frontDoor} from './residence.js?v=real1'
 
 const pi=Math.PI
 const ease=n=>{const t=clamp(n,0,1);return t*t*(3-2*t)}
 export const duration=17.82
 // Pick up at the exact point where the player crossed the threshold.
 const corridor=[
- [.56,-.52,8.85],[1.45,-2.62,8.28],[3.1,-2.62,3.8],
+ [.34,0,9.02],[.77,-.68,8.33],[1.48,-2.17,7.99],[1.86,-2.54,7.27],[3.1,-2.54,3.8],
  [4.4,-.48,1.26,pi],[7.38,-.48,1.26,pi],[7.86,-.48,1.26,0],
- [9.91,0,6.05,0],[10.61,0,6.05,0],[11.3,0,6.05,pi],
- [13.93,0,6.05,pi],[16.22,0,.03,pi]
+ [9.91,0,CAB,0],[10.61,0,CAB,0],[11.3,0,CAB,pi],
+ [13.93,0,CAB,pi],[16.22,0,.03,pi]
 ]
 function actor(p,t){
  const path=p.exitPath??=[[0,p.x,DOOR,p.yaw],...corridor]
@@ -34,17 +34,18 @@ export function departureShot(p,time,aspect){
  p.y=l.y
  const shot=(stage,eye,aim,fov)=>({stage,eye,aim,fov})
  if(time<4.4){
-  const u=ease((time-.56)/3.84)
-  return {...shot('landing',[-2.85+.8*u,1.61,Math.min(9.32,p.z+3.03)],[p.x,1.18,p.z-.37],narrow?78:60),outside:true}
+  const u=ease(time/1.76),v=ease((time-2.25)/2.15)
+  return {...shot('landing',[-1.28-2.57*u+1.93*v,1.57,Math.min(6.99+2.06*u,p.z+3.04)],
+   [p.x,1.15,p.z+.22-.59*u],narrow?81:59),outside:p.z<5.4}
  }
  if(time<7.86){
   const u=ease((time-4.4)/2.98)
   // Start just behind his shoulder, finish at the glass.
   return {...shot('window',[.38-.34*u,1.73,2.44-1.91*u],[.12,1.1,-3.22],narrow?76:57),outside:true}
  }
- if(time<9.91)return {...shot('board',[.41,1.59,7.28],[p.x,1.22,p.z],narrow?81:69),outside:true}
- if(time<13.93)return {...shot('lift',[-1.14,1.76,4.76],[.64,1.28,6.63],narrow?78:64),floor:Math.round(l.y/H)}
- if(time<16.22)return {...shot('lobby',[.24,1.62,p.z+Math.min(3.42,7.32-p.z)],[p.x,1.24,p.z],narrow?76:61),outside:true}
+ if(time<9.91)return {...shot('board',[.23,1.65,6.22],[p.x,1.34,p.z],narrow?81:69),outside:true}
+ if(time<13.93)return {...shot('lift',[-.7,1.73,4.71],[.22,1.42,5.75],narrow?76:69),floor:Math.round(l.y/H)}
+ if(time<16.22)return {...shot('lobby',[.16,1.62,Math.min(p.z+3.42,6.21)],[p.x,1.24,p.z],narrow?76:61),outside:true}
  return {stage:'street',exitProgress:(time-16.22)/(duration-16.22)}
 }
 

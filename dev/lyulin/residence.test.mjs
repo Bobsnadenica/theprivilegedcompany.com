@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {residence,moveHome,homeAction,talkAtHome,zone,approachHome,walkingHome,footing,guideOut,TOP,H,DOOR} from './residence.js'
+import {residence,moveHome,homeAction,talkAtHome,zone,approachHome,walkingHome,footing,guideOut,TOP,H,DOOR,FRONT,BACK,JAMB,flatDoorAngle} from './residence.js'
 import {dist,rand} from './world.js'
 
 const life={home:{brand:'123',x:10,z:-10,door:[20,0]}}
@@ -28,7 +28,9 @@ test('one continuous walk uses the lift, meets mum and returns to the street',()
   const p=start(),seen=new Set()
   for(let i=0;i<16/dt&&homeAction(p)!=='mother';i++){
    const h=p.y
-   step(p,1,0,dt)
+   if(zone(p)==='floor-3'&&!p.route)guideOut(p)
+   step(p,p.y===TOP?0:1,0,dt)
+   if(p.y===TOP&&p.z>=BACK-.25&&p.z<=BACK+.42)assert.ok(Math.abs(p.x)>1.35)
    seen.add(zone(p))
    assert.ok(p.y>=h&&p.y-h<4.2*dt)
   }
@@ -43,8 +45,9 @@ test('one continuous walk uses the lift, meets mum and returns to the street',()
   assert.equal(book.credit,1)
   goTo(p,'z',18.5)
   assert.equal(homeAction(p),'desk')
+  guideOut(p)
   let exited=false
-  for(let i=0;i<20/dt&&!exited;i++)exited=step(p,-1,0,dt)
+  for(let i=0;i<20/dt&&!exited;i++)exited=step(p,zone(p)==='lobby'?1:0,0,dt)
   assert.ok(exited)
   assert.equal(p.y,0)
  }
@@ -138,11 +141,18 @@ test('routes from all three rooms respect furniture, door jambs and mum at varia
  }
  assert.deepEqual([...rooms].sort(),['bedroom','flat','kitchen'])
 })
-test('the camera cannot back into the closed lift during manual departure',()=>{
+test('one lift entrance, solid rear wall, clear landing and a single residential leaf',()=>{
  const p=residence({home:life.home},true)
- assert.equal(footing(p,0,7.44,true),undefined)
+ assert.equal(footing(p,0,FRONT,true),undefined)
  p.lift.door=1
- assert.equal(footing(p,0,7.44,true),TOP)
+ assert.equal(footing(p,0,FRONT,true),TOP)
+ for(const camera of [false,true]){
+  assert.equal(footing(p,0,BACK,camera),undefined)
+  assert.equal(footing(p,0,BACK+1,camera),TOP)
+  assert.equal(footing(p,JAMB,DOOR,camera),undefined)
+ }
+ assert.ok(JAMB*2<=1)
+ for(const [x,z,r] of [[0,BACK,0],[1.3,DOOR,0],[0,DOOR,1.55]])assert.equal(flatDoorAngle({...p,x,z}),r)
 })
 test('a remote can be picked up at each of its surfaces, returned to mum and used on later visits',()=>{
  const rooms=new Set()

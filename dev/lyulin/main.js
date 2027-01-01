@@ -2,9 +2,9 @@ import {setHidden,viewport} from './hud.js?v=fast1'
 import {bg,t,latin,homeAddress,streetName} from './language.js?v=morning1'
 import {arcade} from './market.js?v=city4'
 import {roomAtHome} from './flat.js?v=city4'
-import {residence,moveHome,guideOut,walkingHome,approachHome,zone,homeHint,homeAction,talkAtHome} from './residence.js?v=playhome1'
+import {residence,moveHome,guideOut,walkingHome,approachHome,zone,homeHint,homeAction,talkAtHome} from './residence.js?v=real1'
 import {materialRevision} from './finishes.js?v=finish1'
-import {homeScene} from './residence-scene.js?v=entry2'
+import {homeScene} from './residence-scene.js?v=real1'
 import {newsroom} from './pocket.js?v=finish1'
 import {pedalSite} from './street-stories.js?v=pedal2'
 import {linkFunding} from './funding.js?v=street1'
@@ -31,10 +31,10 @@ import {withPark,startSprint,canSprint,gates} from './west-park.js?v=park1'
 import {laneVisits} from './metro-parking.js?v=godech1'
 import {cityData,approach} from './streetscape.js?v=godech1'
 import {makeIndex,metroViews,shopTerms,shopMatcher,categoryOf,categories,streetView,satellite} from './places.js?v=godech1'
-import {Game} from './game.js?v=morning1'
+import {Game} from './game.js?v=real1'
 import {castLife} from './life.js?v=morning1'
-import {departureShot,windowView,leavingView,duration} from './departure.js?v=entry1'
-import {graphics,loadSky} from './scene.js?v=entry2'
+import {departureShot,windowView,leavingView,duration} from './departure.js?v=real1'
+import {graphics,loadSky} from './scene.js?v=real1'
 import {navigator as mapUI} from './map.js?v=morning1'
 import {createSound} from './sound.js?v=city4'
 import {connect,board} from './service.js'
@@ -116,7 +116,7 @@ function enterHome(first=false){
  sound.play('enter')
 }
 function guide(){
- if(!indoor?.first||closed)return
+ if(!indoor||indoor.kind!=='residence'||$('homeRoute').hidden||closed)return
  $('atFlat').hidden=true
  guideOut(indoor)
 }
@@ -139,9 +139,13 @@ function homeFrame(key,dt){
  if(lift&&!indoor.lift.trip)sound.play('bell')
  const where=zone(indoor)
  if(document.body.dataset.residence!==where)document.body.dataset.residence=where
+ const upstairs=where==='floor-3'||where==='flat'||where==='bedroom'||where==='kitchen'
+ setHidden($('homeRoute'),!upstairs||!!indoor.lift.trip)
+ const routeLabel=indoor.first?(bg?'Към изхода':'Walk to exit'):
+  where==='floor-3'?(bg?'Към дома':'Walk home'):(bg?'Към асансьора':'Walk to lift')
+ text('routeName',indoor.route?(bg?'Спри':'Stop'):routeLabel)
  if(indoor.first){
   if(indoor.time>8||indoor.speed>.1||down('KeyQ','KeyC'))setHidden($('atFlat'),true)
-  text('routeName',indoor.route?(bg?'Спри':'Stop'):(bg?'Към изхода':'Walk to exit'))
   text('storeInfo',flatHint(indoor,where))
  }else text('storeInfo',homeHint(indoor))
  const what=indoor.route?null:homeAction(indoor)

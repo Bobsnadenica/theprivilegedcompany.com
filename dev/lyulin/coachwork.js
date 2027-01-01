@@ -56,11 +56,15 @@ export function doorway(body,door,s,broken=s){
     body.box(k*.419,1.056,-.176,.27,.189,.026,ink)
    }
    body.box(0,y-.12,.898,1.56,.19,.32,ink)
-   body.box(0,y-.17,1.534,1.72,.23,1.02,ink)
-   body.box(0,y-.19,-1.15,1.67,.32,1.60,ink)
+   // Keep the cabin tubs below the sloped hood and trunk when the
+   // exterior geometry splits for a broken window or an open door.
+   body.box(0,y-.254,1.341,1.59,.197,.73,ink)
+   body.box(0,y-.236,-.923,1.59,.256,1.19,ink)
    body.box(0,.485,.08,.23,.236,1.62,ink)
    body.box(-s*.793,.714,0,.065,.51,1.88,cloth)
    body.box(-s*.703,y+h*.5,-.2,.03,h,1.41,0x263645)
+   body.box(0,y+h-.021,-.327,1.336,.027,.905,ink)
+   body.box(0,y+.021,-.813,1.395,.078,.602,ink)
    for(let i=0;i<12;i++){
     const wheel=j=>[.42+.18*Math.cos(j*Math.PI/6),y-.079+.16*Math.sin(j*Math.PI/6),.54+.062*Math.sin(j*Math.PI/6)]
     body.beam(wheel(i),wheel(i+1),.026,ink)
@@ -72,7 +76,7 @@ export function doorway(body,door,s,broken=s){
  function box(x,y,z,w,h,d,color){
   if(!x&&d>3&&y<.5)return body.box(0,.315,0,w,.121,d,color)
   if(x*s>.84&&y>.46&&y<1.22){
-   if(d>2){
+   if(z-d/2<back&&z+d/2>hinge[2]){
     for(const [a,b] of [[z-d/2,back],[hinge[2],z+d/2]])body.box(x,y,(a+b)/2,w,h,b-a,color)
     return door.box(x,y,(back+hinge[2])/2,w,h,hinge[2]-back,color)
    }
@@ -85,8 +89,8 @@ export function doorway(body,door,s,broken=s){
 
 // On untouched cars the resting blades are baked in. For lifted wipers
 // use the same blade twice, mirrored, turning around each hinge.
-export function blade(m,s=1,x=0,y=0,z=0){
- const p=(u,v,w)=>[x-u*s,y+v,z+w]
+export function blade(m,s=1,x=0,y=0,z=0,slope=-1.24){
+ const p=(u,v,w)=>[x-u*s,y+v,z+w+v*(slope+1.24)]
  m.box(x,y,z,.062,.047,.061,ink)
  m.beam(p(0,0,0),p(.31,.065,-.073),.027,steel)
  m.beam(p(.31,.065,-.073),p(.43,.079,-.096),.036,ink)

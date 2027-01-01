@@ -126,11 +126,7 @@ export function streetEffects(scene,game,small,soften){
    const c=game.encounter
    for(const a of c.actors){
     if(a.dead||a.hit||a.fight||!a.model.visible||dist(a,p)>(low?29:44))continue
-    if(a.filming>game.time){
-     const phone=walk(a,a.model.rotation.y,.36,.19)
-     put(shells,phone,1.44,.106,.192,.032,0x141d2e,a.model.rotation.y)
-     put(light,phone,1.45,.07,.095,.034,0x5cd2c2,a.model.rotation.y)
-    }else if(game.rainy&&!a.officer&&!a.resident&&Math.abs(a.noise%3)<1.12&&shades.count<shades.instanceMatrix.count){
+    if(!(a.filming>game.time)&&game.rainy&&!a.officer&&!a.resident&&Math.abs(a.noise%3)<1.12&&shades.count<shades.instanceMatrix.count){
      const q=walk(a,a.model.rotation.y,.13,.117)
      put(shades,q,2.02,1,1,1,colors[Math.floor(a.noise*10)%colors.length],a.model.rotation.y)
     }

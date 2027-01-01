@@ -83,18 +83,22 @@ async function check(browser,touch){
     assert.ok(!await page.isVisible('#retailExit'))
     await page.waitForSelector('body[data-residence=lift]')
     await shot('lift')
-    await page.waitForSelector('body[data-residence=flat] #action:visible')
+    await page.waitForSelector('body[data-residence="floor-3"] #homeRoute:visible')
    }finally{
     if(touch){await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await cdp.detach()}
     else await page.keyboard.up('w')
    }
+   await click('#homeRoute')
+   await page.waitForSelector('body[data-residence=flat] #action:visible')
   }
   const goOut=async()=>{
-   await page.keyboard.down('s')
+   await click('#homeRoute')
+   await page.waitForSelector('body[data-residence=lift]')
+   await page.waitForSelector('body[data-residence=lobby]')
+   await page.keyboard.down('w')
    try{
-    await page.waitForSelector('body[data-residence=lift]')
     await page.waitForSelector('body:not([data-residence]) #handset:visible')
-   }finally{await page.keyboard.up('s')}
+   }finally{await page.keyboard.up('w')}
   }
   await enterFlat()
   await click('#action:has-text("Говори с мама")')

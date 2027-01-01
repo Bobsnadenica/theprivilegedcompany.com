@@ -1,3 +1,4 @@
+import {vertices,triangles} from './portrait.js?v=real1'
 import {stride} from './gait.js'
 import * as T from '../wreckshift/vendor/three.module.min.js'
 
@@ -39,6 +40,24 @@ function rig(custom=false){
     boneIdx.push(j.i,other.i,0,0)
     weights.push(1-blend,blend,0,0)
     return xyz.length/3-1
+  }
+  // Embed the reduced head directly in the existing skin. Vary bone structure
+  // without moving the orbit of the eyes or opening seams at the neck.
+  function portrait(head,skin,hair,seed,slight,beard){
+    const base=xyz.length/3,skinTone=new T.Color(skin),shadow=skinTone.clone().multiplyScalar(.78)
+    const lip=skinTone.clone().lerp(new T.Color(0x9b443c),.46)
+    const stubble=skinTone.clone().lerp(new T.Color(hair),beard?.83:.28)
+    const jaw=slight?-.12:.042*(seed%5-1),nose=.06*(seed%4-1)
+    for(let i=0;i<vertices.length;i+=3){
+      const x=vertices[i]*.0001,y=vertices[i+1]*.0001,z=vertices[i+2]*.0001
+      const chin=smooth((.106-y)/.084),mouth=abs(y-.055)<.008&&abs(x)<.027&&z>.103
+      const whiskers=!slight&&z>.024&&y<.036+.056*smooth((abs(x)-.017)/.06)
+      const brow=y>.108&&y<.135&&abs(x)>.015&&abs(x)<.05&&z>.077
+      tint=mouth?lip:whiskers?stubble:brow?shadow:skinTone
+      const neck=y<.055&&z<.035
+      point(head,x*(1+jaw*chin)*(neck?.87:1),y,z+Math.max(0,z-.1)*nose,1-.13*chin)
+    }
+    for(const i of triangles)indices.push(i+base)
   }
   function strip(a,b,n){
     for(let i=0;i<n;i++){
@@ -133,7 +152,7 @@ function rig(custom=false){
     tick(0,0)
     return group
   }
-  return {bone,form,oval,band,line,finish}
+  return {bone,form,oval,band,line,finish,portrait}
 }
 
 // Advance phase from elapsed time, preserving the stride when the speed
@@ -361,35 +380,49 @@ function stumble(hit,model,root,chest,head,legs,scale){
   root.position.y=mix(Math.max(flight,floor+.054*jolt),standing,stand)
 }
 
-// A prop fixed to the owner's palm. Only the owner has this mesh. The
-// lenses face local +Z, with the screen turned toward the speaker.
-function recordingPhone(elbow){
-  const prop=new T.Group(),box=new T.BoxGeometry()
-  const slab=(color,x,y,z,w,h,d)=>{
-    const part=new T.Mesh(box,new T.MeshBasicMaterial({color}))
-    part.scale.set(w,h,d);part.position.set(x,y,z);prop.add(part)
-    return part
+// Shared phone geometry, created only for a recording witness. The origin is
+// the grip, so aiming the lens never shifts the handset away from the fingers.
+let handset
+function phoneGeometry(){
+  if(handset)return handset
+  const cube=new T.BoxGeometry(),v=cube.attributes.position,xyz=[],rgb=[],indices=[]
+  function part(color,x,y,z,w,h,d){
+    const c=new T.Color(color),base=xyz.length/3
+    for(let i=0;i<v.count;i++){
+      xyz.push(x+w*v.getX(i),y+h*v.getY(i),z+d*v.getZ(i))
+      rgb.push(c.r,c.g,c.b)
+    }
+    for(const i of cube.index.array)indices.push(i+base)
   }
-  slab(0xee782d,0,0,0,.108,.202,.021)
-  slab(0x202c3b,0,0,.011,.1,.194,.006)
-  slab(0x7dc7d7,0,0,-.011,.095,.186,.004)
-  slab(0x050b16,-.013,.051,.017,.066,.079,.011)
-  for(const [x,y] of [[-.028,.068],[-.028,.034],[.002,.051]]){
-    slab(0x69899d,x,y,.024,.026,.026,.005)
-    slab(0x132339,x,y,.027,.016,.016,.004)
+  part(0xbe5428,0,.043,0,.086,.165,.016)
+  part(0x192331,0,.043,.009,.08,.157,.005)
+  part(0x7dc7d7,0,.043,-.009,.08,.157,.004)
+  part(0x070b11,-.016,.093,.014,.042,.053,.006)
+  for(const [x,y] of [[-.026,.105],[-.026,.082],[-.006,.094]]){
+    part(0x69899d,x,y,.018,.016,.016,.004)
+    part(0x132339,x,y,.021,.01,.01,.003)
   }
-  const lamp=slab(0xff3529,.032,.075,.016,.012,.012,.006)
-  prop.position.set(0,-.36,.018)
-  elbow.add(prop)
+  part(0xff3529,.024,.104,.013,.008,.008,.004)
+  handset=new T.BufferGeometry()
+  handset.setAttribute('position',new T.Float32BufferAttribute(xyz,3))
+  handset.setAttribute('color',new T.Float32BufferAttribute(rgb,3))
+  handset.setIndex(indices)
+  handset.computeVertexNormals()
+  return handset
+}
+function recordingPhone(palm,side,material){
+  const prop=new T.Mesh(phoneGeometry(),material)
+  prop.name='Recording phone'
+  prop.position.set(-side*.025,-.014,.018)
+  palm.add(prop)
   const aim=new T.Quaternion(),angle=new T.Euler()
   return (amount,time)=>{
     prop.visible=amount>.02
     if(!prop.visible)return
-    lamp.visible=time%1.1<.83
     // Compensate for gait, torso sway and the raising elbow, leaving
     // the camera upright as the character turns to follow the player.
     prop.quaternion.identity()
-    for(let b=elbow;b?.isBone;b=b.parent)prop.quaternion.premultiply(b.quaternion)
+    for(let b=palm;b?.isBone;b=b.parent)prop.quaternion.premultiply(b.quaternion)
     aim.setFromEuler(angle.set(.16*(1-amount)-.05,-.13,.025*sin(time*3)))
     prop.quaternion.invert().multiply(aim)
   }
@@ -398,7 +431,7 @@ function recordingPhone(elbow){
 // Neighbours share the player's skin builder, but have adult proportions,
 // individually tailored clothes and a weight-bearing, distance-driven gait.
 function resident(seed,shopping,officer,role){
-  const {bone,form,oval,band,line,finish}=rig()
+  const {bone,form,oval,band,line,finish,portrait}=rig()
   let s=(seed*1247+723)>>>0
   function pick(...options){
     s=(Math.imul(s,1664525)+1013904223)>>>0
@@ -419,23 +452,23 @@ function resident(seed,shopping,officer,role){
   const trim=officer?0x152744:pick(0xefe9dd,0x8c3641,0x213748,0xd3a255)
   const leather=pick(0x663b28,0x303743,0x463030)
   const cut=officer?5:granny?0:seed%7,style=officer||grandpa||granny?1:seed%5
-  const slight=cut===2||cut===4||cut===6
+  const slight=granny||mother||(!grandpa&&!officer&&role!=='owner'&&(cut===2||cut===4||cut===6))
   const width=slight ? .915 : pick(.98,1.05,1.09)
   const scale=grandpa?.986:slight?pick(.905,.93,.97,.99):pick(.959,.99,1.015,1.05)
   const shoulder=.196*width, hipWidth=slight ? .089 : .093
   const shoes=officer?ink:style===0?leather:pick(white,ink,cream,leather)
-  const root=bone(null,0,.903,0),chest=bone(root,0,.035),head=bone(chest,0,.551,.015)
-  const eyes=bone(head,0,.122)
+  const root=bone(null,0,.903,0),chest=bone(root,0,.035),head=bone(chest,0,.534,.019)
+  const eyes=bone(head,0,.12)
   const legs=[]
   const long=style===0,athletic=style===3
   const hem=long?-.111:-.026
   const body=[
-    [hem,long?.214:.193,long?.163:.145,-.005,0,.88],[.066,.188,.132,0,0,.62],[.154,.154,.107],
-    [.332,.19,.128,.004],[.425,.209,.118,-.003],[.46,.184,.098],[.493,.082,.084]
+    [hem,long?.214:.193,long?.163:.145,-.005,0,.88],[.025,.196,.146,-.004,0,.76],[.049,.19,.133,.003,0,.68],[.067,.193,.142,.004,0,.59],[.154,slight?.15:.172,.116],
+    [.244,.176,.126],[.332,.194,.134,.004],[.407,.204,.123,-.003],[.451,.193,.103],[.474,.136,.092],[.497,.082,.084]
   ].map(([h,x,...rest])=>[h,x*width,...rest])
-  form(chest,coat,0,0,0,body,10,.88,root)
+  form(chest,coat,0,0,0,body,14,.91,root)
   form(root,denim,0,0,0,[[-.081,.147,.097,-.02],[-.016,.164,.114,-.013],[.111,.139,.09]],10)
-  form(chest,skin,0,0,0,[[.448,.064,.067],[.54,.056,.06,.008],[.607,.064,.071,.009]])
+  form(chest,skin,0,0,0,[[.448,.072,.077],[.52,.053,.054,.001],[.588,.05,.058,.007]])
   if(officer){
     // Navy duty uniform, fluorescent vest, reflective bands, radio and belt.
     form(chest,0xd4e749,0,0,0,[[.089,.192,.141],[.19,.175,.136],[.35,.206,.149],[.445,.182,.123],[.474,.136,.105]],12,.66)
@@ -462,12 +495,16 @@ function resident(seed,shopping,officer,role){
     for(const k of [-1,1])line(chest,cream,.005,[[k*.049,.477,.082],[k*.053,.404,.119],[k*.044,.34,.134]])
     line(chest,shade(coat,.66),.006,[[-.134,.099,.085],[-.076,.164,.108],[.076,.164,.108],[.134,.099,.085]])
   }else{
-    band(chest,shade(coat,.76),0,.001,-.003,.197*width,.022,.148,.87)
-    band(chest,shade(coat,.66),0,.483,0,.102,.017,.089,.83)
-    if(style===1)for(let i=0;i<3;i++)band(chest,trim,0,.31-i*.036,.003,.194*width-.004*i,.008,.13-.003*i,.87,10)
+    band(chest,shade(coat,.76),0,-.006,-.003,.199*width,.021,.152,.88,14)
+    band(chest,shade(coat,.66),0,.487,0,.094,.015,.091,.87,12)
+    if(style===1){
+      form(chest,shade(coat,.88),0,0,0,[[.207,.182*width,.127],[.256,.183*width,.131],[.329,.198*width,.14,.003]],14,.91)
+      for(const y of [.253,.304])band(chest,trim,0,y,.003,(y>.27?.198:.187)*width,.003,y>.27?.142:.135,.91,14)
+    }
     else{
       form(chest,trim,0,.48,0,[[-.05,.113,.121],[-.022,.15,.142],[.023,.124,.116],[.044,.103,.101]])
-      band(chest,trim,.085,.367,.12,.049,.112,.015)
+      form(chest,trim,.082,.367,.122,[[-.133,.041,.013],[-.038,.052,.019],[.034,.049,.021],[.104,.044,.024,-.027]],8,.61)
+      for(const k of [-1,1])line(chest,shade(trim,.66),.003,[[.082+k*.022,.238,.132],[.082+k*.029,.314,.141],[.082+k*.022,.444,.12]])
     }
   }
 
@@ -483,23 +520,33 @@ function resident(seed,shopping,officer,role){
     }
     for(const y of [.054,.074])line(chest,edge,.006,[[-.148,y,.143],[0,y,.178],[.148,y,.143]])
   }
-  // Rounded jaw, brow and bridge of the nose keep faces legible in profile.
-  form(head,skin,0,0,0,[[.006,.03,.044,.052],[.036,.068,.075,.025],[.085,.087,.095,.006],
-    [.135,.09,.102],[.199,.087,.098,-.005],[.236,.059,.067,-.007]],10,.91)
-  form(head,shade(skin,.93),0,0,.095,[[.078,.014,.008,.01],[.092,.016,.018,.012],[.139,.009,.009]],6)
-  line(head,0x874634,.0035,[[-.026,.061,.099],[-.008,.057,.103],[.012,.057,.103],[.027,.062,.098]])
+  portrait(head,skin,hair,seed,slight,cut===1&&!grandpa)
+  line(head,0x793f35,.0016,[[-.024,.055,.107],[-.012,.054,.115],[0,.053,.117],[.012,.054,.115],[.024,.055,.107]])
+  const brows=shade(hair,.58),iris=seed%2?0x362622:0x355257
   for(const k of [-1,1]){
-    oval(head,skin,.088*k,.103,-.012,.017,.032,.02)
-    line(head,hair,.005,[[k*.016,.142,.1],[k*.038,.146,.094],[k*.062,.141,.079]])
-    oval(eyes,ink,.038*k,0,.095,.011,.009,.006)
-    if(cut===3){
-      band(head,ink,k*.04,.12,.103,.035,.021,.008)
-      line(head,ink,.004,[[0,.126,.109],[k*.073,.125,.103],[k*.092,.122,-.012]])
+    line(head,brows,slight?.0034:.0045,[[k*.014,.139,.108],[k*.034,.143,.102],[k*.045,.142,.097],[k*.058,.135,.086]])
+    oval(eyes,0xf2e5d7,.032*k,0,.088,.0165,.0085,.009,10,5)
+    oval(eyes,iris,.032*k,0,.096,.006,.006,.0028)
+    oval(eyes,0x1e1b19,.032*k,0,.098,.0033,.0036,.0014,6,3)
+    line(eyes,brows,.0015,[[k*.017,.001,.095],[k*.03,.006,.096],[k*.041,.005,.094],[k*.048,.001,.092]])
+    if(cut===3&&!grandpa&&!granny&&!mother){
+      band(head,ink,k*.036,.12,.105,.032,.019,.006)
+      line(head,ink,.003,[[0,.126,.112],[k*.068,.125,.103],[k*.086,.122,-.012]])
     }
   }
-  form(head,hair,0,0,0,[[cut===4?-.024:.05,.071,.045,-.066],[.152,.099,.079,-.04],
-    [.192,.101,.114,-.004],[.235,.088,.102,-.012],[.262,.042,.063,-.016]],10)
-  for(const k of [-1,1])oval(head,hair,k*.085,.15,.027,.014,.045,.032)
+  // Sweep from the nape over the crown, with shorter sides above the ears.
+  const part=seed%2?1:-1
+  form(head,hair,0,0,0,[[cut===4?-.024:.063,.056,.046,-.059],[.131,.083,.073,-.044],
+    [.163,.088,.1,-.017],[.189,.085,.112,-.007],[.217,.076,.101,-.008,.004*part],
+    [.241,.057,.077,-.012,.008*part],[.254,.022,.04,-.013,.011*part]],16,.92)
+  for(const k of [-1,1]){
+    form(head,hair,k*.07,0,.042,[[.109,.007,.012],[.153,.014,.026],[.19,.01,.025]],8)
+    if(cut!==5&&!grandpa)for(let i=0;i<3;i++){
+      const d=i*.008
+      line(head,shade(hair,.87+.11*i),.006,[[k*(.077-d),.15+d,.048+d],[k*(.061-d),.184+d,.079+d/2],
+        [k*.038,.211+d,.092-d/2],[part*.019,.24+d/2,.055-d]])
+    }
+  }
   if(granny){
     oval(head,hair,0,.238,-.107,.078,.073,.08,12,6)
     oval(chest,0x38857e,0,.456,0,.167,.074,.15,12,6)
@@ -512,47 +559,48 @@ function resident(seed,shopping,officer,role){
     for(let i=0;i<4;i++)oval(chest,0xd1a984,0,.045+i*.058,.151,.012,.012,.007)
   }else if(grandpa){
     // Wool flat cap, reading glasses, silver moustache and a zipped cardigan.
-    oval(head,0x483e35,0,.228,.003,.121,.064,.148,12,5)
-    band(head,0x332d28,0,.197,.082,.107,.008,.089,.75,12)
+    oval(head,0x483e35,0,.228,.003,.102,.049,.127,14,5)
+    band(head,0x332d28,0,.197,.066,.094,.009,.087,.94,14)
+    band(head,0x483e35,0,.194,-.002,.094,.011,.11,.95,14)
     for(const k of [-1,1]){
-      oval(head,hair,k*.022,.075,.106,.024,.012,.008)
-      line(head,0xe7d2ab,.004,[[0,.121,.114],[k*.042,.14,.116],[k*.07,.122,.103],[k*.094,.117,-.01]])
+      oval(head,hair,k*.017,.066,.111,.022,.009,.008)
+      line(head,0xdac099,.0025,[[0,.122,.113],[k*.012,.121,.114],[k*.019,.129,.114],[k*.049,.13,.111],[k*.062,.121,.104],[k*.05,.104,.11],[k*.023,.102,.114],[k*.012,.121,.114]])
+      line(head,0xad8a65,.003,[[k*.06,.121,.104],[k*.085,.129,-.01]])
     }
     line(chest,0xffe6bc,.006,[[0,.046,.151],[0,.24,.143],[0,.42,.13]])
   }else if(cut===5){
-    form(head,trim,0,0,0,[[.167,.106,.12],[.222,.106,.119],[.26,.084,.093],[.279,.049,.062]],10)
+    form(head,trim,0,0,0,[[.167,.092,.113],[.22,.092,.111],[.254,.069,.088],[.268,.037,.052]],14)
     band(head,trim,0,.18,.106,.094,.008,.073)
     if(officer){
-      band(head,0x89bcea,0,.195,0,.109,.009,.121,.94)
+      band(head,0x89bcea,0,.195,0,.095,.009,.116,.94)
       oval(head,gold,0,.219,.119,.021,.025,.008)
     }
   }else if(slight){
-    oval(head,hair,-.041,.203,.074,.071,.04,.043)
+    oval(head,hair,-.034,.201,.074,.052,.026,.03,12,5)
     if(cut===2){
       oval(head,hair,0,.17,-.118,.052,.048,.045)
       form(head,hair,0,0,-.143,[[-.08,.028,.032,-.041],[.03,.044,.045,-.032],[.161,.04,.035]])
     }else if(cut===4){
       for(const k of [-1,1])oval(head,hair,k*.085,.069,-.021,.034,.141,.077,6,5)
     }else oval(head,hair,0,.246,-.076,.067,.067,.059)
-  }else{
-    oval(head,hair,.018,.212,.064,.082,.048,.051)
-    if(cut===1)form(head,hair,0,0,0,[[-.013,.044,.048,.05],[.033,.076,.073,.03],[.05,.082,.083,.019]])
+  }else if(cut!==0){
+    oval(head,hair,.018*part,.209,.072,.062,.032,.037,12,5)
   }
   for(const side of [-1,1]){
     const hip=bone(root,side*hipWidth),knee=bone(hip,0,-.42),foot=bone(knee,0,-.42)
     const arm=bone(chest,side*shoulder,.417),elbow=bone(arm,0,-.3)
     const bag=shopping&&side===1?bone(elbow,.014,-.34,.005):null
     legs.push({side,hip,knee,foot,arm,elbow,bag})
-    form(hip,denim,0,0,0,[[-.471,.059,.065,0,0,1],[-.42,.061,.067,.008,0,.5],
-      [-.314,.066,.074],[-.125,.081,.099,-.005],[.026,.084,.11,-.009]],8,.9,knee)
-    form(knee,denim,0,0,0,[[-.397,.054,.053],[-.308,.049,.059,-.006],[-.17,.064,.075,-.014],[-.079,.062,.069],[.008,.061,.067,.008]])
+    form(hip,denim,0,0,0,[[-.472,.064,.069,0,0,1],[-.42,.064,.07,.008,0,.5],
+      [-.361,.065,.072,.006],[-.323,.064,.074],[-.125,.086,.099,-.005],[.026,.088,.11,-.009]],10,.91,knee)
+    form(knee,denim,0,0,0,[[-.397,.051,.056],[-.347,.058,.061,.003],[-.318,.05,.058,-.004],[-.301,.054,.059,-.006],[-.17,.064,.075,-.014],[-.079,.061,.066],[.008,.058,.065,.008]],10,.91)
     band(knee,shade(denim,1.23),0,-.374,0,.055,.013,.056)
     band(foot,long?ink:cream,0,-.06,.046,.071,.016,.143,.57)
     form(foot,shoes,0,0,0,[[-.047,.07,.143,.046],[-.01,.066,.135,.04],[.026,.06,.077,.003],[.058,.053,.061]])
     line(foot,long?leather:trim,.006,[[side*.065,-.026,.119],[side*.062,.009,.03],[side*.057,-.009,-.058]])
-    form(arm,coat,0,0,0,[[-.36,.053,.06,0,0,1],[-.298,.059,.066,0,0,.5],[-.208,.058,.068],
-      [-.073,.072,.077],[.004,.064,.069],[.04,.031,.044,0,-side*.013]],8,.95,elbow)
-    form(elbow,coat,0,0,0,[[-.27,.043,.045],[-.224,.044,.048],[-.093,.059,.064],[.008,.058,.063]])
+    form(arm,coat,0,0,0,[[-.36,.056,.063,0,0,1],[-.314,.059,.065,-.004,0,.64],[-.295,.062,.07,.001,0,.46],[-.208,.058,.068],
+      [-.073,.073,.081],[.004,.07,.076],[.034,.052,.055,0,-side*.009],[.046,.029,.035,0,-side*.022]],10,.95,elbow)
+    form(elbow,coat,0,0,0,[[-.27,.039,.043],[-.227,.048,.052],[-.212,.044,.049,.003],[-.095,.059,.064],[-.055,.058,.063,-.004],[-.039,.06,.066],[.008,.054,.06]])
     band(elbow,athletic?trim:shade(coat,.71),0,-.258,0,.046,.017,.048)
     if(officer){
       band(arm,0x284b84,side*.063,-.11,0,.017,.041,.042)
@@ -560,8 +608,15 @@ function resident(seed,shopping,officer,role){
       band(elbow,0xaec6d4,0,-.2,0,.051,.011,.054,.84)
     }
     if(athletic)line(arm,trim,.01,[[side*.04,.024,0],[side*.069,-.078,0],[side*.056,-.274,0]])
-    form(elbow,skin,0,0,0,[[-.388,.023,.027],[-.354,.029,.045],[-.306,.032,.044],[-.259,.029,.029]],6)
-    oval(elbow,skin,-side*.018,-.328,.037,.018,.032,.016)
+    // The fingers, thumb and handset all follow the same palm joint.
+    const palm=bone(elbow,0,-.335,.007)
+    legs.at(-1).palm=palm
+    form(palm,skin,0,0,0,[[-.035,.022,.032],[-.012,.024,.041],[.03,.024,.039],[.077,.026,.025]],8)
+    for(let i=0;i<4;i++){
+      const z=.028-i*.018
+      line(palm,skin,.0105,[[0,-.017,z],[-side*.007,-.048+i*.003,z],[-side*.023,-.059+i*.004,z]])
+    }
+    oval(palm,skin,-side*.018,.006,.033,.014,.028,.015)
     if(bag){
       // A loaded fabric tote, held by both handles, with bread and fresh produce.
       const cloth=pick(0xe5cc98,0xb75d38,0x607a4e,0xe6dcc0)
@@ -581,10 +636,10 @@ function resident(seed,shopping,officer,role){
     band(chest,shade(leather,1.3),.14,.087,.119,.099,.044,.056)
     band(chest,0xe0ba69,.14,.045,.174,.017,.012,.007)
   }
-  const film=role==='owner'&&recordingPhone(legs[1].elbow)
+  let film,record=0
   const temperament=pick(.93,1,1.055),age=grandpa||hair===0xb7b2ac
   let phase=seed*.531%1,last=0,walk=0,pace=0,look=0,talk=0
-  function tick(time,speed=0,air=false,chat=false,gaze=0,hit=null,fight=null,part=null){
+  function tick(time,speed=0,air=false,chat=false,gaze=0,hit=null,fight=null,part=null,witness=false){
     const t=time+seed*3.2,dt=clip(time-last,0,.1)
     last=time
     const a=1-Math.exp(-dt*11)
@@ -678,19 +733,23 @@ function resident(seed,shopping,officer,role){
         for(const j of legs)j.arm.rotation.z+=j.side*.8*weight
       }
     }
-    if(film){
-      const amount=hit||fight?0:part?.film||0
-      if(amount){
-        const {arm,elbow}=legs[1]
-        arm.rotation.x=mix(arm.rotation.x,-1.16+.038*sin(4*t),amount)
-        arm.rotation.z=mix(arm.rotation.z,-.12,amount)
-        elbow.rotation.x=mix(elbow.rotation.x,-1.56,amount)
-        head.rotation.y=mix(head.rotation.y,.05,amount)
+    const interrupted=hit||fight||part?.drag!=null
+    record=interrupted?0:part?.film??mix(record,witness?1:0,a)
+    if(record<.02&&!witness)record=0
+    if(record||film){
+      const {arm,elbow,palm,side}=legs[shopping?0:1]
+      if(record){
+        film??=recordingPhone(palm,side,model.children.find(m=>m.isSkinnedMesh).material)
+        arm.rotation.x=mix(arm.rotation.x,-1.16+.038*sin(4*t),record)
+        arm.rotation.z=mix(arm.rotation.z,-side*.12,record)
+        elbow.rotation.x=mix(elbow.rotation.x,-1.56,record)
+        head.rotation.y=mix(head.rotation.y,side*.05,record)
       }
-      film(amount,time)
+      film(record,time)
     }
   }
   const model=finish(tick,officer?'Patrol':shopping?'Shopper':'Resident')
+  model.userData.stopRecording=()=>{record=0;film?.(0,0)}
   model.scale.setScalar(scale)
   return model
 }

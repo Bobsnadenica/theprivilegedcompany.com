@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {TOP,DOOR,FRONT,BACK,footing,residence,apartmentPlan,homeAction,moveHome} from './residence.js'
+import {TOP,DOOR,FRONT,BACK,footing,residence,apartmentPlan,homeAction,moveHome,guideOut} from './residence.js'
 import {duration,departureShot,windowView,leavingView} from './departure.js'
 import {dist,rand} from './world.js'
 
@@ -14,7 +14,10 @@ test('a visit and a new life use their own home layout for furniture and collisi
   const {palette,mirror,unit,layout}=p.plan
   styles.add(palette*10+mirror);units.add(unit)
   for(const [,x,z] of layout)assert.equal(footing({...p,y:TOP},x,z),undefined)
-  for(let i=0;i<600&&homeAction(p)!=='mother';i++)moveHome(p,{go:1,steer:0},.025)
+  for(let i=0;i<600&&homeAction(p)!=='mother';i++){
+   if(p.y===TOP&&!p.lift.trip&&!p.route)guideOut(p)
+   moveHome(p,{go:p.y===TOP?0:1,steer:0},.025)
+  }
   assert.equal(homeAction(p),'mother')
   assert.deepEqual(residence(life).plan,p.plan)
  }

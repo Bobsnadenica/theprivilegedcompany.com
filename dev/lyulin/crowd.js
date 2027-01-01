@@ -1,5 +1,5 @@
 import * as T from '../wreckshift/vendor/three.module.min.js'
-import {createPerson} from './people.js?v=city4'
+import {createPerson} from './people.js?v=real1'
 import {rand,turn,clamp,dist} from './world.js'
 import {maxReserves} from './encounter.js?v=city4'
 import {footRoute,readyToCross} from './crosswalk.js'
@@ -130,6 +130,7 @@ export function createCrowd(scene,city,low,encounter,soften){
   // the neighbourhood. A fallen resident stays on the ground until then.
   function recycle(a){
     a.chatUntil=a.grudge=a.filming=0
+    a.model.userData.stopRecording()
     a.model.visible=false;a.fight=null;a.hit=null;a.dead=null;a.health=100
     a.alert=0;a.cooldown=0;a.nextPose=0;a.notice=a.heardUntil=0;a.pace=0;a.yieldSide=0
   }
@@ -716,10 +717,10 @@ export function createCrowd(scene,city,low,encounter,soften){
         const side=g.route?0:a.lateral
         a.baseX=x+g.s*dx-side*dz
         a.baseZ=z+g.s*dz+side*dx
-        const filing=a.filming>encounter?.game.time||a.chatUntil>encounter?.game.time
-        if(filing)a.notice=time+1
+        const filming=a.filming>encounter?.game.time,watching=filming||a.chatUntil>encounter?.game.time
+        if(watching)a.notice=time+1
         if(a.grudge>encounter?.game.time&&dist(a,player)<6){a.notice=time+.5;a.rejoining=true}
-        if(g.reacting||filing){a.baseX=a.x;a.baseZ=a.z}
+        if(g.reacting||watching){a.baseX=a.x;a.baseZ=a.z}
         a.offsetX=a.offsetZ=0
         if(vehicle||bicycle)avoid(a,player,vehicle||bicycle,dt)
         else{
@@ -783,21 +784,21 @@ export function createCrowd(scene,city,low,encounter,soften){
         if(a.rejoining&&!g.reacting&&vx*vx+vz*vz<.12)a.rejoining=false
         if((dodge||a.rejoining)&&distance>.12)yaw=heading
         if(a.notice>time&&!dodge&&g.wait)yaw+=clamp(turn(yaw,Math.atan2(player.x-a.x,player.z-a.z)),-1.15,1.15)
-        if(g.reacting||filing)yaw=Math.atan2(player.x-a.x,player.z-a.z)
+        if(g.reacting||watching)yaw=Math.atan2(player.x-a.x,player.z-a.z)
         const model=a.model
         model.rotation.y+=clamp(turn(model.rotation.y,yaw)*(1-Math.exp(-dt*7)),-dt*5.5,dt*5.5)
         const deck=city.data.park?.deckHeight(a.x,a.z)||0
         model.position.set(a.x,deck,a.z)
         const near=(a.x-player.x)**2+(a.z-player.z)**2
-        if(near<(low?22:34)**2||time>=(a.nextPose||0)){
-          const talking=filing||g.reacting||g.pair&&g.wait>0&&!(a.notice>time)&&Math.sin(2*time+g.members[0].noise)*a.lateral>0
+        if(filming||near<(low?22:34)**2||time>=(a.nextPose||0)){
+          const talking=watching||g.reacting||g.pair&&g.wait>0&&!(a.notice>time)&&Math.sin(2*time+g.members[0].noise)*a.lateral>0
           let gaze=g.pair&&!g.wait?Math.sign(a.lateral)*g.dir*.54*Math.max(0,Math.sin(time*.72+a.noise)):0
           if(a.notice>time||near<4.2**2&&!g.wait){
             const glance=turn(model.rotation.y,Math.atan2(player.x-a.x,player.z-a.z))
             if(a.notice>time)gaze=clamp(glance,-1.04,1.04)
             else if(Math.abs(glance)<1.53)gaze=glance*.63
           }
-          model.userData.tick(time,speed,false,talking,gaze)
+          model.userData.tick(time,speed,false,talking,gaze,null,null,null,filming)
           a.nextPose=time+.071
         }
         matrix.makeRotationY(model.rotation.y).setPosition(a.x,deck+.025,a.z)

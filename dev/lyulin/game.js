@@ -1,5 +1,5 @@
 import {blockedTransit,givePriority,obstructed,separation,yieldToService} from './transit-traffic.js?v=street1'
-import {carSurface} from './fleet.js'
+import {carSurface} from './fleet.js?v=real1'
 import {curbPose} from './parking.js?v=street1'
 import {Encounter} from './encounter.js?v=city4'
 import {crumple} from './bodywork.js'
