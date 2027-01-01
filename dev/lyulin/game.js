@@ -714,7 +714,9 @@ export class Game{
   const rolling=(onRoad?1.85:5.35)+fast*fast*.006
   const torque=(key.go<0?8.3:van?9.3:12.2)*(1-.49*loss)*Math.sqrt(grip)
   const throttle=torque*(spec?.torque??1)/(1+1.55*(fast/limit)**2)
-  if(handbrake||!key.go)v.speed=approach(speed,0,dt*(handbrake?16:rolling))
+  // A requested stop keeps tyre grip and steering, unlike the handbrake.
+  if(key.stop&&!handbrake)v.speed=approach(speed,0,dt*Math.min(11,braking*.82))
+  else if(handbrake||!key.go)v.speed=approach(speed,0,dt*(handbrake?16:rolling))
   else if(delay>=dt)v.speed=approach(speed,0,braking*dt)
   else v.speed=approach(delay?0:speed,target,throttle*(dt-delay))
   const base=van?2.92:2.62

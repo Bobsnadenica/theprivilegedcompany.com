@@ -299,3 +299,40 @@ body[data-ride=bus] #action{bottom:calc(var(--bottom) + 6px)}
  body[data-ride=bus] #action{bottom:calc(var(--bottom) + 94px)}
 }
 @media(max-width:520px){#mapModes button{font-size:11px;letter-spacing:-.02em}#mapModes{gap:1px}}
+
+/* The turn belongs to the radar. Leave the horizon free for traffic. */
+#maneuver{
+ --guide:#ffda74;position:absolute;left:0;bottom:calc(100% + 17px);
+ display:flex;align-items:center;gap:8px;width:max-content;max-width:min(27vw,272px);
+ color:#fff;background:linear-gradient(112deg,#0b2238f7,#0b1c2bef);
+ padding:8px 13px 8px 8px;border:1px solid #d5faff48;border-radius:15px;
+ box-shadow:0 4px 14px #06141c42;text-align:left;pointer-events:none;
+ font-variant-numeric:tabular-nums;line-height:1.24
+}
+body[data-mission] #maneuver{--guide:#76f6ea}
+#maneuver svg{
+ color:var(--guide);fill:none;stroke:currentColor;stroke-width:3.6;
+ stroke-linejoin:round;stroke-linecap:round;flex:none
+}
+#maneuver b{display:block;min-width:0}
+#maneuver strong,#maneuver small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#maneuver strong{font-size:15px}
+#maneuver small{color:var(--guide);font-size:13px;font-weight:600}
+#maneuver small:empty{display:none}
+#maneuver.slow{--guide:#ffdf89;border-color:#ffc958;background:#4b2515f5}
+body[data-car-action] #maneuver,body[data-story] #maneuver{display:none}
+@media(pointer:coarse),(max-width:800px),(max-height:555px){
+ #maneuver{max-width:min(45vw,204px);border-radius:11px;padding:6px 9px 6px 5px;gap:5px}
+ #maneuver svg{width:24px;height:24px}
+ #maneuver strong{font-size:13px}
+ #maneuver small{font-size:11.5px}
+}
+@media(max-width:660px) and (min-height:501px){
+ #maneuver{position:fixed;top:calc(var(--top) + 57px);bottom:auto;left:var(--edge);max-width:min(54vw,100vw - 166px)}
+ #hud:has(#maneuver:not([hidden])) #message{top:max(18%,calc(var(--top) + 112px))}
+ body[data-pursuit] #hud:has(#maneuver:not([hidden])) #message{top:calc(var(--top) + 178px)}
+}
+@media(max-height:365px){
+ #maneuver{max-width:27vw;top:8%;bottom:auto;left:calc(100% + 10px)}
+}
+@media(max-width:365px){#maneuver strong{font-size:12px}}

@@ -1,6 +1,7 @@
 import {t as ui,bg as bulgarian} from './language.js?v=morning1'
 import {colors} from './sites.js'
 import {dist,clamp} from './world.js'
+import {itinerary} from './directions.js?v=guide41'
 export function navigator(game,mini){
  const {city}=game
  const local=(city.data.businesses||[]).filter(s=>!s.indoor)
@@ -52,20 +53,14 @@ export function navigator(game,mini){
   ctx.lineWidth=w;ctx.stroke()
  }
  path(ctx,city.data.track.flat());ctx.strokeStyle='#ff8055';ctx.lineWidth=6;ctx.stroke()
- let goal=null,route,last,points=[]
+ const route=itinerary(game)
  function draw(canvas,large=false,overlay={}){
   const c=canvas.getContext('2d'),p=game.player,t=game.target
   const extent=overlay.extended?full:district
   if(large)views.set(canvas,extent)
   const {W,X,Z}=extent
   const w=canvas.width,h=canvas.height,scale=large?w/W:1.75
-  if(t!==goal){
-   goal=t;last=null
-   route=t?city.routes(t,p):null
-  }
-  if(route&&(!last||dist(p,last)>6)){
-   points=route(p);last={x:p.x,z:p.z}
-  }
+  const {points,guide,offRoad}=route.view()
   c.save()
   c.fillStyle='#0c2437';c.fillRect(0,0,w,h)
   c.translate(large?X*scale:w*.5,large?Z*scale:h*.5)
@@ -145,9 +140,18 @@ export function navigator(game,mini){
   const tram=p===game.tram
   if(t&&!tram){
    c.beginPath();c.moveTo(p.x,p.z)
-   for(let i=1;i<points.length;i++)c.lineTo(points[i].x,points[i].z)
+   const tail=offRoad||guide&&guide.gap>5
+   for(let i=1;i<points.length-(tail?1:0);i++)c.lineTo(points[i].x,points[i].z)
    c.strokeStyle='#0e223e';c.lineWidth=13*unit;c.stroke()
    c.strokeStyle=t.field?'#66f3ff':'#ffcd4b';c.lineWidth=7*unit;c.stroke()
+   if(tail){
+    c.save()
+    c.beginPath();c.moveTo(guide?.stop.x??p.x,guide?.stop.z??p.z)
+    if(guide?.gate)c.lineTo(guide.gate.x,guide.gate.z)
+    c.lineTo(t.x,t.z)
+    c.setLineDash([6*unit,7*unit]);c.strokeStyle='#fff9de';c.lineWidth=4*unit;c.stroke()
+    c.restore()
+   }
   }
   // Detailed signs are already visible at street scale. Keep the overview
   // legible and show only small nearby markers at walking scale.
@@ -234,5 +238,5 @@ export function navigator(game,mini){
   const visit=views.get(canvas)===full&&!site?park.visits.find(q=>dist(q,point)<12*2.45*W/canvas.width):null
   return {point,site,visit}
  }
- return {small:()=>draw(mini),large:(c,overlay)=>draw(c,true,overlay),pick}
+ return {preview:route.preview,guidance:()=>route.view().guide,gate:()=>route.view().gate,small:()=>draw(mini),large:(c,overlay)=>draw(c,true,overlay),pick}
 }

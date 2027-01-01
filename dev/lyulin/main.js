@@ -24,18 +24,18 @@ import {spending,siteLabels,atlasURL} from './spending.js?v=morning1'
 import {simulationSteps,frameCounter} from './quality.js?v=life22'
 import {world,dist,turn,clamp,walk} from './world.js?v=life22'
 import {planting} from './woodland.js'
-import {Pedals} from './pedals.js'
+import {Pedals} from './pedals.js?v=guide41'
 import {nearbyBike,toggleBike} from './bmx.js?v=city4'
 import {taxiToggle} from './rides.js'
 import {withPark,startSprint,canSprint,gates} from './west-park.js?v=park1'
 import {laneVisits} from './metro-parking.js?v=ride40'
 import {cityData,approach} from './streetscape.js?v=ride40'
 import {makeIndex,metroViews,shopTerms,shopMatcher,categoryOf,categories,streetView,satellite} from './places.js?v=godech1'
-import {Game} from './game.js?v=ride40'
+import {Game} from './game.js?v=guide41'
 import {castLife} from './life.js?v=morning1'
 import {departureShot,windowView,leavingView,duration} from './departure.js?v=real1'
-import {graphics,loadSky} from './scene.js?v=ride40'
-import {navigator as mapUI} from './map.js?v=morning1'
+import {graphics,loadSky} from './scene.js?v=guide41'
+import {navigator as mapUI} from './map.js?v=guide41'
 import {createSound} from './sound.js?v=city4'
 import {connect,board} from './service.js'
 import {plans,approachPlan,planCard,nearbyPlan} from './planning.js?v=street2'
@@ -704,7 +704,7 @@ function files(html,page){
  let live=true
  text('heading',page.missions||page.task?'На терен':'Строежи и сделки')
  html.innerHTML='<p role="status">Зареждане на документите…</p>'
- import('./records.js?v=morning1').then(async mod=>{
+ import('./records.js?v=guide41').then(async mod=>{
   const data=await mod.records()
   if(!live)return
   mod.mountFiles(html,data,game,page,{
@@ -712,6 +712,7 @@ function files(html,page){
    address:(key,value)=>markProject(null,new URLSearchParams({[key]:value})),
    plan:visitPlan,visit:atSite,route:routeSite,openPlan:plan=>panel('plan',{plan}),
    map:()=>panel('map',{plans:true}),site:openSite,
+   preview:(task,site)=>map.preview(assignment(task,site,game.city).goal),
    begin(task,site,jump){
     if(jump&&pursuitBlocksTravel())return
     active=site;destination=null;preferredRecord=null
@@ -1409,6 +1410,10 @@ function interact(code){
  if(act?.key==='services'){panel('journeys',{from:act.item});return}
  if(game.passage)return
  const was=game.ride
+ if(act.key==='leave'&&(was?.type==='van'||was?.type==='car')&&Math.abs(was.speed)>.35){
+  pedals.stop(was)
+  return
+ }
  game.interact()
  if(game.carAction){clear();return}
  if(was!==game.ride){
@@ -1566,7 +1571,7 @@ function input(){
  go:touchDrive?pedals.read(game,down('Space')):clamp(down('KeyW','ArrowUp')-down('KeyS','ArrowDown')-stick.y,-1,1),
  manual:!!game.bike&&!!down('KeyG'),
  punchHeld:!game.bike&&!!down('KeyG'),
- brake:!!down('Space'),run:down('ShiftLeft','ShiftRight')||Math.hypot(stick.x,stick.y)>.82}
+ stop:pedals.stopping(game.ride),brake:!!down('Space'),run:down('ShiftLeft','ShiftRight')||Math.hypot(stick.x,stick.y)>.82}
 }
 
 
@@ -1708,6 +1713,42 @@ function streetHUD(){
  caption.lastElementChild.textContent=line[2]
  if(!reduced)caption.animate([{opacity:.3,translate:'0 5px'},{opacity:1,translate:'0 0'}],{duration:115})
 }
+const turnIcons={
+ left:'M24 28V16Q24 10 18 10H4M11 3L4 10L11 17',
+ right:'M8 28V16Q8 10 14 10H28M21 3L28 10L21 17',
+ straight:'M16 28V4M6 14L16 4L26 14',
+ return:'M25 28V13A9 9 0 0 0 7 13V21M2 16L7 22L13 16',
+ walk:'M20 5a1 1 0 1 0 .1 0M6 15L11 10L17 10L21 16H27M16 11L13 18L20 21L21 28M13 18L10 25L5 28',
+ arrival:'M7 29V4L25 9L7 16'
+}
+const turnNames={
+ left:['Наляво','Turn left'],right:['Надясно','Turn right'],straight:['Направо','Straight'],
+ return:['Обърни','Turn around'],walk:['Пеша','On foot'],arrival:['Цел','Destination']
+}
+function routeCue(guide){
+ const box=$('maneuver')
+ setHidden(box,!guide)
+ if(!guide)return
+ const {type,distance,slow,road}=guide.cue
+ const icon=turnIcons[type]
+ if(box.dataset.turn!==type){
+  box.dataset.turn=type
+  box.querySelector('path').setAttribute('d',icon)
+ }
+ box.classList.toggle('slow',slow)
+ const name=turnNames[type][bg?0:1]
+ const metres=Math.round(distance)+(bg?' м':' m')
+ const destination=type==='walk'||type==='arrival'
+ const advice=destination?(bg?'Спри':'Stop'):(bg?'Намали':'Slow down')
+ const fullName=road?.name?streetName(road):''
+ const street=viewport.width<380?fullName.replace(/^(бул\.|ул\.) /,'').replace(/ (Blvd|St)\.?$/,''):fullName
+ text('nextTurn',name+(distance>0?' · '+metres:''))
+ text('turnRoad',slow?advice:street)
+}
+function driveLabel(ride){
+ if(Math.abs(ride.speed)>.35)return pedals.stopFor===ride?(bg?'Спирам…':'Stopping…'):(bg?'Спри плавно':'Slow to stop')
+ return bg?'Слез':ride.type==='van'?'Exit van':'Exit car'
+}
 function hud(shop){
  streetHUD()
  fightHUD()
@@ -1741,7 +1782,10 @@ function hud(shop){
   if(take.lastElementChild.textContent!==t(prompt))take.lastElementChild.textContent=t(prompt)
  }
  doorCue(p,act)
- const label=act==='shop'?'Влез · '+action.item.place.name:say(act)
+ const driving=p.type==='car'||p.type==='van'
+ const guide=driving&&!game.lens?map.guidance():null
+ routeCue(guide)
+ const label=act==='leave'&&driving?driveLabel(p):act==='shop'?'Влез · '+action.item.place.name:say(act)
  const shortcut=key==='Enter'?'Enter':key.slice(-1)
  if(label!==previousAction||dirty||$('action').getAttribute('aria-keyshortcuts')!==shortcut){
   $('action').setAttribute('aria-keyshortcuts',shortcut)
@@ -1877,32 +1921,39 @@ function hud(shop){
  }
  if(mission){
   const distance=dist(p,goal)
-  const place=!bg&&viewport.width<600?'':' · '+mission.name
+  const gate=!ride&&map.gate()
+  const remaining=Math.ceil(guide?guide.metres+guide.gap:gate?dist(p,gate)+dist(gate,goal):distance)
+  const place=viewport.width<(bg?365:600)?'':' · '+mission.name
   caption='Мисия '+(tours.indexOf(mission)+1)+'/'+tours.length+place+'  ›'
-  name=goal.scanned?'Отвори въпроса  ›':distance>fieldRadius?'До кръга · '+Math.ceil(distance)+' м':
+  name=goal.scanned?'Отвори въпроса  ›':distance>fieldRadius?'До кръга · '+remaining+' м':
    ride||bike?'Слез и спри в кръга':game.encounter.wanted?'Изчакай края на гонитбата':
     goal.progress?'Снимка · '+Math.floor(100*goal.progress)+'%':'Спри в кръга'
-  hint='Докосни тук за задачата'
+  if(guide?.cue.type==='walk'&&distance>fieldRadius){
+   name=bg?'Слез и продължи пеша':'Park and walk'
+  }
+  hint=guide?.cue.type==='walk'?mission.lead:'Докосни тук за задачата'
   progress=goal.progress
  }
  text('task',name);text('counter',caption);text('advice',hint)
  const width=(progress*100)+'%'
  if($('meter').style.width!==width)$('meter').style.width=width
  const aim=$('aim')
- setHidden(aim,!goal||!!mission&&dist(p,goal)<=fieldRadius)
+ setHidden(aim,!goal||!!guide&&guide.cue.type!=='arrival'||!!mission&&dist(p,goal)<=fieldRadius)
  if(!aim.hidden){
-  const screen=view.project(goal,mission?3.7:rail?4:6.5)
-  const angle=turn(look,Math.atan2(goal.x-p.x,goal.z-p.z))
+  const gate=mission&&!ride&&map.gate()
+  const point=gate||goal
+  const screen=view.project(point,gate?2.45:mission?3.7:rail?4:6.5)
+  const angle=turn(look,Math.atan2(point.x-p.x,point.z-p.z))
   const visible=screen.visible&&Math.abs(angle)<1.56
   const w=viewport.width,h=viewport.height
   const x=visible?screen.x:angle>0?58:w-58,y=visible?screen.y:h*.47
   aim.style.left=clamp(x,68,w-68)+'px'
   const belowToast=touch.matches&&h>500&&$('message').classList.contains('on')
   aim.style.top=clamp(y,h<480?114:belowToast?h*.19+94:138,h*.62)+'px'
-  const metres=dist(p,goal)
+  const metres=dist(p,point)
   const braking=taxi&&metres<10||ride&&speed>3&&metres<speed*speed/(rail?26:34)+speed*.31+1
   aim.classList.toggle('brake',!!braking)
-  const distance=t((braking?'Спри · ':'')+(mission?Math.ceil(metres):Math.round(metres))+' м')
+  const distance=gate?(bg?'Вход · ':'Gate · ')+Math.ceil(metres)+(bg?' м':' m'):t((braking?'Спри · ':'')+(mission?Math.ceil(metres):Math.round(metres))+' м')
   if(aim.firstElementChild.textContent!==distance)aim.firstElementChild.textContent=distance
   aim.lastElementChild.style.transform='rotate('+(-angle)+'rad)'
  }
@@ -1985,7 +2036,7 @@ function animate(now){
  sound.update(dt,game.bike?'bike':p.type,Math.abs(p.speed),Math.abs(key.go),0,rainy&&!game.passage,game.person.gait,p.rpm,game,look)
  const rear=down('KeyX')&&(p.type==='car'||p.type==='van')
  const inspected=!game.lens&&scan(game,dt)
- view.frame(tick,dt,look+(rear?Math.PI:0),tilt,mode,key.brake||key.go*game.player.speed<0,dirty,highView,inspected)
+ view.frame(tick,dt,look+(rear?Math.PI:0),tilt,mode,key.stop||key.brake||key.go*game.player.speed<0,dirty,highView,inspected)
  hud(shop||null)
  phone.hud()
  dirty=false
@@ -2021,7 +2072,7 @@ async function boot(){
  game=new Game(city,notify,event=>sound.play(event))
  retail=retailDirectory(city.data)
  map=mapUI(game,$('radar').firstElementChild)
- view=graphics(canvas,game,matchMedia('(pointer:coarse)').matches||innerWidth<750,photo)
+ view=graphics(canvas,game,matchMedia('(pointer:coarse)').matches||innerWidth<750,photo,map.guidance)
  destination=castLife(game).home
  walks=[...game.city.data.shops,...game.city.data.businesses,...game.city.data.blockViews,...metroViews(game.city),...laneVisits,...raw.park.visits]
  if(city.data.school)walks.push(city.data.school.visit)

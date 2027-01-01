@@ -8,7 +8,10 @@ import {difference,findings} from './dispatch.js'
 import {loadFinance} from './finance.js'
 import {locateSites} from './sites.js'
 import {Game} from './game.js'
-import {dist,world} from './world.js'
+import {dist,world,start as vanStart,walk} from './world.js'
+import {roadNetwork,driveTo,itinerary} from './directions.js'
+import {barriers} from './barriers.js'
+import {Scene} from '../wreckshift/vendor/three.module.min.js'
 import {plans} from './planning.js'
 import {cityData} from './streetscape.js'
 import {linkFunding} from './funding.js'
@@ -108,6 +111,47 @@ test('filters and cross references keep amounts, amended deadlines and conflicti
  assert.equal(byKey('act16-1233-06112026').site,byId(189160).site)
  assert.equal(byKey('permits-113-31072026').plan.parcel,'68134.4360.425')
  assert.ok(!byId(252906).site)
+})
+
+test('all eight reporting assignments have a road approach from the van and a separate walk',()=>{
+ const network=roadNetwork(city)
+ for(const t of tours){
+  const {goal}=assignment(t,byId(t.id).site,city)
+  const route=driveTo(network,goal)
+  const guide=route(vanStart)
+  assert.ok(guide?.metres>0&&guide.gap<110,t.name)
+  for(const leg of guide.legs){
+   // Heading down the correct lane must not trigger a detour.
+   const car={...walk(leg.from,leg.yaw,leg.length/2,leg.road.one?0:leg.road.w*.2),yaw:leg.yaw,speed:14}
+   const step=route(car)
+   assert.ok(step&&Math.abs(step.metres+leg.at+leg.length/2-guide.metres)<14,t.name)
+   assert.notEqual(step.cue.type,'return',t.name)
+  }
+  assert.equal(route({...guide.stop,speed:0}).cue.type,'walk')
+  assert.equal(guide.points.at(-1),goal)
+ }
+})
+
+test('the 40 and 56 school approaches lead through exterior gates to clear reporting points',()=>{
+ const district=world(city.data)
+ barriers(new Scene(),district,false)
+ const network=roadNetwork(district)
+ for(const id of [104261,109553]){
+  const task=tours.find(t=>t.id===id)
+  const {goal}=assignment(task,byId(id).site,district)
+  const {gate}=driveTo(network,goal)(vanStart)
+  assert.ok(gate)
+  const player={...walk(gate,gate.yaw,-3),type:'foot',yaw:gate.yaw,speed:0}
+  const path=itinerary({city:district,player,target:goal})
+  assert.equal(path.view().gate,gate)
+  Object.assign(player,walk(gate,gate.yaw,3))
+  assert.equal(path.view().gate,undefined)
+  const heading=Math.atan2(goal.x-gate.x,goal.z-gate.z)
+  for(let i=-3;i<dist(gate,goal);i+=.3){
+   const q=walk(gate,i<0?gate.yaw:heading,i)
+   assert.ok(!district.blocks(q.x,q.z,.34)&&!district.obstacle(q.x,q.z,.34),task.name)
+  }
+ }
 })
 
 test('eight field assignments are reachable on foot and scored from the displayed figures',()=>{

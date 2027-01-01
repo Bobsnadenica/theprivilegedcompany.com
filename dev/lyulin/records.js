@@ -238,11 +238,20 @@ export function mountFiles(root,data,game,page,api){
   const r=get(task.id),active=game.nav?.field===task
   api.address('missions',task.id)
   if(active&&game.nav.scanned)return quiz(task,r)
+  const route=r?.site?.visit&&api.preview?.(task,r.site)
+  const distance=d=>d>=1000?(d/1000).toFixed(2).replace('.',bg?',':'.')+(bg?' км':' km'):Math.round(d)+(bg?' м':' m')
+  const note=route?.gate?
+   (bg?'Пеша през входа на училището. Разстоянието е ориентировъчно.':'Walk through the school gate. Distance is approximate.'):
+   (bg?'Пешият участък е измерен по права линия.':'Walking distance is measured in a straight line.')
+  const legs=route?`<div class="field-trip">
+   ${route.metres?`<div><small>${bg?'С кола':'Drive'}</small><strong>${distance(route.metres)}</strong></div><b aria-hidden="true">→</b>`:''}
+   <div><small>${bg?'Пеша до кръга':'Walk to the marker'}</small><strong>≈ ${distance(route.gap)}</strong></div>
+  </div><small class="file-note">${note}</small>` :''
   open(task.name,`<button class="file-back" data-field="missions">‹ Всички мисии</button>
    <div class="file-type">На терен · 0${tours.indexOf(task)+1}</div><h3>${task.topic}</h3>
    <p>${task.prompt}</p>
    <div class="file-note">Договор C${r.id} · ${date(r.date)} · ${link(source(r),'ЦАИС ЕОП')}</div>
-   ${r?.site?.visit?`<p>${active?'Следвай синята стрелка. ':''}Влез пеша в кръга и спри за секунда. Играта ще запази кадър за репортажа.</p>
+   ${r?.site?.visit?`${legs}<p>${active&&!route?'Следвай синята стрелка. ':''}Влез пеша в кръга и спри за секунда. Играта ще запази кадър за репортажа.</p>
     <div class="actions">${btn('route',active?'Продължи':'Покажи маршрут',true)}${btn('start','Телепорт до обекта')}${active?btn('stop','Спри мисията'):''}</div>`:'<p>Мястото не се зареди. Можеш да видиш договора в „Строежи и сделки“.</p>'}`)
   action('missions',missions);action('stop',api.stop)
   action('start',()=>api.begin(task,r.site,true))

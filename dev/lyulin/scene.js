@@ -1,3 +1,4 @@
+import {roadGuide} from './road-guide.js?v=guide41'
 import {boardPosition} from './boarding.js?v=ride40'
 import {loadRoadCars} from './road-cars.js?v=ride40'
 import {lightField,shadowAnchor} from './district-light.js?v=street30'
@@ -149,7 +150,7 @@ function goalPost(scene,reduced){
   rim.scale.y=1+.38*Math.cos(time*3)
  }
 }
-export function graphics(canvas,game,low,photo=null){
+export function graphics(canvas,game,low,photo=null,guidance=()=>null){
  loadFaces();loadFabric();loadRoadCars()
  const renderer=new T.WebGLRenderer({canvas,antialias:!low,powerPreference:'high-performance',alpha:false})
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(56,1,.06,850)
@@ -254,6 +255,7 @@ export function graphics(canvas,game,low,photo=null){
  let pins=[]
  const crowd=createCrowd(scene,city,low,game.encounter,mat=>softenForeground(mat,'passer-view',passers))
  const post=goalPost(scene,reduced)
+ const directions=roadGuide(scene)
  const vehicleShade=undercarriage()
  const shadow=new T.MeshBasicMaterial({map:shadeTexture(),transparent:true,depthWrite:false})
  function add(obj,mesh,w,l){
@@ -392,7 +394,7 @@ export function graphics(canvas,game,low,photo=null){
   c.updateProjectionMatrix()
   renderer.shadowMap.needsUpdate=true
  }
- let shadowX=0,shadowZ=0,lastShadow=-1,zoom=0,duel=0,surround=0,lens=0,orbit=0
+ let shadowX=0,shadowZ=0,lastShadow=-1,zoom=0,roadView=0,duel=0,surround=0,lens=0,orbit=0
  // The first park or spending marker may appear at motorway speed.
  // Compile representative materials once while the opening is loading.
  const prepare=()=>{
@@ -475,6 +477,8 @@ export function graphics(canvas,game,low,photo=null){
    hero.userData.tick(time,deck.speed,false,false,0,0)
   }else hero.userData.tick(time,game.person.speed,game.airborne,game.petTime>0,p.bank||0,incline,game.person,game.encounter.hero,story)
   phone(story)
+  const guide=!intro&&!trip&&!tram&&!onFoot&&!game.lens&&!game.captureRequest&&!shutter?guidance():null
+  directions(guide)
   post(!trip&&!tram&&!game.nav?.site&&!game.nav?.scanned?game.target:null,time)
   const speed=Math.abs(p.speed)
   let fov=portrait?68:59
@@ -512,12 +516,18 @@ export function graphics(canvas,game,low,photo=null){
   const height=passenger?1.63:tram?2.55:onFoot?.92+step+(game.bike?.lift||0)*.26+game.jumped*.5-.31*frame-.57*fallen:1.34
   const nearStairs=highView&&onFoot&&city.metroViews.some(d=>dist(p,d)<5)
   zoom+=(Number(highView&&!trip&&!nearStairs)-zoom)*(reduced?1:1-Math.exp(-dt*9))
+  // Reveal the next junction above the roof. Never steer the camera
+  // for the driver, or alter the cockpit, rear or pedestrian view.
+  const approach=guide&&!highView&&Math.cos(p.yaw-look)>.45
+  const corner=approach&&['left','right'].includes(guide.cue.type)?clamp((48-guide.cue.distance)/34,0,1):0
+  const desired=approach?(p.type==='van'?.54:.27)+(reduced?0:corner*.24+clamp(speed/100,0,.24)):0
+  roadView+=(desired-roadView)*(reduced||snap||onFoot||tram||intro?1:1-Math.exp(-dt*3.4))
   const lift=zoom*(1-frame)+(reduced?0:fallen*fallen*(3-2*fallen)*.85)
-  let distance=(passenger?18.9:tram?15.6:game.bike?4.56+speed*.049:onFoot?3.72-1.10*frame-.36*duel+surround*1.52+.78*lens-orbit*(portrait?.42:.81):7.15+speed*.039)+(portrait?(onFoot?.46:1.6):0)+lift*(tram?7:4)
+  let distance=(passenger?18.9:tram?15.6:game.bike?4.56+speed*.049:onFoot?3.72-1.10*frame-.36*duel+surround*1.52+.78*lens-orbit*(portrait?.42:.81):7.15+speed*.039)+(portrait?(onFoot?.46:1.6):0)+lift*(tram?7:4)+roadView*1.35
   // Keep the familiar walking camera, extending only the upward end of
   // the drag. Lower the eye as the aim rises, with clearance above paving.
   const up=onFoot&&!trip&&!highView?clamp(-tilt-.18,0,.49)*(1-frame)*(1-duel):0
-  let angle=clamp(tilt+(passenger?.267:tram?.33:onFoot?.333:.275)+.36*lift+.49*surround,up?-.075:.1,1.14)
+  let angle=clamp(tilt+(passenger?.267:tram?.33:onFoot?.333:.275)+.36*lift+.49*surround+.31*roadView,up?-.075:.1,1.14)
   // Aim a little above and beside the player so the subject never covers a marker.
   let side=passenger?-1.08:tram?2.45:onFoot?(portrait?.48*lens:.54*(1-frame)*(1-duel)*(1-orbit)+.72*lens):0
   // Use the normal camera and wall clearance. Hold a three-quarter view
@@ -549,7 +559,7 @@ export function graphics(canvas,game,low,photo=null){
   // Near a facade swing up, rather than pushing the camera through the avatar.
   const rise=onFoot?Math.max(0,2.25-length)*.74:Math.max(0,(tram?9:5)-length)
   pos.set(eye.x,height+(y-height)*fraction+rise,eye.z)
-  const aim=walk(focus,heading,onFoot?Math.max(0,2.35-length)*.62:0,onFoot?side*.87*fraction:0)
+  const aim=walk(focus,heading,onFoot?Math.max(0,2.35-length)*.62:1.55*roadView,onFoot?side*.87*fraction:0)
   target.set(aim.x,height+(onFoot?.37*(1-frame)+up*length*.77+lens*.39-orbit*(.20+.21*(story?.scoop||0)):.35),aim.z)
   if(pose)target.y+=(.45-target.y)*pose
   fov+=Math.min(10,speed*.38)+up*41

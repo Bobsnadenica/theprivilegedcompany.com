@@ -235,6 +235,13 @@ The fence follows the [school grounds](https://www.openstreetmap.org/way/1734057
 
 When updating the OSM export, check the plot and wing keys in `school56.js`. The collision model and map share the same fence segments. Test the direct approach, all three gates and the stairs with `node --test dev/lyulin/game.test.mjs`.
 
+### Lyulin City 4.1 · following a lead
+
+- In a car or the van, open **Pause → Missions**, choose a case and select **Show route**. The briefing separates road distance from the approximate walk to the photo marker. At schools 40 and 56, the final walk goes via a mapped entrance. Other sites use a straight-line estimate. The estimate uses the game's street geometry and access assumptions. It is for play only.
+- [Directions](./directions.js) follow the local road network and respect its one-way flags. The game computes a reverse search once per destination and checks nearby streets as you drive. Missing a turn updates the guidance. Outside the network the map shows a dotted bearing. Normal pedestrian routing returns on foot. Transit and park races keep their own controls.
+- The next turn, street name when mapped and braking hint share the radar. [Road markings](./road-guide.js) use one instanced mesh in cyan for missions and gold for other destinations. They end at the street and stay out of evidence photographs. The chase camera lifts to show junctions over the roof.
+- At speed, **E** or **Спри плавно** slows the car to a halt. Steering stays active. Press the accelerator or reverse to cancel, or press **E** again after stopping to get out. Space still applies the handbrake.
+
 ### Lyulin City 4.0 · getting behind the wheel
 
 - [Boarding](./boarding.js) uses a seated hip offset for each passenger body. Both front doors lead to the driver’s seat. The driver follows suspension and kerb tilt. The shoe test covers the seven passenger variants and the lightweight fallback.
@@ -359,6 +366,7 @@ python3 dev/public-money/tools/check.py
 python3 dev/public-money/tools/sync_share.py --check
 node dev/lyulin/tools/browser.cjs
 node dev/lyulin/tools/fieldwork.cjs
+SITE=http://127.0.0.1:5393 node dev/lyulin/tools/navigation.cjs
 SITE=http://127.0.0.1:5393 node dev/lyulin/tools/newsroom.cjs
 SITE=http://127.0.0.1:5393 node dev/lyulin/tools/trace.cjs
 node dev/lyulin/tools/park.cjs

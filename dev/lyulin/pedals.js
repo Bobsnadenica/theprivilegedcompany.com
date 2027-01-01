@@ -4,12 +4,22 @@
 export class Pedals {
  held=new Map()
  clear(){
+  this.stopFor=null
   this.held.clear()
   this.pulse=null
+ }
+ stop(ride){
+  this.clear()
+  this.stopFor=ride
+ }
+ stopping(ride){
+  if(ride!==this.stopFor||!ride||Math.abs(ride.speed)<.01)this.stopFor=null
+  return !!this.stopFor
  }
  press(source,code,game){
   const dir=code==='KeyS'||code==='ArrowDown'?-1:code==='KeyW'||code==='ArrowUp'?1:0
   if(!dir)return
+  this.stopFor=null
   this.held.set(source,dir)
   this.pulse=dir<0&&Math.abs(game.ride?.speed)<.85?
    {source,ride:game.ride,until:game.time+.2}:null

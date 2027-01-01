@@ -148,3 +148,10 @@ body:not([data-ride=foot]) #hud :is(#finder,#briefing){display:none}
  .field-proof .file-facts div{padding:4px 0}
  .field-choices{gap:7px;margin:10px 0}
 }
+
+.field-trip{display:flex;gap:14px;align-items:center;margin:14px 0 6px;padding:12px 16px;
+ background:#122f45;border-radius:14px;line-height:1.26}
+.field-trip b,.field-trip small{color:var(--mint)}
+.field-trip strong,.field-trip small{display:block}
+.field-trip strong{font-size:19px;white-space:nowrap}
+.field-trip b{font-size:21px}
