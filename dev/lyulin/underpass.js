@@ -1,34 +1,17 @@
 import * as T from '../wreckshift/vendor/three.module.min.js'
-import {dist,clamp,walk,rand} from './world.js'
-import {interiorKit} from './indoor-kit.js?v=inside1'
+import {dist,clamp,walk} from './world.js'
+import {interiorKit} from './indoor-kit.js?v=finish1'
 import {kiosk,commuters} from './arcade.js'
 import {corridor} from './vestibule.js?v=inside1'
 import {depth,lip,steps,tread,riser,flight} from './passage.js?v=morning1'
 
-// One greyscale tile for the stone and paving. Flecks, saw marks and
-// mineral veins vary at the scale of a slab, including on the stairs.
-function granite(){
- const random=rand(65711),n=256,pixels=new Uint8Array(n*n*4)
- for(let y=0;y<n;y++)for(let x=0;x<n;x++){
-  const i=(y*n+x)*4
-  const vein=y*.096+Math.sin(x*.027)+Math.sin(y*.074+x*.021)+x*.042
-  const mineral=Math.max(0,Math.sin(vein+random()*.29)-.9)
-  const value=219+Math.sin(vein*.69)*7+Math.sin(y*.2+x*.063)*5
-   +(random()-.5)*36-mineral*288-(random()<.04?47:0)
-  pixels[i]=pixels[i+1]=pixels[i+2]=Math.min(255,value)
-  pixels[i+3]=255
- }
- const map=new T.DataTexture(pixels,n,n)
- map.generateMipmaps=true;map.anisotropy=2
- map.magFilter=T.LinearFilter;map.minFilter=T.LinearMipmapLinearFilter;map.needsUpdate=true
- return map
-}
+import {passageFinish} from './finishes.js?v=finish1'
 
 // Build the two flights and the curved connection in street coordinates.
 // All solid surfaces, handrails and inlays share one indexed vertex buffer.
 function build(path){
  const group=new T.Group()
- const vertices=[],colors=[],faces=[],uv=[]
+ const vertices=[],colors=[],faces=[],surface=[],along=[]
  const {length:L,sample}=path,ground=-depth
  const name=(path.inner||path).a.station.name
  const lyulin=name==='Люлин',park=name==='Западен парк'
@@ -38,23 +21,25 @@ function build(path){
   const p=sample(s,x)
   return [p.x,y,p.z]
  }
- function quad(tint,a,b,c,d,shade=1,end=shade){
+ function quad(tint,a,b,c,d,shade=1,end=shade,coords){
   const n=vertices.length/3
   vertices.push(...a,...b,...c,...d)
-  if(lyulin){
-   const span=(p,q)=>Math.min(.76,Math.hypot(p[0]-q[0],p[1]-q[1],p[2]-q[2])*.63)
-   const u=n%7*.031,v=n%11*.021,w=span(a,b),h=span(a,d)
-   uv.push(u,v,u+w,v,u+w,v+h,u,v+h)
-  }
+  if(coords){
+   const [u,v,w,h,kind,yaw]=coords
+   surface.push(u,v,kind,w,v,kind,w,h,kind,u,h,kind)
+   for(let j=0;j<4;j++)along.push(Math.sin(yaw),Math.cos(yaw))
+  }else for(let j=0;j<4;j++){surface.push(0,0,0);along.push(0,1)}
   faces.push(n,n+1,n+2,n+2,n+3,n)
   color.setHex(tint)
   for(const light of [shade,shade,end,end])colors.push(color.r*light,color.g*light,color.b*light)
  }
  function flat(s,t,y,l,r,tint,shade=1){
-  quad(tint,point(s,l,y),point(s,r,y),point(t,r,y),point(t,l,y),shade)
+  const face=y===ground?2:y>=ground+3.3&&Math.abs(l-r)>2.8?3:y>ground&&y<=0&&Math.abs(l-r)>2.8?4:0
+  quad(tint,point(s,l,y),point(s,r,y),point(t,r,y),point(t,l,y),shade,shade,[l,s,r,t,face,sample((s+t)/2,0).yaw])
  }
- function side(s,t,x,b,h,tint,shade=1,top=shade){
-  quad(tint,point(s,x,b),point(t,x,b),point(t,x,h),point(s,x,h),shade,top)
+ function side(s,t,x,b,h,tint,shade=1,top=shade,column){
+  const u=column??s,v=column==null?t:column+1
+  quad(tint,point(s,x,b),point(t,x,b),point(t,x,h),point(s,x,h),shade,top,[u,b-ground,v,h-ground,column==null?1:5,sample((s+t)/2,0).yaw])
  }
  function sign(s,x,y,angle,text,accent,width=2.6){
   const canvas=document.createElement('canvas')
@@ -91,8 +76,8 @@ function build(path){
     for(const k of [-1,1]){
      flat(s,t,h+.005,k*1.12,k*1.21,0xf5b934)
      const x=k*1.315,u=h+.96
-     quad(lyulin?0x21577a:0xb5c4c6,point(s,x,u),point(t,x,u-riser),point(t,x,u-riser+.055),point(s,x,u+.055),.49,1.08)
-     quad(lyulin?0x6190a9:0xd0d5d2,point(s,x,u+.055),point(t,x,u-riser+.055),point(t,x+.053*k,u-riser+.055),point(s,x+.053*k,u+.055))
+     quad(lyulin?0x512f68:0x9ca5a6,point(s,x,u),point(t,x,u-riser),point(t,x,u-riser+.055),point(s,x,u+.055),.49,1.08)
+     quad(lyulin?0xb495be:0xd0d5d2,point(s,x,u+.055),point(t,x,u-riser+.055),point(t,x+.053*k,u-riser+.055),point(s,x+.053*k,u+.055))
      if(i%4===0)side(s,at(a+.046),x,h,u,0x6a8390)
      if(i<17&&!lyulin)side(s,at(Math.min(6.035,a+tread)),1.44*k,h-.05,.016,0xb7b5a7,.5,i%2?.87:.96)
     }
@@ -126,7 +111,7 @@ function build(path){
   const {panels:n,stalls}=path
   for(let i=0;i<n;i++){
    const a=6+(L-12)*i/n,b=6+(L-12)*(i+1)/n,mid=(a+b)*.5
-   const lit=.8+.23*Math.cos((mid-gate)*1.46)
+   const lit=.93+.09*Math.cos(mid*2.0944)
    const h=roof(a),g=roof(b)
    const opening=Math.abs(mid-gate)<1.53
    for(const k of [-1,1]){
@@ -137,8 +122,8 @@ function build(path){
     if(low===ground){
      for(let j=0;j<7;j++){
       const y=ground+.47*j
-      const stone=lyulin?[0x626066,0x736d68,0x746e6e,0x7d7772][(i+j*3)%4]:j===4?0x176186:0xd9d7c8
-      side(a+.006,b-.006,k*1.455,y,y+.46,j===0?0x4c5c6a:stone,lit*(j?.68:.4),lit*(j?.88:.58))
+      const stone=lyulin?[0x90949a,0x939699,0x838991,0x85888e][(i+j*3)%4]:j===4?0x506671:0xc2bdb2
+      side(a,b,k*1.455,y,y+.47,j===0?0x4c5c6a:stone,lit*(j?.68:.4),lit*(j?.88:.58),i)
      }
      if(lyulin){
       // Cladding on the piers flanking the walkway. Leave the gate clear.
@@ -184,19 +169,21 @@ function build(path){
     }
    }
    quad(0x5d686e,point(a,-1.47,h),point(a,1.47,h),point(b,1.47,g),point(b,-1.47,g),lit*.7)
-   if(!park&&a>flight+.5&&b<L-flight-.5){
-    flat(a,b-.023,h-.018,-1.455,1.455,0x453e3a,lit)
-    if(i%4===0)flat(a,a+.463,h-.079,-.57,.57,0xfff5dc,1.36)
-    else for(let j=1;j<=6;j++)flat(a+j*.068,a+j*.068+.022,h-.031,-1.45,1.45,0x211d1a,.72)
+   if(a>flight+.12&&b<L-flight-.12){
+    flat(a,b,h-.018,-1.47,1.47,park?0x606465:0x484749)
+    const lamp=Math.ceil((a-.08)/3)*3
+    if(lamp>=a&&lamp<b){
+     flat(lamp-.46,lamp+.46,h-.05,-.46,.46,0x252830)
+     flat(lamp-.39,lamp+.39,h-.06,-.39,.39,0xfffcf4,1.72)
+     for(const x of [-.21,0,.21])flat(lamp-.39,lamp+.39,h-.072,x-.008,x+.008,0xbcc0c0)
+    }
    }
    const s=Math.max(flight,a),t=Math.min(L-flight,b)
    if(s>=t)continue
-   flat(s,t,ground-.008,-1.47,1.47,0x41494c)
-   for(let j=-3;j<3;j++)flat(s,t-.007,ground,j*.49+.004,(j+1)*.49-.004,0x899396,lit*(.72+.08*Math.sin(i*3+j)))
+   flat(s,t,ground,-1.47,1.47,0xb5ada0,lit*.82)
    for(const k of [-1,1]){
     flat(s,t,ground+.009,k*1.16,k*1.235,0xf7b733,lit)
     flat(s,t,ground+.009,k*1.26,k*1.28,0xffdb79,lit)
-    if(i%8<3)flat(s,t,ground+3.396,k*.96,k*1.09,0xfff9df,1.72)
    }
    if(Math.abs(mid-gate)<.51){
     flat(s,t,ground+.013,-1.43,1.43,0xfac450)
@@ -225,8 +212,9 @@ function build(path){
  geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
  geo.setAttribute('color',new T.Float32BufferAttribute(colors,3))
  geo.setIndex(faces)
- if(lyulin)geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
- group.add(new T.Mesh(geo,new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide,map:lyulin?granite():null})))
+ geo.setAttribute('surface',new T.Float32BufferAttribute(surface,3))
+ geo.setAttribute('along',new T.Float32BufferAttribute(along,2))
+ group.add(new T.Mesh(geo,passageFinish()))
  for(const child of group.children)child.layers.set(1)
  return group
 }

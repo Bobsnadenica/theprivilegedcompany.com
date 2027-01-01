@@ -3,8 +3,9 @@ import {bg,t,latin,homeAddress,streetName} from './language.js?v=morning1'
 import {arcade} from './market.js?v=city4'
 import {roomAtHome} from './flat.js?v=city4'
 import {residence,moveHome,walkingHome,approachHome,zone,homeHint,homeAction,talkAtHome} from './residence.js?v=morning1'
-import {homeScene} from './residence-scene.js?v=morning1'
-import {newsroom} from './pocket.js?v=morning1'
+import {materialRevision} from './finishes.js?v=finish1'
+import {homeScene} from './residence-scene.js?v=finish1'
+import {newsroom} from './pocket.js?v=finish1'
 import {pedalSite} from './street-stories.js?v=pedal2'
 import {linkFunding} from './funding.js?v=street1'
 import {linkPassages,fromPlatform,nearStall,passageGuide} from './passage.js?v=morning1'
@@ -14,13 +15,13 @@ import {extra,mountPulse} from '../public-money/pulse.js'
 import {ids} from '../public-money/model.js'
 import {loadFinance,renderFinance} from './finance.js?v=parks1'
 import {metroLine,nearEntrance,enterMetro,metroZone,onIsland,axis,platformEnd,platformGuide,moveMetro,boardMetro,stationMenu,trainFrame} from './metro.js?v=morning1'
-import {underground} from './platform.js?v=morning1'
+import {underground} from './platform.js?v=finish1'
 import {retailDirectory,nearStore,walkingIn,roomFor,moveInside,nearGate,directoryPanel} from './interiors.js'
 import {retailScene} from './retail-scene.js?v=city4'
 import {locateSites,lookup,colors} from './sites.js'
 import {nearbySite,streetCard} from './walk-money.js?v=morning1'
 import {spending,siteLabels,atlasURL} from './spending.js?v=morning1'
-import {simulationSteps} from './quality.js?v=fast1'
+import {simulationSteps} from './quality.js?v=finish1'
 import {world,dist,turn,clamp,walk} from './world.js?v=godech1'
 import {planting} from './woodland.js'
 import {Pedals} from './pedals.js'
@@ -32,8 +33,8 @@ import {cityData,approach} from './streetscape.js?v=godech1'
 import {makeIndex,metroViews,shopTerms,shopMatcher,categoryOf,categories,streetView,satellite} from './places.js?v=godech1'
 import {Game} from './game.js?v=morning1'
 import {castLife} from './life.js?v=morning1'
-import {departureShot,windowView,leavingView,duration} from './departure.js?v=morning1'
-import {graphics,loadSky} from './scene.js?v=morning1'
+import {departureShot,windowView,leavingView,duration} from './departure.js?v=finish1'
+import {graphics,loadSky} from './scene.js?v=finish1'
 import {navigator as mapUI} from './map.js?v=morning1'
 import {createSound} from './sound.js?v=city4'
 import {connect,board} from './service.js'
@@ -697,6 +698,23 @@ function files(html,page){
  })
  return ()=>{live=false}
 }
+// Keep the same choice available inside the station and at home.
+function graphicsSettings(sheet){
+ sheet.querySelector('.actions').insertAdjacentHTML('beforebegin',`<div class="quality"><label for="quality">Графика</label>
+    <select id="quality">
+     <option value="auto">Автоматично</option>
+     <option value="high">Висока детайлност</option>
+     <option value="light">За по-слаби устройства</option>
+    </select>
+   </div>`)
+ $('quality').value=quality
+ $('quality').onchange=e=>{
+  quality=e.target.value
+  store.set('graphics',quality)
+  view.qualityMode(quality)
+ }
+}
+
 function panel(which,page={}){
  if(game?.encounter.over)return
  unmount?.();unmount=null
@@ -726,6 +744,7 @@ function panel(which,page={}){
   text('heading',indoor.place.name)
   if(indoor.kind==='residence'){
    html.innerHTML='<p>Мама те чака на третия етаж. Влез в асансьора и застани в средата или поеми по стълбите вляво от входа. За връщане слез до партера и излез през двойната врата.</p><div class="actions">'+cancel+'</div>'
+   graphicsSettings(html)
   }else html.innerHTML='<p>Движи се със стрелките или джойстика. За изход мини през вратите или използвай бутона. Интериорите са игрова възстановка.</p><div class="actions">'+cancel+
    ($('directory').hidden?'':button('tenants',$('directory').textContent))+button('outside','Изход')+'</div>'
  }else if(which==='train'){
@@ -739,6 +758,7 @@ function panel(which,page={}){
   text('heading','Метро · '+hall.station.name)
   html.innerHTML='<p>Мини покрай касата за безплатен билет в играта. Турникетът се отваря, когато го доближиш. Стъпи на ескалатора или избери стълбите. От перона можеш да пътуваш или да се върнеш през някой от двата вестибюла. Два изхода на „Сливница“ и подземните пространства са игрова възстановка.</p><div class="actions">'+cancel+
    (hall.ride?'':(onIsland(hall)?button('train','Пътувай'):'')+(metroDossier?button('metroMoney','€ Досие за метрото'):''))+'</div>'
+  graphicsSettings(html)
  }else if(which==='journeys'){
   text('heading','Градски транспорт')
   journeys(html,game,map,travelLine,visitPoint,page.from)
@@ -1093,13 +1113,6 @@ function panel(which,page={}){
      <option value="sunset">Залез</option>
     </select>
    </div>
-   <div class="quality"><label for="quality">Графика</label>
-    <select id="quality">
-     <option value="auto">Автоматично</option>
-     <option value="high">Висока детайлност</option>
-     <option value="light">За по-слаби устройства</option>
-    </select>
-   </div>
    <div class="actions">${cancel}${button('phone','Телефон и разходи')}${button('shops','Места')}${shuttle}${button('map','Карта')}${button('help',help)}
    ${button('missions','Мисии')}${button('records','Строежи и сделки')}${button('spending','Публични финанси')}${button('restart','Възстанови града')}${button('home','При буса')}
    <a class="pill" href="${atlasURL}">Публичен регистър ↗</a>
@@ -1116,12 +1129,7 @@ function panel(which,page={}){
    dusk=e.target.value==='sunset';phone.local.hour=dusk?18:12
    view.lighting(dusk)
   }
-  $('quality').value=quality
-  $('quality').onchange=e=>{
-   quality=e.target.value
-   store.set('graphics',quality)
-   view.qualityMode(quality)
-  }
+  graphicsSettings(html)
  }
  if(!dialog.open)dialog.showModal()
  dialog.scrollTop=0
@@ -1225,8 +1233,10 @@ function beginLife(){
  if(chapter==='report')panel('records',{quick:true})
 }
 $('beginLife').onclick=beginLife
+let openingMaterials=-1
 function openingFrame(dt){
- if(reduced&&!dirty)return
+ if(reduced&&!dirty&&openingMaterials===materialRevision)return
+ openingMaterials=materialRevision
  // Hide/show and slow frames must not skip the send-off or any camera cut.
  if(!reduced){sceneTime+=dt;tick+=dt}
  if(sceneTime>=duration)return beginLife()
@@ -1849,7 +1859,10 @@ function animate(now){
  if(mode==='menu')return
  let dt=clamp((now-lastTime)/1000,.001,.1)
  lastTime=now
- if(mode==='prologue')return openingFrame(dt)
+ const intro=mode==='prologue'
+ // A static opening frame must survive even on a low-refresh display.
+ view.roomView(intro||!!hall||indoor?.kind==='residence'||!!game.passage,intro&&reduced?0:dt)
+ if(intro)return openingFrame(dt)
  tick+=dt
  game.rainy=rainy
  const key=input()

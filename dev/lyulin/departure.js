@@ -43,7 +43,7 @@ export function departureShot(p,time,aspect){
  const shot=(stage,eye,aim,fov)=>({stage,eye,aim,fov})
  if(time<4.56){
   const u=ease(time/4.56)
-  return shot('mum',[.14+.59*u,1.53,(narrow?10.54:11.63)+u*.43],[.44,1.2,15.05],narrow?74:48)
+  return {...shot('mum',[.14+.59*u,1.42,(narrow?10.86:11.88)+u*.32],[.44,1.11,15.05],narrow?69:46),outside:true}
  }
  if(time<6.68)return shot('door',[-.7,1.65,p.z+2.39],[p.x,1.17,p.z-.46],narrow?76:60)
  if(time<9.28){
@@ -66,8 +66,9 @@ export function departureShot(p,time,aspect){
 export function windowView(home,shot){
  const door=frontDoor(home)
  const [x,y,z]=shot.eye,[a,b,c]=shot.aim
- const eye=walk(door,door.yaw,-1.34,-x)
- const aim=walk(eye,door.yaw,c-z,x-a)
+ const side=shot.stage==='mum'?-1:1
+ const eye=walk(door,door.yaw,-1.34,-x*side)
+ const aim=walk(eye,door.yaw,(c-z)*side,(x-a)*side)
  const floor=shot.stage==='lobby'?0:TOP
  return {eye:[eye.x,y+floor,eye.z],aim:[aim.x,b+floor,aim.z],fov:shot.fov}
 }

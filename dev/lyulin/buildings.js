@@ -1,3 +1,4 @@
+import {swatch} from './finishes.js?v=finish1'
 import {boulevardFace} from './yoanna.js?v=godech1'
 import * as T from '../wreckshift/vendor/three.module.min.js'
 import {drawCorner,drawNeighbour} from './vladigerov.js'
@@ -1616,6 +1617,7 @@ function building(g,s,fine){
 
 function surface() {
   const {texture,detail}=paint()
+  const plaster=swatch('paint')
   const mat=new T.MeshStandardMaterial({
     map:texture,vertexColors:true,metalness:0,roughness:1,
     roughnessMap:detail,bumpMap:detail,bumpScale:.44
@@ -1623,10 +1625,11 @@ function surface() {
   // Reuse the standard roughness sample for emissive lighting. Opaque
   // vertex alpha varies the lit flats by wall section across repeated tiles.
   mat.onBeforeCompile=shader=>{
+    shader.uniforms.plaster=plaster
     shader.uniforms.streetLight=mat.userData.streetLight??={value:1}
     shader.vertexShader='varying vec3 districtPoint;\n'+shader.vertexShader.replace(
       '#include <begin_vertex>', '#include <begin_vertex>\n districtPoint=position;')
-    shader.fragmentShader='uniform float streetLight; varying vec3 districtPoint;\n'+shader.fragmentShader.replace(
+    shader.fragmentShader='uniform sampler2D plaster; uniform float streetLight; varying vec3 districtPoint;\n'+shader.fragmentShader.replace(
       '#include <emissivemap_fragment>',`
       float roomLight=texelRoughness.b;
       float lamp=smoothstep(.35,.8,roomLight);
@@ -1637,17 +1640,17 @@ function surface() {
       vec3 eye = cameraPosition-districtPoint;
       float rangeToWall = length(eye);
       float closeup = 1.0-smoothstep(12.0,65.0,rangeToWall);
-      if(closeup>0.0) {
-        vec3 cell=floor(districtPoint*36.0);
-        vec3 grain=fract(cell*vec3(.1031,.1030,.0973));
-        grain+=dot(grain,grain.yzx+33.33);
-        float grit=fract((grain.x+grain.y)*grain.z);
-        outgoingLight*=1.0+closeup*(grit-.5)*.105;
-      }
       float glass=saturate((1.0-sampledDiffuseColor.a)*1.45);
+      vec3 n=inverseTransformDirection(normal,viewMatrix);
+      if(closeup>0.0) {
+        vec2 face=vec2(abs(n.x)>abs(n.z)?districtPoint.z:districtPoint.x,districtPoint.y);
+        float chalk=texture2D(plaster,face*.34).r;
+        float plinth=1.-smoothstep(.07,1.22,face.y);
+        float weather=clamp((chalk-.68)*1.1-.22*plinth,-.38,.22);
+        outgoingLight*=1.+closeup*(1.-glass)*(1.-abs(n.y))*weather;
+      }
       if(glass>.015){
         vec3 viewDir=eye/max(rangeToWall,.01);
-        vec3 n=inverseTransformDirection(normal,viewMatrix);
         vec3 r=reflect(-viewDir,n);
         float glancing=1.0-abs(dot(viewDir,n));
         float rim=glancing*glancing;

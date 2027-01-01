@@ -13,6 +13,16 @@ export function renderRatio(width,height,dpr,portable,quality,level){
  return scale*Math.min(dpr||1,lean?1.35:portable?1.6:2,Math.sqrt(cap/(width*height)))
 }
 
+// Rooms render directly to the screen. A slow street frame should not
+// permanently turn the apartment and the metro into a magnified thumbnail.
+export function interiorRatio(w,h,dpr,portable,quality,level){
+ if(quality==='light')return renderRatio(w,h,dpr,portable,quality,0)
+ const high=quality==='high'
+ const cap=portable?(high?3200000:1680000):(high?4900000:3100000)
+ const ratio=Math.min(Math.max(dpr||1,portable?1.75:1.15),high?3:2.25,Math.sqrt(cap/(w*h)))
+ return high?ratio:Math.max(renderRatio(w,h,dpr,portable,quality,0),ratio*[1,.85,.74,.66][level])
+}
+
 // Ignore isolated stalls (shader compilation, entering a new block). Respond
 // to sustained slow frames in seconds, even on a phone running at 12 FPS.
 export function frameBudget(){

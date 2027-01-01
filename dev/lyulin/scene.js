@@ -1,12 +1,13 @@
 import {viewport} from './hud.js?v=fast1'
 import {createCabin} from './cabin.js?v=skyline1'
-import {porch} from './residence-scene.js?v=morning1'
+import {porch} from './residence-scene.js?v=finish1'
 import {streetEffects} from './street-effects.js?v=civic5'
 import {flock} from './park-birds.js'
 import {bikes} from './bike-model.js?v=city4'
 import {facades} from './facades.js?v=street1'
-import {underpass,followStairs} from './underpass.js?v=morning1'
+import {underpass,followStairs} from './underpass.js?v=finish1'
 import * as T from '../wreckshift/vendor/three.module.min.js'
+import {roomLight} from './room-light.js?v=finish1'
 import {blueprint} from './planning.js?v=street2'
 import {tyreMarks} from './tyre-marks.js'
 import {parkScene} from './park-scene.js?v=park1'
@@ -29,11 +30,11 @@ import {architecture} from './streetscape.js?v=godech1'
 import {forecourts} from './forecourts.js'
 import {localShops} from './local-shops.js'
 import {shopfronts} from './shopfronts.js'
-import {createBuildings} from './buildings.js?v=godech1'
+import {createBuildings} from './buildings.js?v=finish1'
 import {createVehicle,busDisplay} from './vehicles.js?v=civic5'
 import {createPerson,createDog} from './people.js?v=street1'
 import {createCrowd} from './crowd.js?v=civic5'
-import {walker} from './indoor-kit.js?v=street1'
+import {walker} from './indoor-kit.js?v=finish1'
 import {tarnovoScene} from './tarnovo-scene.js?v=street2'
 import {schoolParking} from './school-parking.js?v=street2'
 import {landmarks} from './landmarks.js?v=morning1'
@@ -41,7 +42,7 @@ import {streets,softenForeground} from './streets.js?v=godech1'
 import {clamp,walk,dist,turn} from './world.js'
 
 import {effects} from './effects.js?v=fast1'
-import {frameBudget,renderRatio} from './quality.js?v=fast1'
+import {frameBudget,renderRatio,interiorRatio} from './quality.js?v=finish1'
 import {panorama,daylight,sunset} from './horizon.js?v=fast1'
 
 function shadeTexture(){
@@ -237,6 +238,10 @@ export function graphics(canvas,game,low,photo=null){
   const blob=new T.Mesh(new T.PlaneGeometry(w,l),shadow)
   blob.rotation.x=-Math.PI/2
   scene.add(mesh,blob)
+  if(obj===game.person){
+   mesh.traverse(part=>part.layers.enable(1))
+   blob.layers.enable(1)
+  }
   function position(visible,y=0,floor=0,shadowed=visible,pose=obj){
    mesh.visible=visible;blob.visible=shadowed
    if(visible){
@@ -251,6 +256,7 @@ export function graphics(canvas,game,low,photo=null){
  const rider=createPerson(128,true)
  const customer={},showRider=add(customer,rider,1.35,1.25)
  const hero=createPerson(),showHero=add(game.person,hero,1.8,1.45)
+ for(const light of [fill,key])light.layers.enable(1)
  const shot=carShot(game)
  const shards=glassBurst(scene,low,reduced)
  const seated={kind:'steal',seat:1,slide:1,side:1}
@@ -313,13 +319,31 @@ export function graphics(canvas,game,low,photo=null){
  }
  const fleet=[...game.cars.filter(v=>!v.batch),game.tram,...game.traffic,...city.buses].map(individual)
  const parking=parkedFleet(scene,game,low,shadow,individual)
- const budget=frameBudget()
- let level=0,quality='auto'
+ const budget=frameBudget(),roomBudget=frameBudget(),insideLight=roomLight(renderer)
+ let level=0,quality='auto',inside=false,roomLevel=0
+ function setResolution(){
+  const w=innerWidth,h=innerHeight
+  const ratio=inside?interiorRatio(w,h,devicePixelRatio,low,quality,roomLevel):renderRatio(w,h,devicePixelRatio,low,quality,level)
+  renderer.setDrawingBufferSize(w,h,ratio)
+ }
+ function roomView(active,dt){
+  if(active!==inside){
+   inside=active
+   if(!active)insideLight.release()
+   roomBudget.reset();roomLevel=0
+   setResolution()
+  }else if(active&&quality==='auto'){
+   const next=roomBudget.sample(dt)
+   if(next){roomLevel=next;setResolution()}
+  }
+ }
  function resize(){
   const w=innerWidth,h=innerHeight
-  renderer.setPixelRatio(renderRatio(w,h,devicePixelRatio,low,quality,level))
-  renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()
+  // Keep the large street post-processing targets at the street resolution.
+  renderer.setDrawingBufferSize(w,h,renderRatio(w,h,devicePixelRatio,low,quality,level))
+  camera.aspect=w/h;camera.updateProjectionMatrix()
   fx.resize()
+  if(inside)setResolution()
  }
  resize()
  let lastShadow=-1,zoom=0,duel=0,surround=0,lens=0,orbit=0
@@ -551,7 +575,16 @@ export function graphics(canvas,game,low,photo=null){
   sky(camera,time,district?.night||0,view)
   parking.submit(view)
   fx.reflect.storm.snow.value=!trip&&district?.weather===3?1:0
-  fx.draw(sun,time,snap,floor<-.52)
+  // Deep in the concourse only the local travellers, player and passage
+  // are visible. Draw at room resolution without the sky or street passes.
+  const covered=trip&&(trip.path.inner||Math.min(trip.s,trip.path.length-trip.s)>13)
+  if(covered){
+   const mask=camera.layers.mask
+   for(const child of scene.children)if(child.visible)child.updateMatrixWorld()
+   camera.layers.set(1)
+   renderer.setRenderTarget(null)
+   try{insideLight(scene,camera)}finally{camera.layers.mask=mask}
+  }else fx.draw(sun,time,snap,floor<-.52)
   if(story?.capture||game.captureRequest){
    if(story)story.capture=false
    if(game.captureRequest)game.captureRequest=false
@@ -561,7 +594,7 @@ export function graphics(canvas,game,low,photo=null){
   if(shutter&&game.nav?.field){
    try{game.nav.photo=fieldPhoto(canvas)}catch{ /* Continue with the record on low-memory devices. */ }
   }
-  if(quality==='auto'&&!intro&&!snap){
+  if(quality==='auto'&&!inside&&!intro&&!snap){
    const next=budget.sample(dt)
    if(next){
     const previous=level
@@ -578,12 +611,13 @@ export function graphics(canvas,game,low,photo=null){
  }
  function qualityMode(mode){
   quality=mode
+  insideLight.enabled=mode!=='light'
   level=0
-  budget.reset()
+  budget.reset();roomBudget.reset();roomLevel=0
   fx.qualityMode(mode)
   resize()
  }
- return {resize,frame,project,get pins(){return pins},pick:(x,y)=>funding.pick(camera,x,y),renderer,qualityMode,lighting,rain:fx.rain}
+ return {resize,roomView,frame,project,get pins(){return pins},pick:(x,y)=>funding.pick(camera,x,y),renderer,qualityMode,lighting,rain:fx.rain}
 }
 
 export async function loadSky(){

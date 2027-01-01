@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {frameBudget,renderRatio} from './quality.js'
+import {frameBudget,renderRatio,interiorRatio} from './quality.js'
 import {terrainWindow} from './streets.js'
 
 test('mobile auto reduces fill rate, explicit high and desktop keep their resolution',()=>{
@@ -11,6 +11,17 @@ test('mobile auto reduces fill rate, explicit high and desktop keep their resolu
  assert.equal(renderRatio(900,500,2,false,'auto',0),2)
  assert.ok(phone('auto',2)<phone('auto',1))
  for(const [w,h] of [[430,936],[936,430],[1280,920]])assert.ok(w*h*renderRatio(w,h,3,true,'auto',0)**2<=540001)
+})
+test('indoor detail has a separate pixel budget, respects light mode and fits landscape as well',()=>{
+ for(const [w,h] of [[390,844],[844,390],[430,926],[1280,920]]){
+  const ratio=(mode,level=0)=>interiorRatio(w,h,3,true,mode,level)
+  assert.ok(ratio('auto')>renderRatio(w,h,3,true,'auto',0))
+  assert.ok(ratio('auto',3)<ratio('auto'))
+  assert.ok(ratio('auto')**2*w*h<=1680001)
+  assert.ok(ratio('high')**2*w*h<=3200001)
+  assert.equal(ratio('high'),ratio('high',3))
+  assert.equal(ratio('light'),renderRatio(w,h,3,true,'light',0))
+ }
 })
 test('budget ignores isolated stalls, adapts to sustained load and resets on request',()=>{
  const b=frameBudget()

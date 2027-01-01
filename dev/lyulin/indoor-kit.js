@@ -29,7 +29,7 @@ export function batch(parent,material=new T.MeshLambertMaterial(),geometry=new T
 }
 
 // Pack wayfinding, station names and storefronts into one sheet per room.
-export function signs(parent){
+export function signs(parent,density=1){
  const placements=[],entries=new Map()
  function add(words,x,y,z,w,h,angle=0,background='#102639',ink='#fff9de'){
   const key=[words,background,ink].join('|')
@@ -39,7 +39,8 @@ export function signs(parent){
  add.end=()=>{
   const rows=Math.ceil(entries.size/2)
   if(!rows)return
-  const map=texture(1024,80*rows,c=>{
+  const map=texture(1024*density,80*rows*density,c=>{
+   c.scale(density,density)
    c.textAlign='center';c.textBaseline='middle'
    c.font='bold 48px Arial'
    for(const {words,background,ink,i} of entries.values()){
