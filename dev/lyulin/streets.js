@@ -2,7 +2,8 @@ import {municipalContainer} from './container.js?v=life22'
 import * as T from '../wreckshift/vendor/three.module.min.js'
 import {dist,walk,rand,start,signalAt} from './world.js'
 import {walkLight} from './crosswalk.js'
-import {paving} from './paving.js?v=city4'
+import {verge} from './verge.js?v=street30'
+import {paving} from './paving.js?v=street30'
 import {sidewalkPlan,stampWalks,crossingEdges,tileIndex} from './sidewalks.js?v=metro2'
 import {pavementDetails} from './pavement-details.js?v=motors21'
 import {paintYard} from './school56.js'
@@ -145,7 +146,7 @@ export function crossingPaint({markings,w},paint){
  }
 }
 
-function terrain(scene,city,low,points,reflection){
+function terrain(scene,city,low,points,reflection,wind){
  const {roads,rails,ground,blocks}=city.data
  const features=[],fine=surfaceTexture(),rng=rand(93)
  function shape(xy,fill,stroke,width,dash=[],cap='round',padding=12){
@@ -314,7 +315,12 @@ function terrain(scene,city,low,points,reflection){
   stampWalks(local.bands,index.image.data,m,size,x,z)
   index.needsUpdate=map.needsUpdate=true
  }
- return terrainWindow(tiles,size,paint,true)
+ const page=terrainWindow(tiles,size,paint,true)
+ const grass=verge(scene,tiles,size,reflection.field,city.apertures,wind,reflection.storm.snow,low)
+ return (x,z,snap,path,tier,time)=>{
+  page(x,z,snap)
+  grass(x,z,path,tier,time)
+ }
 }
 
 // Keep a 3 × 3 ring. A normal crossing needs three (diagonal, five)
@@ -414,7 +420,7 @@ function foliageMap(grass=false,spruce=false){
   }
  })
 }
-function leaves(grass=false,low=false,spruce=false){
+function leaves(wind,sun,grass=false,low=false,spruce=false){
  const rng=rand(5521),pos=[],normals=[],uv=[],rgb=[],ix=[]
  function card(x,y,z,w,h,angle,lean,shade){
   const first=pos.length/3,dx=Math.cos(angle),dz=Math.sin(angle)
@@ -460,9 +466,23 @@ function leaves(grass=false,low=false,spruce=false){
  g.setIndex(ix)
  const mat=new T.MeshLambertMaterial({vertexColors:true,map:foliageMap(grass,spruce),alphaTest:grass?.32:.38,side:T.DoubleSide})
  mat.onBeforeCompile=shader=>{
+  shader.uniforms.wind=wind
+  shader.uniforms.sunDirection=sun
+  shader.vertexShader='uniform float wind;\n'+shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+   vec2 anchor=instanceMatrix[3].xz;
+   float gust=wind*1.92+anchor.x*.76+sin(anchor.y*.78);
+   float lift=position.y*position.y;
+   transformed.xz+=lift*vec2(.0076,.0036)*(sin(gust)+.45*sin(2.31*gust+position.z*6.));
+  `)
   // The normals point out of the crown, regardless of which face is visible.
-  shader.fragmentShader=shader.fragmentShader.replace('#include <normal_fragment_begin>',`#include <normal_fragment_begin>
-   normal*=faceDirection;`)
+  shader.fragmentShader='uniform vec3 sunDirection;\n'+shader.fragmentShader
+   .replace('#include <normal_fragment_begin>',`#include <normal_fragment_begin>
+    normal*=faceDirection;`)
+   .replace('#include <opaque_fragment>',`
+    vec3 dir=inverseTransformDirection(normalize(-vViewPosition),viewMatrix);
+    float forward=pow(max(0.,dot(dir,sunDirection)),5.);
+    outgoingLight+=diffuseColor.rgb*vec3(1.,.86,.34)*forward*directionalLights[0].color*.26;
+    #include <opaque_fragment>`)
  }
  return {g,mat}
 }
@@ -618,8 +638,9 @@ export function softenForeground(mat,key,clearView){
   mat.customProgramCacheKey=()=>key
  }
 
-export function streets(scene,city,low,reflection,clearView){
- const points=city.junctions,ground=terrain(scene,city,low,points,reflection),random=rand(123)
+export function streets(scene,city,low,reflection,clearView,reduced=false){
+ const wind={value:0},sun=reflection.field.uniforms.districtSun
+ const points=city.junctions,ground=terrain(scene,city,low,points,reflection,wind),random=rand(123)
  const group=new T.Group();scene.add(group)
  const parts=[],batches=[]
  const box=new T.BoxGeometry()
@@ -630,7 +651,7 @@ export function streets(scene,city,low,reflection,clearView){
   const i=batches.length
   batches.push(m);group.add(m);return i
  }
- const leaf=leaves(false,low),tuft=leaves(true),spruce=leaves(false,low,true)
+ const leaf=leaves(wind,sun,false,low),tuft=leaves(wind,sun,true),spruce=leaves(wind,sun,false,low,true)
  const worn=texture(128,(p,n)=>{
   const rng=rand(134)
   p.fillStyle='#dfddcf';p.fillRect(0,0,n,n)
@@ -753,6 +774,9 @@ export function streets(scene,city,low,reflection,clearView){
   }
  }
 
+ for(const {door:[x,z],outside:[nx,nz],width} of city.data.fronts||[]){
+  reflection?.field?.fixtures.push({x:x+nx*.65,z:z+nz*.65,radius:Math.min(7,width*.42+2.7),power:.76})
+ }
  const lampSites=new Map()
  function lamp(p,yaw,side){
   if(city.blocks(p.x,p.z,.18)||nearShop(p.x,p.z,2))return
@@ -773,6 +797,7 @@ export function streets(scene,city,low,reflection,clearView){
   add(shapes,0x606a71,2.1*dx,7.973,2.1*dz,.994,.12,.397,yaw)
   add(shapes,0x394653,2.1*dx,7.917,2.1*dz,1.08,.098,.478,yaw)
   add(shapes,0xfff0ce,2.1*dx,7.829,2.1*dz,.988,.084,.349,yaw)
+  reflection?.field?.fixtures.push({x:p.x+2.1*dx,z:p.z+2.1*dz,radius:12.8,power:1,barrier:add.part.barrier})
   add(lamps,0xffffff,2.1*dx,7.745,2.1*dz,1,1,1)
   if(!low)add(lamps,0xffffff,2.1*dx,.044,2.1*dz,9.3,1,13.2,yaw)
   add(shade,0x9ca6ad,0,.024,0,1.19,.01,1.16)
@@ -1044,6 +1069,7 @@ export function streets(scene,city,low,reflection,clearView){
    add(poles,0x384343,0,3.87,0,.55,.13,.55)
    add(poles,0xfff3cd,0,4.08,0,.41,.35,.41)
    add(poles,0x344845,0,4.3,0,.55,.11,.55)
+   reflection?.field?.fixtures.push({x,z,radius:7.6,power:.78,barrier:add.part.barrier})
    add(lamps,0xffffff,0,4.04,0,.96,.96,.96)
   }
  }
@@ -1132,8 +1158,9 @@ export function streets(scene,city,low,reflection,clearView){
   }
   for(const id of [lens,...people])if(batches[id].count)batches[id].instanceColor.needsUpdate=true
  }
- return (x,z,time=0,snap=false,path,view,lean=false)=>{
-  ground(x,z,snap)
+ return (x,z,time=0,snap=false,path,view,lean=false,tier=0)=>{
+  wind.value=reduced?0:time
+  ground(x,z,snap,path,tier,time)
   // Keep the full circle of nearby shadow casters. Further away the main
   // camera and its wet-road reflection share a padded visibility wedge.
   const reuse=lastView===view||view&&lastView&&Math.cos(view.heading-lastView.heading)>.987&&Math.abs(view.angle-lastView.angle)<.056

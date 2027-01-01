@@ -1,3 +1,4 @@
+import {fieldShader} from './district-light.js?v=street30'
 import {swatch} from './finishes.js?v=human23'
 import {boulevardFace} from './yoanna.js?v=motors21'
 import * as T from '../wreckshift/vendor/three.module.min.js'
@@ -86,7 +87,20 @@ function paint() {
     rect(x,y,w,h,'#000000b5')
     p.globalCompositeOperation='source-over'
   }
+  // One coordinate system per opening, continuous across mullions. A
+  // quarter-resolution pair of bytes gives the ray a position on the glass.
+  const span=SIZE/4,coords=new Uint8Array(span*span*2)
+  function opening(x,y,w,h){
+    const l=Math.max(0,Math.floor(x/4)),r=Math.min(span,Math.ceil((x+w)/4))
+    const b=Math.max(0,Math.floor(y/4)),t=Math.min(span,Math.ceil((y+h)/4))
+    for(let j=b;j<t;j++)for(let i=l;i<r;i++){
+      const k=((span-1-j)*span+i)*2
+      coords[k]=Math.max(1,Math.min(255,1+(i*4+2-x)*254/w))
+      coords[k+1]=Math.max(1,Math.min(255,1+(y+h-j*4-2)*254/h))
+    }
+  }
   function window(x,y,w,h,panes,frame='#f4f3e5',shop=false) {
+    if(!shop)opening(x,y,w,h)
     // Layered reveal, reflections, blinds, interior, highlights, outer sill.
     rect(x-4,y-4,w+8,h+9,'#342b292d')
     rect(x-5,y+h+3,w+10,12,shade('#4140445c','#514a4400',y+h+3,12))
@@ -538,7 +552,10 @@ function paint() {
   const texture=new T.CanvasTexture(page)
   texture.colorSpace=T.SRGBColorSpace
   texture.anisotropy=4
-  return {texture,detail}
+  const rooms=new T.DataTexture(coords,span,span,T.RGFormat)
+  rooms.minFilter=rooms.magFilter=T.LinearFilter
+  rooms.needsUpdate=true
+  return {texture,detail,rooms}
 }
 
 // Indexed quads share the atlas material. Coordinates are expressed along
@@ -1615,8 +1632,8 @@ function building(g,s,fine){
   }
 }
 
-function surface() {
-  const {texture,detail}=paint()
+function surface(field) {
+  const {texture,detail,rooms}=paint()
   const plaster=swatch('paint')
   const mat=new T.MeshStandardMaterial({
     map:texture,vertexColors:true,metalness:0,roughness:1,
@@ -1625,11 +1642,13 @@ function surface() {
   // Reuse the standard roughness sample for emissive lighting. Opaque
   // vertex alpha varies the lit flats by wall section across repeated tiles.
   mat.onBeforeCompile=shader=>{
+    Object.assign(shader.uniforms,field.uniforms)
+    shader.uniforms.roomUV={value:rooms}
     shader.uniforms.plaster=plaster
     shader.uniforms.streetLight=mat.userData.streetLight??={value:1}
     shader.vertexShader='varying vec3 districtPoint;\n'+shader.vertexShader.replace(
       '#include <begin_vertex>', '#include <begin_vertex>\n districtPoint=position;')
-    shader.fragmentShader='uniform sampler2D plaster; uniform float streetLight; varying vec3 districtPoint;\n'+shader.fragmentShader.replace(
+    shader.fragmentShader=fieldShader+'uniform sampler2D roomUV,plaster; uniform float streetLight; varying vec3 districtPoint;\n'+shader.fragmentShader.replace(
       '#include <emissivemap_fragment>',`
       float roomLight=texelRoughness.b;
       float lamp=smoothstep(.35,.8,roomLight);
@@ -1652,21 +1671,60 @@ function surface() {
         float weather=clamp((chalk-.66)*1.14-.3*plinth-streak*(.076+.1*plinth),-.49,.2);
         outgoingLight*=1.+closeup*(1.-glass)*(1.-abs(n.y))*weather;
       }
+      // The base of a facade meets the pavement. Lamps and shop fronts
+      // light up the lower floors, including behind the parked vehicles.
+      if(districtPoint.y<10. && rangeToWall<150.){
+        vec4 street=neighbourhood(districtPoint.xz+n.xz*1.1);
+        outgoingLight*=1.-street.g*.46*(1.-smoothstep(.0,3.8,districtPoint.y));
+        outgoingLight+=street.b*districtNight*vec3(1.,.51,.18)
+          *(.064+diffuseColor.rgb*.61)*(1.-smoothstep(.8,9.8,districtPoint.y));
+      }
       if(glass>.015){
         vec3 viewDir=eye/max(rangeToWall,.01);
         vec3 r=reflect(-viewDir,n);
         float glancing=1.0-abs(dot(viewDir,n));
         float rim=glancing*glancing;
-        float sky=smoothstep(-.05,.35,r.y);
-        vec3 reflection=mix(vec3(.055,.078,.084),vec3(.39,.55,.73),sky);
-        // A broken skyline with a hint of opposite windows and trees.
-        vec3 q=districtPoint+r*38.0;
-        float ridge=fract(52.98*fract(dot(floor(q.xz*.052),vec2(.067,.029))));
-        float shadow=1.0-smoothstep(.04,.16,r.y-.21*ridge);
-        reflection=mix(reflection,vec3(.066,.081,.09),shadow*.73);
-        float facet=fract(52.98*fract(dot(floor(districtPoint*.31),vec3(.067,.029,.145))));
-        // Keep only a restrained street reflection over the sky probe.
-        outgoingLight=mix(outgoingLight,reflection,glass*(.045+.19*rim+.035*facet));
+        vec3 reflection=streetSky(r);
+        float sky=smoothstep(-.06,.08,r.y);
+        float opposite=0.;
+        if(rangeToWall<75. && r.y<.89 && r.y>-.11)
+          opposite=skyline(districtPoint+n*.38,r)*(1.-smoothstep(52.,75.,rangeToWall));
+        vec3 pavement=mix(vec3(.061,.076,.068),vec3(.012,.017,.024),districtNight);
+        reflection=mix(pavement,reflection,sky*(1.-.86*opposite));
+        float glare=pow(max(0.,dot(r,districtSun)),512.);
+        reflection+=vec3(1.,.74,.44)*glare*3.*(1.-opposite)*(1.-districtNight);
+        // Trace the eye ray to the first side, floor, ceiling or back wall
+        // inside a shallow room. Furniture stays behind the moving frame.
+        vec2 uv=texture2D(roomUV,vMapUv).rg;
+        float id=fract(vColor.a*51.31+dot(floor(vMapUv*16.),vec2(.132,.621)));
+        if(uv.x>.01 && uv.y>.01 && abs(n.y)<.7 && rangeToWall<84.){
+          vec2 pos=uv*2.-1.;
+          vec3 tangent=normalize(vec3(n.z,0.,-n.x));
+          vec2 ray=vec2(-dot(tangent,viewDir)*.78,-viewDir.y)/max(.08,abs(dot(n,viewDir)));
+          vec2 dist=(1.-pos*sign(ray))/max(abs(ray),vec2(.0001));
+          float depth=1.55+id;
+          float travel=min(depth,min(dist.x,dist.y));
+          vec2 wall=pos+ray*travel;
+          float back=step(depth,travel);
+          float ceiling=step(.994,wall.y);
+          float wallLight=.58+.42*back+.16*ceiling;
+          float lampX=(id-.5)*.81;
+          vec2 lamp=pos+ray*.68-vec2(lampX,.59);
+          float pendant=(1.-smoothstep(.045,.133,length(lamp*vec2(.76,1.3))))*step(.69,travel);
+          float falloff=1.-.42*min(1.,length(wall-vec2(lampX,.58))*.61);
+          float furniture=1.-smoothstep(-.49,-.40,wall.y+.28*step(.39,abs(wall.x-lampX)));
+          float shade=1.-smoothstep(.06,.13,abs(abs(wall.x+.19)-.3));
+          wallLight*=1.-.72*furniture-.22*back*shade*step(.0,wall.y)*step(wall.y,.43);
+          float curtain=smoothstep(.71+.17*id,.93+.05*id,abs(pos.x));
+          float folds=.77+.14*sin(64.*pos.x);
+          vec3 colour=id>.83?vec3(.51,.76,1.):mix(vec3(1.,.41,.13),vec3(1.,.69,.38),id);
+          float livedIn=smoothstep(.56,.60,fract(id*4.37+vColor.a))*(.016+.95*districtNight);
+          vec3 interior=mix(vec3(.013,.019,.027),vec3(.071,.064,.06),id)*wallLight*(1.-.9*districtNight);
+          interior+=colour*livedIn*(falloff*wallLight*.79+2.6*pendant);
+          interior=mix(interior,folds*(colour*livedIn*.57+vec3(.043)),curtain);
+          outgoingLight=mix(outgoingLight,interior,glass*(.96-.96*smoothstep(42.,84.,rangeToWall)));
+        }
+        outgoingLight=mix(outgoingLight,reflection,glass*(.12+.48*rim+.053*id+.07*districtWet));
       }
       #include <opaque_fragment>`)
   }
@@ -1689,7 +1747,7 @@ export function createBuildings(scene,blocks,facts={},shops=[],shells,cut) {
     if(!shells.has(key))shells.set(key,[])
     shells.get(key).push(s)
   }
-  const mat=surface()
+  const mat=surface(scene.userData.lightField)
   mat.userData.streetLight={value:1}
   mat.onBeforeRender=()=>{mat.userData.streetLight.value=scene.userData.streetLight??1}
   cut?.(mat)

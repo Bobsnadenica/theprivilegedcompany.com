@@ -16,25 +16,32 @@ export function panorama(scene,relief,photo,low,sunPosition){
   photo.minFilter=T.LinearFilter
  }
  const sky=new T.Mesh(new T.SphereGeometry(735,52,30),new T.ShaderMaterial({
-  uniforms:{night:{value:0},elapsed:{value:0},sky:{value:photo},photo:{value:!!photo},sun:{value:sunPosition}},
+  uniforms:{night:{value:0},wet:{value:0},elapsed:{value:0},sky:{value:photo},photo:{value:!!photo},sun:{value:sunPosition}},
   side:T.BackSide,depthWrite:false,
   vertexShader:`varying vec3 dir;
   void main(){dir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
   fragmentShader:`varying vec3 dir;
   uniform sampler2D sky;
   uniform bool photo;
-  uniform float night,elapsed;
+  uniform float night,elapsed,wet;
   uniform vec3 sun;
   void main(){
    vec3 d=normalize(dir);
-   vec3 haze=vec3(.69,.755,.795);
+   vec3 haze=vec3(.45,.612,.762);
    float alt=asin(max(.0,d.y));
    float u=.596+(atan(d.x,d.z)-atan(sun.x,sun.z))/6.2831853;
    float v=.5+(.071+alt*.953)/3.14159265;
    vec3 c=photo?texture2D(sky,vec2(u+elapsed*.00024,v)).rgb:mix(haze,vec3(.035,.22,.52),smoothstep(.0,.68,d.y));
    float s=clamp(dot(d,sun),0.,1.);
-   c=mix(haze,c*vec3(1.,1.02,1.04),smoothstep(-.012,.135,d.y));
-   c+=vec3(1.,.84,.6)*(.32*pow(s,30.)+2.2*pow(s,4400.));
+   // Keep the cloud detail of the panorama while letting the sky
+   // shift from low, pale haze to deep blue at higher altitudes.
+   float altitude=smoothstep(-.05,.44,d.y);
+   vec3 blue=mix(vec3(.179,.452,.855),vec3(.024,.175,.479),altitude);
+   float cloud=smoothstep(.35,.91,min(c.r,c.g));
+   vec3 clear=mix(blue*(.65+.43*c.b),c*vec3(.99,1.,1.05),cloud);
+   c=mix(haze,clear,smoothstep(-.03,.099,d.y));
+   c=mix(c,mix(vec3(.16,.211,.282),vec3(.59,.679,.716),cloud),.66*wet);
+   c+=vec3(1.,.84,.6)*(.21*pow(s,19.)+.79*pow(s,369.)+5.*smoothstep(.99984,.99997,s))*(1.-.79*wet);
    if(sun.y<.55){
     vec3 clearSky=c;
     float facing=clamp(dot(normalize(vec3(d.x,.001,d.z)),sun),0.,1.);
@@ -145,6 +152,7 @@ export function panorama(scene,relief,photo,low,sunPosition){
  return (cam,time=0,night=0,view,lean=false)=>{
   select?.(view,lean)
   dome.position.copy(cam.position)
+  sky.material.uniforms.wet.value=scene.userData.lightField?.uniforms.districtWet.value||0
   sky.material.uniforms.night.value=night
   sky.material.uniforms.elapsed.value=time
  }

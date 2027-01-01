@@ -1,5 +1,5 @@
 import * as T from '../wreckshift/vendor/three.module.min.js'
-import {roomLight} from './room-light.js?v=finish1'
+import {roomLight} from './room-light.js?v=street30'
 import {clamp,dist,walk,rand} from './world.js'
 import {interior,interiorKit,walker,follow,batch} from './indoor-kit.js?v=human23'
 import {decorate,paving,finish} from './finishes.js?v=human23'
@@ -367,7 +367,43 @@ function apartment(kit,plan){
  fruit.end();rim.end();vessel.end()
 }
 
-export function homeScene(renderer,person,bg){
+// The flat is rendered separately from the district. Reuse its real
+// window frames, curtains, plants and furniture to shape the sunlight.
+function windowLight(renderer,scene,light){
+ const small=matchMedia('(pointer:coarse)').matches||innerWidth<750
+ const sun=new T.DirectionalLight(0xffe0b0,0)
+ const fill=scene.children.find(m=>m.isHemisphereLight)
+ const key=scene.children.find(m=>m.isDirectionalLight)
+ sun.target.position.set(0,TOP+1.35,16.75)
+ sun.position.set(6.7,TOP+9.97,32.4)
+ sun.castShadow=true
+ sun.shadow.mapSize.setScalar(small?768:1536)
+ Object.assign(sun.shadow.camera,{left:-10.7,right:10.7,top:5.1,bottom:-5.1,near:3,far:33})
+ sun.shadow.camera.updateProjectionMatrix()
+ sun.shadow.normalBias=.012;sun.shadow.bias=-.00015;sun.shadow.radius=2
+ scene.add(sun,sun.target)
+ let previous=-Infinity
+ return (p,time,district)=>{
+  const flat=p.y===TOP&&p.z>=DOOR-.8
+  const noon=1-easeNight(district?.hour??12)
+  const power=flat&&light.enabled?noon:0
+  sun.intensity=power*(district?.weather>=2?.56:2.79)
+  fill.color.setHex(flat?0xd4e1f4:0xfffcf5)
+  fill.intensity=flat?1.57:2.1
+  key.intensity=flat?1.76-.87*power:1.58
+  if(!sun.shadow.map||power>0&&(time-previous>(small?.115:.065)||time<previous)){
+   previous=time
+   renderer.shadowMap.needsUpdate=true
+  }
+  return power>0?sun:null
+ }
+}
+function easeNight(hour){
+ const t=clamp((Math.abs(hour-12)-4)/3,0,1)
+ return t*t*(3-2*t)
+}
+
+export function homeScene(renderer,person,bg,district){
  const kit=decorate(interior(0xffe6c6),true),{scene}=kit
  stairs(kit);landings(kit,H);kit.end()
  const room=new T.Group(),glass=new T.Group(),exit=new T.Group(),door=new T.Group()
@@ -416,6 +452,10 @@ export function homeScene(renderer,person,bg){
   room.clear()
   const furniture=domestic(room)
   apartment(furniture,plan);furniture.end()
+  for(const mesh of room.children)if(mesh.isMesh&&!mesh.material.transparent){
+   mesh.castShadow=true
+   mesh.receiveShadow=true
+  }
   const [,x,z]=plan.layout.find(([item])=>item==='tv')
   screen.position.set(x-.116*plan.mirror,TOP+1.53,z)
   screen.rotation.y=-plan.mirror*pi/2
@@ -423,10 +463,14 @@ export function homeScene(renderer,person,bg){
  }
  const lift=elevator(scene),camera=new T.PerspectiveCamera(65,1,.038,62)
  const hero=walker(0,false,person),mother=walker(34,false,null,'mother')
- const light=roomLight(renderer)
- function render(outside){
+ const light=roomLight(renderer),illuminate=windowLight(renderer,scene,light)
+ function render(p,time,outside){
   camera.updateProjectionMatrix()
-  light(scene,camera,outside)
+  // The live street behind the curtains draws first. It shares the renderer
+  // and consumes its shadow refresh flag, so only request ours afterwards.
+  const refresh=renderer.shadowMap.needsUpdate
+  const sun=illuminate(p,time,district)
+  try{light(scene,camera,outside,sun)}finally{renderer.shadowMap.needsUpdate=refresh}
  }
  return (p,time,shot,exterior)=>{
   furnish(p.plan)
@@ -447,7 +491,7 @@ export function homeScene(renderer,person,bg){
    camera.position.set(x,p.y+y,z)
    camera.lookAt(a,p.y+b,c)
    camera.fov=shot.fov
-   return render(shot.outside)
+   return render(p,time,shot.outside)
   }
   const confined=p.lift.trip?.rider||Math.abs(p.x)<.61&&p.z>=FRONT&&p.z<=BACK
   follow(camera,p,(x,z)=>{
@@ -478,6 +522,6 @@ export function homeScene(renderer,person,bg){
    exit.visible=!!p.y
    exterior({stage:livingRoom?'mum':p.y?'window':'lobby',eye:[x,y-p.y,z],aim:[focus.x,1.22-p.tilt,focus.z],fov:camera.fov})
   }
-  render(outside)
+  render(p,time,outside)
  }
 }

@@ -8,6 +8,36 @@ const fragment=`
  uniform sampler2D rgb,distances;
  uniform vec2 projection,clipPlanes,pixel;
  uniform bool overlay;
+ #ifdef DAYROOM
+  uniform mat4 viewToLight;
+  uniform highp sampler2DShadow windowMap;
+  uniform vec2 softness;
+  uniform float sunStrength;
+  // The furniture, floor and rug use their own baked materials. Resolve
+  // daylight after those surfaces meet, including the moving characters.
+  vec3 dayroom(vec3 base,vec3 p){
+   vec3 q=(viewToLight*vec4(p,1.)).xyz;
+   vec3 n=normalize(cross(dFdx(p),dFdy(p))+vec3(.000001));
+   float facing=max(.0,dot(n,-normalize(vec3(viewToLight[0].z,viewToLight[1].z,viewToLight[2].z))));
+   float edge=max(abs(q.x-.5),abs(q.y-.5));
+   if(edge>.495||q.z<.0||q.z>1.||p.z< -17.)return base;
+   q.z-=.0004+.00071*(1.-facing);
+   vec2 r=softness;
+   float sun=texture(windowMap,q)*.24;
+   sun+=.19*texture(windowMap,q+vec3(r.x,.35*r.y,0.));
+   sun+=.19*texture(windowMap,q-vec3(r.x,.35*r.y,0.));
+   sun+=.19*texture(windowMap,q+vec3(-.35*r.x,r.y,0.));
+   sun+=.19*texture(windowMap,q-vec3(-.35*r.x,r.y,0.));
+   vec3 daylight=mix(base*vec3(.79,.845,.943),base,smoothstep(.22,.74,base.g));
+   daylight+=(base*.984+.063)*vec3(1.,.817,.53)*sun*(.14+.86*facing);
+   // Three staggered samples of the camera ray give a faint volume to
+   // shafts crossing the room. Window frames and cabinets stop the rays.
+   vec3 delta=(q-viewToLight[3].xyz)*.24;
+   float air=texture(windowMap,q-delta)+texture(windowMap,q-2.*delta)+texture(windowMap,q-3.*delta);
+   daylight+=vec3(.012,.009,.005)*air*min(1.,-p.z*.14);
+   return mix(base,daylight,sunStrength*(1.-smoothstep(.456,.495,edge)));
+  }
+ #endif
  vec3 cameraPoint(vec2 at){
   float t=texture2D(distances,at).x;
   float z=clipPlanes.x*clipPlanes.y/mix(clipPlanes.y,clipPlanes.x,t);
@@ -49,6 +79,9 @@ const fragment=`
   vec3 result=albedo*mix(vec3(shadow),vec3(1.),smoothstep(.68,.98,dot(albedo,luma)));
   result=mix(vec3(dot(result,luma)),result,.905);
   result=result*vec3(1.016,1.,.988)*(1.02-.36*rim)+vec3(.002,.003,.004);
+  #ifdef DAYROOM
+   result=dayroom(result,p);
+  #endif
   gl_FragColor=vec4(result,c.a);
   #include <colorspace_fragment>
  }
@@ -62,14 +95,19 @@ export function roomLight(renderer){
  const color=new T.Color(),pixel=new T.Vector2(),projection=new T.Vector2(),clipPlanes=new T.Vector2()
  const uniforms={rgb:{value:target.texture},distances:{value:target.depthTexture},overlay:{value:false},
   pixel:{value:pixel},projection:{value:projection},clipPlanes:{value:clipPlanes}}
+ const day={viewToLight:{value:new T.Matrix4()},windowMap:{value:null},
+  softness:{value:new T.Vector2()},sunStrength:{value:0}}
  const screen=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({
   uniforms,depthTest:false,depthWrite:false,transparent:true,
   vertexShader:'varying vec2 v; void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}',
   fragmentShader:fragment
  }))
+ const normal=screen.material
+ const sunny=new T.ShaderMaterial({defines:{DAYROOM:1},uniforms:{...uniforms,...day},
+  vertexShader:normal.vertexShader,fragmentShader:fragment,depthTest:false,depthWrite:false,transparent:true})
  screen.frustumCulled=false
  const ortho=new T.OrthographicCamera(-1,1,1,-1,0,1)
- function draw(scene,camera,overlay=false){
+ function draw(scene,camera,overlay=false,sun=null){
   const bg=scene.background,clear=renderer.autoClear,alpha=renderer.getClearAlpha()
   renderer.getClearColor(color)
   try{
@@ -90,6 +128,14 @@ export function roomLight(renderer){
    projection.set(1/camera.projectionMatrix.elements[0],1/camera.projectionMatrix.elements[5])
    clipPlanes.set(camera.near,camera.far)
    uniforms.overlay.value=overlay
+   screen.material=normal
+   if(sun?.intensity>0&&sun.shadow.map?.depthTexture){
+    day.viewToLight.value.multiplyMatrices(sun.shadow.matrix,camera.matrixWorld)
+    day.windowMap.value=sun.shadow.map.depthTexture
+    day.softness.value.set(.00165,.00342)
+    day.sunStrength.value=Math.min(1,sun.intensity/2.79)
+    screen.material=sunny
+   }
    renderer.autoClear=false
    renderer.render(screen,ortho)
   }finally{

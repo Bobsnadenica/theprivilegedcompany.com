@@ -1,4 +1,5 @@
 import * as T from '../wreckshift/vendor/three.module.min.js'
+import {nightShader,nightDrive} from './night-drive.js?v=street30'
 import {weather} from './weather.js?v=city4'
 
 // One full-screen triangle. No composer, extra dependency or second WebGL context.
@@ -71,7 +72,7 @@ void main(){
 const grade=`varying vec2 vUv;
 uniform sampler2D frame,lightMap,sceneZ;
 uniform mat4 invP;
-uniform float localShadows;
+uniform float localShadows,timeOfNight;
 vec3 viewPoint(vec2 uv){
  vec4 p=invP*vec4(uv*2.-1.,texture2D(sceneZ,uv).r*2.-1.,1.);
  return p.xyz/p.w;
@@ -80,6 +81,7 @@ uniform vec2 pixel;
 uniform float strength;
 uniform float wet;
 uniform vec3 sun;
+${nightShader}
 float brightness(vec3 c){return dot(c,vec3(.2126,.7152,.0722));}
 vec3 antialias(){
  vec3 c=texture2D(frame,vUv).rgb;
@@ -100,20 +102,31 @@ vec3 antialias(){
  vec2 dir=vec2(grad.x-grad.y,-grad.x-grad.y);
  dir*=.79*pixel/max(.001,max(abs(dir.x),abs(dir.y)));
  vec3 along=.5*(texture2D(frame,vUv+dir).rgb+texture2D(frame,vUv-dir).rgb);
- return mix(fine,along,.61*edge);
+ if(edge>.63&&localShadows>.9){
+  vec3 wide=.5*(texture2D(frame,vUv+dir*1.6).rgb+texture2D(frame,vUv-dir*1.6).rgb);
+  along=mix(along,wide,.24*(1.-smoothstep(.16,.42,abs(brightness(wide-along))/scale)));
+ }
+ return mix(fine,along,.69*edge);
 }
 void main(){
  vec3 base=strength>0.?antialias():texture2D(frame,vUv).rgb;
  vec4 light=strength>0.?texture2D(lightMap,vUv):vec4(0.);
  // Silver overcast, with a warmer glow on the sunset horizon and lamps.
  vec3 fog=sun.y<.3?vec3(1.0,.485,.176):mix(vec3(1.,.823,.577),vec3(.69,.814,1.),wet);
+ float midnight=smoothstep(.52,.98,timeOfNight);
+ fog=mix(fog,vec3(.158,.264,.51),midnight);
  base*=mix(vec3(1.),sun.y<.3?vec3(.915,.964,1.056):vec3(.744,.822,.932),wet);
  vec3 c=base*(1.-min(.36,light.a)) + min(.55,light.a)*fog+light.rgb*(.34+.16*wet);
  // Small contact shadows only for near objects. Use the same depth as
  // the light shafts. Auto drops these extra taps before losing resolution.
  float distanceFade=0.;
+ vec3 p;
+ if(localShadows>0.||vehicles>0)p=viewPoint(vUv);
+ if(vehicles>0&&p.z> -55.){
+  vec3 world=(streetCamera*vec4(p,1.)).xyz;
+  c+=beams(world)*(.28+clamp(base*3.1,vec3(.019),vec3(.84)));
+ }
  if(localShadows>0.){
-  vec3 p=viewPoint(vUv);
   vec3 n=normalize(cross(dFdx(p),dFdy(p))+vec3(1.e-10));
   distanceFade=smoothstep(21.,84.,-p.z);
   // A small lens falloff for distant scenery only. In-world signs,
@@ -143,13 +156,13 @@ void main(){
  }
  float luma=brightness(c);
  // Preserve legibility at night. Keep bright lamps and mission colours.
- float day=smoothstep(.22,.5,sun.y);
- c=mix(vec3(luma),c,mix(.91,.78,day)-.18*distanceFade);
- c*=mix(vec3(.884,.984,1.061),vec3(1.09,1.044,.92),smoothstep(.022,.52,luma));
+ float day=(1.-midnight)*smoothstep(.22,.5,sun.y);
+ c=mix(vec3(luma),c,mix(.96,.945,day)-.092*distanceFade);
+ c*=mix(vec3(.926,.985,1.068),vec3(1.06,1.026,.976),smoothstep(.022,.52,luma));
  // Cooler open shadows, warm sun and a softer shoulder on pale concrete.
- c*=mix(vec3(1.),mix(vec3(.86,.95,1.04),vec3(1.045,1.012,.98),smoothstep(.056,.41,luma)),day);
- c=1.16*max(vec3(0.),c-.006*day);
- c=(c*(2.35*c+.2))/(c*(2.14*c+.95)+.19)+vec3(.004,.007,.012);
+ c*=mix(vec3(1.),mix(vec3(.883,.959,1.06),vec3(1.024,1.006,.995),smoothstep(.056,.41,luma)),day);
+ c=1.081*max(vec3(0.),c-.008*day);
+ c=(c*(2.38*c+.176))/(c*(2.156*c+.941)+.19)+vec3(.004,.007,.012);
  vec2 q=vUv-.5;
  c*=1.-.59*dot(q,q);
  gl_FragColor=vec4(max(c,vec3(0.)),1.);
@@ -198,7 +211,9 @@ export function effects(renderer,scene,camera,low,sunPosition){
   cameraWorld:camera.matrixWorld,worldToShadow:null,sun:sunPosition,pixel,threshold:hdr?1.02:.87
  })
  const filter=pass(blur,{lightMap:null,stepUv:new T.Vector2()})
- const finish=pass(grade,{sceneZ:buffer.depthTexture,invP:camera.projectionMatrixInverse,localShadows:0,frame:buffer.texture,lightMap:haze.texture,pixel,strength:1,sun:sunPosition})
+ const beams=nightDrive(low)
+ const finish=pass(grade,{streetCamera:camera.matrixWorld,vehicles:0,poses:beams.pose,bulbs:beams.lamps,
+  timeOfNight:0,sceneZ:buffer.depthTexture,invP:camera.projectionMatrixInverse,localShadows:0,frame:buffer.texture,lightMap:haze.texture,pixel,strength:1,sun:sunPosition})
  source.uniforms.wet=finish.uniforms.wet=storm.wet
  let quality='auto',level=0,economy=false,previous=-Infinity
  const samples=buffer.samples
@@ -249,7 +264,7 @@ export function effects(renderer,scene,camera,low,sunPosition){
   }
   previous=time
  }
- function draw(sun,time,snap,sheltered=false){
+ function draw(sun,time,snap,sheltered,game,p,brake){
   storm.frame(time,renderer.domElement.height,economy,sheltered)
   for(const child of scene.children)if(child.visible)child.updateMatrixWorld()
   const interval=quality==='high'?0:level>0?.12:.082
@@ -280,6 +295,8 @@ export function effects(renderer,scene,camera,low,sunPosition){
    filter.draw(haze)
   }
   finish.uniforms.localShadows.value=quality==='high'||(!low&&level===0)?1:level===0?.5:0
+  finish.uniforms.vehicles.value=beams.pick(game,p,brake,game.district?.night||0,sheltered)
+  finish.uniforms.timeOfNight.value=scene.userData.streetLight||0
   finish.uniforms.strength.value=tex?1:0
   finish.draw(null)
  }

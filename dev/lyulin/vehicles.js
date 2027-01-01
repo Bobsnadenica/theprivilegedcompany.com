@@ -1,5 +1,5 @@
 import {roadModel,roadScale,fitRoadCar,skin} from './road-cars.js?v=motors21'
-import {backgroundCar,carFinish} from './body-finish.js?v=city20'
+import {backgroundCar,carFinish} from './body-finish.js?v=street30'
 import {collisionShell} from './bodywork.js?v=motors21'
 import {doorway,blade} from './coachwork.js?v=real1'
 import * as T from '../wreckshift/vendor/three.module.min.js'
@@ -159,7 +159,7 @@ function atlas() {
   compass(180,160,1.09)
   for(let i=0;i<3;i++)rect(16+i*10,120+34*i,72,16,'#172e43')
   label('ЛЮЛИН',712,168,'#172e43','italic 1000 169px Arial')
-  label('Е К С П Р Е С',697,267,'#bb3e1a','italic 1000 80px Arial')
+  label('C  I  T  Y',697,267,'#bb3e1a','italic 1000 90px Arial')
  })
  panel(art.compass,(w,h)=>{rect(0,0,w,h,'#fff0cc');compass(160,160,1)})
  for(const name of ['board','eight'])panel(art[name],(w,h)=>{

@@ -1,6 +1,6 @@
 import {entranceHall} from './station-hall.js?v=human23'
 import * as T from '../wreckshift/vendor/three.module.min.js'
-import {roomLight} from './room-light.js?v=finish1'
+import {roomLight} from './room-light.js?v=street30'
 import {clamp} from './world.js'
 import {axis,bay,stairRise,blockedPlatform} from './metro.js?v=morning1'
 import {interior,batch,walker,follow,signs} from './indoor-kit.js?v=human23'

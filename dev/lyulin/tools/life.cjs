@@ -9,7 +9,7 @@ async function check(browser,touch){
  const errors=[]
  page.setDefaultTimeout(62000)
  page.on('pageerror',e=>errors.push(String(e)))
- page.on('console',e=>{if(e.type()==='error'&&/WebGL|shader|GL_INVALID|THREE/i.test(e.text()))errors.push(e.text())})
+ page.on('console',e=>{if(/GL_INVALID|WebGL: too many errors/i.test(e.text())||e.type()==='error'&&/WebGL|shader|THREE/i.test(e.text()))errors.push(e.text())})
  page.on('response',r=>{if(r.status()>=400&&r.url().includes('/lyulin/'))errors.push(r.url())})
  const click=s=>page.locator(s)[touch?'tap':'click']()
  const visible=s=>page.waitForSelector(s+':visible')

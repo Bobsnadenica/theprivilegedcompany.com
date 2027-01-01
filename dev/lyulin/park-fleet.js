@@ -1,5 +1,5 @@
 import * as T from '../wreckshift/vendor/three.module.min.js'
-import {parkedBody,vehicleSkin} from './vehicles.js?v=motors21'
+import {parkedBody,vehicleSkin} from './vehicles.js?v=street30'
 import {curbPose} from './parking.js?v=city20'
 
 // Share the shell, tyres and paint of stationary cars. Only a moving or

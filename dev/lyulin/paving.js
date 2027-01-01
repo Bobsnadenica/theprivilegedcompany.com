@@ -1,4 +1,5 @@
 import * as T from '../wreckshift/vendor/three.module.min.js'
+import {fieldShader} from './district-light.js?v=street30'
 import {rand} from './world.js'
 
 // Periodic, low-frequency depressions with smaller irregular edges. Computing
@@ -86,6 +87,8 @@ const surface=`
  diffuseColor.rgb *= clamp(.99+(detail-.528)*1.15+(macro-.52)*.62,.42,1.46);
  diffuseColor.rgb += green*vec3(.16,.06,.02)*(macro-.52);
 
+ // The verges darken at the roots and blend into the near grass blades.
+ diffuseColor.rgb*=mix(vec3(1.),vec3(.69,.85,.58),green*.84);
  // Wet patches extend further along the boulevard than across it.
  float basin=texture2D(wetAreas,pos/vec2(42.,71.)+vec2(.4453125,.734375)).r;
  basin+=(grain.g-.51)*.17+(macro-.5)*.24;
@@ -96,8 +99,8 @@ const surface=`
  diffuseColor.rgb*=mix(vec3(1.),mix(vec3(.64,.83,.68),vec3(1.11,1.,.86),turfPatch),lawn);
  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.21,.152,.078)*(.62+grain.r),
                       lawn*smoothstep(.66,.79,basin+.25*turfPatch)*.48);
- float film=road*smoothstep(.51,.705,basin);
- float pool=road*smoothstep(.667,.742,basin);
+ float film=road*.18*smoothstep(.58,.814,basin);
+ float pool=0.;
  // Saturated wheel tracks, with a much thinner glaze on porous paving.
  float stoneWet=paving*(1.-green)*(1.-smoothstep(.62,.85,diffuseColor.g));
  film=mix(film,max(road*(.71+.29*smoothstep(.25,.68,basin)),stoneWet*.69),wet);
@@ -273,10 +276,20 @@ const normals=`
 `
 
 const puddles=`
+ vec4 district=neighbourhood(groundXZ);
+ float buildingShade=district.a*smoothstep(14.,29.,length(vViewPosition));
+ outgoingLight*=mix(vec3(1.),vec3(.34,.44,.60),buildingShade*(1.-.52*districtNight));
+ outgoingLight*=1.-district.g*.68;
+ float poolLight=pow(district.b,1.58)*districtNight;
  if(pool>.001){
    float facing=clamp(dot(normal,normalize(vViewPosition)),0.,1.);
    float fresnel=.022+.978*pow(1.-facing,5.);
-   vec3 reflected=mix(vec3(.39,.48,.56),vec3(.145,.245,.37),facing);
+   vec3 ray=inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix);
+   vec3 reflected=streetSky(ray)*(.66-.35*district.g);
+   if(hasReflection<.5){
+     float cover=neighbourhood(groundXZ+ray.xz*22.).r;
+     reflected*=1.-.68*smoothstep(ray.y*22.,ray.y*22.+5.,cover*110.);
+   }
    if(hasReflection>.5 && rainClip.w>0.){
      vec2 mirror=rainClip.xy/rainClip.w;
      mirror+=grainN.xy*vec2(.042,.095)+wave*vec2(.009,.013);
@@ -284,8 +297,9 @@ const puddles=`
      reflected=mix(reflected,texture2D(rainReflection,mirror).rgb,edge.x*edge.y);
    }
    outgoingLight=mix(outgoingLight,reflected,pool*(.27+.66*fresnel));
-   outgoingLight+=vec3(.42,.64,.84)*max(0.,wave.y+wave.x*.3);
+   outgoingLight+=vec3(.42,.64,.84)*max(0.,wave.y+wave.x*.3)*(.89-.64*districtNight);
  }
+ outgoingLight+=vec3(1.,.51,.19)*poolLight*(diffuseColor.rgb*1.17+.028+pool*.24)*(.87+grain.r*.21);
  #include <opaque_fragment>
 `
 
@@ -305,7 +319,7 @@ export function paving(fine,low,reflection,apertures,frames){
   return {value:tex}
  }
  const shared={
-  apertures,walkFrames:{value:lookup},streetDetail:{value:fine},wetAreas:{value:rainMap()},hasPaving:ready,
+  ...reflection?.field?.uniforms,apertures,walkFrames:{value:lookup},streetDetail:{value:fine},wetAreas:{value:rainMap()},hasPaving:ready,
   asphaltColor:source('asphalt_02_diff',true),asphaltNormal:source('asphalt_02_nor_gl'),asphaltRough:source('asphalt_02_rough'),
   concreteColor:source('concrete_floor_02_diff',true),concreteNormal:source('concrete_floor_02_nor_gl'),concreteRough:source('concrete_floor_02_rough'),
   snowLayer:reflection?.storm?.snow||{value:0},rainTime:reflection?.storm?.clock||{value:0},wet:reflection?.storm?.wet||{value:0},falling:reflection?.storm?.motion||{value:0},
@@ -321,7 +335,7 @@ export function paving(fine,low,reflection,apertures,frames){
     groundXZ=groundPos.xz;
     rainClip=rainProjection*groundPos;
    `)
-   shader.fragmentShader='uniform vec4 apertures[6];\n'+varyings+uniforms+shader.fragmentShader
+   shader.fragmentShader='uniform vec4 apertures[6];\n'+varyings+uniforms+fieldShader+shader.fragmentShader
     .replace('#include <clipping_planes_fragment>',`#include <clipping_planes_fragment>
      for(int i=0;i<6;++i){
       vec4 door=apertures[i];

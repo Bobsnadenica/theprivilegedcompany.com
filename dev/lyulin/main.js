@@ -4,8 +4,8 @@ import {arcade} from './market.js?v=human23'
 import {roomAtHome} from './flat.js?v=human23'
 import {residence,moveHome,guideOut,walkingHome,approachHome,zone,homeHint,homeAction,talkAtHome} from './residence.js?v=real1'
 import {materialRevision} from './finishes.js?v=human23'
-import {homeScene} from './residence-scene.js?v=human23'
-import {newsroom} from './pocket.js?v=human23'
+import {homeScene} from './residence-scene.js?v=street30'
+import {newsroom} from './pocket.js?v=street30'
 import {pedalSite} from './street-stories.js?v=pedal2'
 import {linkFunding} from './funding.js?v=street1'
 import {linkPassages,fromPlatform,nearStall,passageGuide} from './passage.js?v=morning1'
@@ -15,7 +15,7 @@ import {extra,mountPulse} from '../public-money/pulse.js'
 import {ids} from '../public-money/model.js'
 import {loadFinance,renderFinance} from './finance.js?v=parks1'
 import {metroLine,nearEntrance,enterMetro,metroZone,onIsland,axis,platformEnd,platformGuide,moveMetro,boardMetro,stationMenu,trainFrame} from './metro.js?v=morning1'
-import {underground} from './platform.js?v=human23'
+import {underground} from './platform.js?v=street30'
 import {retailDirectory,nearStore,walkingIn,roomFor,moveInside,nearGate,directoryPanel} from './interiors.js'
 import {retailScene} from './retail-scene.js?v=human23'
 import {locateSites,lookup,colors} from './sites.js'
@@ -34,7 +34,7 @@ import {makeIndex,metroViews,shopTerms,shopMatcher,categoryOf,categories,streetV
 import {Game} from './game.js?v=motors21'
 import {castLife} from './life.js?v=morning1'
 import {departureShot,windowView,leavingView,duration} from './departure.js?v=real1'
-import {graphics,loadSky} from './scene.js?v=human23'
+import {graphics,loadSky} from './scene.js?v=street30'
 import {navigator as mapUI} from './map.js?v=morning1'
 import {createSound} from './sound.js?v=city4'
 import {connect,board} from './service.js'
@@ -112,7 +112,7 @@ function enterHome(first=false){
  text('storeInfo',homeHint(indoor))
  text('hint','WASD  Разходка　 Q / C  Оглед　 E  Взаимодействие　 Esc  Пауза')
  previousAction=''
- drawHome??=homeScene(view.renderer,game.person,bg)
+ drawHome??=homeScene(view.renderer,game.person,bg,game.district)
  sound.play('enter')
 }
 function guide(){

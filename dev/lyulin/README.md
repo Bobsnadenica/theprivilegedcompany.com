@@ -235,6 +235,17 @@ The fence follows the [school grounds](https://www.openstreetmap.org/way/1734057
 
 When updating the OSM export, check the plot and wing keys in `school56.js`. The collision model and map share the same fence segments. Test the direct approach, all three gates and the stairs with `node --test dev/lyulin/game.test.mjs`.
 
+### Lyulin City 3.0 · light in the neighbourhood
+
+Walk from [Lyulin metro](https://www.theprivilegedcompany.com/share/lyulin/?place=metro-Lyulin) towards the shops. Look across the parked cars and move sideways past a window. The reflections follow the surrounding block silhouettes. The rooms behind the glass and the lighting are visual interpretations. They say nothing about real residents or the status of any project.
+
+- [District lighting](./district-light.js) draws the local roof heights, contact shade, lamp coverage and projected block shadows into one 320 m square texture. It refreshes after movement, sun rotation or damage. The 400 and 640 pixel textures move in whole texels. The detailed shadow camera also moves on a fixed light-space grid.
+- [Windows](./buildings.js) use the existing facade atlas and a small two-channel coordinate map to show depth across multiple panes. [Paint and glass](./body-finish.js) combine the existing metro probe with the local skyline. This is an approximate reflection of the neighbourhood. Near-field reflections in wet roads use a separate camera where the graphics budget permits.
+- [Verges](./verge.js) use a single instanced draw near the walker. Roots are fixed to city coordinates and sample the same tiles as the road. The plants avoid paths, metro stair openings and the active home entrance. Reduced motion stops wind. Auto shrinks the radius in stages before dropping the layer. Light skips it.
+- [Driving at night](./night-drive.js) uses the resolved street depth for headlight and brake light spill. It follows the driver and up to two nearby vehicles, with one nearby vehicle on mobile. Surface projection approximates the light footprint and does not compute a separate occlusion map per vehicle.
+- [Home lighting](./residence-scene.js) draws the street outside the window before refreshing the shadow map inside. The [room pass](./room-light.js) uses those shadows on the rug, floor and furniture. The Light setting skips this pass. The [apartment test](./tools/life.cjs) treats WebGL invalid-operation warnings as errors even if the controls are responding.
+- The release reuses local artwork and geometry. No new asset downloads, web services, attributed real-world changes or financial data are needed.
+
 ### Lyulin City 2.3 · character movement
 
 Walking and running use 40 samples per complete left/right stride, indexed by metres travelled. [The sampler and leg solver](./locomotion.js) combine the recorded motion of the pelvis, shoulders, elbows and ankles with heel and toe contact, a shared hip height limit and the game's own stair, landing and turning controls. The original interaction poses are layered afterwards. Clothing bends across the elbow and knee. The detailed cut adds tapered hair strands only to the close-up face index buffer.
