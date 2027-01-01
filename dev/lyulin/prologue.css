@@ -1,107 +1,74 @@
-/* The portrait is a live shot, framed to the right of the copy on wide
-   screens and above it on narrow ones. Keep both exits available at once. */
+/* Opening titles sit in the margins of the same 3D scene on both screens. */
 #prologue{
- --gold:#ffd248;--paper:#fff6e3;
- position:fixed;inset:0;isolation:isolate;overflow-y:auto;overscroll-behavior:contain;
- display:flex;flex-direction:column;align-items:start;
- padding:max(5svh,var(--top)) 6.4vw max(5svh,var(--bottom));
- color:var(--paper);background:linear-gradient(90deg,#05111dfc 0%,#071622ef 26%,#0a1c2cc7 42%,#07152450 57%,transparent 73%),
- linear-gradient(0deg,#071622aa,transparent 28%,transparent 84%,#030f1e47);
+ --gold:#ffd248;--gutter:max(4vw,16px);
+ position:fixed;inset:0;color:#fffbef;overflow:hidden;
+ background:linear-gradient(#041325e6,transparent 35%,transparent 55%,#040e1ced 100%);
+ text-shadow:0 2px 6px #041225a6;
 }
-#prologue::before{content:'';position:fixed;inset:0;z-index:-1;pointer-events:none;
- background:radial-gradient(ellipse at 68% 47%,transparent 40%,#04101f77),
- radial-gradient(#4c291e40 .65px,transparent 1px) 0 0/3px 3px;mix-blend-mode:multiply}
-#prologue .frame-mark{position:fixed;right:4vw;top:6svh;width:28px;height:28px;border-right:3px solid #fff4d8b8;border-top:3px solid #fff4d8b8;pointer-events:none}
-#prologue .chapter{width:min(43vw,640px);margin-block:auto;font-size:clamp(16px,min(1.48vw,2.4svh),24px);text-wrap:pretty}
-.chapter-label,.assignment h3{text-transform:uppercase;display:flex;align-items:center;font-size:.7em;line-height:1.35;letter-spacing:.16em;font-weight:900;gap:12px}
-.chapter-label{color:var(--paper)}
-.chapter-label i{width:26px;height:15px;display:inline-block;background:linear-gradient(#fff 33%,#00a876 33%,#00a876 66%,#e54939 66%)}
-.chapter-label b{color:var(--gold);border-left:1px solid #bcb7a590;padding-left:12px}
-#lifeTitle{margin:.41em 0 .27em;position:relative;font-size:clamp(56px,min(7.5vw,11.8svh),123px);
- text-transform:uppercase;letter-spacing:-.062em;line-height:1;font-weight:1000;
- text-shadow:.018em .038em #071320,-.01em .018em #071320;transform:skewX(-8deg) rotate(-2.2deg);transform-origin:0 100%;width:fit-content;outline:0}
-#lifeTitle small{display:block;color:var(--gold);font-size:.29em;letter-spacing:.006em;line-height:1.22}
-#lifeTitle em{color:var(--gold);font-style:normal}
-#lifeTitle span{-webkit-text-stroke:.014em currentColor}
-#lifeTitle.long{font-size:clamp(38px,min(5.5vw,10svh),98px)}
-#prologue p{margin:0;line-height:1.48;font-weight:550}
-#prologue .birth{margin-bottom:.55em}
-#prologue .birth strong{color:var(--gold);font-weight:850}
-#prologue .assignment{border-left:4px solid var(--gold);padding-left:1em;margin:1.3em 0 1.55em}
-.assignment h3{margin:0 0 .52em;color:var(--gold)}
-#prologue .assignment p{font-weight:720}
-#prologue footer{display:flex}
-#prologue button{border-radius:11px;font-size:clamp(15px,1.14vw,20px);min-height:50px}
-#beginLife{box-shadow:0 3px #ab711c;color:#121d24;padding:10px 24px;font-weight:900}
-#beginLife span+span{font-size:1.4em;line-height:1}
-#prologue .evidence{margin-top:1.4em;color:#d4dfe3;font-size:clamp(13px,.76em,17px)}
-#prologue .evidence b{color:white}
-.from-home{display:flex;align-items:center;gap:13px;width:min(34vw,390px);position:absolute;right:4vw;bottom:8%;
- padding:15px 19px;border:1px solid #f7e7c633;border-radius:20px;
- color:#f8f4ec;background:#0a192bea;box-shadow:0 10px 42px #04142470;font-size:clamp(14px,1.12vw,18px)}
-.from-home>span{display:grid;place-items:center;flex:none;width:2.48em;aspect-ratio:1;border-radius:50%;font-weight:900;font-size:1.14em;background:#b94f45}
-.from-home b{font-weight:900}
-.from-home time{float:right;color:#c1cbd2;font-size:.8em}
-#prologue .from-home p{margin:.15em 0 0;line-height:1.33}
-@media(min-aspect-ratio:1/1) and (max-width:1000px){
- #prologue{padding-left:4.7vw}
- #prologue .chapter{width:49vw}
- #prologue .from-home{width:38vw}
- #prologue button{min-height:44px;font-size:14px;padding:10px 15px}
+#prologue p{margin:0;text-wrap:pretty;line-height:1.35}
+#prologue .chapter,#prologue .from-home,#prologue .assignment,#prologue .salute,#floorDial{position:absolute;display:none}
+#prologue[data-stage=mum] :is(.chapter,.from-home),
+#prologue:is([data-stage=door],[data-stage=landing]) .assignment,
+#prologue[data-stage=window] .salute,
+#prologue[data-stage=lift] #floorDial{display:block}
+#prologue .chapter{
+ top:calc(var(--top) + 3svh);left:var(--gutter);right:var(--gutter);
+ font-size:clamp(14px,1.3vw,20px);font-weight:600;
 }
+.chapter-label,.from-home b,.assignment b{
+ text-transform:uppercase;letter-spacing:.15em;font-size:.73em;font-weight:900;color:var(--gold)
+}
+.chapter-label i{display:inline-block;width:21px;height:12px;background:linear-gradient(#fff 33%,#00a876 33%,#00a876 66%,#e54939 66%);margin-right:10px}
+#lifeCount{padding-left:12px;margin-left:10px;border-left:1px solid #fff9;color:white}
+#lifeTitle{
+ font-size:clamp(38px,min(6vw,8svh),96px);margin:.1em 0;letter-spacing:-.043em;line-height:1.06;
+ text-transform:uppercase;font-weight:1000;outline:0;transform:skewX(-7deg);width:fit-content
+}
+#lifeTitle small{font-size:.39em;color:var(--gold);letter-spacing:0}
+#lifeTitle em,#lifeFlat{color:var(--gold)}
+#lifeFlat{font-size:.86em;margin-top:.3em!important;text-shadow:0 1px 5px #000,0 1px 9px #000}
+#prologue[data-stage=mum]{background:linear-gradient(125deg,#041325d9,transparent 45%),linear-gradient(transparent 55%,#040e1ced)}
+#prologue .from-home,#prologue .assignment{
+ left:50%;transform:translateX(-50%);bottom:calc(var(--bottom) + max(14svh,85px));
+ width:min(91vw,680px);text-align:center;line-height:1.38;
+ font-size:clamp(17px,2.1vw,29px);font-weight:800;text-shadow:0 2px 5px #000,0 1px 14px #000d
+}
+#prologue .from-home b,#prologue .assignment b{font-size:.66em}
+#prologue .assignment{font-size:clamp(16px,1.7vw,23px)}
+#prologue .salute{
+ bottom:calc(var(--bottom) + max(16svh,94px));right:var(--gutter);text-align:right;
+ text-shadow:.04em .07em #071324;transform:rotate(-4deg) skewX(-10deg);
+ font-size:clamp(28px,min(5vw,7.2svh),108px);line-height:.96
+}
+#prologue .salute b{display:block;font-weight:1000;letter-spacing:-.052em}
+#prologue .salute strong{display:block;font-weight:1000;font-size:2.28em;letter-spacing:-.075em;text-transform:uppercase;color:var(--gold)}
+#prologue .salute span{display:inline-block;background:#06233a;padding:.4em .72em;font-size:.46em;line-height:1.3;font-weight:800}
+#floorDial{top:calc(var(--top) + 6svh);left:50%;transform:translateX(-50%);padding:6px 16px;background:#1a2226;border:3px solid #63797c;color:#ffb247;border-radius:6px;font:700 29px monospace;text-shadow:0 0 8px #f884226b}
+#prologue footer{
+ position:absolute;bottom:calc(var(--bottom) + 2.3svh);left:var(--gutter);right:var(--gutter);
+ display:flex;gap:12px;align-items:center;justify-content:space-between;font-size:clamp(12px,1.15vw,18px)
+}
+#beginLife{display:flex;align-items:center;justify-content:center;gap:9px;min-height:44px;padding:8px 16px;background:#081826c9;color:white;border:1px solid #fff7;border-radius:25px;font-size:inherit;flex:none}
+#beginLife span+span{color:var(--gold);font-size:1.2em}
+#beginLife:hover,#beginLife:focus-visible{background:var(--gold);color:#0a1c2c}
+#beginLife:is(:hover,:focus-visible) span+span{color:inherit}
+#prologue .film-time{position:absolute;bottom:0;left:0;width:100%;height:3px;background:var(--gold);transform-origin:left;transform:scaleX(var(--played))}
 @media(max-aspect-ratio:1/1){
- #prologue{padding:0 6vw calc(var(--bottom) + 10px);background:linear-gradient(#03132433,transparent 22%,#09182796 37%,#071623fa 53%,#06131e)}
- #prologue .chapter{width:100%;margin:0 auto;max-width:600px;font-size:clamp(15px,1.93svh,21px)}
- #prologue .frame-mark{display:none}
- .chapter-label{font-size:clamp(10px,.72em,14px)}
- #lifeTitle{font-size:min(15.5vw,8.4svh);margin:.31em 0 .23em}
- #lifeTitle.long{font-size:min(11.45vw,8.5svh)}
- #prologue .assignment{margin:1em 0 1.24em}
- #prologue button{padding:10px 12px;font-size:clamp(14px,3.8vw,18px);flex:auto;min-height:47px}
- #prologue .evidence{font-size:clamp(12px,1.64svh,16px);text-align:center;margin-top:1em}
- #prologue .from-home{order:-1;position:relative;inset:auto;margin:var(--top) 0 auto -2vw;
-  width:min(58vw,340px);font-size:clamp(12px,1.6svh,15px);padding:10px 13px;gap:9px;
-  border-radius:16px;flex:none}
- #prologue .chapter{padding-top:clamp(117px,18svh,320px)}
+ #lifeTitle{font-size:min(10vw,6svh)}
+ #lifeTitle.long{font-size:min(8vw,5.4svh)}
+ #beginLife{font-size:12px;padding:6px 10px}
+ #prologue footer{font-size:11px}
 }
-@media(max-height:735px){
- #prologue .chapter{font-size:clamp(14px,2.3svh,16px)}
- #prologue .assignment{margin:.85em 0 1.1em}
- #prologue .chapter p{line-height:1.38}
- #prologue .birth{margin-bottom:.35em}
- #prologue button{padding:9px 10px;min-height:44px}
-}
-@media(max-height:540px) and (min-aspect-ratio:1/1){
- #prologue{padding:12px 4vw 22px}
- #prologue .chapter{font-size:13px;width:55vw}
- #lifeTitle,#lifeTitle.long{font-size:min(7vw,10svh);margin:.14em 0 .12em}
- #lifeTitle small{display:inline;margin-right:.42em;font-size:.52em}
- #prologue .from-home{width:36vw;right:2vw;bottom:6%;font-size:12px;padding:8px 11px;gap:7px}
- #prologue .evidence{font-size:11px;margin-top:10px}
- #prologue .assignment{margin:10px 0}
- #prologue button{font-size:13px;min-height:41px}
+@media(max-height:520px){
+ #prologue .chapter{top:var(--top);font-size:12px}
+ #lifeTitle,#lifeTitle.long{font-size:7.7svh}
+ #prologue .from-home,#prologue .assignment{bottom:calc(var(--bottom) + 50px);font-size:15px}
+ #prologue footer{bottom:var(--bottom)}
 }
 @media(prefers-reduced-motion:no-preference){
- #prologue{animation:open-scene .35s ease-out both}
- #prologue .chapter>*{animation:title-in .48s cubic-bezier(.15,.83,.3,1) both}
- #prologue #lifeTitle{animation-delay:.06s}
- #prologue .chapter p{animation-delay:.15s}
- #prologue .assignment{animation-delay:.32s}
- #prologue .chapter footer,#prologue .chapter .evidence{animation-delay:.43s}
- #prologue .from-home{animation:message-in .5s 1.35s cubic-bezier(.17,.95,.32,1.12) both}
+ .from-home p,.assignment p,#lifeTitle span{animation:roll-in .4s ease-out both}
+ .salute{animation:roll-in .42s .66s ease-out both}
+ .salute span{animation:roll-in .34s 1.52s ease-out both}
+ #prologue[data-stage=street]::after{content:'';position:absolute;inset:0;background:#06101a;opacity:var(--fade,0);pointer-events:none}
 }
-@keyframes open-scene{from{background-color:#06131e}to{background-color:transparent}}
-@keyframes title-in{from{translate:-24px 6px;opacity:0}to{translate:0 0;opacity:1}}
-@keyframes message-in{from{translate:0 -16px;scale:.91;opacity:0}to{translate:0 0;scale:1;opacity:1}}
-@media(max-aspect-ratio:1/1) and (max-width:520px){
- .from-home>span{display:none}
-}
-@media(max-aspect-ratio:1/1) and (max-height:650px){
- #prologue{padding:0 5vw 16px}
- #prologue .from-home{margin-top:10px;font-size:11px;padding:7px 10px}
- #prologue .chapter{padding-top:12svh;font-size:13px}
- #prologue .chapter-label{font-size:10px}
- #prologue .evidence{margin-top:10px}
- #lifeTitle,#lifeTitle.long{font-size:11vw}
- #prologue button{padding-inline:7px;font-size:13px}
-}
+@keyframes roll-in{from{opacity:0;translate:0 10px}}

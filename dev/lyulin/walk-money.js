@@ -2,7 +2,7 @@ import {money} from '../public-money/model.js'
 import {residentLabel} from './resident.js'
 import {colors} from './sites.js'
 import {dist} from './world.js'
-import {bg,t} from './language.js?v=parks1'
+import {bg,t} from './language.js?v=morning1'
 
 const kinds={
  award:'Обществена поръчка',schoolDeal:'Училищен договор',notice:'Процедура',

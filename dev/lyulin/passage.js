@@ -126,7 +126,17 @@ export function beginPassage(door,along,across=0){
 export function advancePassage(trip,person,angle,distance){
  const {path}=trip
  const prev=path.sample(trip.s)
- const along=Math.cos(angle-prev.yaw)*distance,side=-Math.sin(angle-prev.yaw)*distance
+ let along=Math.cos(angle-prev.yaw)*distance
+ const side=-Math.sin(angle-prev.yaw)*distance
+ // At a turn, slide along the wall into the opening if the player is
+ // pressing across the corridor just short of (or just past) the junction.
+ // A straight walk across the boulevard must never turn into the station.
+ if(!path.inner&&Math.abs(side)>Math.abs(along)*2&&trip.side*Math.sign(side)>.65){
+  const offset=path.length/2-trip.s
+  if((side>0||path.outward)&&Math.abs(offset)<2.35){
+   along=clamp(offset,-distance*.9,distance*.9)
+  }
+ }
  trip.s+=along
  trip.side+=side
  if(Math.abs(along)>.0005)trip.forward=along>0
@@ -164,7 +174,9 @@ export function passageGuide(trip,look){
  let task=door.label+' · '+Math.ceil(forward?path.length-s:s)+' м'
  const delta=s-path.length/2,yaw=path.sample(path.length/2).yaw
  let hint='Напред до отсрещния тротоар'
- if(forward?delta<0:delta>0)hint='М · Каси '+arrow(yaw-Math.PI/2)+' след '+Math.ceil(Math.abs(delta))+' м'
+ // The stairs turn before the junction. Preview the turn relative to
+ // the current corridor so a right turn isn't shown as straight ahead.
+ if(forward?delta<0:delta>0)hint='М · Каси '+arrow(path.sample(s).yaw-Math.PI/2)+' след '+Math.ceil(Math.abs(delta))+' м'
  if(Math.abs(delta)<5){
   const signs=[]
   if(path.outward)signs.push(arrow(yaw+Math.PI/2)+' '+path.outward.outer.label)

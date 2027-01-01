@@ -5,7 +5,7 @@ import {Scene} from '../wreckshift/vendor/three.module.min.js'
 import {mapping} from './coordinates.js'
 import {dist,world,walk,turn} from './world.js'
 import {Game} from './game.js'
-import {metroLine,nearEntrance,exitPoint,enterMetro,boardMetro,moveMetro,closestDoor,metroZone,axis,gate,blockedPlatform,stairRise} from './metro.js'
+import {metroLine,nearEntrance,exitPoint,enterMetro,boardMetro,moveMetro,closestDoor,metroZone,axis,gate,blockedPlatform,stairRise,trainFrame} from './metro.js'
 import {cityData} from './streetscape.js'
 import {transitData,placeTransit,arrive} from './transit.js'
 import {makeIndex} from './places.js'
@@ -136,7 +136,7 @@ test('Walk through a hall, climb its stairs and take the metro in both direction
    move(0,1,.4)
    assert.equal(before,hall.x)
    assert.equal(hall.station,s)
-   move(0,0,4)
+   move(0,0,hall.ride.duration)
    assert.equal(hall.station,dest)
    assert.equal(hall.ride,null)
    assert.equal(closestDoor(hall).station,dest)
@@ -147,6 +147,41 @@ test('Walk through a hall, climb its stairs and take the metro in both direction
  }
 })
 
+
+test('all six trips use a validated ticket, stop in order and open only at a platform',()=>{
+ const line=metroLine(city)
+ assert.deepEqual(line.map(s=>s.name),['Сливница','Люлин','Западен парк'])
+ for(const from of line)for(const to of line){
+  if(from===to)continue
+  for(const z of [-58,0,58]){
+   const hall={...enterMetro(from.doors[0]),z}
+   assert.equal(boardMetro(hall,to),false)
+   hall.ticket='inside'
+   assert.ok(boardMetro(hall,to))
+   const {ride}=hall
+   assert.equal(ride.door,closestDoor(hall).at)
+   const stops=[],stages=[]
+   for(let t=0;t<ride.duration;t+=.025){
+    const f=trainFrame({...ride,elapsed:t})
+    assert.ok(f.open>=0&&f.open<=1&&Number.isFinite(f.z))
+    if(f.open>0)assert.equal(f.z,0)
+    if(f.stage==='travel')assert.equal(f.open,0)
+    if(stages.at(-1)!==f.stage)stages.push(f.stage)
+    if(['stop','exit'].includes(f.stage)&&!stops.includes(f.station))stops.push(f.station)
+   }
+   const via=Math.abs(from.index-to.index)===2
+   assert.deepEqual(stages,via?['board','travel','stop','travel','exit']:['board','travel','exit'])
+   assert.deepEqual(stops,via?[line[1],to]:[to])
+   assert.equal(moveMetro(hall,{},ride.duration),true)
+   assert.equal(hall.station,to)
+   assert.equal(hall.z,ride.door)
+   assert.equal(blockedPlatform(to,hall.x,hall.z),false)
+   assert.equal(boardMetro(hall,from,true),true)
+   assert.equal(trainFrame(hall.ride).dim,0)
+   assert.equal(moveMetro(hall,{},.4),true)
+  }
+ }
+})
 
 function passageWorld(){
  const axis=stairAxes(city.data.stairways)
@@ -204,4 +239,18 @@ test('Corridor walls, deliberate platform turns and walking back to the same exi
  assert.ok(trip.platform)
  const back=beginPassage(path.b,.02)
  assert.ok(advancePassage(back,p,path.b.yaw+Math.PI,.05).exit===path.b)
+})
+
+test('a late or early turn finds the ticket hall without snapping across the wall',()=>{
+ const path=passageWorld().find(({inward})=>!inward)
+ for(const offset of [-2,1.94]){
+  const p={yaw:0},trip=beginPassage(path.a,path.length/2+offset)
+  for(let i=0;i<60&&!trip.platform;i++){
+   const before=trip.s
+   advancePassage(trip,p,path.sample(trip.s).yaw-Math.PI/2,.055)
+   assert.ok(Math.abs(trip.s-before)<.056)
+   if(Math.abs(trip.s-path.length/2)>1.04)assert.ok(!trip.platform)
+  }
+  assert.ok(trip.platform)
+ }
 })

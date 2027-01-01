@@ -21,7 +21,9 @@ export function metroLine(city){
   const sign=city.metroViews?.find(p=>dist(p,point)<.1)
   station.doors.push({x,z,ref,source,station,street,yaw:sign?.yaw})
  }
- for(const s of line){
+ for(const [index,s] of line.entries()){
+  s.index=index
+  s.line=line
   s.doors.sort((a,b)=>a.ref-b.ref||a.x-b.x||a.z-b.z)
   s.doors.forEach((door,i)=>{
    const twins=s.doors.filter(d=>d.ref===door.ref)
@@ -98,11 +100,52 @@ export function platformGuide(hall){
 export function closestDoor(hall){
  return hall.station.bays.reduce((a,b)=>Math.abs(a.at-hall.z)<Math.abs(b.at-hall.z)?a:b)
 }
+// Station time is compressed. One clock drives the doors, the view out of
+// the train, the platform the passenger stands on and the rider display.
+const boardTime=1.92,runTime=4.4,dwellTime=1.94,exitTime=3.12
+function route(from,to){
+ if(!to||!from.line?.includes(to)||from===to)return []
+ const step=Math.sign(to.index-from.index),stops=[]
+ for(let i=from.index;i!==to.index;i+=step)stops.push(from.line[i+step])
+ return stops
+}
 export function boardMetro(hall,to,reduced=false){
- if(!to||to===hall.station||!onIsland(hall))return false
- hall.ride={to,elapsed:0,duration:reduced?.35:3.8,dir:Math.sign(hall.station.z-to.z)}
+ if(!onIsland(hall)||hall.ticket!=='inside')return false
+ const stops=route(hall.station,to)
+ if(!stops.length)return false
+ const duration=boardTime+runTime*stops.length+dwellTime*(stops.length-1)+exitTime
+ hall.ride={from:hall.station,to,stops,elapsed:0,duration:reduced?.35:duration,
+  reduced,dir:Math.sign(hall.station.index-to.index),door:closestDoor(hall).at}
  hall.speed=0
  return true
+}
+export function trainFrame(ride){
+ const {from,to,stops,elapsed,dir,door,duration,reduced}=ride
+ const count=stops.length
+ if(reduced)return {stage:'travel',station:from,next:to,index:count,open:1,z:0,dim:0}
+ const f=(t,d)=>clamp(t/d,0,1)
+ const smooth=t=>t*t*(3-2*t)
+ if(elapsed<boardTime)return {stage:'board',station:from,next:stops[0],index:1,
+  walk:f(elapsed,1.26),open:1-smooth(f(elapsed-1.36,.53)),z:0,dim:0}
+ if(elapsed>=duration-exitTime){
+  const t=elapsed-(duration-exitTime)
+  return {stage:'exit',station:to,next:to,index:count,
+   walk:f(t-.53,exitTime-.53),open:smooth(f(t,.5)),z:0,dim:0}
+ }
+ const t=elapsed-boardTime,i=Math.min(count-1,Math.floor(t/(runTime+dwellTime)))
+ const leg=t-i*(runTime+dwellTime),next=stops[i]
+ if(leg>=runTime){
+  const pause=leg-runTime
+  return {stage:'stop',station:next,next,index:i+1,z:0,
+   open:smooth(f(Math.min(pause,dwellTime-pause),.49)),dim:0}
+ }
+ // Switch the surrounding station in the dark stretch between the two
+ // tunnel mouths. The camera, rider and chosen train door stay together.
+ const fraction=leg/runTime,leaving=fraction<.5
+ const station=leaving?(stops[i-1]||from):next
+ const distance=(station.edge+34)*(leaving?dir:-dir)-door
+ const z=distance*(2*Math.min(fraction,1-fraction))**2
+ return {stage:'travel',station,next,index:i+1,z,open:0,dim:smooth(f(.084-Math.abs(fraction-.5),.084))}
 }
 export function stairRise(station,z){
  return clamp((Math.abs(z)-station.edge)/run,0,1)*rise
@@ -125,7 +168,8 @@ export function moveMetro(hall,key,dt){
   ride.elapsed+=dt
   if(ride.elapsed>=ride.duration){
    const station=ride.to
-   Object.assign(hall,{ride:null,station,x:axis,z:0,look:0,yaw:0,ticket:'inside',belt:0,gateTime:0})
+   Object.assign(hall,{ride:null,station,x:axis,z:ride.reduced?0:ride.door,track:-ride.dir,
+    look:0,yaw:0,ticket:'inside',belt:0,gateTime:0})
    return true
   }
   return false
@@ -157,19 +201,25 @@ export function moveMetro(hall,key,dt){
  hall.speed=dt>0&&(!hall.belt||move>.01)?Math.hypot(hall.x-oldX,hall.z-oldZ)/dt:0
  return false
 }
-export function stationMenu(root,hall,line,ride,showMoney){
+export function stationMenu(root,hall,line,ride,showMoney,bg=true){
  const append=(tag,label,css,parent=root)=>{
   const el=document.createElement(tag)
   el.textContent=label;el.className=css||'';parent.append(el)
   return el
  }
  root.replaceChildren()
+ const header=append('div','','metro-route')
+ append('b','M1','',header)
+ append('b','M4','',header)
+ append('span',bg?'Избери къде да слезеш':'Choose your stop','',header)
  const list=append('div','','metro-list')
  for(const station of line){
   const here=station===hall.station
   const b=append(here?'div':'button','','metro-option'+(here?' current':''),list)
   append('b',station.name,'',b)
-  append('span',here?'Тук си':'Пътувай дотук →','',b)
+  const count=route(hall.station,station).length
+  const unit=bg?(count===1?'спирка':'спирки'):(count===1?'stop':'stops')
+  append('span',here?'Тук си':count+' '+unit+' →','',b)
   if(!here)b.onclick=()=>ride(station)
  }
  if(showMoney)append('button','€  Терени за разширението от „Люлин“','pill metro-evidence').onclick=showMoney

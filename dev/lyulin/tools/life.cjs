@@ -27,6 +27,8 @@ async function check(browser,touch){
   assert.ok((await page.textContent('#prologue')).includes('Документите са истински'))
   assert.ok(await page.locator('#prologue').evaluate(p=>p.scrollWidth<=p.clientWidth&&p.scrollHeight<=p.clientHeight+1))
   assert.equal(await page.isVisible('#hud'),false)
+  assert.match(await page.textContent('#lifeFlat'),/Етаж 3, ап\. (9|1[012]) · Още живееш с мама\./)
+  assert.equal(await page.getAttribute('#prologue','data-stage'),'mum')
   return rows
  }
  try{
@@ -36,7 +38,19 @@ async function check(browser,touch){
   await page.waitForTimeout(touch?1100:3500)
   await snap('intro')
   if(touch)await click('#beginLife')
-  else await page.keyboard.press('e')
+  else{
+   // Let one whole life run without shortcuts. Follow the visible stages,
+   // including the view from the same real block, all the way to the HUD.
+   for(const stage of ['door','landing','window','board','lift','lobby','street']){
+    await visible('#prologue[data-stage="'+stage+'"]')
+    if(stage==='window'){
+     assert.equal(await page.textContent('.salute b'),'Welcome to Lulin.')
+     assert.equal(await page.textContent('.salute span'),'Много съжаляваме.')
+     await page.waitForTimeout(1850)
+    }
+    await snap('scene-'+stage)
+   }
+  }
   await checkHome(page,click,first[2])
   await snap('home')
   await click('#pause')

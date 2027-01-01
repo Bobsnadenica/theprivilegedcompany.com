@@ -3,7 +3,7 @@ import {dist,clamp,walk,rand} from './world.js'
 import {interiorKit} from './indoor-kit.js?v=inside1'
 import {kiosk,commuters} from './arcade.js'
 import {corridor} from './vestibule.js?v=inside1'
-import {depth,lip,steps,tread,riser,flight} from './passage.js?v=inside1'
+import {depth,lip,steps,tread,riser,flight} from './passage.js?v=morning1'
 
 // One greyscale tile for the stone and paving. Flecks, saw marks and
 // mineral veins vary at the scale of a slab, including on the stairs.
@@ -30,7 +30,8 @@ function build(path){
  const group=new T.Group()
  const vertices=[],colors=[],faces=[],uv=[]
  const {length:L,sample}=path,ground=-depth
- const lyulin=(path.inner||path).a.station.name==='Люлин'
+ const name=(path.inner||path).a.station.name
+ const lyulin=name==='Люлин',park=name==='Западен парк'
  const gate=L/2
  const color=new T.Color()
  const point=(s,x,y)=>{
@@ -99,16 +100,26 @@ function build(path){
    const top=at(6)
    quad(0x4c5560,point(top,-1.48,-.11),point(top,1.48,-.11),point(top,1.48,.02),point(top,-1.48,.02))
    for(const k of [-1,1])side(at(.61),at(6.02),k*1.457,-3.3,.014,0x8a8882)
-   if(lyulin){
+   if(!park){
     // Veined grey stone in courses that continue below the parapets.
     const slate=[0x8d99a3,0xaab5bb,0xb5babb,0x929fa9,0xc0c5bf,0x96a6b0,0x9ca5a6]
     for(const k of [-1,1])for(let i=0;i<6;i++)for(let j=0;j<=i+1;j++){
      const a=lip+i*.894,b=a+.884,y=-.427*j
      const light=.84-j*.069
-     side(at(a),at(b),1.44*k,y-.419,y,slate[(3*i+5*j+k+1)%7],light*.78,light)
+     side(at(a),at(b),1.44*k,y-.419,y,lyulin?slate[(3*i+5*j+k+1)%7]:j%3===2?0xa29884:0xc2b9a7,light*.78,light)
     }
    }
-   sign(at(flight+1),0,ground+2.775,reverse?Math.PI:0,'Изход №'+(reverse?path.b:path.a).ref,'↑')
+   const door=reverse?path.b:path.a
+   sign(at(flight+1),0,ground+2.775,reverse?Math.PI:0,'Изход №'+door.ref,'↑')
+   sign(at(flight+5),0,ground+2.78,reverse?Math.PI:0,door.street||door.label,'№'+door.ref)
+   // The line colour continues from the foot of the stairs to the turn.
+   for(let d=flight+2;d<gate-3;d+=5){
+    for(const k of [-1,1]){
+     const x=k*.19
+     quad(0xffcc48,point(at(d),x,ground+.018),point(at(d+.23),0,ground+.018),
+      point(at(d+.32),0,ground+.018),point(at(d+.09),x,ground+.018))
+    }
+   }
   }
   // Keep the first metre of ceiling high enough for the ascending flight.
   const roof=s=>Math.min(-.106,ground+3.45+Math.max(0,9.3-Math.min(s,L-s))*.315)
@@ -135,6 +146,24 @@ function build(path){
        for(const s of [a,b])quad(0xc9bdab,point(s,1.457*k,ground),point(s,1.37*k,ground),point(s,1.37*k,h),point(s,1.457*k,h),.33,lit)
        for(let j=0;j<7;j++)side(a,b,k*1.37,ground+j*.48,ground+(j+1)*.48-.012,0xf3ebdb,.69+.05*j,lit)
       }
+     }else if(park&&a>flight+.15&&b<L-flight-.15){
+      // An original continuous mountain-and-forest mural. Build it on
+      // the curved wall, leaving real gaps at the stalls and cross passages.
+      const ridge=(d,n)=>ground+2.39-n*.52+.32*Math.sin(.84*d+2*n+k)+.145*Math.cos(d*1.6-n)
+      side(a,b,k*1.449,ground+.23,ground+3.16,0xef9266,lit*.58,lit)
+      for(let j=0;j<3;j++){
+       const x=k*(1.442-j*.007),h=ground+.22
+       quad([0x945376,0x235975,0x10726d][j],point(a,x,h),point(b,x,h),
+        point(b,x,ridge(b,j)),point(a,x,ridge(a,j)),lit*.59,lit*1.22)
+      }
+      if(i%3!==1){
+       const x=k*1.416,base=ground+.22,top=base+1.12+.55*Math.sin(mid*.66)
+       for(const y of [0,.28,.56]){
+        const w=(b-a)*(.47-.32*y)
+        quad(0x103748,point(mid-w,x,top+y-.5),point(mid+w,x,top+y-.5),point(mid+.02,x,top+y),point(mid-.02,x,top+y))
+       }
+       side(mid-.035,mid+.035,x,base,top,0x103748)
+      }
      }else{
       side(a,b,k*1.45,ground+1.81,ground+1.855,0xeeb641,lit)
       side(a,b,k*1.45,ground+.12,ground+.15,0xedc074,lit)
@@ -155,7 +184,7 @@ function build(path){
     }
    }
    quad(0x5d686e,point(a,-1.47,h),point(a,1.47,h),point(b,1.47,g),point(b,-1.47,g),lit*.7)
-   if(lyulin&&a>flight+.5&&b<L-flight-.5){
+   if(!park&&a>flight+.5&&b<L-flight-.5){
     flat(a,b-.023,h-.018,-1.455,1.455,0x453e3a,lit)
     if(i%4===0)flat(a,a+.463,h-.079,-.57,.57,0xfff5dc,1.36)
     else for(let j=1;j<=6;j++)flat(a+j*.068,a+j*.068+.022,h-.031,-1.45,1.45,0x211d1a,.72)
@@ -169,9 +198,22 @@ function build(path){
     flat(s,t,ground+.009,k*1.26,k*1.28,0xffdb79,lit)
     if(i%8<3)flat(s,t,ground+3.396,k*.96,k*1.09,0xfff9df,1.72)
    }
-   if(Math.abs(mid-gate)<.51)flat(s,t,ground+.013,-1.43,1.43,0xfac450)
+   if(Math.abs(mid-gate)<.51){
+    flat(s,t,ground+.013,-1.43,1.43,0xfac450)
+    for(let j=-5;j<=5;j++)flat(s+.017,t-.017,ground+.02,j*.243-.034,j*.243+.034,0xffdb82)
+   }
   }
   const more=path.outward?.outer
+  for(const k of [-1,1]){
+   for(const at of [gate-1.42,gate+1.42]){
+    side(at-.08,at+.08,k*1.36,ground,ground+2.54,0x124b7d,.61,1)
+    if(k>0||more)side(at-.063,at+.063,k*1.346,ground+.13,ground+2.49,k>0?0x76ebff:0xffdc65,1.28)
+   }
+  }
+  if(!path.inward){
+   sign(gate,3.83,ground+1.86,Math.PI*.5,'M1   M4    ·    БИЛЕТИ','↓',2.45)
+   flat(gate-.14,gate+.14,ground+.023,1.38,7.23,0xe3b230)
+  }
   sign(gate,1.355,ground+2.725,Math.PI*.5,path.inward?'М    Каси  →':'М    Каси','↓')
   if(more)sign(gate,-1.355,ground+2.725,-Math.PI*.5,more.label,'↓')
   else sign(gate,-1.35,ground+1.98,-Math.PI*.5,'← №'+path.a.ref+'      №'+path.b.ref+' →','',2.24)

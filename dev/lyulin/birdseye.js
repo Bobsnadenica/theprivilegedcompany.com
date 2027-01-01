@@ -1,4 +1,4 @@
-import {t as ui,bg as bulgarian} from './language.js?v=parks1'
+import {t as ui,bg as bulgarian} from './language.js?v=morning1'
 // The atlas borrows the street renderer’s vector layers, surveyed shells
 // and parked vehicles. No extra map tiles, 3D scene or graphics context.
 import {ShapeUtils} from '../wreckshift/vendor/three.module.min.js'

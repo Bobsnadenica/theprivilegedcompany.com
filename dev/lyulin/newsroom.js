@@ -1,4 +1,4 @@
-import {t as ui,bg as bulgarian} from './language.js?v=parks1'
+import {t as ui,bg as bulgarian} from './language.js?v=morning1'
 import {dossier,localLead} from './street-leads.js?v=city4'
 import {rows,ids,sources,docs,esc,money,fields,date,labels,sum,months} from '../public-money/model.js'
 import {projectEvidence} from '../public-money/projects.js'

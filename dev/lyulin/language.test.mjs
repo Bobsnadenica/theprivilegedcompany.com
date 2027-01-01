@@ -12,6 +12,8 @@ test('Explicit languages override saved choices. New players start in Bulgarian.
  assert.equal(languageFor('?lang=en&records=1','bg'),'en')
  assert.equal(languageFor('?lang=unknown','en'),'en')
  assert.equal(latin('Борис Живков'),'Boris Zhivkov')
+ assert.equal(latin('Ясен Юлиян Стоян Люлин Синьо'),'Yasen Yuliyan Stoyan Lyulin Sinyo')
+ assert.equal(latin('Й Щ Ъ Ь Ю Я'),'Y Sht A Y Yu Ya')
 })
 
 test('All eight investigations and every archived contract or permit have English labels',()=>{

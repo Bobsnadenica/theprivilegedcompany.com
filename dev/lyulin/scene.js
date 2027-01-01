@@ -1,11 +1,11 @@
 import {viewport} from './hud.js?v=fast1'
 import {createCabin} from './cabin.js?v=skyline1'
-import {porch} from './residence-scene.js?v=inside1'
+import {porch} from './residence-scene.js?v=morning1'
 import {streetEffects} from './street-effects.js?v=civic5'
 import {flock} from './park-birds.js'
 import {bikes} from './bike-model.js?v=city4'
 import {facades} from './facades.js?v=street1'
-import {underpass,followStairs} from './underpass.js?v=inside1'
+import {underpass,followStairs} from './underpass.js?v=morning1'
 import * as T from '../wreckshift/vendor/three.module.min.js'
 import {blueprint} from './planning.js?v=street2'
 import {tyreMarks} from './tyre-marks.js'
@@ -13,8 +13,8 @@ import {parkScene} from './park-scene.js?v=park1'
 import {playparks} from './playparks.js?v=parks1'
 import {beacons} from './beacons.js?v=fast1'
 import {fieldRadius} from './fieldwork.js?v=street1'
-import {fieldPhoto} from './dispatch.js?v=parks1'
-import {handset,streetPhoto} from './handset.js?v=parks1'
+import {fieldPhoto} from './dispatch.js?v=morning1'
+import {handset,streetPhoto} from './handset.js?v=morning1'
 import {ease} from './street-stories.js?v=pedal2'
 import {carShot} from './car-shot.js'
 import {glassBurst} from './glass.js'
@@ -36,7 +36,7 @@ import {createCrowd} from './crowd.js?v=civic5'
 import {walker} from './indoor-kit.js?v=street1'
 import {tarnovoScene} from './tarnovo-scene.js?v=street2'
 import {schoolParking} from './school-parking.js?v=street2'
-import {landmarks} from './landmarks.js?v=street1'
+import {landmarks} from './landmarks.js?v=morning1'
 import {streets,softenForeground} from './streets.js?v=godech1'
 import {clamp,walk,dist,turn} from './world.js'
 
@@ -237,11 +237,11 @@ export function graphics(canvas,game,low,photo=null){
   const blob=new T.Mesh(new T.PlaneGeometry(w,l),shadow)
   blob.rotation.x=-Math.PI/2
   scene.add(mesh,blob)
-  function position(visible,y=0,floor=0,shadowed=visible){
+  function position(visible,y=0,floor=0,shadowed=visible,pose=obj){
    mesh.visible=visible;blob.visible=shadowed
    if(visible){
-    mesh.position.set(obj.x,y,obj.z);mesh.rotation.order='YXZ';mesh.rotation.y=obj.yaw
-    blob.position.set(obj.x,floor+.035,obj.z);blob.rotation.z=obj.yaw
+    mesh.position.set(pose.x,y,pose.z);mesh.rotation.order='YXZ';mesh.rotation.y=pose.yaw
+    blob.position.set(pose.x,floor+.035,pose.z);blob.rotation.z=pose.yaw
    }
   }
   position.detach=()=>{scene.remove(mesh,blob);blob.geometry.dispose()}
@@ -324,12 +324,12 @@ export function graphics(canvas,game,low,photo=null){
  resize()
  let lastShadow=-1,zoom=0,duel=0,surround=0,lens=0,orbit=0
  const target=new T.Vector3(),pos=new T.Vector3()
- function frame(time,dt,look,tilt,mode,braking,snap=false,highView=false,shutter=false,elapsed=0){
+ function frame(time,dt,look,tilt,mode,braking,snap=false,highView=false,shutter=false,shotView){
   if(mode==='menu')return
   const intro=mode==='prologue'
   const p=game.player,tram=p===game.tram||p.type==='bus',onFoot=!game.ride,portrait=camera.aspect<.95
   const trip=game.passage
-  homeEntrance(game.life?.home,p,!!trip)
+  homeEntrance(game.life?.home,shotView?.actor||p,!!trip||intro&&!shotView?.actor)
   drawTarnovo(p.x,p.z)
   const surface=trip?.path.sample(trip.s)
   const step=onFoot&&!trip?city.data.school?.stairHeight(p)||city.data.park?.deckHeight(p.x,p.z)||0:0
@@ -345,8 +345,7 @@ export function graphics(canvas,game,low,photo=null){
   if(revision!==city.damage.revision){
    revision=city.damage.revision;renderer.shadowMap.needsUpdate=true
   }
-  // The opening portrait is a shot of the actual block. Hold the simulation
-  // and its first pedestrian placements until the player chooses a start.
+  // Hold the simulation while filming the opening from the block.
   const hitSpeed=intro?0:crowd(dt,time,p,game.traffic,game.driverExit)
   if(hitSpeed>0&&!trip)game.pedestrianContact(hitSpeed)
   const jolt=impactFX()
@@ -364,12 +363,11 @@ export function graphics(canvas,game,low,photo=null){
   for(const dog of dogs)dog(time,p)
   const action=game.carAction,driving=!!game.ride?.brokenWindow
   const deck=game.lens?.deck
-  showHero(onFoot||driving||!!action,floor+game.jumped,floor+(game.support?game.jumped:0),onFoot&&!deck)
+  const outside=!intro||!!shotView?.actor
+  showHero(outside&&(onFoot||driving||!!action),floor+game.jumped,floor+(game.support?game.jumped:0),outside&&onFoot&&!deck,shotView?.actor)
   hero.userData.dress(game.life)
-  const reach=clamp((elapsed-.56)/.86,0,1)
-  const story=intro?{kind:'message',hold:reduced?1:reach*reach*(3-2*reach)}:
+  const story=intro?null:
    action||game.vault||game.bike||(driving?seated:onFoot&&!trip?game.stories.active:null)
-  if(intro)hero.rotation.y=p.yaw+1.21
   hero.rotation.x=hero.rotation.z=0
   hero.scale.setScalar(1)
   if(story===seated||action&&action.kind!=='wipers'){
@@ -410,7 +408,9 @@ export function graphics(canvas,game,low,photo=null){
   game.person.district=district
   if(story?.kind==='bike')story.variant=game.bike.variant
   if(district?.seat&&onFoot&&!trip)hero.position.set(district.seat.x,0,district.seat.z)
-  if(deck){
+  if(intro){
+   if(outside)hero.userData.tick(time,2.75,false,false)
+  }else if(deck){
    hero.position.set(deck.x,deck.y,deck.z);hero.rotation.y=deck.yaw
    hero.userData.tick(time,deck.speed,false,false,0,0)
   }else hero.userData.tick(time,game.person.speed,game.airborne,game.petTime>0,p.bank||0,incline,game.person,game.encounter.hero,story)
@@ -495,25 +495,11 @@ export function graphics(canvas,game,low,photo=null){
   fov+=Math.min(10,speed*.38)+up*41
   if(!intro&&!trip&&!highView&&!reduced)shot(pos,target,portrait)
   if(trip)followStairs(trip,look,tilt,pos,target)
-  if(intro){
-   const upright=camera.aspect<1
-   const push=reduced?1:1-Math.exp(-elapsed*.37)
-   const angle=p.yaw+(.23-.47*push)
-   const length=(upright?2.81:2.08)-.46*push
-   const eye=walk(p,angle,-length)
-   pos.set(eye.x,1.12+.32*push,eye.z)
-   target.set(p.x,upright?1.45:1.28,p.z)
-   fov=upright?54:51
-   // Offset the lens instead of rotating the scene away from the building.
-   const w=innerWidth,h=innerHeight
-   camera.setViewOffset(w,h,-w*(upright?.197:.263),h*(upright?.236:.045),w,h)
-   key.position.set(eye.x-p.x,1.1,eye.z-p.z)
-   key.intensity=1.6
-  }else if(camera.view?.enabled){
-   camera.clearViewOffset()
-   key.position.set(-2,3,-4)
+  if(shotView){
+   pos.fromArray(shotView.eye);target.fromArray(shotView.aim)
+   fov=shotView.fov
   }
-  if(!reduced){
+  if(!reduced&&!intro){
    const bounce=(p.rattle||0)*Math.sin(time*53)*.048
    pos.y+=bounce+jolt*.114
    target.y+=bounce*.55-jolt*.08
@@ -546,7 +532,7 @@ export function graphics(canvas,game,low,photo=null){
   passers.value=following?Math.max(0,clearView.value-1.6):0
   rainCover.value=following?clearView.value:0
   if(jolt)camera.rotateZ(.023*jolt)
-  camera.fov+=(fov-camera.fov)*(snap?1:1-Math.exp(-dt*5))
+  camera.fov+=(fov-camera.fov)*(snap||intro?1:1-Math.exp(-dt*5))
   camera.updateProjectionMatrix()
   camera.userData.wipe=p.wipe
   dashboard(driver?p.type:null,p.speed,p.steering||0,dt,camera.aspect)

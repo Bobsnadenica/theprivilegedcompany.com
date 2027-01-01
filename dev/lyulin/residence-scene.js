@@ -1,7 +1,7 @@
 import * as T from '../wreckshift/vendor/three.module.min.js'
 import {clamp,dist,walk,rand} from './world.js'
 import {interior,interiorKit,walker,follow} from './indoor-kit.js?v=inside1'
-import {H,TOP,FRONT,BACK,DOOR,frontDoor,footing,furniture} from './residence.js?v=inside1'
+import {H,TOP,FRONT,BACK,DOOR,frontDoor,footing} from './residence.js?v=morning1'
 
 const pi=Math.PI,teal=0x32776f,cream=0xe6d6b7,iron=0x36434b,brass=0xc89555,oak=0x904e2c
 export function porch(scene){
@@ -62,8 +62,20 @@ function stairs({box:b,lit,sign,tube}){
    b(cream,x,y+1.36,0,w,2.7,.18)
    b(teal,x,y+.66,.1,w,1.32,.08)
   }
-  lit(f?0xbad8de:0xffe6b9,0,y+1.35,-.1,2.55,2.64,.11)
-  b(iron,0,y+1.25,0,.074,2.6,.12)
+  if(f===3){
+   b(teal,0,y+.34,0,2.57,.68,.22)
+   b(cream,0,y+.71,.13,2.69,.084,.5)
+   for(const x of [-1.17,-.76,1.19])b(iron,x,y+1.63,.02,.058,1.93,.11)
+   for(const h of [.786,2.33,2.56])b(iron,0,y+h,.02,2.43,.052,.11)
+   b(brass,-.76,y+1.47,.113,.04,.22,.061)
+   for(const s of [-1,1]){
+    tube(0xb4603e,s*.96,y+.862,.21,.23,.234,.23)
+    for(let i=0;i<6;i++)b(i%2?0x3e7343:0x537734,s*.96+Math.sin(i)*.089,y+1.03+.048*Math.cos(i),.21+.047*Math.cos(i),.082,.27,.11,Math.sin(i)*.96)
+   }
+  }else if(f){
+   lit(0xbad8de,0,y+1.35,-.1,2.55,2.64,.11)
+   b(iron,0,y+1.25,0,.074,2.6,.12)
+  }
   for(const side of [-1,1]){
    const z=side<0?FRONT:BACK
    b(iron,0,y+2.93,z,3.28,.88,.15)
@@ -164,8 +176,15 @@ function elevator(scene){
 }
 
 // A fictional family home. The same furniture extents stop the walker and camera.
-function apartment({box:b,lit,tube,sign}){
- const y=TOP,rng=rand(1105)
+function apartment({box:b,lit,tube,sign},plan){
+ const {seed,layout,mirror,lounge,palette,unit}=plan
+ const y=TOP,rng=rand(seed)
+ const [wall,drape,rug,trim,cushion]=[
+  [0x829b91,0x9b5142,0x97433a,0xc98968,0x529083],
+  [0xb69c80,0x405e6c,0x28586a,0xe9b87f,0xb87f47],
+  [0x828995,0xc79654,0x784956,0xe5a884,0x947d87],
+  [0xb38c79,0x386458,0x364f47,0xd4a15b,0x987245]
+ ][palette]
  const wood=[0xb9794c,0xbd8457,0xb47c50,0xc1895a,0xb88461]
  b(0x754427,0,y-.095,15.3,18,.17,11.4)
  for(let row=0;row<38;row++)for(let col=0;col<10;col++){
@@ -186,9 +205,19 @@ function apartment({box:b,lit,tube,sign}){
   sign(s>0?'КУХНЯ':'СПАЛНЯ',s*4.86,y+2.92,14.15,1.81,.32,-s*pi/2,'#67422e')
  }
  b(teal,0,y+3,9.6,2.73,.77,.25)
- sign('3   ·   ДОБРЕ ДОШЪЛ',0,y+2.95,9.42,2.45,.42,pi,'#154b44')
+ sign('АП. '+unit+'   ·   ДОБРЕ ДОШЪЛ',0,y+2.95,9.42,2.45,.42,pi,'#154b44')
  sign('↓   АСАНСЬОР',0,y+2.95,9.78,2.45,.42)
- b(0x829b91,0,y+1.66,21,18,H,.19)
+ b(wall,0,y+1.66,21,18,H,.19)
+ // Shoe rack by the threshold and a framed, two-colour mountain print.
+ const side=mirror*3.13
+ b(oak,side,y+.34,10.12,2.13,.68,.72)
+ for(let i=0;i<6;i++)b(i<2?iron:i<4?teal:0x783c23,side-.8+i*.31,y+.762,10.15,.24,.17,.42)
+ b(oak,side,y+1.95,9.72,1.95,1.36,.1)
+ lit(0xe4c898,side,y+1.95,9.782,1.8,1.21,.04)
+ for(let i=0;i<30;i++){
+  const h=.55+.19*Math.sin(i*.22)+rng()*.12
+  b(teal,side-.87+i*.06,y+1.35+h/2,9.811,.06,h,.016)
+ }
  for(const u of [-6.9,-3.39,3.39,6.9]){
   lit(0xfbdca6,u,y+1.91,20.87,2.75,2.14,.033)
   for(let i=0;i<6;i++){
@@ -199,28 +228,29 @@ function apartment({box:b,lit,tube,sign}){
   for(const k of [-1,0,1])b(0xf4e4cb,u+k*1.35,y+1.89,20.76,.083,2.29,.087)
   for(const k of [.8,2.53,3.02])b(cream,u,y+k,20.76,2.82,.094,.1)
   b(cream,u,y+.78,20.6,2.92,.1,.36)
-  for(const s of [-1,1])for(let i=0;i<4;i++)tube(i%2?0x9b5142:0xb3644f,u+s*(1.09+i*.106),y+1.62,20.45,.172,3,.18)
+  for(const s of [-1,1])for(let i=0;i<4;i++)tube(i%2?drape:trim,u+s*(1.09+i*.106),y+1.62,20.45,.172,3,.18)
  }
  // Wool rug, reading light and enamel pendant lights.
- b(0x7d3431,0,y+.013,16.56,7,.025,4.71)
- b(0xc98968,0,y+.029,16.56,6.66,.018,4.35)
- b(0x97433a,0,y+.041,16.56,6.47,.012,4.17)
- for(let i=-5;i<=5;i++)for(const s of [-1,1])b(0xe5ae75,i*.55,y+.052,16.56+1.71*s,.31,.009,.31,0,pi/4)
- for(const x of [-7,-2.36,6.52]){
+ const center=16.56+lounge
+ b(rug,0,y+.013,center,7,.025,4.71)
+ b(trim,0,y+.029,center,6.66,.018,4.35)
+ b(rug,0,y+.041,center,6.47,.012,4.17)
+ for(let i=-5;i<=5;i++)for(const s of [-1,1])b(0xe5ae75,i*.55,y+.052,center+1.71*s,.31,.009,.31,0,pi/4)
+ for(const x of [-7,-2.36*mirror,6.52]){
   tube(iron,x,y+3,15,.029,.59,.029)
   tube(teal,x,y+2.74,15,.67,.23,.67)
   tube(0xffdf96,x,y+2.62,15,.61,.08,.61)
   lit(0xffefc3,x,y+2.56,15,.32,.045,.31)
  }
- for(const [item,x,z,w,d] of furniture){
+ for(const [item,x,z,w,d] of layout){
   const block=(color,h,height,width=w,depth=d)=>b(color,x,y+h,z,width,height,depth)
   if(item==='sofa'){
    block(0x27514c,.31,.48)
-   b(0x38716b,x-.56,y+.75,z,.39,1.07,d)
-   for(let i=-1;i<2;i++)b(0x529083,x+.12,y+.59,z+i*1.37,1.1,.22,1.33)
+   b(cushion,x-.56*mirror,y+.75,z,.39,1.07,d)
+   for(let i=-1;i<2;i++)b(cushion,x+.12*mirror,y+.59,z+i*1.37,1.1,.22,1.33)
    for(const s of [-1,1]){
     b(0x315e53,x,y+.62,z+s*2.08,w,.71,.31)
-    b(s>0?0xc27e44:0xe9c186,x-.18,y+.95,z+s*1.44,.36,.63,.66,.28)
+    b(s>0?trim:0xe9c186,x-.18*mirror,y+.95,z+s*1.44,.36,.63,.66,.28)
    }
   }else if(item==='desk'||item==='table'||item==='dining'){
    const h=item==='table'?.57:.84
@@ -251,7 +281,7 @@ function apartment({box:b,lit,tube,sign}){
   }else if(item==='tv'){
    block(oak,.33,.63)
    b(iron,x,y+1.52,z,.17,1.5,2.58)
-   b(0x213337,x-.092,y+1.53,z,.04,1.37,2.44)
+   b(0x213337,x-.092*mirror,y+1.53,z,.04,1.37,2.44)
   }else if(item==='books'){
    block(0x71442d,1.3,2.6)
    for(let j=0;j<4;j++)for(let i=0;i<15;i++)b([teal,iron,cream,brass][(i+j)%4],x-1.12+.16*i,y+.35+.57*j,z+.4,.138,.42,.18)
@@ -264,15 +294,75 @@ function apartment({box:b,lit,tube,sign}){
 
 export function homeScene(renderer,person){
  const kit=interior(0xffe6c6),{scene}=kit
- stairs(kit);apartment(kit);kit.end()
+ stairs(kit);kit.end()
+ const room=new T.Group(),glass=new T.Group(),exit=new T.Group(),door=new T.Group()
+ scene.add(room,glass,exit,door)
+ const pane=interiorKit(glass),street=interiorKit(exit),leaf=interiorKit(door)
+ pane.lit(0xbad8de,0,TOP+1.54,-.15,2.52,2.25,.04);pane.end()
+ street.lit(0xffedc4,0,1.31,-.23,2.58,2.68,.04);street.end()
+ const streetDoors=[-1,1].map(s=>{
+  const panel=new T.Group(),k=interiorKit(panel)
+  scene.add(panel);panel.position.set(s*1.17,0,.03)
+  k.box(teal,-s*.58,.35,0,1.16,.7,.1)
+  k.glass(0xc3ebee,-s*.58,1.58,0,1.08,1.76,.04)
+  for(const x of [0,-1.12*s])k.box(iron,x,1.31,0,.09,2.62,.11)
+  for(const y of [.7,1.29,1.74,2.5])k.box(teal,-s*.58,y,0,1.16,.068,.115)
+  k.box(brass,-s*1.04,1.04,.1,.047,.39,.118)
+  k.end()
+  return {s,panel}
+ })
+ door.position.set(1.16,TOP,DOOR)
+ leaf.box(0x23584f,-1.16,1.31,0,2.32,2.62,.08)
+ for(const x of [-1.72,-.61]){
+  leaf.box(teal,x,1.55,0,.98,1.9,.12)
+  leaf.box(0x154b44,x,1.49,0,.84,1.69,.13)
+ }
+ leaf.box(brass,-2.16,1.11,0,.24,.055,.27)
+ leaf.end()
+ let seed
+ function furnish(plan){
+  if(plan.seed===seed)return
+  for(const mesh of room.children){
+   mesh.dispose?.();mesh.geometry.dispose()
+   mesh.material.map?.dispose();mesh.material.dispose()
+  }
+  room.clear()
+  const furniture=interiorKit(room)
+  apartment(furniture,plan);furniture.end()
+  seed=plan.seed
+ }
  const lift=elevator(scene),camera=new T.PerspectiveCamera(65,1,.038,62)
  const hero=walker(0,false,person),mother=walker(34,false,null,'mother')
- return (p,time)=>{
+ function render(outside){
+  camera.updateProjectionMatrix()
+  const background=scene.background,clear=renderer.autoClear
+  renderer.setRenderTarget(null)
+  if(outside){
+   scene.background=null
+   renderer.autoClear=false
+   renderer.clearDepth()
+  }
+  try{renderer.render(scene,camera)}
+  finally{scene.background=background;renderer.autoClear=clear}
+ }
+ return (p,time,shot,exterior)=>{
+  furnish(p.plan)
+  for(const {panel,s} of streetDoors)panel.rotation.y=-s*1.52*clamp((4.3-p.z)/2.64,0,1)
+  door.rotation.y=1.53*clamp((3.45-Math.abs(p.z-DOOR))/1.76,0,1)
+  glass.visible=!(shot?.outside&&p.y===TOP)
+  exit.visible=shot?.stage!=='lobby'
   const m=p.mother
   lift(p.lift)
   hero(scene,p.x,p.y,p.z,p.yaw,time,p.speed)
   mother(scene,m.x,TOP,m.z,m.yaw,time,m.speed,p.y>=TOP-H,p.speech>0)
   camera.aspect=innerWidth/innerHeight
+  if(shot){
+   const [x,y,z]=shot.eye,[a,b,c]=shot.aim
+   camera.position.set(x,p.y+y,z)
+   camera.lookAt(a,p.y+b,c)
+   camera.fov=shot.fov
+   return render(shot.outside)
+  }
   const confined=p.lift.trip?.rider||Math.abs(p.x)<1.17&&p.z>=FRONT&&p.z<=BACK
   follow(camera,p,(x,z)=>{
    if(confined)return Math.abs(x)>1.34||z<FRONT+.1||z>BACK-.1
@@ -288,7 +378,14 @@ export function homeScene(renderer,person){
   const ground=footing(p,camera.position.x,camera.position.z,true)??p.y
   camera.position.y=Math.min(camera.position.y,p.y+(confined?2.45:2.86),ground+H-.44)
   camera.lookAt(focus.x,p.y+1.22,focus.z)
-  camera.updateProjectionMatrix()
-  renderer.setRenderTarget(null);renderer.render(scene,camera)
+  // On later visits only draw the district at the window or street door.
+  const outside=exterior&&(p.y===TOP||!p.y)&&p.z<4.2&&Math.abs(p.x)<2.5&&Math.cos(p.look)<-.46
+  if(outside){
+   const {x,y,z}=camera.position
+   glass.visible=p.y!==TOP
+   exit.visible=!!p.y
+   exterior({stage:p.y?'window':'lobby',eye:[x,y-p.y,z],aim:[focus.x,1.22,focus.z],fov:camera.fov})
+  }
+  render(outside)
  }
 }

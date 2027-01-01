@@ -79,7 +79,8 @@ export function nextLife(city,last={},rng=Math.random,game){
  const [jersey,panel,stripe,hood]=suits[outfit]
  const colours=new Map([[0x253136,jersey],[0x1c242c,panel],[0xe6e1d7,stripe],[0x73787b,hood],
   [0x251d1c,pick(hair,rng)],[0x49332b,age>=41?0x66615c:0x49332b]])
- return {name,age,home,address,outfit,colours,note,message:messages[note],block:home.id}
+ const flatSeed=Math.floor(rng()*0x100000000)
+ return {name,age,home,address,outfit,colours,note,message:messages[note],block:home.id,flatSeed}
 }
 
 // Store only enough to avoid repeating the same draw on a reload of this

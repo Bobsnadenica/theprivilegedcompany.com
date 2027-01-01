@@ -1,7 +1,7 @@
-import {entranceHall} from './station-hall.js?v=inside1'
+import {entranceHall} from './station-hall.js?v=morning1'
 import * as T from '../wreckshift/vendor/three.module.min.js'
 import {clamp} from './world.js'
-import {axis,bay,stairRise,closestDoor,blockedPlatform} from './metro.js?v=inside1'
+import {axis,bay,stairRise,blockedPlatform} from './metro.js?v=morning1'
 import {interior,batch,tileFloor,walker,follow,signs} from './indoor-kit.js?v=inside1'
 
 const steel=0x9ca9ab,dark=0x152636,cream=0xefeede,gold=0xffbd36
@@ -40,7 +40,7 @@ function furniture({box,lit,sign},station,style){
      lit(here?gold:0x344953,u,1.69,face+side*.04,.12,.12,.04)
      sign(label,u,1.43,face+side*.04,.52,.17,side<0?pi:0,'#e4eeed','#112633')
     }
-    sign('М    ЛИНИЯ 1',x,2.08,face+side*.04,1.5,.29,side<0?pi:0)
+    sign('М1    ·    М4',x,2.08,face+side*.04,1.5,.29,side<0?pi:0)
    }
   }else{
    // Low double-sided banks of moulded seats, with clear access either side.
@@ -250,42 +250,51 @@ export function underground(renderer,reduced,person){
   if(!halls.has(s))halls.set(s,build(s))
   return halls.get(s)
  }
- let arrivedAt=-10
- return (hall,t)=>{
-  const {ride,station,look}=hall
+ return (hall,t,frame)=>{
+  const {ride,look}=hall
+  const moving=ride&&!reduced
+  const station=moving?frame.station:hall.station
   camera.aspect=innerWidth/innerHeight
   const {scene,train,other,doors,vestibules}=prepared(station)
   for(const update of vestibules)update(hall,t,reduced)
-  const progress=ride?ride.elapsed/ride.duration:0
-  if(ride&&progress>.48)prepared(ride.to)
-  const run=clamp((progress-.2)/.8,0,1)
-  train.position.z=ride&&!reduced?ride.dir*run*run*station.edge*2.4:0
-  other.position.z=reduced?-9:((t+4)%18)*12-station.edge-25
-  const door=closestDoor(hall)
+  // The detailed carriage can serve either track. Rotate it around the
+  // island instead of reflecting it, so the interior signs still read.
+  const side=moving?-ride.dir:hall.track||1
+  const across=x=>axis+side*(x-axis)
+  train.rotation.y=other.rotation.y=side===1?0:pi
+  train.position.set(across(0),0,moving?frame.z:0)
+  other.position.set(across(-9.96),0,reduced?-9:side*(((t+4)%18)*12-station.edge-25))
   const rise=stairRise(station,hall.z)
-  hero(scene,hall.x,rise,hall.z,hall.yaw,t,hall.speed,!ride)
+  if(moving){
+   const exiting=frame.stage==='exit',boarding=frame.stage==='board'
+   const x=boarding?2.16+3.46*frame.walk:exiting?5.62-(5.62-axis)*frame.walk:5.62
+   const y=.15*clamp((x-4.1)*2.1,0,1)
+   const yaw=side*(exiting?-1:1)*pi/2
+   hero(scene,across(x),y,ride.door,yaw,t,frame.walk>0&&frame.walk<1?2.8:0,boarding||exiting)
+  }else hero(scene,hall.x,rise,hall.z,hall.yaw,t,hall.speed)
   for(const [i,draw] of riders.entries()){
    const z=station.bays[1+(i*3)%10].at
-   if(i<3)draw(train,6.51,.145,z+.52,-1.42,reduced?0:t)
+   if(i<3)draw(train,6.51,.145,z+.52,-1.42,reduced?0:t,!(moving&&Math.abs(z*side-ride.door)<2))
    else{
     const x=i%2?2.65:-3.84
     const at=i===4&&!reduced?Math.sin(t*.074)*station.edge*.59:clamp(z+2.94,5.7-station.edge,station.edge-5.7)
     const speed=i===4&&!reduced?Math.cos(t*.074)*station.edge*.0437:0
     draw(scene,x,0,at,speed?speed<0?pi:0:i%2?1.26:-1.45,reduced?0:t,Math.abs(speed),
-     Math.hypot(x-hall.x,at-hall.z)>1.24&&Math.abs(at-hall.z)<32)
+     Math.hypot(x-hall.x,at-hall.z)>1.24&&Math.abs(at-hall.z)<32&&(!moving||Math.abs(at-ride.door)>3))
    }
   }
-  if(ride&&!reduced){
-   arrivedAt=t
-   const z=clamp(door.at,-station.edge+8,station.edge-8)
-   camera.fov=70
-   if(progress<.23){
-    camera.position.set(1.05,1.57,z-ride.dir*2.74)
-    camera.lookAt(4.5,1.44,z+ride.dir*.3)
+  if(moving){
+   const z=ride.door,narrow=camera.aspect<.94
+   camera.fov=narrow?76:61
+   if(frame.stage==='board'||frame.stage==='exit'){
+    const back=frame.stage==='exit'?clamp((frame.walk-.15)*1.45,0,1):0
+    const target=frame.stage==='board'?2.74+1.77*frame.walk:4.5-6.5*frame.walk
+    camera.position.set(across(1.29-5.31*back),1.69+.45*back,z+side*2.62)
+    camera.lookAt(across(target),1.22,z)
    }else{
     const q=train.position.z+z
-    camera.position.set(6.39,1.68,q-ride.dir*.28)
-    camera.lookAt(4.46,1.66,q+ride.dir*(1.9+run))
+    camera.position.set(across(6.1),1.62,q+side*.14)
+    camera.lookAt(across(4.43),1.66,q-side*(frame.stage==='stop'?.12:1.75))
    }
   }else{
    follow(camera,hall,(x,z)=>x>4.06||Math.abs(z)>station.end+2.42||x< -7.98||blockedPlatform(station,x,z,.11),rise)
@@ -295,7 +304,7 @@ export function underground(renderer,reduced,person){
    camera.lookAt(hall.x+Math.sin(look)*.89,rise+1.26,hall.z+Math.cos(look)*.89)
    if(camera.aspect<.94)camera.rotateY(.102*Math.cos(look))
   }
-  const open=ride?1-clamp(progress*6,0,1):clamp((t-arrivedAt)*1.62,0,1)
+  const open=moving?frame.open:1
   for(const {side,group} of doors)group.position.z=side*.66*open
   camera.updateProjectionMatrix()
   renderer.setRenderTarget(null);renderer.render(scene,camera)

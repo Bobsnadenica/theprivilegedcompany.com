@@ -19,12 +19,20 @@ body[data-ride=metro] #message {top:30%}
 .station-title small {font-size:13px;color:#ffe1a0}
 .station-buttons {position:absolute;right:var(--edge);bottom:calc(var(--bottom) + 30px);display:flex;flex-direction:column;gap:10px}
 #journey {position:absolute;inset:0;background:rgba(6,17,30,var(--fade));display:grid;place-items:end center;padding-bottom:15vh}
-#journey div {display:grid;gap:9px;padding:15px 20px;text-align:center}
+#journey div {display:grid;gap:7px;justify-items:center;padding:13px 15px;text-align:center;max-width:92vw}
+#journeyRoute{color:#ffdc81;font-size:13px}
+#ticket{display:inline-block;font:800 11px/1.3 Manrope,Arial,sans-serif;color:#142734;background:#91f0ca;padding:2px 6px;border-radius:4px;vertical-align:middle}
 #journey progress {width:min(270px,75vw);height:9px;accent-color:var(--yellow)}
 #underground.moving :is(.station-buttons,.station-title),#underground.moving~.touch,body[data-ride=metro]:has(.moving) #hint {display:none}
-.metro-list {display:grid;gap:6px;margin-top:12px}
+.metro-route{display:flex;align-items:center;gap:6px;margin:12px 0;font-size:14px}
+.metro-route b{background:#bd1730;color:white;border-radius:6px;padding:3px 6px}
+.metro-route b+b{background:#ff9e38;color:#0e2238;margin-right:4px}
+.metro-list {display:grid;gap:6px;position:relative;margin:12px 0}
+.metro-list:before{content:'';position:absolute;left:20px;top:24px;bottom:24px;width:6px;background:linear-gradient(to right,#ff635f 50%,#ffb65c 50%);pointer-events:none}
 .metro-option {display:flex;align-items:center;justify-content:space-between;gap:9px;border-radius:12px;background:#224361;text-align:left;min-height:48px;padding:10px 14px;line-height:1.28}
 .metro-option b {flex-shrink:0;font-size:14px}
+.metro-option b:before{content:'';display:inline-block;position:relative;vertical-align:middle;background:#102338;border:3px solid white;width:13px;height:13px;box-sizing:border-box;border-radius:50%;margin:0 12px 1px 3px}
+.metro-option.current b:before{background:var(--yellow);border-color:var(--yellow);box-shadow:0 0 0 4px #ffd56040}
 .metro-option span {text-align:right;color:#c5e1f3;font-size:13px}
 .metro-option.current,.metro-option:hover {background:#133251;color:var(--yellow)}
 .metro-evidence {margin-top:16px;color:#ffd675}
@@ -36,7 +44,7 @@ body[data-ride=metro] #message {top:30%}
  .station-title>span {width:31px;height:31px;font-size:19px}
  .station-buttons {bottom:calc(var(--bottom) + 10px)}
  .station-buttons button {font-size:14px;padding:10px 17px}
- .metro-option {padding:8px 10px}
+ .metro-option {padding:8px 10px 8px 14px}
  .metro-option b {font-size:13px}
 }
 @media(max-height:500px){
@@ -214,7 +222,7 @@ body[data-passage] :is(#aim,#receipt,#beacons,#jump,#inspect,#camera,#limit){dis
 #panel .funding-list{margin:2px 0 15px;border-color:#ffc843a8;color:#ffe599;background:#213449}
 body[data-passage] #job,body[data-metro-door] #job{height:auto;min-height:var(--head)}
 body[data-passage] #job{padding-right:10px}
-body[data-passage] #job #advice,body[data-metro-door]:has(#receipt.folded) #job #advice{display:block;color:#ffdf8d;white-space:normal;line-height:1.25;font-size:12px;padding-top:3px}
+body[data-passage] #job #advice,body[data-metro-door]:has(#receipt.folded,#receipt[hidden]) #job #advice{display:block;color:#ffdf8d;white-space:normal;line-height:1.25;font-size:12px;padding-top:3px}
 body[data-metro-door] #action{padding:10px 18px;font-size:14px;min-height:40px;background:#102338ed;color:#ffe9ac;border:1px solid #ffd57380;box-shadow:none}
 .site-tag.funded .tag-amount{font-variant-numeric:tabular-nums;white-space:normal;overflow:visible}
 

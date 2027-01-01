@@ -1,4 +1,4 @@
-import {t as ui} from './language.js?v=parks1'
+import {t as ui} from './language.js?v=morning1'
 // A field report belongs to one contract. Never add amounts from a nearby
 // ledger or compare a gross transfer with a net award.
 import {date,money} from '../public-money/model.js'

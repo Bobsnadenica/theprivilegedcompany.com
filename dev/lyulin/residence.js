@@ -1,4 +1,4 @@
-import {walk,turn,clamp,dist} from './world.js'
+import {walk,turn,clamp,dist,rand} from './world.js'
 
 // Dimensions in metres. Only the outside position belongs to the city map.
 export const H=3.36,TOP=3*H,FRONT=4.5,BACK=7.6,DOOR=9.6
@@ -9,6 +9,21 @@ export const furniture=[
  ['stove',8.37,16,1.04,8.35],['fridge',6.73,19.93,1.4,1.41],
  ['dining',6.33,16.9,1.5,1.78],['books',-3.49,10.2,2.67,.88]
 ]
+// One fictional home per life. Leave the central path, doors and work desk
+// clear. Both the renderer and the walk/camera collision tests use this plan.
+export function apartmentPlan(seed=1105){
+ const rng=rand(seed),mirror=rng()<.5?-1:1
+ const lounge=rng()*1.28-.7
+ const layout=furniture.map(([item,x,z,w,d])=>{
+  if(['sofa','table','tv'].includes(item)){x*=mirror;z+=lounge}
+  if(item==='books')x*=mirror
+  if(item==='bed')x+=rng()*.52-.26
+  if(item==='dining')z+=rng()*.75-.25
+  if(item==='wardrobe')z+=rng()*.47
+  return [item,x,z,w,d]
+ })
+ return {seed,mirror,lounge,layout,unit:9+Math.floor(rng()*4),palette:Math.floor(rng()*4)}
+}
 export function frontDoor(home){
  const [x,z]=home.door
  return {x,z,yaw:Math.atan2(x-home.x,z-home.z)}
@@ -25,7 +40,7 @@ export function walkingHome(p,home,key,look){
 }
 
 export function residence(life){
- return {kind:'residence',place:{name:'Дом · бл. '+life.home.brand},personal:true,
+ return {kind:'residence',place:{name:'Дом · бл. '+life.home.brand},personal:true,plan:apartmentPlan(life.flatSeed),
   x:0,z:.83,y:0,yaw:0,look:0,speed:0,time:0,speech:0,reply:'',visits:0,
   mother:{x:6.92,z:14.15,yaw:1.6,speed:0},lift:{y:0,door:0,locked:false,trip:null}}
 }
@@ -57,7 +72,7 @@ export function footing(p,x,z,camera=false){
   if(p.y!==TOP||Math.abs(x)>8.62||z>20.67)return
   if(z<DOOR+.3&&Math.abs(x)>1.03)return
   if(Math.abs(Math.abs(x)-5)<.37&&(z<13.02||z>15.37))return
-  if(furniture.some(([,a,b,w,d])=>Math.abs(a-x)<w/2+.24&&Math.abs(b-z)<d/2+.24))return
+  if(p.plan.layout.some(([,a,b,w,d])=>Math.abs(a-x)<w/2+.24&&Math.abs(b-z)<d/2+.24))return
   if(!camera&&Math.hypot(x-p.mother.x,z-p.mother.z)<.64)return
   return TOP
  }

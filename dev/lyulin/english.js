@@ -18,6 +18,7 @@ export const english={
  "На":"You’re",
  "години си. Роден си в Люлин,":"years old. Born in Lyulin,",
  "Съжалявам.":"Sorry.",
+ "Много съжаляваме.":"We’re very sorry.",
  "Още живееш с майка си. Искаш най-после нещата в тази държава да се оправят.":"You still live with your mum. You want this country to get its act together. Finally.",
  "Твоята мисия":"Your assignment",
  "Проследи парите на общината. Разбери кой колко получава и за какво. Търси следи от корупция.":"Follow the district’s money. Find out who gets paid, how much and what for. Look for signs of corruption.",

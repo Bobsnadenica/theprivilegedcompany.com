@@ -61,11 +61,11 @@ The [finance panel](https://www.theprivilegedcompany.com/share/lyulin/?stats=ove
 
 ## A new neighbour
 
-**Разходка** and **Започни проверка** show a fictional neighbour reading a text from mum outside a real mapped block. **Тръгни от бл. …**, Enter and E all continue on foot at that exact spot. The address, portrait and playable position use the same block. A home start leaves the URL free of a destination, so reloading can draw a new neighbour. Pause to check the address or return to the block during free exploration.
+**Разходка** and **Започни проверка** start with a 21-second 3D scene. Mum sees you off in a fictional third-floor apartment. Walk past the stairwell window, ride the lift down and step out into the district. The camera looks out from the selected block in the running street scene. The game continues automatically. **Тръгни от бл. …**, Enter, Escape or E skip to the same playable address. Direct links still open their destination. Pause to check the address or return to the block during free exploration.
 
 **Обекти** lists spending records by distance from the character. **Мисии** offers a route from the current position. Only an explicit visit, a teleport or a shared destination link moves the character to another location.
 
-Each new game, city reset or death assigns a Bulgarian first name, age 25–45 inclusive, block, outfit and message. Arrest keeps the character. The nearby street is a landmark, not a postal address. The game uses no resident data. The last random selections stay in session storage to prevent immediate repeats. Completed investigations remain in their separate local progress store. Reduced Motion presents a still frame, and the normal camera stops rendering after the short shot.
+Each new game, city reset or death assigns a Bulgarian first name, age 25–45 inclusive, block, outfit, apartment seed and send-off line. Arrest keeps the character. The furniture layout, colours and fictional door number persist for that life, including return visits. The nearby street is a landmark. The game uses no resident data. The last random selections stay in session storage to prevent immediate repeats. Completed investigations remain in their separate local progress store. Reduced Motion holds a still scene with Mum until the player continues.
 
 ## Controls
 
@@ -99,6 +99,10 @@ Each new game, city reset or death assigns a Bulgarian first name, age 25–45 i
 - Hold **X** or the mirror to look behind a car or van. **Space** applies the handbrake. Braking and drifting leave temporary tyre marks. Stars on the pursuit panel show the police response level.
 
 ## Interior scenes
+
+Follow the chevrons to the gold crossing. Continue straight to cross the road, or turn towards the lit M signs. A slight sideways correction helps enter the junction on a narrow phone. Your free game ticket appears when you pass the counter and gets a check mark at the turnstile. **Качи се** opens the three-stop diagram of the shared [M1 and M4 stretch](https://www.metropolitan.bg/za-grazhdani/grafik-na-dvizhenie). In either direction the character boards and steps off through a train door. A two-stop trip calls at Lyulin en route. Times are compressed for play. Reduced Motion shortens the ride and suppresses the tunnel and moving camera.
+
+The open, stepped approaches to [Slivnitsa](https://www.metropolitan.bg/shema/dejstvashto-metro/slivnicza) use grey retaining walls and blue trim. The original painted mountain landscape in the Zapaden Park passage draws on the [neighbourhood mural project reported by BNR](https://bnrnews.bg/sofia/post/367304/konstantin-krastev). The three stations have local street maps drawn from the game data.
 
 The three stations share one cast and WebGL renderer. The platform is an island between two tracks, with a passing train, door animations and a short carriage view. The station designs draw on the operator’s descriptions of [Lyulin](https://www.metropolitan.bg/shema/dejstvashto-metro/lyulin), [Slivnitsa](https://www.metropolitan.bg/shema/dejstvashto-metro/slivnicza) and [Zapaden Park](https://www.metropolitan.bg/en/scheme/operating-metro/zapaden-park). Interior colours, columns, lights and benches reference the operator’s galleries for [Люлин](https://www.metropolitan.bg/shema/galeriya-virtualna-razxodka/galeriya/liniya-1-snimki/lyulin), [Сливница](https://www.metropolitan.bg/shema/galeriya-virtualna-razxodka/galeriya/liniya-1-snimki/slivnicza), [Западен парк](https://www.metropolitan.bg/shema/galeriya-virtualna-razxodka/galeriya/liniya-1-snimki/zapaden-park). The street layer has 24 mapped entrances plus two simulated stairs near Slivnitsa. The crossings have a straight transverse section with a quarter turn at each flight. The seven links, two concourses per station, reversible escalators, distances and fares are game design choices. No engineering drawings or private home plans are reproduced.
 

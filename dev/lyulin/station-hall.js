@@ -1,6 +1,6 @@
 import * as T from '../wreckshift/vendor/three.module.min.js'
 import {batch,tileFloor,walker} from './indoor-kit.js?v=inside1'
-import {axis,run,rise,gate,booth,hallLength,beltSpeed} from './metro.js?v=inside1'
+import {axis,run,rise,gate,booth,hallLength,beltSpeed} from './metro.js?v=morning1'
 import {clamp} from './world.js'
 
 // One continuous walkable space from the threshold to the tracks.
@@ -122,7 +122,7 @@ export function entranceHall(kit,station,style,exit){
   const v=17.1
   box(ink,axis,Y+2.79,Z(v),5.08,.65,.14)
   for(const x of [-2,2])box(metal,X(x),Y+3.31,Z(v),.05,.71,.05)
-  sign('М   ВЛАКОВЕ   ↓',axis,Y+2.79,Z(v+.079),5,.59,inward,'#105282')
+  sign('M1  M4    ·    ВЛАКОВЕ   ↓',axis,Y+2.79,Z(v+.079),5,.59,inward,'#105282')
   sign('↑  ИЗХОДИ   '+exit.label,axis,Y+2.79,Z(v-.079),5,.59,back,'#f8cb53','#182435')
  }
  sign('ПОДЛЕЗ   ·   '+exit.label,axis,Y+2.84,Z(hallLength-.2),4.56,.54,back,'#ffca4b','#152338')
@@ -130,6 +130,7 @@ export function entranceHall(kit,station,style,exit){
  for(const side of [-1,1]){
   const d=side*s>0?cross.a:cross.b
   sign((s*side>0?'←  ':'')+d.label+(s*side<0?'  →':''),X(side*3.57),Y+2.12,Z(hallLength-.177),3.45,.53,back)
+  if(d.street)sign(d.street,X(side*3.57),Y+1.66,Z(hallLength-.177),3.45,.39,back,'#f3d170','#14293b')
  }
  // A visible continuation into the public passage rather than a black wall.
  box(stone,axis,Y-.12,Z(25.5),4,.24,3.2)

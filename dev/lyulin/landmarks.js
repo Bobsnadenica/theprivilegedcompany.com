@@ -116,20 +116,21 @@ function labels(scene,low,city){
     write('ИЗХОД',348,34,19,68)
     write(ref,348,79,49,60)
    }else if(kind==='metro'){
-    rect('#112c46',0,0,400,100)
-    rect('#124c82',0,0,92,100)
-    p.strokeStyle='#e3f7ff';p.lineWidth=3
-    p.beginPath();p.arc(48,50,37,0,Math.PI*2);p.stroke()
-    write('M',48,69,55,49)
-    rect('#66cef0',98,56,ref?225:290,1.7)
-    const center=ref?211:242
-    write(name.toUpperCase(),center,46,34,center*2-205)
-    write(english,center,81,27,center*2-205,'#d7edff',500)
-    if(ref){
-     rect('#ffc632',330,0,70,100)
-     write('ИЗХОД',362,29,16,50,'#182933')
-     write(ref,362,79,51,50,'#182933')
+    rect('#103772',0,0,400,100)
+    rect('#c12437',320,0,80,100)
+    write(name.toUpperCase(),159,45,36,284)
+    write(english.toUpperCase(),159,80,22,279,'#dceefa',600)
+    write('ИЗХОД',359,29,16,61)
+    write(ref,359,78,50,55)
+   }else if(kind==='lines'){
+    rect('#15365d',0,0,400,100)
+    for(const [x,line,colour] of [[10,'M1','#bd192c'],[101,'M4','#ee741d']]){
+     rect(colour,x,14,84,72)
+     write(line,x+42,68,46,73)
     }
+    write('МЕТРО',277,45,30,133)
+    write('METRO',277,78,26,130,'#dbedff',500)
+    write('↓',365,70,57,51)
    }else{
     rect('#fcfcf6',0,0,400,100)
     rect('#164977',0,89,400,11)
@@ -204,10 +205,10 @@ function entranceAxis(city,p,station,preferred){
  return best
 }
 
-// Open stairs at Lyulin. Keep the centreline and collision rails common to
-// both entrance styles. Stone courses are separate from the handrails.
+// Open stairs with site-specific parapets. Keep the centreline and collision
+// rails common to both entrance styles.
 function openStair(p,yaw,depth,box,board,name,en,ref){
- const blue=0x235272,cap=0xc5c8c1,iron=0x303f40
+ const blue=0x235272,cap=0xc5c8c1,iron=0x303f40,steel=0xa9bbc0
  const stones=[0x868f96,0xaab0b1,0x89969f,0xabb7bb,0x99a6ae,0x788890,0xb5b8b6]
  const half=depth*.5,n=Math.ceil(depth/.89)
  for(const sign of [-1,1]){
@@ -231,6 +232,32 @@ function openStair(p,yaw,depth,box,board,name,en,ref){
  box(iron,-.808,1.811,depth,1.57,1.102,.115)
  box(cap,-.808,2.387,depth,1.64,.073,.193)
  board(walk(p,yaw,depth,-.808),1.811,yaw,1.495,1.028,'vicinity',name,en,ref,p)
+ if(name==='Сливница'){
+  // Stepped cheeks and a low concrete lintel at the far end of the cut.
+  // Keep the walk in the open, with blue bands on the stone returns.
+  for(const s of [-1,1]){
+   for(let j=0;j<4;j++){
+    const h=.24*(j+1),d=(j+.5)*depth/4
+    box(0xa6a7a5,s*1.59,.916+h/2,d,.36,h,depth/4-.015)
+    box(blue,s*1.59,.93+h,d,.39,.066,depth/4)
+   }
+   box(steel,s*1.35,.95,.27,.057,.063,.87)
+   box(iron,s*1.59,1.694,.32,.115,1.45,.115)
+   box(iron,s*1.59,2.52,.32,.669,.674,.672)
+   const pole=walk(p,yaw,.32,s*1.59)
+   for(let k=0;k<4;k++){
+    const a=yaw+k*Math.PI*.5
+    board(walk(pole,a,.276),2.52,a,.665,.665,'pylon','')
+   }
+   box(iron,s*1.51,2.13,depth,.081,.71,.12)
+  }
+  box(0xb9bdbb,0,2.51,depth,3.83,.21,.69)
+  box(blue,0,2.57,depth-.346,3.85,.093,.074)
+  box(0xfaf2d1,0,2.38,depth-.21,3.41,.03,.095,3)
+  box(iron,.763,1.79,depth,1.45,.53,.115)
+  board(walk(p,yaw,depth,.763),1.79,yaw,1.44,.52,'lines','')
+  return
+ }
  // Square metro marker and flared pavement lamp on opposite corners.
  const s=-1.59
  box(iron,s,1.81,.33,.108,1.81,.108,1)
@@ -264,7 +291,7 @@ function metro(city,sign,low,site,board){
   if(!station)continue
   const {yaw,length}=entranceAxis(city,p,station,axis(source))
   const en={'Люлин':'Lyulin','Сливница':'Slivnitsa','Западен парк':'Zapaden Park'}[station.name]
-  const open=station.name==='Люлин'&&length>=3.2
+  const open=station.name!=='Западен парк'&&length>=3.2
   const box=open?site(p,yaw):sign(p,yaw,3.55,.86,2.965,'metro',station.name,en,ref)
   const rail=(s,d,t,e,r,kind='metal')=>{
    const a=walk(p,yaw,d,s),b=walk(p,yaw,e,t)
@@ -284,7 +311,13 @@ function metro(city,sign,low,site,board){
   const h=3.24
   if(open){
    openStair(p,yaw,depth,box,board,station.name,en,ref)
-   if(ref==='1'&&city.data.yoanna)stairCover(box,depth)
+   if(station.name==='Люлин'){
+    if(ref==='1'&&city.data.yoanna)stairCover(box,depth)
+    // Double-faced marker legible above the parked cars and from the steps.
+    box(navy,.81,1.38,depth,.078,1.06,.087)
+    box(blue,.81,1.85,depth,1.38,.49,.113)
+    board(walk(p,yaw,depth,.81),1.85,yaw,1.37,.48,'lines','')
+   }
   }else{
    // Steel base, protective parapet and translucent upper screens.
    for(const sign of [-1,1]){
@@ -313,6 +346,19 @@ function metro(city,sign,low,site,board){
     for(const k of [-1,1]){
      box(0xe5f4ff,sign*1.756,2.521,.71+k*.258,.026,.55,.084,3)
      box(0xe5f4ff,sign*1.756,2.63,.71+k*.126,.026,.081,.398,3,0,-k*.84)
+    }
+   }
+   // The exit map and route strip can be read from either side of the glass.
+   box(navy,0,1.73,depth-.057,1.98,1.27,.094)
+   board(walk(p,yaw,depth-.057),1.73,yaw,1.91,1.21,'vicinity',station.name,en,ref,p)
+   board(walk(p,yaw,depth-.19),.399,yaw,2.54,.56,'lines','')
+   box(navy,0,.399,depth-.19,2.59,.6,.112)
+   for(const s of [-1,1]){
+    const k=walk(p,yaw,.01,s*1.641)
+    box(navy,s*1.641,3.52,.01,.641,.655,.648)
+    for(let i=0;i<4;i++){
+     const a=yaw+i*Math.PI*.5
+     board(walk(k,a,.266),3.52,a,.63,.638,'pylon','')
     }
    }
    // Arched roof. Six curved bands of blue glazing on four steel ribs.
@@ -361,6 +407,22 @@ function metro(city,sign,low,site,board){
   }
   box(0xeabb44,0,.072,.46,2.87,.018,.34)
   for(let i=0;i<17;i++)box(0xffdb64,(i-8)*.16,.088,.455,.082,.021,.241)
+  // Catch drain and contrasting edge before the first riser.
+  box(0x42494d,0,.069,-.287,3.39,.018,.16)
+  for(let i=-9;i<=9;i++)box(steel,i*.174,.081,-.287,.033,.016,.155)
+  if(!apron){
+   for(let i=0;i<11;i++){
+    const d=-.71-i*.63
+    const ok=[-1.6,0,1.6].every(s=>{
+     const q=walk(p,yaw,d,s),r=city.street(q.x,q.z)
+     return r.d>r.w/2+.24&&!city.blocks(q.x,q.z,.23)
+    })
+    if(!ok)break
+    if(i>3)box(i%2?0xa9a69f:0xb3b4ac,0,.021,d,3.52,.044,.618)
+    box(0xd2a448,0,.057,d,.356,.023,.626)
+    for(const u of [-.106,0,.106])box(0xf5c863,u,.074,d,.042,.016,.614)
+   }
+  }
   rail(-1.59,depth,1.59,depth,.17,'wall')
   rail(-1.59,.66,1.59,.66,.067,'threshold')
  }
@@ -556,7 +618,7 @@ export function landmarks(scene,city,low){
  // Nameplates share a single atlas draw. Refresh the supports only on travel.
  const cube=new T.BoxGeometry()
  const batches=[
-  [cube,new T.MeshStandardMaterial({metalness:.26,roughness:.52}),1350],
+  [cube,new T.MeshStandardMaterial({metalness:.26,roughness:.52}),2600],
   [new T.CylinderGeometry(.5,.5,1,8),new T.MeshLambertMaterial(),192],
   [cube,new T.MeshStandardMaterial({roughness:.23,metalness:.25,transparent:true,opacity:.46,depthWrite:false}),156],
   [cube,new T.MeshBasicMaterial({color:new T.Color(2.4,2.4,2.4)}),120],

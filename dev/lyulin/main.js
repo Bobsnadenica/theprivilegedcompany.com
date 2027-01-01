@@ -1,25 +1,25 @@
 import {setHidden,viewport} from './hud.js?v=fast1'
-import {bg,t,latin,homeAddress,streetName} from './language.js?v=parks1'
+import {bg,t,latin,homeAddress,streetName} from './language.js?v=morning1'
 import {arcade} from './market.js?v=city4'
 import {roomAtHome} from './flat.js?v=city4'
-import {residence,moveHome,walkingHome,approachHome,zone,homeHint,homeAction,talkAtHome} from './residence.js?v=inside1'
-import {homeScene} from './residence-scene.js?v=inside1'
-import {newsroom} from './pocket.js?v=godech1'
+import {residence,moveHome,walkingHome,approachHome,zone,homeHint,homeAction,talkAtHome} from './residence.js?v=morning1'
+import {homeScene} from './residence-scene.js?v=morning1'
+import {newsroom} from './pocket.js?v=morning1'
 import {pedalSite} from './street-stories.js?v=pedal2'
 import {linkFunding} from './funding.js?v=street1'
-import {linkPassages,fromPlatform,nearStall,passageGuide} from './passage.js?v=inside1'
+import {linkPassages,fromPlatform,nearStall,passageGuide} from './passage.js?v=morning1'
 import {mapping} from './coordinates.js'
 import {transitData,placeTransit,arrive} from './transit.js'
 import {extra,mountPulse} from '../public-money/pulse.js'
 import {ids} from '../public-money/model.js'
 import {loadFinance,renderFinance} from './finance.js?v=parks1'
-import {metroLine,nearEntrance,enterMetro,metroZone,onIsland,axis,platformEnd,platformGuide,moveMetro,boardMetro,stationMenu} from './metro.js?v=inside1'
-import {underground} from './platform.js?v=inside1'
+import {metroLine,nearEntrance,enterMetro,metroZone,onIsland,axis,platformEnd,platformGuide,moveMetro,boardMetro,stationMenu,trainFrame} from './metro.js?v=morning1'
+import {underground} from './platform.js?v=morning1'
 import {retailDirectory,nearStore,walkingIn,roomFor,moveInside,nearGate,directoryPanel} from './interiors.js'
 import {retailScene} from './retail-scene.js?v=city4'
 import {locateSites,lookup,colors} from './sites.js'
-import {nearbySite,streetCard} from './walk-money.js?v=parks1'
-import {spending,siteLabels,atlasURL} from './spending.js?v=fast1'
+import {nearbySite,streetCard} from './walk-money.js?v=morning1'
+import {spending,siteLabels,atlasURL} from './spending.js?v=morning1'
 import {simulationSteps} from './quality.js?v=fast1'
 import {world,dist,turn,clamp,walk} from './world.js?v=godech1'
 import {planting} from './woodland.js'
@@ -30,10 +30,11 @@ import {withPark,startSprint,canSprint,gates} from './west-park.js?v=park1'
 import {laneVisits} from './metro-parking.js?v=godech1'
 import {cityData,approach} from './streetscape.js?v=godech1'
 import {makeIndex,metroViews,shopTerms,shopMatcher,categoryOf,categories,streetView,satellite} from './places.js?v=godech1'
-import {Game} from './game.js?v=godech1'
-import {castLife} from './life.js?v=inside1'
-import {graphics,loadSky} from './scene.js?v=godech1'
-import {navigator as mapUI} from './map.js?v=fast1'
+import {Game} from './game.js?v=morning1'
+import {castLife} from './life.js?v=morning1'
+import {departureShot,windowView,leavingView,duration} from './departure.js?v=morning1'
+import {graphics,loadSky} from './scene.js?v=morning1'
+import {navigator as mapUI} from './map.js?v=morning1'
 import {createSound} from './sound.js?v=city4'
 import {connect,board} from './service.js'
 import {plans,approachPlan,planCard,nearbyPlan} from './planning.js?v=street2'
@@ -123,7 +124,9 @@ function homeFrame(key,dt){
  const names={mother:phone.book.info.bread?'Дай хляба на мама':'Говори с мама',sleep:'Почини до сутринта',desk:'Моите разследвания'}
  insideAction(names[what]||'')
  sound.update(dt,'foot',indoor.speed,0,0,false)
- drawHome(indoor,tick)
+ drawHome(indoor,tick,null,shot=>{
+  view.frame(tick,dt,look,0,'prologue',false,false,false,false,windowView(game.life.home,shot))
+ })
 }
 function insideAction(label){
  if(previousAction===label)return
@@ -330,29 +333,43 @@ function metroFrame(key,dt){
   else key={go:Math.min(force,1),steer:0,run:key.run}
  }
  const ticket=hall.ticket
- if(moveMetro(hall,key,dt)){clear();sound.play('stop')}
+ if(moveMetro(hall,key,dt)){
+  clear();sound.play('stop')
+  delete $('journey').dataset.stage
+ }
  if(ticket!==hall.ticket)sound.play(hall.ticket==='issued'?'enter':'bell')
  const zone=metroZone(hall)
  if(document.body.dataset.metroZone!==zone)document.body.dataset.metroZone=zone
  $('train').hidden=!onIsland(hall)
  const {station,ride}=hall
+ const frame=ride&&trainFrame(ride)
  if(!ride&&Math.abs(hall.z)>station.end-.61){
   walkOut(platformEnd(hall),key)
   return
  }
  text('stationName',station.name)
  text('stationInfo',ride?'Пътуване с метро':platformGuide(hall))
+ const validated=hall.ticket==='inside'
+ $('ticket').hidden=!(validated||hall.ticket==='issued')
+ text('ticket',bg?validated?'Билет ✓':'Билет':validated?'Ticket ✓':'Ticket')
  text('hint',onIsland(hall)?'WASD  Разходка　 Плъзни за оглед　 E  Качи се　 Esc  Пауза':'WASD  Върви　 Q / C  Оглед　 Esc  Пауза')
  $('journey').hidden=!ride
  $('underground').classList.toggle('moving',!!ride)
  if(ride){
-  text('arriving','Към „'+ride.to.name+'“')
+  if($('journey').dataset.stage!==frame.stage){
+   $('journey').dataset.stage=frame.stage
+   if(frame.stage==='stop'||frame.stage==='exit')sound.play('bell')
+  }
+  const action=bg?{board:'Качване',travel:'Следваща спирка',stop:'Междинна спирка',exit:'Слизане'}:
+   {board:'Boarding',travel:'Next stop',stop:'Intermediate stop',exit:'Getting off'}
+  text('arriving',action[frame.stage]+' · '+t(frame.stage==='board'?station.name:frame.next.name))
+  text('journeyRoute',[ride.from,...ride.stops].map(s=>t(s.name)).join('  →  '))
   const progress=ride.elapsed/ride.duration
   $('journeyTime').value=progress
-  $('journey').style.setProperty('--fade',reduced?0:clamp((progress-.85)*7,0,1))
+  $('journey').style.setProperty('--fade',frame.dim)
  }
  sound.update(dt,ride?'tram':'foot',ride?15:hall.speed,0,0,false)
- drawMetro(hall,tick)
+ drawMetro(hall,tick,frame)
 }
 $('train').onclick=()=>{if(hall&&onIsland(hall))panel('train')}
 function switchView(){
@@ -499,11 +516,11 @@ function startWalk(shop,share=true){
  if(shop.brand==='Metro')tilt=0
  // Open the street panorama unobstructed. The live sums return on the
  // first few steps, or immediately if the player unfolds the receipt.
- if(shop.category==='street'&&shop.id!=='hall-56'){
+ if(shop.brand==='Metro'||shop.category==='street'&&shop.id!=='hall-56'){
   const receipt=$('receipt')
   if(!receipt.classList.contains('folded')){
    receipt.querySelector('[data-fold]').click()
-   viewingFacade={x:game.person.x,z:game.person.z}
+   viewingFacade={x:game.person.x,z:game.person.z,metro:shop.brand==='Metro'}
   }
  }
  $('message').classList.remove('on')
@@ -653,7 +670,7 @@ function files(html,page){
  let live=true
  text('heading',page.missions||page.task?'На терен':'Строежи и сделки')
  html.innerHTML='<p role="status">Зареждане на документите…</p>'
- import('./records.js?v=parks1').then(async mod=>{
+ import('./records.js?v=morning1').then(async mod=>{
   const data=await mod.records()
   if(!live)return
   mod.mountFiles(html,data,game,page,{
@@ -713,7 +730,7 @@ function panel(which,page={}){
    ($('directory').hidden?'':button('tenants',$('directory').textContent))+button('outside','Изход')+'</div>'
  }else if(which==='train'){
   text('heading','Пътувай с метрото')
-  stationMenu(html,hall,stations,departure,metroDossier?()=>panel('metroMoney'):null)
+  stationMenu(html,hall,stations,departure,metroDossier?()=>panel('metroMoney'):null,bg)
  }else if(which==='metroMoney'){
   text('heading','Разширение на метрото')
   html.replaceChildren()
@@ -894,7 +911,7 @@ function panel(which,page={}){
    try{
     if(skyline){skyline.close();skyline=null}
     else{
-     const {birdseye}=await import('./birdseye.js?v=godech1')
+     const {birdseye}=await import('./birdseye.js?v=morning1')
      if(!chart.isConnected||!dialog.open)return
      skyline=birdseye(game,chart,toolbar,select)
     }
@@ -1159,7 +1176,7 @@ function enterCity(){
  audio();lastTime=performance.now()
 }
 $('play').onclick=()=>prologue('walk')
-let chapter,sceneTime=0
+let chapter,sceneTime=0,opening
 function prologue(reason){
  if(!view||mode==='prologue')return
  clear()
@@ -1169,6 +1186,10 @@ function prologue(reason){
  active=nearest=preferredRecord=viewingFacade=null
  mode=document.body.dataset.mode='prologue'
  chapter=reason;sceneTime=0
+ opening=residence(life)
+ drawHome??=homeScene(view.renderer,game.person)
+ $('prologue').dataset.stage='mum'
+ $('prologue').style.setProperty('--played','0')
  $('start').hidden=$('hud').hidden=true
  fightHUD()
  document.body.removeAttribute('data-story')
@@ -1186,6 +1207,7 @@ function prologue(reason){
  $('lifeTitle').classList.toggle('long',life.name.length>7)
  text('lifeAge',life.age)
  text('lifeBlock',homeAddress(life,game.city))
+ text('lifeFlat',bg?'Етаж 3, ап. '+opening.plan.unit+' · Още живееш с мама.':'Floor 3, flat '+opening.plan.unit+' · Still living with Mum.')
  text('lifeMessage',life.message)
  $('beginLife').firstElementChild.textContent=bg?'Тръгни от бл. '+life.home.brand:'Start at block '+latin(String(life.home.brand))
  $('prologue').hidden=false
@@ -1196,12 +1218,37 @@ function prologue(reason){
 }
 function beginLife(){
  if(mode!=='prologue')return
+ opening=null
  clear()
  $('prologue').hidden=true
  enterCity()
  if(chapter==='report')panel('records',{quick:true})
 }
 $('beginLife').onclick=beginLife
+function openingFrame(dt){
+ if(reduced&&!dirty)return
+ // Hide/show and slow frames must not skip the send-off or any camera cut.
+ if(!reduced){sceneTime+=dt;tick+=dt}
+ if(sceneTime>=duration)return beginLife()
+ const aspect=innerWidth/innerHeight
+ const shot=departureShot(opening,sceneTime,aspect)
+ const screen=$('prologue'),changed=screen.dataset.stage!==shot.stage
+ if(changed){
+  screen.dataset.stage=shot.stage
+  if(shot.stage==='board'||shot.stage==='lobby')sound.play('bell')
+  if(shot.stage==='door'||shot.stage==='street')sound.play('exit')
+ }
+ if(shot.stage==='lift')text('floorDial','↓  '+(shot.floor||(bg?'П':'G')))
+ if(shot.stage==='street')screen.style.setProperty('--fade',clamp((shot.exitProgress-.8)*5,0,1))
+ screen.style.setProperty('--played',sceneTime/duration)
+ if(shot.outside||shot.stage==='street'){
+  const home=game.life.home
+  const lens=shot.outside?windowView(home,shot):leavingView(home,shot.exitProgress,aspect<.94)
+  view.frame(tick,dt,look,0,mode,false,changed||dirty,false,false,lens)
+ }
+ if(shot.stage!=='street')drawHome(opening,tick,shot)
+ dirty=false
+}
 $('atHome')?.remove() // Older cached title screens offered a second start location.
 function currentAction(shop=streetEntrance()){
  if(game.encounter.locked||game.carAction||game.jumped)return
@@ -1694,14 +1741,14 @@ function hud(shop){
   if(viewingFacade){
    const receipt=$('receipt')
    if(!receipt.classList.contains('folded'))viewingFacade=null
-   else if((viewingFacade.site&&viewingFacade.site!==nearest)||dist(p,viewingFacade)>2||ride||mission){
+   else if((viewingFacade.site&&viewingFacade.site!==nearest)||(viewingFacade.metro?!stationDoor:dist(p,viewingFacade)>2)||ride||mission){
     viewingFacade=null
     receipt.querySelector('[data-fold]').click()
    }
   }
   if((active===nearest&&!ride)||game.nav?.site!==active)preferredRecord=null
  }
- tags(mission||viewingFacade?[]:view.pins,view,bg,ride?null:nearest)
+ tags(mission||viewingFacade||stationDoor?[]:view.pins,view,bg,ride?null:nearest)
  const inspect=$('inspect')
  setHidden(inspect,!!mission||!ride||!nearest||dist(p,nearest.pin)>48||nearest.shown&&Array.from($('beacons').children).some(b=>b.site===nearest&&!b.hidden))
  if(!inspect.hidden){
@@ -1802,17 +1849,7 @@ function animate(now){
  if(mode==='menu')return
  let dt=clamp((now-lastTime)/1000,.001,.1)
  lastTime=now
- if(mode==='prologue'){
-  // A short establishing shot. Let the reader stay as long as they want
-  // without running the world or keeping the GPU busy under still text.
-  if(dirty||(!reduced&&sceneTime<8)){
-   if(sceneTime<.56&&(sceneTime+dt>=.56||reduced&&!sceneTime))sound.play('buzz')
-   sceneTime+=dt;tick+=dt
-   view.frame(tick,dt,look,0,mode,false,dirty,false,false,sceneTime)
-   dirty=false
-  }
-  return
- }
+ if(mode==='prologue')return openingFrame(dt)
  tick+=dt
  game.rainy=rainy
  const key=input()

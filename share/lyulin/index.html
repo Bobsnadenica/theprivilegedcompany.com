@@ -26,20 +26,20 @@
 <meta name="twitter:description" content="Избери светещ обект в Люлин и провери договорите и плащанията.">
 <meta name="twitter:image" content="https://www.theprivilegedcompany.com/share/lyulin/lyulin-city.jpg">
 <meta name="twitter:image:alt" content="Люлин City · Проследи парите. Репортер с папка, трамвай №8 и метрото на фона на софийския залез.">
-<script type="module" src="./language.js?v=parks1"></script>
+<script type="module" src="./language.js?v=morning1"></script>
 <link rel="icon" href="./icon.svg">
 <link rel="stylesheet" href="/assets/fonts/site.css">
 <link rel="stylesheet" href="./style.css">
 <link rel="stylesheet" href="./spending.css">
 <link rel="stylesheet" href="./finance-detail.css">
-<link rel="stylesheet" href="./walk.css?v=parks1">
+<link rel="stylesheet" href="./walk.css?v=morning1">
 <link rel="stylesheet" href="/dev/public-money/vendor/leaflet.css">
 <link rel="stylesheet" href="/dev/public-money/pulse.css">
 <link rel="stylesheet" href="./records.css">
 <link rel="stylesheet" href="./phone.css?v=street1">
 <link rel="stylesheet" href="/dev/public-money/trace.css">
 <link rel="stylesheet" href="./street-camera.css?v=pedal1">
-<link rel="stylesheet" href="./prologue.css?v=home1">
+<link rel="stylesheet" href="./prologue.css?v=morning1">
 <link rel="stylesheet" href="./bmx.css?v=park2">
 <link rel="stylesheet" href="/dev/public-money/site-view.css">
 </head>
@@ -73,25 +73,26 @@
  </div>
 </main>
 <section id="prologue" aria-labelledby="lifeTitle" hidden>
- <div class="frame-mark" aria-hidden="true"></div>
  <div class="chapter">
   <div class="chapter-label"><i></i>Люлин City <b id="lifeCount"></b></div>
   <h2 id="lifeTitle" tabindex="-1"><small id="lifeIntro">Ти си</small> <span id="lifeName"></span><em>.</em></h2>
-  <p class="birth">На <b id="lifeAge"></b> години си. Роден си в Люлин, <b id="lifeBlock"></b>. <strong>Съжалявам.</strong></p>
-  <p>Още живееш с майка си. Искаш най-после нещата в тази държава да се оправят.</p>
-  <div class="assignment">
-   <h3>Твоята мисия</h3>
-   <p>Проследи парите на общината. Разбери кой колко получава и за какво. Търси следи от корупция.</p>
-  </div>
-  <footer>
-   <button id="beginLife" class="primary"><span>Тръгни от блока</span><span aria-hidden="true">→</span></button>
-  </footer>
-  <p class="evidence">Това е игра. <b>Документите са истински.</b></p>
+  <p class="birth">На <b id="lifeAge"></b> години си. Роден си в Люлин, <b id="lifeBlock"></b>.</p>
+  <p id="lifeFlat"></p>
  </div>
- <aside class="from-home">
-  <span aria-hidden="true">М</span>
-  <div><b>Мама</b><time>сега</time><p id="lifeMessage"></p></div>
+ <aside class="from-home" role="status">
+  <b>Мама</b><p id="lifeMessage"></p>
  </aside>
+ <div class="assignment">
+  <b>Твоята мисия</b>
+  <p>Проследи парите на общината. Разбери кой колко получава и за какво. Търси следи от корупция.</p>
+ </div>
+ <div class="salute"><b lang="en">Welcome to <strong>Lulin.</strong></b><span>Много съжаляваме.</span></div>
+ <div id="floorDial" aria-hidden="true"></div>
+ <footer>
+  <span class="evidence">Това е игра. <b>Документите са истински.</b></span>
+  <button id="beginLife"><span>Тръгни от блока</span><span aria-hidden="true">⏭</span></button>
+ </footer>
+ <i class="film-time" aria-hidden="true"></i>
 </section>
 <section id="hud" hidden>
  <div id="briefing" hidden><span id="byline"></span><strong id="leadQuestion"></strong><small id="instruction"></small></div>
@@ -196,11 +197,11 @@
   </div>
  </div>
  <div id="underground" hidden>
-  <div class="station-title glass"><span>М</span><div><b id="stationName"></b><small id="stationInfo"></small></div></div>
+  <div class="station-title glass"><span>М</span><div><b><span id="stationName"></span> <em id="ticket" hidden></em></b><small id="stationInfo"></small></div></div>
   <div class="station-buttons">
    <button class="primary" id="train" aria-keyshortcuts="E">Качи се</button>
   </div>
-  <div id="journey" role="status" hidden><div class="glass"><b id="arriving"></b><progress id="journeyTime" max="1"></progress></div></div>
+  <div id="journey" role="status" hidden><div class="glass"><b id="arriving"></b><small id="journeyRoute"></small><progress id="journeyTime" aria-labelledby="arriving" max="1"></progress></div></div>
  </div>
  <div class="touch">
   <button data-key="ArrowLeft" class="steer" id="left" aria-label="Завий наляво">←</button>
@@ -223,5 +224,5 @@
 </dialog>
 <a id="osm" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© Сътрудници на OpenStreetMap</a>
 <noscript>За играта е нужен JavaScript.</noscript>
-<script type="module" src="./main.js?v=godech1"></script>
+<script type="module" src="./main.js?v=morning1"></script>
 </body></html>

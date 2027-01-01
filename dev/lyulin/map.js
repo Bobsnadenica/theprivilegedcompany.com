@@ -1,4 +1,4 @@
-import {t as ui,bg as bulgarian} from './language.js?v=parks1'
+import {t as ui,bg as bulgarian} from './language.js?v=morning1'
 import {colors} from './sites.js'
 import {dist,clamp} from './world.js'
 export function navigator(game,mini){

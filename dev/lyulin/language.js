@@ -5,9 +5,12 @@ let english
 export const t=value=>bg?value:english.translate(value)
 export const exact=value=>bg||!Object.hasOwn(english.english,value)?value:english.english[value]
 const letters='a b v g d e zh z i y k l m n o p r s t u f h ts ch sh sht a y yu ya'.split(' ')
+// Bulgarian omits ы and э from the Cyrillic Unicode range.
+const alphabet='абвгдежзийклмнопрстуфхцчшщъьюя'
 export function latin(s){
  return s.replace(/[А-Яа-я]/g,c=>{
-  const l=letters[c.toLowerCase().charCodeAt(0)-1072]
+  const l=letters[alphabet.indexOf(c.toLowerCase())]
+  if(!l)return c
   return c===c.toLowerCase()?l:l[0].toUpperCase()+l.slice(1)
  })
 }
@@ -89,7 +92,7 @@ async function install(){
   document.getElementById('languageError').textContent=''
   art.src=lang==='en'?'./title-en.webp?v=parks1':'./title.webp?v=city1'
   if(lang==='en'){
-   try{english??=await import('./english.js?v=parks1')}
+   try{english??=await import('./english.js?v=morning1')}
    catch{
     if(id!==request)return
     lang='bg'
