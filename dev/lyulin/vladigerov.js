@@ -19,7 +19,7 @@ export function cornerBuilding(district,facts,businesses){
  const next=district.blocks.findIndex(b=>b[2]===628075145%997&&b[3]===467&&b[4]===-664&&b[1]===6)
  if(next>=0)facts[next]={...facts[next],style:'filipovsko-40',colour:'#eee3cd'}
  for(const s of businesses)if(s.block===block){
-  s.bg=s.brand+' · бул. Панчо Владигеров 51'
+  s.bg=(s.generic?s.name:s.brand)+' · бул. Панчо Владигеров 51'
   s.en=s.brand+' · 51 Pancho Vladigerov Blvd.'
   if(s.id===office)s.bg='Еконт Люлин 8 Щастие · бул. Панчо Владигеров 51'
  }

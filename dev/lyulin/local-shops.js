@@ -51,7 +51,7 @@ function storefront(site){
   const name=String(site.name||site.brand||'').trim().normalize('NFC')
   const type=/^(Баничар|Пекар)/i.test(name)?'bread':families.get(site.category)||'office'
   let seed=812
-  for(const ch of name)seed=(Math.imul(seed,31)+ch.codePointAt(0))>>>0
+  for(const ch of site.generic?site.id:name)seed=(Math.imul(seed,31)+ch.codePointAt(0))>>>0
   const colors=palettes[type]
   const color=fasciaColors.get(name)??colors[seed%colors.length]
   const classic=['coffee','dining','bread','salon','fashion','flowers','books'].includes(type)
@@ -141,21 +141,40 @@ function interior(c,id,seed){
     const bread=id==='bread'
     for(let i=0;i<4;i++){
       const y=210-i*39
-      rect(0,y-23,512,25,'#4e3424')
+      rect(0,y-38,512,39,shade(y-38,39,'#231f1b','#583b2b','#271c15'))
       for(let j=0;j<4;j++){
-        const hue=pick(['#cc3b29','#e69731','#97b64a','#96a33f'])
-        for(let k=0;k<8;k++){
-          const x=j*130+12+k*16,v=y-11-random()*11
+        const hue=pick(['#c33a21','#ec9e26','#92ae38','#93a933','#9a2333','#d36a2b'])
+        const count=bread?5:10
+        for(let row=0;row<2;row++)for(let k=0;k<count;k++){
+          const x=j*129+7+(k+random()*.38)*119/count,v=y-24+row*14+random()*5
+          c.save();c.translate(x,v)
           if(bread){
-            oval(x,v,18,8,pick(['#dba55e','#ad692f','#e7ba6c']),-.79)
-            oval(x+1,v,2,7,'#ffdf95',-.34)
+            c.rotate(-.53-random()*.53)
+            const radius=11+random()*6
+            oval(2,3,radius+2,9,'#231508aa')
+            oval(0,0,radius,7.6,shade(-8,16,'#efa963','#bd5b20','#d68b37','#71350f'))
+            for(let f=-1;f<=1;f++){
+              oval(6*f,-1,1.9,5.3,'#873a16',.66)
+              oval(6*f+.6,-1.7,1.3,4.7,'#f8cb7c',.66)
+            }
           }else{
-            oval(x,v,11,11,hue);oval(x-3,v-4,4,3,'#ffecab5f')
+            const r=5+random()*4,skin=c.createRadialGradient(-r*.36,-r*.51,0,0,0,r)
+            skin.addColorStop(0,'#fecf76');skin.addColorStop(.31,hue)
+            skin.addColorStop(.68,hue);skin.addColorStop(1,'#481c0b')
+            oval(1,2,r+1,r+.7,'#281309ac');oval(0,0,r,r,skin)
+            if(k%2===0)oval(-1,-r*.64,2.1,1,'#31532e',-.4)
           }
+          c.restore()
         }
-        rect(j*130,y-33,5,36,'#b57644')
+        rect(j*129,y-37,5,39,shade(y-33,37,'#d99c57','#583217'))
+        rect(j*129+8,y-6,106,5,'#402916a3')
       }
-      rect(0,y,512,10,oak);rect(0,y,512,2,'#d49c63')
+      rect(0,y,512,8,shade(y,8,'#dba869',oak,'#432610'))
+      for(let j=0;j<4;j++){
+        const x=129*j+51
+        rect(x,y-2,24,10,'#eee1c6')
+        rect(x+3,y,17,2,'#443531');rect(x+3,y+4,11,2,'#82513b')
+      }
     }
   }else if(id==='coffee'||id==='dining'||id==='counter'){
     rect(60,75,392,82,dark)
@@ -554,9 +573,47 @@ function arcade(g,site,low){
 }
 
 
+// The site plan and six OSM footprints locate the stands. The stall
+// contents, colour of the sheet roofs and vendors' fittings are illustrative.
+const stallSigns={produce:'ПЛОДОВЕ',flowers:'ЦВЕТЯ',shelves:'СТОКИ',bread:'ХЛЯБ'}
+function market(g,a,site,city,low){
+ const {orient,face,quad,box}=g
+ for(const [index,id] of site.shelters.entries()){
+  const xy=city.data.blocks[id].slice(3),x=xy.filter((_,i)=>!(i%2)).reduce((a,b)=>a+b)/6
+  const z=xy.filter((_,i)=>i%2).reduce((a,b)=>a+b)/6
+  const roof=[0x697e7b,0x645e55,0x587269][index%3]
+  for(let i=0;i<6;i++){
+   const j=i*2,u=xy[j],v=xy[j+1],dx=xy[(j+2)%12]-u,dz=xy[(j+3)%12]-v
+   const w=Math.hypot(dx,dz),nx=dz/w,nz=-dx/w
+   const mx=u+dx/2,mz=v+dz/2
+   orient({door:[mx,mz],outside:[nx,nz]})
+   const apex=[(x-mx)*nz-(z-mz)*nx,3.535,(x-mx)*nx+(z-mz)*nz]
+   const edge=(X,Z)=>[(X-x)*.12*nz-(Z-z)*.12*nx+(X-mx)*nz-(Z-mz)*nx,2.51,
+     ((X-x)*nx+(Z-z)*nz)*.12]
+   const l=edge(u,v),r=edge(u+dx,v+dz)
+   quad(r,l,apex,apex,roof,metal)
+   quad([r[0],2.359,r[2]],[l[0],2.359,l[2]],l,r,0x384843,metal)
+   face(0,.039,.043,w,.791,0x6d5744)
+   const stall=['produce','shelves','flowers','produce','bread'][(index*2+i)%5]
+   const [left,bottom,right,top]=a.panes.get(stall),flip=(index+i)%2
+   face(0,.83,.052,w,1.539,0xdcd4b9,glass,[flip?right:left,bottom,flip?left:right,top])
+   box(0,.799,.251,w,.105,.281,0xb09769)
+   box(0,2.215,.148,w,.175,.164,0x394a44)
+   g.label(stallSigns[stall],0,2.295,.156,w*.65,.184,0xfde5b7,false)
+   box(w*.5-.056,.025,.121,.121,2.416,.13,0x36443c,metal)
+   if(!low){
+    face(0,2.18,.136,w*.69,.041,0xffdb9c,glow)
+    for(let j=0;j<4;j++)face(0,.127+j*.171,.056,w,.018,0x493a2d)
+    face(-w*.27,1.706,.076,.219,.248,0xcebd9b)
+    for(let j=0;j<4;j++)face(-w*.27,1.753+j*.038,.08,j%2?.13:.158,.016,0x53463c)
+   }
+  }
+ }
+}
 function draw(g,a,entry,city,low){
   const {site,name,type,color,face:paint,letters,classic,seed}=entry
   const {face,quad,box,label}=g
+  if(site.shelters)return market(g,a,site,city,low)
   g.orient(site)
   if(site.category==='casino')return arcade(g,site,low)
   if(site.block===city.data.corner?.block)return cornerShop(g,a,entry,low)
@@ -570,7 +627,8 @@ function draw(g,a,entry,city,low){
   const door=double?1.69:1.04
   const frame=classic ? (seed%2 ? wood : 0x44332a) : (seed%2 ? ink : silver)
   const accent=classic?brass:color
-  const apron=classic ? .49 : .32
+  const stall=site.generic&&type==='produce'
+  const apron=stall ? .26+(seed%4)*.078 : classic ? .49 : .32
   const awning=['coffee','bread','dining','flowers','produce'].includes(type)
   const badge=type==='medicine'&&site.category==='pharmacy'
   // Shallow solid reveals stop wall seams showing through adjacent tenants.
@@ -593,10 +651,10 @@ function draw(g,a,entry,city,low){
   }
   label(name,pict/2,lintel+board*.49,.269,width-pict-.36,board*1.08,letters,classic)
   if(awning){
-    const n=Math.max(5,Math.round(width/.31)|1)
+    const n=Math.max(5,Math.round(width/(stall ? .24+(seed%5)*.064 : .31))|1)
     for(let i=0;i<n;i++){
       const l=-half+i*width/n,r=l+width/n
-      const hue=i%2?cream:color
+      const hue=stall&&seed%3===0?color:i%2?cream:color
       quad([l,lintel-.088,.482],[r,lintel-.088,.482],[r,lintel+.051,.224],[l,lintel+.051,.224],hue)
       face((l+r)*.5,lintel-.177,.482,r-l,.09,hue)
       if(!low)face((l+r)*.5,lintel-.159,.486,r-l,.009,brass)
@@ -613,11 +671,22 @@ function draw(g,a,entry,city,low){
     box(k*(inside+outside)/2,.031,.243,outside-inside+.035,apron-.035,classic? .099:.087,frame)
     for(let i=0;i<count;i++){
       const u=k*(inside+span*(i+.5)),h=lintel-apron-.065
-      const display=i%3===2&&type==='shelves'?a.panes.get('produce'):pane
+      const display=stall&&k===1&&seed%3===1?a.panes.get('shelves'):
+       i%3===2&&type==='shelves'?a.panes.get('produce'):pane
       // Crop narrower glass panes instead of squeezing the shop interior.
       const [l,b,r,t]=display,frac=clamp(span/h*.55,.26,1)
       const shift=(r-l)*(1-frac)*((i+(k>0?1:0)+seed)%4)/3
-      face(u,apron,.172,span,h,white,glass,[l+shift,b,l+shift+(r-l)*frac,t])
+      const start=l+shift,end=start+(r-l)*frac,flip=stall&&(seed+i+(k>0?1:0))%2
+      face(u,apron,.172,span,h,white,glass,[flip?end:start,b,flip?start:end,t])
+      // A low crate and a small chalkboard set just inside the reveal.
+      if(stall&&span>.74&&(k<0||seed%2===0)){
+        const w=Math.min(span-.17,1.12)
+        box(u,.204,.342,w,.29,.221,seed%2?0x725542:0x566948)
+        face(u,.359,.353,w,.066,wood)
+        face(u,.485,.345,w+.043,.042,0xb98d5d)
+        face(u,.531,.267,w*.39,.193,0x293d32)
+        for(let j=0;j<3;j++)face(u,.564+j*.054,.275,w*(.24-.045*j),.013,0xd4d3b5)
+      }
       if(i)box(u-k*span/2,apron,.222,.056,h,.062,frame,metal)
       face(u,apron+h-.072,.18,span*.77,.017,classic?0xffd691:0xfff7dc,glow)
       if(!low){
@@ -669,10 +738,10 @@ function draw(g,a,entry,city,low){
 // but neighbours on the same street share one indexed draw per spatial cell.
 export function localShops(scene,city,low,cut){
   const entries=(city.data.businesses||[])
-    .filter(s=>s.front&&!s.pinOnly&&!s.indoor&&!s.canopy&&s.category!=='fuel'&&s.door&&s.outside)
+    .filter(s=>s.shelters||s.front&&!s.pinOnly&&!s.indoor&&!s.canopy&&s.category!=='fuel'&&s.door&&s.outside)
     .map(storefront).filter(e=>e.name)
   if(!entries.length)return ()=>{}
-  const names=entries.concat({name:'AURELIA',classic:true})
+  const names=entries.concat({name:'AURELIA',classic:true},Object.values(stallSigns).map(name=>({name,classic:false})))
   const art=atlas(city.data.corner?names.concat(cornerSigns.map(name=>({name,classic:false}))):names,low)
   cut?.(art.material)
   const cells=new Map(),active=new Set(),size=64,range=low?122:187

@@ -3,9 +3,9 @@ import {arcadeFronts} from './halls.js?v=halls42'
 import {godechStreet} from './godech.js?v=halls42'
 import {refineStreet} from './tarnovo.js?v=street2'
 import {pasteur} from './pasteur.js'
-import {yoanna} from './yoanna.js?v=ride40'
-import {metroLanes} from './metro-parking.js?v=ride40'
-import {cornerBuilding} from './vladigerov.js'
+import {yoanna} from './yoanna.js?v=life52'
+import {metroLanes} from './metro-parking.js?v=life52'
+import {cornerBuilding} from './vladigerov.js?v=life52'
 import {additionalBuildings,reference} from '../public-money/landmarks.js'
 
 // Never renumber the original arrays: funding, metro forecourts and shop
@@ -49,10 +49,29 @@ export function cityData(district,features,relief,shops,detail){
  for(const [id,f] of Object.entries(detail.extra))facts[id]={...facts[id],...f}
  const extension=extendCity(district,features,facts,detail.city)
  const godech=godechStreet(district,facts)
- const businesses=detail.businesses.map(s=>({
+ const businesses=[...detail.businesses,...(detail.local||[])].map(s=>({
   ...s,source:s.category==='tenant'?'https://www.westmall.bg/bg/magazini/'+s.id.slice(3):
    'https://www.openstreetmap.org/'+(s.id.startsWith('n')?'node':'way')+'/'+s.id.slice(1)
  }))
+ // Match the six small roof footprints against the published market plan.
+ // Do not assign operators or kiosk numbers to individual pitches.
+ const operator='https://www.pazari-zapad.bg/bg/обекти/пазари-люлин'
+ for(const s of businesses)if(s.id==='w534637271'||s.id==='w765531013')s.directory=operator
+ const shelters=[]
+ district.blocks.forEach((b,id)=>{
+  if(b.length!==15||b[0]!==3||b[1]!==1||b[3]<-333||b[3]>-312||b[4]<219||b[4]>238)return
+  if(![573,574,575,576,577,136].includes(b[2]))return
+  shelters.push(id)
+ })
+ if(shelters.length===6){
+  for(const id of shelters)facts[id]={...facts[id],height:2.28,roof:'flat',colour:'#817568',style:'market-stall'}
+  businesses.push({id:'market-4',name:'Пазар Люлин 4',brand:'Lyulin 4 Market',category:'marketplace',
+   bg:'Пазар Люлин 4 · бул. „Захари Стоянов“ и бул. „Панчо Владигеров“',
+   en:'Lyulin 4 Market · Zahari Stoyanov Blvd. and Pancho Vladigerov Blvd.',
+   pinOnly:true,shelters,x:-321.5,z:219,door:[-315.37,224.14],tilt:-.062,
+   aisles:[[2.7,0,0,-332.5,212.8,-308,230.4],[2.5,0,0,-342,233,-324,211]],
+   source:'https://www.pazari-zapad.bg/images/shema_liulin_4.pdf',directory:operator})
+ }
  const blockViews=detail.views.map(([block,way,x,z,u,v,height])=>{
   const ref=facts[block].ref
   return {id:'block-'+ref,category:'block',brand:ref,bg:'Бл. '+ref,en:'Block '+ref,

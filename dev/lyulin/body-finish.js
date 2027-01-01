@@ -33,8 +33,9 @@ export function carFinish(mat){
    // enamel, lower door and chrome. Leave displays, route numbers and
    // emissive lamps intact.
    vec2 panel=vMapUv*vec2(2048.,-1024.)+vec2(0.,1024.);
-   bool glass=panel.y<210.&&panel.x<1083.;
-   bool paint=(panel.x>1941.&&panel.y>880.&&panel.y<925.)||(panel.x>1435.&&panel.y>230.&&panel.y<556.);
+   bool glass=(panel.y<210.&&panel.x<1475.)||(panel.x>777.&&panel.x<1107.&&panel.y>232.&&panel.y<457.)
+    ||(panel.x>1836.&&panel.y>683.&&panel.y<860.);
+   bool paint=(panel.x>777.&&panel.x<1107.&&panel.y>459.&&panel.y<559.)||(panel.x>1941.&&panel.y>880.&&panel.y<925.)||(panel.x>1435.&&panel.y>230.&&panel.y<556.);
    bool chrome=panel.x>1850.&&panel.x<1897.&&panel.y>949.;
    bool rubber=panel.x>1935.&&panel.y>931.;
    if(rubber)outgoingLight*=.45;

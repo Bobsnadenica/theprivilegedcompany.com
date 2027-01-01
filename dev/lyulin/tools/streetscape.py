@@ -71,6 +71,29 @@ def business(t):
     if t.get('craft') in ('hvac','shoemaker','locksmith','key_cutter','cleaning','electronics_repair'):
         return t['craft']
 
+# A mapped trade is useful even without a business name. Do not invent a
+# brand, attach an empty unit to another tenant, or infer a shop from a building.
+generic = {}
+labels = {
+    'greengrocer': ('Плодове и зеленчуци','Fruit and veg'), 'convenience': ('Хранителни стоки','Groceries'),
+    'yes': ('Магазин','Shop'), 'car_repair': ('Автосервиз','Garage'), 'kiosk': ('Павилион','Kiosk'),
+    'clothes': ('Дрехи','Clothing'), 'car_parts': ('Авточасти','Auto parts'),
+    'hairdresser': ('Фризьорски салон','Hair salon'), 'florist': ('Цветя','Florist'),
+    'books': ('Книжарница','Bookshop'), 'bakery': ('Пекарна','Bakery'), 'tyres': ('Гуми','Tyres'),
+    'beverages': ('Напитки','Drinks'), 'hardware': ('Железария','Hardware'),
+    'mobile_phone': ('Телефони','Mobile phones'), 'variety_store': ('Домашни потреби','Household goods'),
+    'houseware': ('Домашни потреби','Homeware'), 'optician': ('Оптика','Optician'),
+    'beauty': ('Салон за красота','Beauty salon'), 'furniture': ('Мебели','Furniture'),
+    'pharmacy': ('Аптека','Pharmacy'), 'cafe': ('Кафене','Café'), 'fast_food': ('Закуски','Snacks'),
+    'restaurant': ('Ресторант','Restaurant'), 'car_wash': ('Автомивка','Car wash'),
+    'supermarket': ('Супермаркет','Supermarket'), 'locksmith': ('Ключар','Locksmith'),
+    'butcher': ('Месарница','Butcher'), 'pastry': ('Сладкарница','Pastry shop'),
+    'shoemaker': ('Обущар','Shoe repair'), 'pet': ('Зоомагазин','Pet shop'),
+    'sports': ('Спортни стоки','Sports shop'), 'electronics': ('Електроника','Electronics'),
+    'shoes': ('Обувки','Shoes'), 'stationery': ('Канцеларски материали','Stationery'),
+    'electronics_repair': ('Сервиз','Repairs'), 'dry_cleaning': ('Химическо чистене','Dry cleaner'),
+}
+
 def load(source):
     with osmium.io.Reader(source) as reader:
         assert reader.header().get('osmosis_replication_timestamp') == district['timestamp']
@@ -129,6 +152,16 @@ def load(source):
             continue
         category = business(t)
         name = (t.get('name') or t.get('brand') or '').strip()
+        if category in labels and (not name or name.lower() in ('магазин','кафе','ресторант','фризьорски салон','магазин за хранителни стоки','супермаркет')):
+            if (t.get('level','0') in ('0','0.0','ground') and not t.get('indoor')
+                    and not any(t.get(flag) for flag in ('abandoned','construction','vacant','demolished','end_date'))):
+                if host is None:
+                    j = int(index.nearest(pos))
+                    if geoms[j].distance(pos)<2.5:
+                        host = j
+                if host not in existing:
+                    generic[key]=(key,category,*labels[category],pos,host,'0','')
+            continue
         if not category or not name or re.search(r'затворен|closed|преместен|д-р |@|\+359|https?://|\d{7,}',name,re.I):
             continue
         if len(name)>65 or name.lower() in ('магазин','кафе','ресторант','фризьорски салон','магазин за хранителни стоки','супермаркет'):
@@ -457,7 +490,10 @@ def points_of_sale():
 
     mall = next(s for s in shops if s.get('mall'))
     results=[]
-    for key,k,name,en,pos,i,level,inside in pois:
+    # Allocate named frontages first, then fit local shops into remaining space.
+    for key,k,name,en,pos,i,level,inside in [*pois,*generic.values()]:
+        if key in generic and any(r['category']==k and Point(r['door']).distance(pos)<4 for r in results):
+            continue
         if i==mall['block'] and k!='mall':
             continue  # prefer reviewed tenant list from the shopping centre
         if any(s['name'].casefold()==name.casefold() and Point(s['door']).distance(pos)<7 for s in results):
@@ -493,7 +529,12 @@ def points_of_sale():
         record=dict(id=key,category=k,brand=en or name,name=name,bg=name+' · '+bg,en=(en or name)+' · '+english)
         if i is not None:
             record['block']=i
+        if key in generic:
+            record.update(generic=True,mapped=[round(pos.x,2),round(pos.y,2)])
         record.update(placement)
+        if key=='w26649943' and record.get('front'):
+            # The supplemental house on Tarnovo was added after the base extract.
+            record['x'],record['z']=[round(p+4*n,2) for p,n in zip(record['door'],record['outside'])]
         results.append(record)
     # A tenant is a directory entry at the mall entrance, never a fictitious
     # street-level facade. BILLA is already listed in the main store dataset.
@@ -537,6 +578,16 @@ if __name__=='__main__':
     load(sys.argv[1])
     split=sections()
     businesses,blocks_tour=points_of_sale()
+    local_shops = [s for s in businesses if s.get('generic')]
+    businesses = [s for s in businesses if not s.get('generic')]
+    print('Local businesses',len(local_shops),'fronts',sum('front' in b for b in local_shops))
+    if '--local-only' in sys.argv:
+        out=read('streetscape')
+        assert out['timestamp']==district['timestamp']
+        assert {s['id'] for s in businesses}=={s['id'] for s in out['businesses']}
+        out['local']=local_shops
+        (ROOT/'streetscape.json').write_text(json.dumps(out,ensure_ascii=False,separators=(',',':'))+'\n')
+        sys.exit(0)
     print('Block views',len(blocks_tour))
     print('Split buildings',len(split),'parts',sum(map(len,split.values())))
     print('Additional business records',len(businesses),Counter('canopy' if s.get('canopy') else 'pin' if s.get('pinOnly') else 'indoor' if s.get('indoor') else 'facade' if s.get('front') else 'centre' for s in businesses))
@@ -545,5 +596,5 @@ if __name__=='__main__':
     gardens,courtyards = garden_runs(businesses,blocks_tour)
     print('Planting runs',Counter(row[0] for row in gardens),'courtyard trees',len(courtyards))
     out=dict(timestamp=district['timestamp'],sections=split,extra=facts,businesses=businesses,views=blocks_tour,
-             gardens=gardens,courtyards=courtyards)
+             gardens=gardens,courtyards=courtyards,local=local_shops)
     (ROOT/'streetscape.json').write_text(json.dumps(out,ensure_ascii=False,separators=(',',':'))+'\n')

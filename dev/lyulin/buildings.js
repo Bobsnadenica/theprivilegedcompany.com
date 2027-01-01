@@ -1,8 +1,8 @@
 import {fieldShader} from './district-light.js?v=street30'
 import {swatch} from './finishes.js?v=links51'
-import {boulevardFace} from './yoanna.js?v=ride40'
+import {boulevardFace} from './yoanna.js?v=life52'
 import * as T from '../wreckshift/vendor/three.module.min.js'
-import {drawCorner,drawNeighbour} from './vladigerov.js'
+import {drawCorner,drawNeighbour} from './vladigerov.js?v=life52'
 import {arcade96,roofSections} from '../public-money/landmarks.js'
 import {pitchFaces,roofFrame,slabBands} from './roofing.js?v=skyline1'
 
@@ -1656,6 +1656,8 @@ function sportsHall(g,s,fine){
 
 function building(g,s,fine){
   if(s.fact.look?.number==='96')schoolArcade(g,s,fine)
+  // Covered stands use their own six-sided roofs, counters and shutters.
+  if(s.fact.style==='market-stall')return
   if(s.fact.style==='vladigerov-51'){drawCorner(g,s,fine,officeGlass);return}
   if(s.fact.hall){sportsHall(g,s,fine);return}
   if(s.fact.kind==='construction'||s.fact.kind==='building_site'){siteFrame(g,s,fine);return}

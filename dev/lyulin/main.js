@@ -5,7 +5,7 @@ import {roomAtHome} from './flat.js?v=links51'
 import {residence,moveHome,guideOut,walkingHome,approachHome,zone,homeHint,homeAction,talkAtHome} from './residence.js?v=real1'
 import {materialRevision} from './finishes.js?v=links51'
 import {homeScene} from './residence-scene.js?v=links51'
-import {newsroom} from './pocket.js?v=links51'
+import {newsroom} from './pocket.js?v=life52'
 import {pedalSite} from './street-stories.js?v=links51'
 import {linkFunding} from './funding.js?v=street1'
 import {linkPassages,fromPlatform,nearStall,passageGuide} from './passage.js?v=links51'
@@ -30,13 +30,13 @@ import {Pedals} from './pedals.js?v=guide41'
 import {nearbyBike,toggleBike} from './bmx.js?v=city4'
 import {taxiToggle} from './rides.js'
 import {withPark,startSprint,canSprint,gates} from './west-park.js?v=park1'
-import {laneVisits} from './metro-parking.js?v=ride40'
-import {cityData,approach} from './streetscape.js?v=halls42'
+import {laneVisits} from './metro-parking.js?v=life52'
+import {cityData,approach} from './streetscape.js?v=life52'
 import {makeIndex,metroViews,shopTerms,shopMatcher,categoryOf,categories,streetView,satellite} from './places.js?v=halls42'
-import {Game} from './game.js?v=links51'
+import {Game} from './game.js?v=life52'
 import {castLife} from './life.js?v=morning1'
 import {departureShot,windowView,leavingView,duration} from './departure.js?v=links51'
-import {graphics,loadSky,preloadModels} from './scene.js?v=links51'
+import {graphics,loadSky,preloadModels} from './scene.js?v=life52'
 import {navigator as mapUI} from './map.js?v=links51'
 import {createSound} from './sound.js?v=city4'
 import {connect,board} from './service.js'
@@ -200,6 +200,7 @@ function insideScene(room,place){
  drawShop??=retailScene(view.renderer,reduced,p)
  resume();sound.play('enter')
 }
+const shopLabel=place=>!bg&&place.site?.generic?place.site.brand:place.name
 function showRoom(place,floor,from){
  clear()
  indoor=roomFor(place,floor,from)
@@ -210,10 +211,10 @@ function showRoom(place,floor,from){
  $('retail').hidden=false
  $('targetCue').hidden=$('action').hidden=true
  $('message').classList.remove('on')
- text('storeName',place.name)
+ text('storeName',shopLabel(place))
  const mall=host.site.category==='mall'
  const details=mall?(place.parent?host.name+' · ':'')+'Етаж '+indoor.floor:
-  place.parent?.name||place.site.bg.split(' · ').slice(1).join(' · ')
+  place.parent?.name||(bg?place.site.bg:place.site.en||place.site.bg).split(' · ').slice(1).join(' · ')
  const casino=indoor.kind==='casino'
  text('storeInfo',casino?(bg?'Скреч карти · Само демо кредити':'Scratch cards · Play credits only'):details)
  $('directory').hidden=!host.children.length
@@ -642,18 +643,24 @@ function directory(html,gameOn){
    const distance=document.createElement('small')
    distance.textContent=Math.round(dist(s,game.player))+' м · '
    title.append(name,street,distance,source)
-   if(s.panorama){
+   if(s.directory){
+    const directory=document.createElement('a')
+    directory.href=s.directory;directory.target='_blank';directory.rel='noopener noreferrer'
+    directory.textContent=bg?'Пазари Запад ↗':'Market directory ↗'
+    title.append(document.createElement('br'),directory)
+   }
+   if(s.panorama||s.generic){
     const compare=document.createElement('a')
-    compare.href=s.panorama;compare.target='_blank';compare.rel='noopener noreferrer'
+    compare.href=s.panorama||streetView(game.city.data.origin,s,Math.atan2(s.door[0]-s.x,s.door[1]-s.z));compare.target='_blank';compare.rel='noopener noreferrer'
     compare.textContent='Сравни със Street View ↗'
     title.append(document.createElement('br'),compare)
    }
    const kind=document.createElement('span')
    kind.className='representation'
-   kind.textContent=s.category==='park'?(s.id==='west-park'?'Спринт пеша или с BMX':s.id==='park-lake'?'BMX · Има участък през тревата':'Разходка и BMX'):s.category==='block'?'Жилищен блок':s.pinOnly?'Само на картата':
+   kind.textContent=s.category==='park'?(s.id==='west-park'?'Спринт пеша или с BMX':s.id==='park-lake'?'BMX · Има участък през тревата':'Разходка и BMX'):s.category==='block'?'Жилищен блок':s.shelters?(bg?'Пазар на открито':'Open-air market'):s.pinOnly?'Само на картата':
     s.indoor||s.mall?'Общ вход':
     s.category==='casino'?(bg?'Игрална зала · Демо':'Arcade · Demo'):s.category==='school'?'Училищен двор':s.category==='street'?'Улична гледка':s.brand==='Metro'?'Вход на метрото':
-    s.canopy?'Бензиностанция':'Моделирана фасада'
+    s.canopy?'Бензиностанция':s.generic?(bg?'Тип обект по карта':'Mapped shop type'):'Моделирана фасада'
    title.append(kind)
    const actions=document.createElement('div')
    const go=document.createElement('button')
@@ -1378,6 +1385,12 @@ function currentAction(shop=streetEntrance()){
   return null
  }
  if(!game.ride&&destination?.plan&&dist(destination,game.person)<16)return {key:destination.plan.parcel?'plan':'works',item:destination.plan}
+ // A stop link may put the traveller beside a kiosk. Keep boarding on
+ // the action button there. Walking through the doorway still works.
+ if(shop&&!game.ride&&destination?.stop&&dist(game.person,destination)<2.1){
+  const service=game.action
+  if(service?.key==='services')return service
+ }
  if(shop)return {key:'shop',item:shop.door}
  if(canSprint(game))return {key:'sprint'}
  const act=game.action
@@ -1683,7 +1696,7 @@ function fightHUD(){
   badge.style.setProperty('--pin-time',String(f.progress))
  }else if(status==='arrest'){
   text('alertTitle','Арестуван')
-  text('alertValue','Метро Люлин · '+Math.ceil(f.arrest)+' с')
+  text('alertValue',(bg?'Към бл. ':'Back to block ')+game.life.home.brand+' · '+Math.ceil(f.arrest)+(bg?' с':' s'))
  }else if(status==='search'){
   text('alertTitle','Полицията те издирва')
   text('alertValue',f.remaining+' с')
@@ -1833,7 +1846,7 @@ function hud(shop){
  const driving=p.type==='car'||p.type==='van'
  const guide=driving&&!game.lens?map.guidance():null
  routeCue(guide)
- const label=act==='leave'&&driving?driveLabel(p):act==='shop'?'Влез · '+action.item.place.name:say(act)
+ const label=act==='leave'&&driving?driveLabel(p):act==='shop'?'Влез · '+shopLabel(action.item.place):say(act)
  const shortcut=key==='Enter'?'Enter':key.slice(-1)
  if(label!==previousAction||dirty||$('action').getAttribute('aria-keyshortcuts')!==shortcut){
   $('action').setAttribute('aria-keyshortcuts',shortcut)
@@ -2052,7 +2065,10 @@ function animate(now){
    const died=game.encounter.returning==='death'
    clear();markProject(null)
    if(died){startLife('death');return}
-   startWalk(game.life.home,false);notify('released')
+   // Return to the same doorstep and outward heading used by the introduction.
+   // visit() can still shift the player clear of a newly parked vehicle.
+   const home=game.life.home,exit=leavingView(home,1,innerWidth/innerHeight<.94).actor
+   startWalk({...home,x:exit.x,z:exit.z,heading:exit.yaw,tilt:-.12},false);notify('released')
    break
   }
   look+=game.cameraTurn||0
@@ -2134,7 +2150,7 @@ async function boot(){
  const permits=fetch('./permits.json').then(r=>r.ok?r.json():null).catch(()=>null)
  const greenery=fetch('./greenery.json?v=parks1').then(r=>r.ok?r.json():null).catch(()=>null)
  const [photo,district,features,relief,shops,detail,park]=await Promise.all([loadSky().then(photo=>{progress();return photo}),...['district','features','relief','shops','streetscape','west-park'].map(async name=>{
-  const response=await fetch('./'+name+'.json'+(name==='streetscape'?'?v=godech1':''))
+  const response=await fetch('./'+name+'.json'+(name==='streetscape'?'?v=life52':''))
   if(!response.ok)throw Error('Missing '+name)
   const data=await response.json()
   progress()

@@ -131,78 +131,198 @@ export function passengerCar(m,style,cheap,arches){
 
 // A low-floor Sofia city bus and a two-pole trolley. Layout, lamps and
 // roof gear are distinct, the two types share a 12 m swept envelope.
-export function cityBus(m,trolley){
- const {side,end,box,shell,beam}=m
- const trim=trolley?0x205d90:0xf15d16,skirt=trolley?0xffd441:0xf56418
- box(0,.512,0,1.877,.584,11.681,black)
- shell([[.309,1.15,-5.868,5.818,.195],[.807,1.241,-5.974,5.98,.166],
-        [1.029,1.243,-5.959,5.938,.125]],skirt)
- shell([[1.03,1.23,-5.947,5.925,.176],[2.637,1.233,-5.937,5.808,.17],
-        [2.91,1.208,-5.917,5.624,.172]],black)
- shell([[2.91,1.22,-5.941,5.656,.161],[3.104,1.14,-5.835,5.55,.254]],trim)
+export function cityBus(m,trolley,cheap){
+ const {side,end,box,shell,beam,quad}=m
+ const orange=0xe86823,trim=trolley?0x155186:orange,skirt=trolley?0xf9bd29:orange
+ const rubber=0x10151b,frame=0x192028,alloy=0xb9c6c7
+ const wheels=[-3.35,3.09],radius=.551,half=1.245
+ // A continuous rounded belt at the two ends. Profile rows taper the
+ // bumper, angle the windscreen and roll the roof into the rain channel.
+ // Keep the side below the sill open for real wheel wells.
+ function belt(rows,col,sides=true){
+  const n=cheap?3:6
+  function ring([y,b,f,x,r]){
+   const row=[]
+   for(const [sx,sz] of [[1,1],[1,-1],[-1,-1],[-1,1]]){
+    const from=sx===sz?0:1
+    for(let i=0;i<=n;i++){
+     const a=(from?1-i/n:i/n)*Math.PI*.5
+     row.push([sx*(x-r+r*Math.sin(a)),y,(sz===1?f:b)+sz*r*(Math.cos(a)-1)])
+    }
+   }
+   return row
+  }
+  let a=ring(rows[0])
+  for(const row of rows.slice(1)){
+   const b=ring(row)
+   for(let i=0;i<a.length;i++){
+    if(!sides&&(i===n||i===3*n+2))continue
+    const j=(i+1)%a.length
+    quad(a[i],a[j],b[j],b[i],col,col===rubber?'rubber':'enamel')
+   }
+   a=b
+  }
+  return a
+ }
+ const sill=[1.046,-5.993,5.992,half,.253]
+ // Recessed underslung chassis behind the arches.
+ box(0,.64,0,1.94,.828,11.67,rubber)
+ belt([[.256,-5.90,5.907,1.213,.22],[.319,-5.972,5.969,half,.25],
+  [.633,-5.995,5.995,half,.252],sill],skirt,false)
+ belt([sill,[1.21,-5.992,5.947,half,.255],[2.43,-5.978,5.84,half,.25],
+  [2.91,-5.934,5.791,1.218,.241]],rubber)
+ const lid=belt([[2.91,-5.934,5.791,1.218,.241],[3.016,-5.892,5.728,1.19,.25],
+   [3.066,-5.848,5.664,1.14,.242],[3.086,-5.786,5.616,1.058,.214]],trim)
+ for(let i=1;i<lid.length-1;i++)quad(lid[0],lid[i],lid[i+1],lid[0],trim,'enamel')
+ // Sealed glass sections. The two leaves of each passenger door share
+ // a recessed step, rubber edges, handrails and independent lower panes.
+ const doors=[-4.674,.23,4.918]
+ for(const s of both){
+  function stripe(b,f){
+   if(f<=b)return
+   const steps=Math.ceil((f-b)/2.62)
+   for(let i=0;i<steps;i++){
+    const u=b+i*(f-b)/steps,v=b+(i+1)*(f-b)/steps
+    side(s,half,.28,u,v,.768,trolley?skirt:white,trolley?'enamel':'vine')
+    side(s,half+.003,.272,u,v,.056,0x443832)
+    side(s,half+.005,.638,u,v,.012,0x863913)
+    side(s,half+.006,.326,u,u+.012,.704,0x8e401f)
+    if(!cheap){
+     side(s,half+.007,.587,u+.073,u+.159,.014,steel)
+     side(s,half+.007,.568,u+.073,u+.159,.018,carbon)
+    }
+   }
+  }
+  let from=-5.748
+  for(const z of wheels){
+   stripe(from,z-radius);from=z+radius
+   const n=cheap?10:18
+   // Follow the tyre with a rolled metal lip and an inner liner.
+   for(let i=0;i<n;i++){
+    function q(k,r,x=half){
+     const t=k*Math.PI/n
+     return [s*x,.469+r*Math.sin(t),z-r*Math.cos(t)]
+    }
+    const a=s===1?i+1:i,b=s===1?i:i+1
+    const left=q(a,radius),right=q(b,radius)
+    quad(left,right,[right[0],1.049,right[2]],[left[0],1.049,left[2]],skirt,'enamel')
+    quad(q(a,.504,1.264),q(b,.504,1.264),left,right,rubber)
+    quad(q(a,.504,.957),q(b,.504,.957),q(b,.504,1.264),q(a,.504,1.264),carbon)
+   }
+   for(const k of both)side(s,1.254,.26,z+k*.524-.029,z+k*.524+.029,.22,rubber)
+  }
+  stripe(from,5.748)
+  const bounds=[-5.67,-4.47,-2.62,-.51,1.03,2.565,4.182,5.664]
+  for(let i=0;i<bounds.length-1;i++){
+   const b=bounds[i]+.024,f=bounds[i+1]-.024
+   if(s<0&&(i===0||i===3||i===6))continue
+   const quiet=i===1||i===4,t=i===6?'cabin':'riders'
+   // On the boarding side the rear doors straddle the last pillar.
+   const u=s<0&&i===1?-3.975:b
+   if(quiet){
+    const x=s*1.25,a=s>0?f:u,b=s>0?u:f
+    quad([x,1.111,a],[x,1.111,b],[x,2.614,b],[x,2.614,a],0x75889d,t,.77,.33)
+   }else side(s,1.25,1.111,u,f,1.503,0xc2cbd1,t)
+   side(s,1.256,2.214,u,f,.036,rubber)
+   side(s,1.258,2.201,u,f,.008,0x667380)
+   if(!cheap){
+    side(s,1.26,2.541,u+.062,u+.296,.039,0x7d878e)
+    side(s,1.256,1.126,u,u+.009,1.46,0x536171)
+   }
+  }
+  if(s<0)for(const z of doors){
+   side(s,1.263,.255,z-.689,z+.689,2.432,rubber)
+   side(s,1.266,.26,z-.651,z+.651,.043,steel)
+   for(const k of both){
+    const a=z+.323*k
+    side(s,1.272,.392,a-.286,a+.286,2.155,white,'cabin')
+    side(s,1.274,.627,a-.285,a+.285,.044,trolley?0xfcc742:0xb25721)
+    side(s,1.275,1.814,a-.285,a+.285,.021,frame)
+    side(s,1.278,.826,a-k*.217-.013,a-k*.217+.013,.923,0xa27b36)
+    side(s,1.282,.39,a+k*.301-.012,a+k*.301+.012,2.14,0x384043)
+    if(!cheap)for(const h of [.4,2.34])side(s,1.284,h,a+k*.301-.025,a+k*.301+.025,.14,carbon)
+   }
+   side(s,1.284,1.108,z-.734,z-.661,.078,0xe6b041)
+   side(s,1.286,1.124,z-.716,z-.682,.042,0x426474)
+  }
+  side(s,1.254,1.045,-5.72,5.714,.019,frame)
+  side(s,1.248,2.741,-5.68,5.59,.056,0x21272d,'metal')
+  side(s,1.247,2.822,-5.68,5.59,.074,trim,'enamel')
+  if(s===1)side(s,1.254,.41,-5.58,-4.084,.46,carbon,'grille')
+  for(const z of [-5.564,-2.49,1.121,3.986]){
+   side(s,1.259,.452,z-.093,z+.093,.064,0x68391f)
+   side(s,1.264,.463,z-.072,z+.072,.042,0xffbb4a)
+  }
+  // Twin mirror arms, short on the driver's side.
+  const length=s<0?6.29:6.084
+  beam([s*1.082,2.642,5.795],[s*1.444,2.63,length],.039,rubber)
+  beam([s*1.334,2.639,length-.078],[s*1.44,2.452,length],.024,frame)
+  box(s*1.445,2.28,length,.182,.353,.108,rubber)
+  box(s*1.445,2.28,length,.139,.417,.093,rubber)
+  box(s*1.445,2.28,length,.16,.392,.11,rubber)
+  box(s*1.445,2.28,length+.06,.117,.343,.012,frame)
+  box(s*1.445,2.29,length-.068,.164,.366,.015,alloy)
+  if(!cheap)box(s*1.445,2.138,length-.078,.164,.011,.01,black)
+ }
+
+ // A single curved windshield. UVs follow the wrap to keep the cab and
+ // driver continuous across the front and both corner panes.
+ function screen(x,t){
+  const u=Math.abs(x)
+  return [x,1.121+1.655*t,6.046-.146*t-.033*u*u-.078*u**8]
+ }
+ const n=cheap?12:22
+ for(let i=0;i<n;i++){
+  const x=(i/n-.5)*2.399,u=((i+1)/n-.5)*2.399
+  quad(screen(x,0),screen(u,0),screen(u,1),screen(x,1),white,'windscreen',i/n,(i+1)/n)
+ }
+ for(const s of both){
+  const lamp=s*.916
+  const p=(x,t)=>{const a=screen(x,t);a[2]+=.025;return a}
+  beam(p(s*.789,.041),p(s*.249,.093),.028,rubber)
+  beam(p(s*.685,.099),p(s*.032,.083),.021,carbon)
+  const light=(y,w,h,z,col,texture)=>{
+   const at=(u,v)=>[lamp+s*u*w,y+v*h+u*.049,z]
+   quad(at(-.5*s,0),at(.5*s,0),at(.6*s,1),at(-.38*s,1),col,texture)
+  }
+  light(.499,.369,.202,6.002,rubber,'rubber')
+  light(.526,.314,.144,6.013,white,'light')
+  end(1,lamp,.382,5.996,.218,.079,frame)
+  end(1,lamp,.396,6.009,.143,.044,0xb7bbb9)
+  for(let i=0;i<5;i++)end(1,s*(.785+i*.041),.81+i*.008,6.001,.021,.022,steel)
+  beam([s*.552,.316,5.989],[s*.726,.724,6.003],.008,0x743c26)
+  end(1,s*.783,.771,6.002,.092,.032,0xfcc379)
+  end(-1,s*1.004,.438,-6.002,.16,1.219,rubber)
+  for(const y of [.496,.724,1.419])end(-1,s*1.004,y,-6.013,.126,.177,white,'stop')
+  end(-1,s*.875,2.489,-5.993,.297,.049,white,'stop')
+ }
+ end(1,0,.721,6,1.46,.014,0x833e19)
+ end(1,0,.511,6.001,1.148,.019,0x9e451a)
+ end(1,0,.878,6.002,.199,.115,black)
+ end(1,0,.915,6.008,.144,.034,alloy)
+ end(-1,0,1.437,-5.999,1.784,1.041,0x596777,'glass')
+ for(const y of [.378,.793,1.139])end(-1,0,y,-6.007,1.656,.239,0x626568,'grille')
+ for(const s of both){
+  end(s,0,.374,s*6.019,.52,.138,black)
+  end(s,0,.386,s*6.022,.488,.114,white,'plate')
+ }
  if(trolley){
   box(0,3.201,-1.8,1.841,.225,5.2,0xc1cccd)
   box(0,3.228,2.036,1.331,.242,1.64,steel)
-  for(const s of both)box(s*1.092,3.189,-.73,.112,.329,8.615,trim)
   for(let k=0;k<8;k++)box(0,3.36,1.538+k*.14,1.083,.021,.051,carbon)
- }else{
-  box(0,3.14,-.342,1.746,.164,3.089,0xc5c6c1)
-  for(const z of [-3.84,3.65])box(0,3.133,z,.934,.097,.72,0xf4f3ef)
-  for(let k=0;k<14;k++)box(0,3.227,.848-k*.17,1.213,.031,.083,carbon)
- }
- for(const s of both){
-  for(let i=0;i<8;i++){
-   const z=4.942-i*1.41
-   if(s===-1&&[0,3,7].includes(i)){
-    box(-1.248,1.457,z,.043,2.345,1.388,black)
-    for(const k of both){
-     const x=z+.322*k
-     side(s,1.286,.47,x-.286,x+.285,1.99,white,'cabin')
-     side(s,1.291,.78,x-.281,x+.28,.068,0xf5971e)
-     box(-1.295,1.283,x+k*.276,.049,1.721,.028,steel)
-    }
-   }else{
-    side(s,1.248,1.108,z-.661,z+.66,1.333,white,s===1&&!i?'side':['cabin','riders','glass','side','glass','riders','cabin','glass'][i])
-    side(s,1.251,2.22,z-.661,z+.66,.038,black)
-    side(s,1.252,1.002,z-.7,z+.7,.062,trolley?white:carbon)
-    if(i===7)for(let j=0;j<6;j++)side(s,1.245,.456+j*.072,z-.63,z+.55,.043,carbon)
-   }
-  }
-  box(s*1.237,2.804,0,.048,.132,11.316,trim)
-  for(const z of [-3.35,3.09]){
-   box(s*1.219,.559,z,.094,.582,1.076,black)
-   box(s*1.234,.896,z,.095,.073,1.175,trim)
-  }
-  beam([s*1.11,2.708,5.57],[s*1.449,2.64,5.98],.049,black)
-  box(s*1.45,2.377,5.965,.185,.52,.161,black)
-  box(s*1.45,2.392,5.876,.148,.428,.016,steel)
-  if(trolley){
-   end(1,s*.902,.619,6.001,.316,.171,white,'light')
-   end(-1,s*1.004,.468,-5.987,.167,.464,white,'stop')
-   end(-1,s*.314,1.361,-6.018,.203,.205,carbon)
-   beam([s*.322,1.38,-6.018],[s*.485,1.59,-6.018],.043,steel)
-  }else{
-   end(1,s*.9,.52,6.001,.291,.36,black)
-   for(const y of [.544,.701])end(1,s*.901,y,6.013,.167,.119,white,'light')
-   end(-1,s*1.036,.462,-6.006,.17,1.454,trim)
-   for(const y of [.5,.715,1.638])end(-1,s*1.039,y,-6.014,.125,.173,white,'stop')
-   for(const z of [-4.6,-1.86,1.11,4.24])side(s,1.254,.56,z-.07,z+.07,.056,0xffbd3f)
-  }
-  beam([s*.704,1.08,5.947],[s*.148,1.413,5.943],.034,black)
-  if(trolley){
+  for(const s of both){
+   box(s*1.092,3.189,-.73,.112,.329,8.615,trim)
    box(s*.313,3.445,-.82,.204,.248,.972,carbon)
    beam([s*.303,3.52,-.65],[s*.32,5.598,-6.69],.061,0xc0ad83)
    beam([s*.316,5.59,-6.57],[s*.32,1.39,-6.014],.019,carbon)
    box(s*.32,5.6,-6.69,.115,.062,.36,black)
   }
+ }else{
+  shell([[3.073,1.02,-.67,4.24,.144],[3.22,.964,-.47,3.993,.152],
+    [3.281,.895,-.249,3.763,.165]],orange)
+  for(const s of both)side(s,1.009,3.095,2.74,3.71,.13,carbon,'grille',-.045)
+  for(const z of [-3.88,-1.95])box(0,3.123,z,.86,.084,.625,0xbab9b4)
+  for(const z of [.6,1.6])box(0,3.289,z,1.573,.018,.884,carbon)
+  if(!cheap)for(let k=0;k<16;k++)box(0,3.301,.19+k*.122,1.541,.019,.049,steel)
  }
- end(1,0,1.045,5.968,2.195,1.47,white,'driver',-.123,-.1)
- end(-1,0,1.4,-5.983,2.03,1.041,white,'glass')
- for(const s of both)end(-1,s*.84,2.383,-5.995,.228,.045,white,'stop')
- end(-1,0,.817,-5.988,1.65,.536,trim)
- end(-1,0,.971,-5.995,1.284,.258,carbon,'grille')
- end(-1,0,1.197,-5.995,.224,.051,steel)
- end(-1,0,.596,-5.996,1.61,.393,carbon,'grille')
- for(const s of both)end(s,0,.412,s*6.002,.48,.118,white,'plate')
- end(1,0,.819,6.002,1.343,.094,steel,'grille')
 }

@@ -29,8 +29,8 @@ async function visit(browser,width,height,lang,touch){
  if(!bg)await click('#language [data-lang=bg]')
  assert.ok(await page.evaluate(()=>document.querySelector('#city').getContext('webgl2')?.drawingBufferWidth>0))
  await click('#shops')
- // Includes the six arcade fronts, metro and Godech Street views.
- assert.match(await page.textContent('#results'),/^1246 /)
+ // Includes trade-only OSM businesses, the six arcade fronts, metro and Godech Street views.
+ assert.match(await page.textContent('#results'),/^1494 /)
  assert.equal(await page.locator('[data-visit]').count(),28)
  await click('#shopList > button')
  assert.equal(await page.locator('[data-visit]').count(),56)

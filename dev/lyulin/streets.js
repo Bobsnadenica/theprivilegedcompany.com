@@ -9,8 +9,8 @@ import {pavementDetails} from './pavement-details.js?v=motors21'
 import {paintYard} from './school56.js'
 import {paintTarnovo} from './tarnovo.js?v=street2'
 import {mappedCourts,paintCourts,paintPasteur} from './pasteur.js?v=skyline1'
-import {paintBays} from './metro-parking.js?v=ride40'
-import {paintForecourt} from './vladigerov.js'
+import {paintBays} from './metro-parking.js?v=life52'
+import {paintForecourt} from './vladigerov.js?v=life52'
 import {carriageway,paintCarriageway} from './lanes.js?v=skyline1'
 
 import {streetLife} from './street-life.js?v=life22'
@@ -201,6 +201,10 @@ function terrain(scene,city,low,points,reflection,wind){
   shape(points.flatMap(([u,d])=>[x+nz*u+nx*d,z-nx*u+nz*d]),'#c6c1b6')
  }
  if(city.data.corner)paintForecourt(shape)
+ if(city.data.businesses?.some(s=>s.shelters)){
+  shape([-344,234,-324,205,-295,227,-311,255],'#c0b9ab','#978d7e',.42)
+  shape([-334,212,-305,232.6],null,'#aca79b',3.68)
+ }
  for(const i of city.data.canopies||[]){
   shape(blocks[i].slice(3),'#979b9d','#a8aba9',4)
  }

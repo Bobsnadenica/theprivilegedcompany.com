@@ -3,7 +3,7 @@ import {faceMaterial} from './faces.js?v=human23'
 import {tailored} from './tailoring.js?v=human23'
 import {createPerson} from './people.js?v=ride40'
 import {rand,turn,clamp,dist} from './world.js'
-import {maxReserves} from './encounter.js?v=links51'
+import {maxReserves} from './encounter.js?v=life52'
 import {footRoute,readyToCross} from './crosswalk.js'
 
 // The pool is recycled beyond the player’s immediate neighbourhood. Sampling
@@ -136,14 +136,18 @@ export function createCrowd(scene,city,low,encounter,soften){
   // The pool reuses rigs for new residents only once their party leaves
   // the neighbourhood. A fallen resident stays on the ground until then.
   function recycle(a){
-    a.chatUntil=a.grudge=a.filming=0
+    a.chatUntil=a.grudge=a.filming=a.startled=a.waryUntil=0
     a.model.userData.stopRecording()
     a.model.visible=false;a.fight=null;a.hit=null;a.dead=null;a.health=100
     a.alert=0;a.cooldown=0;a.travel=a.poseTime=a.nextPose=0;a.notice=a.heardUntil=0;a.pace=0;a.yieldSide=0
   }
-  const random=rand(82415),nearby=paths(city.data.roads.concat((city.data.park?.trails||[]).map(([,,w,...xy])=>[Math.min(3,w),0,0,...xy])),city.data.metroLanes)
-  const parties=[],actors=[],count=low?10:19
-  const stores=(city.data.shops||[]).filter(s=>s.door&&s.outside),mapped=new Map()
+  const random=rand(82415),nearby=paths(city.data.roads.concat(
+    (city.data.businesses||[]).flatMap(s=>s.aisles||[]),
+    (city.data.park?.trails||[]).map(([,,w,...xy])=>[Math.min(3,w),0,0,...xy])),city.data.metroLanes)
+  const parties=[],actors=[],count=low?24:44
+  const stores=[...(city.data.shops||[]),...(city.data.businesses||[]).filter(s=>s.front&&!s.indoor)]
+    .filter(s=>s.door&&s.outside),mapped=new Map()
+  const busStops=city.data.bus||[]
   const maxDrivers=3,patrols=2,reserves=[]
   const neighbours=[]
   const shade=shadows(count+maxDrivers+patrols+maxReserves+6),matrix=new T.Matrix4(),prone=new T.Vector3(1.05,1,1.96)
@@ -160,7 +164,9 @@ export function createCrowd(scene,city,low,encounter,soften){
       members.push(person)
       actors.push(person)
     }
-    parties.push({members,pair,shopping,active:false,retry:0})
+    // Vary cadence without drawing a different speed every frame.
+    const commute=!pair&&!officer&&!shopping&&i%3===2
+    parties.push({members,pair,shopping,commute,active:false,retry:0})
   }
   for(const g of parties)if(g.pair&&g.members.length===2){
     g.members[0].friend=g.members[1];g.members[1].friend=g.members[0]
@@ -308,8 +314,35 @@ export function createCrowd(scene,city,low,encounter,soften){
       if(fromCar)encounter.alert(a,encounter.where||p,.47)
     }
   }
+  // Match a commuter to the nearest clear pavement at a real stop.
+  // Leave them on that pavement after the wait, including when a bus passes.
+  function placeCommuter(g,p){
+    if(!g.commute)return false
+    const a=g.members[0]
+    for(const [x,z] of busStops){
+      const d=(x-p.x)**2+(z-p.z)**2
+      if(d>77**2||d<(first?6:51)**2)continue
+      let best=7**2,target
+      for(const {lane} of choices){
+        const s=clamp((x-lane.x)*lane.dx+(z-lane.z)*lane.dz,2,lane.len-2)
+        const u=lane.x+lane.dx*s,v=lane.z+lane.dz*s
+        const score=(u-x)**2+(v-z)**2
+        if(score>=best||!safe(u,v)||actors.some(b=>b.model.visible&&(u-b.x)**2+(v-b.z)**2<3))continue
+        best=score;target={lane,s,u,v}
+      }
+      if(!target)continue
+      const {lane,s,u,v}=target,road=city.street(u,v)
+      const yaw=Math.atan2(road.x-u,road.z-v)
+      Object.assign(g,{lane,s,active:true,dir:s<lane.len/2?1:-1,pace:1.55,wait:4+random()*11,until:18,reverse:false,stopYaw:yaw})
+      Object.assign(a,{x:u,z:v,rejoining:false})
+      a.model.visible=true;a.model.rotation.y=yaw
+      return true
+    }
+    return false
+  }
   function placeShopper(g,p){
     for(const shop of shops){
+      if(!first&&(shop.x-p.x)**2+(shop.z-p.z)**2<53**2)continue
       if(parties.some(other=>other.active&&other.shop===shop))continue
       if(!mapped.has(shop))mapped.set(shop,shoppingRoute(shop,choices,safe))
       const route=mapped.get(shop)
@@ -374,11 +407,11 @@ export function createCrowd(scene,city,low,encounter,soften){
     else g.dir*=-1
   }
   function place(g,p,traffic){
-    g.shop=null;g.route=null
+    g.shop=null;g.route=null;g.stopYaw=null
     g.crossing=null
     if(first&&g.near&&nearbyLane(g,p,traffic))return true
     if(g.shopping&&placeShopper(g,p))return true
-    if(placeCrossing(g,p,traffic))return true
+    if(placeCrossing(g,p,traffic)||placeCommuter(g,p))return true
     const close=first&&!parties[2].active?choices.filter(({lane,s})=>{
       const x=lane.x+lane.dx*s-p.x,z=lane.z+lane.dz*s-p.z
       return x*x+z*z<22**2&&x*Math.sin(p.yaw)+z*Math.cos(p.yaw)>7
@@ -400,6 +433,8 @@ export function createCrowd(scene,city,low,encounter,soften){
       if(traffic.some(a=>(a.x-x)**2+(a.z-z)**2<11))continue
       if(!g.members.every(a=>safe(x-a.lateral*dz,z+a.lateral*dx)))continue
       g.lane=lane;g.s=at;g.dir=random()>.5?1:-1;g.pace=1.05+random()*.67
+      if(g.commute)g.pace=1.48+random()*.29
+      if(g.pair)g.pace=1.04+random()*.26
       g.wait=random()<.19?random()*3.8:0
       g.until=3+random()*11;g.active=true;g.reverse=false
       for(const a of g.members){
@@ -649,7 +684,8 @@ export function createCrowd(scene,city,low,encounter,soften){
           encounter?.vehicleHit(a,a.hit.severity)
         }
       }
-      if(g.members.some(a=>a.chatUntil>encounter?.game.time))g.wait=Math.max(.4,g.wait)
+      if(g.members.some(a=>a.chatUntil>encounter?.game.time||a.startled>encounter?.game.time))g.wait=Math.max(.4,g.wait)
+      if(g.stopYaw!=null&&(!g.wait||g.members[0].fight))g.stopYaw=null
       if(g.members.some(a=>a.hit||a.fight))g.wait=Math.max(.56,g.wait)
       const {len}=g.lane
       g.wait=Math.max(0,g.wait-dt)
@@ -678,6 +714,10 @@ export function createCrowd(scene,city,low,encounter,soften){
           const nextLeg=g.stage+g.dir
           if(g.route?.[nextLeg]){
             g.stage=nextLeg;g.lane=g.route[nextLeg];g.s=g.dir>0?0:g.lane.len
+          }else if(g.route&&g.dir>0&&continueWalk(g)){
+            // Continue an errand onto the street rather than ping-ponging
+            // from the till to the same patch of pavement indefinitely.
+            g.route=null;g.shop=null;g.pace=1.18+random()*.28
           }else if(g.route||!continueWalk(g)){
             g.wait=g.route?3+random()*6:.52+random()*1.7
             g.reverse=true
@@ -735,6 +775,12 @@ export function createCrowd(scene,city,low,encounter,soften){
         if(a.grudge>encounter?.game.time&&dist(a,player)<6){a.notice=time+.5;a.rejoining=true}
         if(g.reacting||watching){a.baseX=a.x;a.baseZ=a.z}
         a.offsetX=a.offsetZ=0
+        if(a.startled>encounter?.game.time){
+          const d=Math.hypot(a.x-player.x,a.z-player.z)||1
+          const space=clamp(4.2-d,0,1.35)
+          a.offsetX+=(a.x-player.x)/d*space
+          a.offsetZ+=(a.z-player.z)/d*space
+        }
         if(vehicle||bicycle)avoid(a,player,vehicle||bicycle,dt)
         else{
           // Anticipate a walker moving towards us. Keep the chosen side
@@ -767,7 +813,7 @@ export function createCrowd(scene,city,low,encounter,soften){
         }
         // Keep space between passers-by even on the same path.
         for(const b of actors){
-          if(b===a||b.dead||!b.model.visible)continue
+          if(b===a||b.dead||!b.model.visible||Math.abs(b.x-a.baseX)>1.68||Math.abs(b.z-a.baseZ)>1.68)continue
           const rx=b.x-a.x,rz=b.z-a.z
           if(rx*rx+rz*rz>2.8)continue
           const gap=Math.abs(rx*dz-rz*dx)
@@ -794,10 +840,12 @@ export function createCrowd(scene,city,low,encounter,soften){
         if(move){a.x=px;a.z=pz}
         let yaw=Math.atan2(dx*g.dir,dz*g.dir)
         if(g.wait)yaw+=g.pair?Math.sign(a.lateral)*1.44*g.dir:.52*Math.sin(1.24*time+a.noise)
+        if(g.wait&&g.stopYaw!=null)yaw=g.stopYaw+.35*Math.sin(time+a.noise)
+        if(g.wait&&g.shop&&g.stage===0&&g.s<1.6)yaw=Math.atan2(g.shop.door[0]-a.x,g.shop.door[1]-a.z)
         if(a.rejoining&&!g.reacting&&vx*vx+vz*vz<.12)a.rejoining=false
         if((dodge||a.rejoining)&&distance>.12)yaw=heading
         if(a.notice>time&&!dodge&&g.wait)yaw+=clamp(turn(yaw,Math.atan2(player.x-a.x,player.z-a.z)),-1.15,1.15)
-        if(g.reacting||watching)yaw=Math.atan2(player.x-a.x,player.z-a.z)
+        if(g.reacting||watching||a.startled>encounter?.game.time)yaw=Math.atan2(player.x-a.x,player.z-a.z)
         const model=a.model
         model.rotation.y+=clamp(turn(model.rotation.y,yaw)*(1-Math.exp(-dt*7)),-dt*5.5,dt*5.5)
         const deck=city.data.park?.deckHeight(a.x,a.z)||0
@@ -807,7 +855,7 @@ export function createCrowd(scene,city,low,encounter,soften){
         // Accumulate actual travel through stops and turns between poses.
         a.travel=(a.travel||0)+speed*dt
         a.poseTime=(a.poseTime||0)+dt
-        if(filming||near<(low?24:36)**2||time>=(a.nextPose||0)){
+        if(filming||near<(low?16:23)**2||time>=(a.nextPose||0)){
           const talking=watching||g.reacting||g.pair&&g.wait>0&&!(a.notice>time)&&Math.sin(2*time+g.members[0].noise)*a.lateral>0
           let gaze=g.pair&&!g.wait?Math.sign(a.lateral)*g.dir*.54*Math.max(0,Math.sin(time*.72+a.noise)):0
           if(a.notice>time||near<4.2**2&&!g.wait){
@@ -817,7 +865,7 @@ export function createCrowd(scene,city,low,encounter,soften){
           }
           model.userData.tick(time,a.travel/(a.poseTime||1),false,talking,gaze,null,null,null,filming)
           a.travel=a.poseTime=0
-          a.nextPose=time+(near<(low?49:67)**2 ? .032 : .055)
+          a.nextPose=time+(near<(low?43:58)**2 ? .032 : .064)
         }
         matrix.makeRotationY(model.rotation.y).setPosition(a.x,deck+.025,a.z)
         shade.setMatrixAt(shade.count++,matrix)

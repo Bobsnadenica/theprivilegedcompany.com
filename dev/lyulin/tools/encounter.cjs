@@ -108,15 +108,27 @@ async function play(browser,touch,combat){
   await page.waitForSelector('body[data-pursuit=hold]')
   assert.match(await page.textContent('#alertValue'),/Арест след/)
   assert.equal(await page.isVisible('#punch'),touch)
-  await counter()
+  // Hold a combo on the arresting officer. Release if another officer
+  // takes over and wait for an actual hold before defending again.
+  const strike=async()=>{
+   if(!touch)return page.keyboard.down('g')
+   const box=await page.locator('#punch').boundingBox()
+   await page.mouse.move(box.x+box.width/2,box.y+box.height/2)
+   await page.mouse.down()
+  }
+  const release=()=>touch?page.mouse.up():page.keyboard.up('g')
+  await strike()
   await page.waitForSelector('body[data-pursuit=chase] #pursuit[data-level="1"]')
   assert.equal(await page.locator('#wantedStars .earned').count(),2)
   assert.match(await page.textContent('#alertTitle'),/Преследват те [2-5] полицаи/)
-  for(let i=0;i<2;i++){
-   await page.waitForSelector('body[data-pursuit=hold] #targetCue:visible')
-   await counter()
+  for(let i=0;i<5;i++){
+   await page.waitForSelector('body[data-pursuit=hold] #targetCue:visible, #pursuit[data-level="2"]')
+   await release()
+   if(await page.getAttribute('#pursuit','data-level')==='2')break
+   await strike()
    await page.waitForSelector('body[data-pursuit=chase]')
   }
+  await release()
   await page.waitForSelector('#pursuit[data-level="2"]')
   assert.equal(await page.locator('#wantedStars .earned').count(),3)
   console.log('Counter during hold, two calls for backup and temporary knockdown OK')

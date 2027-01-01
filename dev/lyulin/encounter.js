@@ -128,6 +128,20 @@ export class Encounter{
    }
   }
   s.hits++;s.recoil=.39;s.swing=null;s.timer=.78
+  if(!a.officer&&!s.driver){
+   const nerve=.5+.5*Math.sin(a.noise||0)
+   s.patience=4.2+nerve*2.6
+   s.pursuit=2.3+nerve*1.35
+   s.timer=s.hits===2?.41:.78
+   // Witnesses need a sightline and a cooldown. A fight across a wall
+   // or a passing car must not set the entire street in motion.
+   for(const b of this.actors){
+    if(b===a||b.officer||!visible(b)||b.fight||b.resident||b.waryUntil>g.time)continue
+    if(dist(b,a)>7||!this.sees(b,a))continue
+    b.startled=g.time+1.25+.8*nerve
+    b.waryUntil=g.time+4
+   }
+  }
   if(a.officer){
    s.reaction=0
    s.counter=!!this.hero.swing?.breakHold||s.hits>1
@@ -349,9 +363,14 @@ export class Encounter{
  }
  respond(a,dt){
   const g=this.game,p=g.person,f=a.fight,d=dist(p,a)
-  if(g.ride||g.passage||g.petTime>0||d>4.5||f.timer< -1.35){release(a);return}
+  f.patience=(f.patience??4.6)-dt
+  const flee=f.hits>=3||a.health<30
+  if(g.ride||g.passage||g.petTime>0||d>(flee?4.5:8.5)||
+     d>3.6&&p.speed>4&&Math.cos(p.yaw-bearing(a,p))>.5||
+     f.patience<=0||f.lost>1.3){release(a);return}
   f.timer-=dt
-  const flee=f.hits>=3||a.shopping||a.health<30
+  const clear=d<1.6?g.clearPath(a,p):this.sees(a,p)
+  f.lost=clear?0:(f.lost||0)+dt
   tickPose(f,dt,!flee)
   if(f.recoil>.19){
    face(a,p,dt)
@@ -363,9 +382,10 @@ export class Encounter{
    this.move(a,bearing(p,a),3.7,dt)
   }else{
    face(a,p,dt)
-   if(f.timer>0&&!f.swing&&d>1.03)this.move(a,a.yaw,Math.min(1.7,(d-1)/dt),dt)
-   if(f.timer<=0&&!f.swing&&d<1.46){
-    f.swing={age:0,contact:.29};f.timer=1.72
+   if(!clear)return
+   if(!f.swing&&d>1.01)this.move(a,a.yaw,Math.min(d>2?f.pursuit||3:2,(d-.98)/dt),dt)
+   if(f.timer<=0&&!f.swing&&d<1.24&&f.patience>.36){
+    f.swing={age:0,contact:.29};f.timer=1.55+.22*Math.sin(a.noise||0)
     f.hand=-f.hand
     g.sound('swing')
    }

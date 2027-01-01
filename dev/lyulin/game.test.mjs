@@ -310,7 +310,10 @@ test('Vladigerov 51 has a clear overview and keeps each real storefront at its o
  assert.equal(office.id,'n11964287569')
  assert.equal(office.block,block)
  assert.deepEqual(office.door,detail.businesses.find(s=>s.id===office.id).door)
- assert.equal(city.data.businesses.filter(s=>s.block===block&&s.front).length,3)
+ const row=city.data.businesses.filter(s=>s.block===block&&s.front)
+ assert.equal(row.filter(s=>!s.generic).length,3)
+ assert.equal(row.filter(s=>s.generic).length,2)
+ assert.equal(new Set(row.map(s=>s.door.join())).size,row.length)
  const road=city.street(visit.x,visit.z)
  assert.ok(road.d>road.w/2+.9&&!city.blocks(visit.x,visit.z,1)&&!city.obstacle(visit.x,visit.z,.8))
  const g=new Game(city)
@@ -397,7 +400,19 @@ test('school steps are confined to the front entrance and join the yard smoothly
 
 test('street visits, shared entrances and pins use distinct sourced records',()=>{
  const all=[...shops,...city.data.businesses]
- assert.equal(new Set(all.map(s=>s.id)).size,671)
+ assert.equal(all.filter(s=>!s.generic&&!s.shelters).length,671)
+ const market=all.find(s=>s.id==='market-4')
+ assert.equal(market.shelters.length,6)
+ assert.match(market.source,/pazari-zapad.bg\/images\/shema_liulin_4.pdf/)
+ assert.equal(all.filter(s=>s.directory).length,3)
+ assert.equal(new Set(all.map(s=>s.id)).size,all.length)
+ assert.ok(detail.local.length>=230&&detail.local.filter(s=>s.front).length>=210)
+ for(const s of all.filter(s=>s.generic)){
+  assert.match(s.source,/^https:\/\/www\.openstreetmap\.org\/(node|way)\/\d+$/)
+  assert.ok(s.mapped.length===2&&s.name!==s.brand&&s.en.startsWith(s.brand))
+  assert.ok(s.front||s.pinOnly)
+  assert.ok(!['vacant','closed','construction'].includes(s.category))
+ }
  assert.equal(detail.businesses.filter(s=>s.front).length,442)
  assert.equal(detail.businesses.filter(s=>s.pinOnly).length,60)
  assert.equal(city.data.canopies.size,17)
@@ -927,4 +942,41 @@ test('the installed school fences on both campuses can be crossed from either si
    assert.ok(jumped>=10)
   }
  }
+})
+
+test('shops attract pedestrians on both budgets, with a bounded, moving local population',()=>{
+ for(const low of [true,false]){
+  const game=new Game(city),scene=new Scene(),f=game.encounter
+  game.visit(city.data.businesses.find(s=>s.id==='n7252242817'))
+  const crowd=createCrowd(scene,city,low,f)
+  const frame=i=>crowd(1/30,i/30,game.person,game.traffic)
+  frame(0)
+  const residents=f.actors.filter(a=>!a.officer&&a.model.visible)
+  assert.ok(residents.length>=(low?20:37)&&residents.length<=(low?24:44))
+  const positions=residents.map(({x,z})=>({x,z}))
+  for(let i=1;i<=88;i++)frame(i)
+  assert.ok(residents.filter((a,i)=>dist(a,positions[i])>1).length>residents.length*.4)
+  assert.ok(residents.filter(a=>a.shopping&&city.data.businesses.some(s=>
+   s.front&&Math.hypot(s.door[0]-a.x,s.door[1]-a.z)<9)).length>=2)
+  assert.ok(residents.every(a=>a.model.visible&&Number.isFinite(a.x+a.z)))
+ }
+})
+test('continuous metal protection on Vladigerov keeps crossing points and centre lines open',()=>{
+ const local=world(city.data),add=local.addBarrier,runs=[]
+ local.addBarrier=(...args)=>{
+  const segment=add(...args)
+  if(segment.surface==='guard_rail')runs.push(segment)
+  return segment
+ }
+ barriers(new Scene(),local,true)
+ let length=0
+ for(const {a,b,c,d} of runs){
+  const x=(a+c)*.5,z=(b+d)*.5,road=local.street(x,z)
+  if(road.name!=='бул. Панчо Владигеров')continue
+  length+=Math.hypot(a-c,b-d)
+  assert.ok(road.d>3.1)
+  assert.equal(local.obstacle(x,z,.15).kind,'metal')
+  assert.ok(city.data.crossings.every(([u,v])=>(x-u)**2+(z-v)**2>4.65**2))
+ }
+ assert.ok(length>2400&&length<3400)
 })

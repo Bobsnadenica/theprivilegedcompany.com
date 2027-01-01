@@ -1,4 +1,5 @@
 import * as T from '../wreckshift/vendor/three.module.min.js'
+import {boulevardRails,onBoulevard} from './median.js?v=life52'
 import {start,spawn,walk} from './world.js'
 
 // One panel per instance. Local +Z follows the line, X is across the curb.
@@ -69,9 +70,10 @@ function panel(kind,low){
     else indexes.push(i,i+2,i+1,i,i+3,i+2)
    }
    if(!low){
+    for(const y of [.511,.716])piece(0x596066,.133*s,y,-1.16,.019,.039,.037)
     piece(0x505c60,.14*s,.61,-1.16,.045,.147,.122)
     piece(s>0?0xfef5de:0xfa6731,.167*s,.61,-1.16,.019,.106,.086)
-   }
+   }else piece(s>0?0xfff5dd:0xed5524,.137*s,.61,-1.16,.034,.114,.087)
   }
   piece(0xa6b1b8,0,.80,0,.145,.024,2.5)
  }else if(wall){
@@ -147,10 +149,13 @@ function plan(city,register){
   keep.put(x,z,9,s.x,s.z)
   if(r.d<48)keep.put(s.x,s.z,6,r.x,r.z)
  }
- for(const [w,,, ...xy] of data.roads){
+ const boulevard=zones(),clearance=zones()
+ for(const road of data.roads){
+  const [w,,, ...xy]=road,divided=onBoulevard(data,road)
   for(let j=2;j<xy.length;j+=2){
    const margin=w>=6?.26:w>=4?.9:.42
-   keep.put(xy[j-2],xy[j-1],w/2+margin,xy[j],xy[j+1])
+   if(divided)clearance.put(xy[j-2],xy[j-1],Math.max(3.42,w/2-.74),xy[j],xy[j+1])
+   ;(divided?boulevard:keep).put(xy[j-2],xy[j-1],w/2+margin,xy[j],xy[j+1])
   }
  }
  for(const path of data.rails||[]){
@@ -161,7 +166,7 @@ function plan(city,register){
   }
  }
  function blocked(x,z){
-  return keep.has(x,z)||installed.has(x,z)||!city.inside({x,z},1)||city.blocks(x,z,.29)
+  return keep.has(x,z)||boulevard.has(x,z)||installed.has(x,z)||!city.inside({x,z},1)||city.blocks(x,z,.29)
  }
  function section(x,z,u,v,kind,median=false){
   const len=Math.hypot(u-x,v-z)
@@ -205,6 +210,14 @@ function plan(city,register){
  for(const [kind,...xy] of data.fences||[]){
   for(let j=2;j<xy.length;j+=2)section(xy[j-2],xy[j-1],xy[j],xy[j+1],kind)
  }
+ // Don't block adjacent panels of the same run with our own spacing checks.
+ const dividers=[]
+ boulevardRails(data,(x,z)=>keep.has(x,z)||installed.has(x,z)||clearance.has(x,z)||
+  !city.inside({x,z},1)||city.blocks(x,z,.29),(a,b,c,d)=>dividers.push([a,b,c,d]))
+ for(const [a,b,c,d] of dividers){
+  register('guard_rail',a,b,c,d,1)
+  installed.put(a,b,1.3,c,d)
+ }
  for(const road of data.roads){
   const [w,one,id,...xy]=road
   if(w<6.5||(!id&&w<7.5))continue
@@ -213,6 +226,7 @@ function plan(city,register){
    if(Math.hypot(x-a,z-b)<6)continue
    const yaw=Math.atan2(x-a,z-b)
    for(const side of [-1,1]){
+    if(side===-1&&onBoulevard(data,road))continue
     if(data.metroLanes?.get(road)?.sections.get(j)?.[side])continue
     const edge=walk({x:0,z:0},yaw,0,(w/2+.44)*side)
     section(a+edge.x,b+edge.z,x+edge.x,z+edge.z,'',one&&side===-1&&w>=7.5)

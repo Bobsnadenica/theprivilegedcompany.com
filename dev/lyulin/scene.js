@@ -26,26 +26,26 @@ import {handset,streetPhoto} from './handset.js?v=links51'
 import {ease} from './street-stories.js?v=links51'
 import {carShot} from './car-shot.js?v=links51'
 import {glassBurst} from './glass.js'
-import {stationCars} from './yoanna.js?v=ride40'
+import {stationCars} from './yoanna.js?v=life52'
 import {parked,curbPose,curbRows,slivnitsaParking,CarIndex} from './parking.js?v=city20'
-import {parkedFleet} from './park-fleet.js?v=film50'
+import {parkedFleet} from './park-fleet.js?v=life52'
 import {streetView} from './sight.js?v=fast1'
 import {debris} from './car-debris.js'
-import {barriers} from './barriers.js?v=motors21'
+import {barriers} from './barriers.js?v=life52'
 import {wreckage} from './wreckage.js?v=street1'
-import {architecture} from './streetscape.js?v=halls42'
+import {architecture} from './streetscape.js?v=life52'
 import {forecourts} from './forecourts.js'
-import {localShops} from './local-shops.js?v=halls42'
+import {localShops} from './local-shops.js?v=life52'
 import {shopfronts} from './shopfronts.js'
-import {createBuildings} from './buildings.js?v=links51'
-import {createVehicle,busDisplay,vehicleSkin} from './vehicles.js?v=film50'
+import {createBuildings} from './buildings.js?v=life52'
+import {createVehicle,busDisplay,vehicleSkin} from './vehicles.js?v=life52'
 import {createPerson,createDog,footContact} from './people.js?v=ride40'
-import {createCrowd} from './crowd.js?v=links51'
+import {createCrowd} from './crowd.js?v=life52'
 import {walker} from './indoor-kit.js?v=links51'
 import {tarnovoScene} from './tarnovo-scene.js?v=links51'
 import {schoolParking} from './school-parking.js?v=street2'
-import {landmarks} from './landmarks.js?v=links51'
-import {streets,softenForeground} from './streets.js?v=film50'
+import {landmarks} from './landmarks.js?v=life52'
+import {streets,softenForeground} from './streets.js?v=life52'
 import {clamp,walk,dist,turn} from './world.js'
 
 import {effects} from './effects.js?v=film50'
@@ -318,7 +318,7 @@ export function graphics(canvas,game,low,photo=null,guidance=()=>null){
    const detailed=v===game.ride||action||v.wipers||v.brokenWindow
    const threshold=(quality==='high'?14:low?7:10)+(model&&!cheap?3:0)
    const far=low?25:37
-   const simple=detailed?false:v.type!=='car'?cheap:
+   const simple=detailed?false:bus?d2>((low?36:62)+(cheap?0:12))**2:v.type!=='car'?cheap:
     d2>(far+(cheap===2?-4:0))**2&&!v.damage?2:d2>threshold*threshold
    if(hinge!==swing||cheap!==simple||spec!==skin||
       broken!==(v.brokenWindow||0)||raised!==!!v.wipers){
@@ -410,7 +410,7 @@ export function graphics(canvas,game,low,photo=null,guidance=()=>null){
   const signs=new T.Group()
   if(city.buses?.length)busDisplay(signs,city.buses[0].route)
   fx.prepare([...warm,signs])
-  for(const label of signs.children)label.geometry.dispose()
+  // The destination display geometry is shared by the whole fleet.
  }
  if(window.requestIdleCallback)window.requestIdleCallback(prepare,{timeout:750})
  else setTimeout(prepare,0)
