@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {createPerson} from './people.js'
-import {decodeHead,loadFaces} from './faces.js?v=life22'
+import {decodeHead,loadFaces} from './faces.js?v=human23'
 import {parkedTier} from './park-fleet.js'
 import {curbPose} from './parking.js'
 import {walk} from './world.js'
@@ -67,7 +67,7 @@ test('One optional load, reusable articulated faces, complete fallback and rever
   if(!seed){
    assert.ok(f.morphTargetInfluences[0]>.8)
    const poses=new Set()
-   const attrs=f.geometry.attributes
+   let scalp
    for(const outfit of [0,1,2,3,4,5,6,7,0]){
     model.userData.dress({outfit,age:35,colours:new Map()})
     model.userData.tick(2.17)
@@ -80,7 +80,17 @@ test('One optional load, reusable articulated faces, complete fallback and rever
     assert.ok(f.geometry.index.count<full.index.count)
     model.userData.detail(true)
     assert.equal(f.geometry,full)
-    assert.equal(f.geometry.attributes.complexion.count,attrs.position.count)
+    const {position,complexion,grain}=full.attributes
+    assert.equal(complexion.count,position.count)
+    assert.equal(grain.count,position.count)
+    for(const morph of full.morphAttributes.position)assert.equal(morph.count,position.count)
+    if(outfit%3===0){
+     scalp??=position.count
+     assert.equal(full.index.count,full.userData.streetEnd)
+    }else{
+     assert.ok(position.count>scalp&&position.count<scalp+7000)
+     assert.ok(full.index.count>full.userData.streetEnd)
+    }
    }
    assert.ok(poses.size>=5)
   }

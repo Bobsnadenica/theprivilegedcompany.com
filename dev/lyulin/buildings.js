@@ -1,4 +1,4 @@
-import {swatch} from './finishes.js?v=life22'
+import {swatch} from './finishes.js?v=human23'
 import {boulevardFace} from './yoanna.js?v=motors21'
 import * as T from '../wreckshift/vendor/three.module.min.js'
 import {drawCorner,drawNeighbour} from './vladigerov.js'

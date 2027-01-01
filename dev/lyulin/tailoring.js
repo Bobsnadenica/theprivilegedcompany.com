@@ -43,18 +43,28 @@ export function tailored(){
      vec2 loom=vec2(p.x+.54*p.z,p.y-.095*p.z);
      float twill=texture2D(clothMap,loom*1.63).r;
      float worn=texture2D(clothMap,loom*.79).r;
-     float wrinkles=sin(p.y*104.+12.*p.x+28.*p.z+1.6*sin(25.*p.x)+worn);
-     float crease=1.-smoothstep(.012,.148,min(abs(p.y-.487),min(abs(p.y-.198),abs(p.y-1.024))));
-     float folds=pow(max(0.,wrinkles),3.)*(.25+.75*crease);
-     float drape=sin(67.*p.y+11.*p.x+2.7*sin(13.*p.x+27.*p.z+2.*worn)-21.*p.z);
-     folds+=.78*pow(max(0.,drape),4.)*smoothstep(.64,.83,p.y);
+     // Bias folds towards the loaded side of each joint. A jacket hangs
+     // from the shoulders and bunches at the waist, elbow and wrist.
+     float x=abs(p.x),outer=smoothstep(.15,.21,x);
+     float y=p.y+.021*sin(31.*p.z+16.*x)+.015*worn;
+     float elbow=1.-smoothstep(.012,.148,abs(y-1.05));
+     float slack=1.-smoothstep(.008,.113,min(abs(y-.505),abs(y-.167)));
+     float waist=1.-smoothstep(.024,.146,abs(y-.99));
+     float bunch=mix(slack+.87*waist,elbow,outer);
+     float ripple=sin(93.*y+15.*p.x-22.*p.z+1.6*sin(27.*x+41.*p.z));
+     float folds=pow(max(0.,ripple),3.)*bunch;
+     float tension=sin(51.*(y-1.3)+28.*x+1.9*sin(17.*p.x-16.*p.z)+2.*worn);
+     float seam=smoothstep(.83,1.08,y)*(1.-smoothstep(1.19,1.38,y));
+     folds+=.6*pow(max(0.,tension),3.)*seam;
+     float cavity=smoothstep(.09,.166,x)*(1.-smoothstep(.168,.24,x))*
+       (1.-smoothstep(.01,.108,abs(p.z)))*smoothstep(.85,1.16,p.y)*(1.-smoothstep(1.24,1.4,p.y));
      float cuff=1.-smoothstep(.004,.033,min(abs(p.y-.116),abs(p.y-.915)));
      float knit=sin(630.*(p.x+p.z*.49))*(1.-smoothstep(.002,.006,fwidth(p.x)))*cuff;
      float faded=clamp(.285+.97*twill+.38*worn+.042*knit,.52,1.28);
      float dirt=1.-smoothstep(.01,.32,p.y);
-     diffuseColor.rgb*=mix(1.,faded*(1.-folds*.19),textile);
+     diffuseColor.rgb*=mix(1.,faded*(1.-folds*.18-.36*cavity),textile);
      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.112,.084,.061),dirt*.38*worn);
-     relief=textile*(folds*.0027+(twill-.5)*.0014+(worn-.5)*.002);
+     relief=textile*(folds*.0023+(twill-.5)*.00096+(worn-.5)*.0012);
     #endif`)
    .replace('#include <roughnessmap_fragment>','float roughnessFactor=mix(.59,.87,textile);')
    .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>

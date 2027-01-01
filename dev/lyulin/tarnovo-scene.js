@@ -1,5 +1,5 @@
 import * as T from '../wreckshift/vendor/three.module.min.js'
-import {interiorKit} from './indoor-kit.js?v=life22'
+import {interiorKit} from './indoor-kit.js?v=human23'
 import {rand} from './world.js'
 import {siteYaw,streetYaw} from './tarnovo.js?v=street2'
 

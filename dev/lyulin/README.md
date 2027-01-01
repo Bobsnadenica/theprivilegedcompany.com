@@ -235,6 +235,14 @@ The fence follows the [school grounds](https://www.openstreetmap.org/way/1734057
 
 When updating the OSM export, check the plot and wing keys in `school56.js`. The collision model and map share the same fence segments. Test the direct approach, all three gates and the stairs with `node --test dev/lyulin/game.test.mjs`.
 
+### Lyulin City 2.3 · character movement
+
+Walking and running use 40 samples per complete left/right stride, indexed by metres travelled. [The sampler and leg solver](./locomotion.js) combine the recorded motion of the pelvis, shoulders, elbows and ankles with heel and toe contact, a shared hip height limit and the game's own stair, landing and turning controls. The original interaction poses are layered afterwards. Clothing bends across the elbow and knee. The detailed cut adds tapered hair strands only to the close-up face index buffer.
+
+[CMU walk 35_01](https://github.com/una-dinosauria/cmu-mocap/blob/09a07f54f3bbb58797325f009282d0b2048a2871/data/035/35_01.bvh) and [run 09_11](https://github.com/una-dinosauria/cmu-mocap/blob/09a07f54f3bbb58797325f009282d0b2048a2871/data/009/09_11.bvh) use Bruce Hahne's [BVH conversion and usage terms](https://github.com/una-dinosauria/cmu-mocap/blob/09a07f54f3bbb58797325f009282d0b2048a2871/READMEFIRST.txt). The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.
+
+The two original files stay outside the deployment. To regenerate [motion-data.js](./motion-data.js) from this directory, place both BVHs in a folder and run `python3 tools/motion.py /path/to/folder` with NumPy and SciPy installed. Add `--check` to compare against the committed samples. The offline tool checks both input hashes before resampling. The browser only loads the compiled track and needs no external motion service.
+
 ### Lyulin City 2.2 · at street level
 
 - Eye surfaces, lids, speech and small glances share the existing portrait draw. The investigator has several face variants. A compact [skin chart](textures/skin.webp) adds close-range detail from the two head maps credited below. The base mesh retains baked colour if this extra texture is unavailable.

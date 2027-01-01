@@ -1,7 +1,8 @@
-import {fitPortrait} from './faces.js?v=life22'
-import {tailored} from './tailoring.js?v=life22'
+import {fitPortrait} from './faces.js?v=human23'
+import {tailored} from './tailoring.js?v=human23'
 import {vertices,triangles} from './portrait.js?v=real1'
 import {stride} from './gait.js'
+import {stridePose,sample,plant} from './locomotion.js?v=human23'
 import * as T from '../wreckshift/vendor/three.module.min.js'
 
 // One vertex-coloured skin per character. The rig is modelled at rest with +Z
@@ -41,8 +42,8 @@ function rig(custom=false){
     const v=origins[j.i]
     const Y=v.y+y,X=v.x+x,Z=v.z+z
     const fabricWeight=skinColour&&Y<1.447&&!isSkin&&j.i!==2?1:0
-    const pinch=fabricWeight&&clip(1-Math.min(abs(Y-.49),abs(Y-.2),abs(Y-1.024))/.128)
-    const crease=pinch&&pinch*.0038*sin(101*Y+6*X+19*Z+sin(31*X))
+    const pinch=fabricWeight&&clip(1-Math.min(abs(Y-.49),abs(Y-.2),abs(Y-1.024))/.101)
+    const crease=pinch&&pinch*.0029*sin(87*Y+26*X+25*Z+sin(39*X))
     xyz.push(X+Math.sign(X)*crease,Y,Z+Math.sign(Z)*crease)
     fabric.push(fabricWeight)
     if(fabricWeight)shade*=1-.18*clip(1-abs(Y-1.4)/.09)-.14*clip(1-abs(Y-.843)/.087)
@@ -77,7 +78,9 @@ function rig(custom=false){
     }
   }
   function lid(j,x,y,z,a,n,top){
-    const center=point(j,x,y,z,top?1:.67)
+    // Caps share the same bone pair and blend as the ring they close.
+    // Otherwise an ankle cuff leaves its centre attached to the thigh.
+    const center=point(j,x,y,z,top?1:.67,bones[boneIdx[4*a+1]],weights[4*a+1])
     for(let i=0;i<n;i++){
       const next=a+(i+1)%n
       if(top)indices.push(center,a+i,next)
@@ -157,6 +160,62 @@ function rig(custom=false){
     }
     for(const seam of stitches)line(j,0xa77b55,.00094,seam,4)
   }
+  // Three woven tapes are part of the same rings as the garment. This
+  // keeps seams, normals and joint weights continuous at full flexion.
+  function tailoredPanel(j,lower,k,colour,tape,rows){
+    const cuts=[]
+    for(let i=0;i<24;i++){
+      const a=TAU*i/24
+      if(abs(a-PI/2)>.41)cuts.push([k*a,colour])
+    }
+    for(const n of [-1,0,1]){
+      const mid=PI/2+n*.225
+      cuts.push([k*(mid-.081),colour],[k*(mid-.068),tape],[k*mid,tape],
+        [k*(mid+.068),tape],[k*(mid+.081),colour])
+    }
+    cuts.sort((a,b)=>a[0]-b[0])
+    let previous
+    const count=cuts.length
+    for(const [h,w,d,sz=0,sx=0,blend=0] of rows){
+      const start=xyz.length/3
+      for(const [a,ink] of cuts){
+        paint(ink)
+        const hem=ink===tape?.001:0
+        const fore=cos(a),outer=k*sin(a)
+        // Fuller outside seam, small crease on the inside of the elbow.
+        const tuck=4*blend*(1-blend)*Math.max(0,fore)*.004
+        const shade=.97-.1*Math.max(0,-outer)-.048*fore*fore
+        point(j,sx+(w+hem)*sin(a),h,sz+(d+hem)*fore-tuck,shade,lower,blend)
+      }
+      if(previous!=null)strip(previous,start,count)
+      else lid(j,sx,h,sz,start,count,false)
+      previous=start
+    }
+    const [y,,,z=0,x=0]=rows.at(-1)
+    lid(j,x,y,z,previous,count,true)
+  }
+  // Sweep a foot-shaped last. Narrow heel, recessed arch and raised toe.
+  function trainer(j,k,rows){
+    let previous
+    const n=28
+    for(const [height,width,length,centre,c] of rows){
+      paint(c)
+      const start=xyz.length/3
+      for(let i=0;i<n;i++){
+        const a=TAU*i/n,t=cos(a),u=sin(a)
+        const arch=(1-smooth(abs(t+.27)/.48))*smooth(-k*u)
+        const out=width*(1-.18*smooth(-t)-.124*arch)
+        const toes=smooth((t-.53)/.47)
+        point(j,out*pow(u,.74)-k*.006*toes,height+.016*toes+.008*arch,
+          centre+length*pow(t,.82),.95-.17*arch)
+      }
+      if(previous!=null)strip(previous,start,n)
+      else lid(j,0,height,centre,start,n,false)
+      previous=start
+    }
+    const [y,,,z]=rows.at(-1)
+    lid(j,0,y,z,previous,n,true)
+  }
   function visor(j,points,top,under){
     for(const [i,[x,y,z]] of points.entries()){
       const offset=xyz.length/3
@@ -199,7 +258,7 @@ function rig(custom=false){
     tick(0,0)
     return group
   }
-  return {bone,form,oval,band,line,finish,portrait,mark,skinTone,webbing,visor}
+  return {bone,form,oval,band,line,finish,portrait,mark,skinTone,webbing,visor,tailoredPanel,trainer}
 }
 
 // Advance phase from elapsed time, preserving the stride when the speed
@@ -257,8 +316,8 @@ function upperBody(chest,head,limbs,state){
     if(limb.hand){
       limb.hand.rotation.x=mix(limb.hand.rotation.x,-.29,guard)
       limb.hand.scale.set(1+.17*guard,1-.14*guard,1+.06*guard)
-      limb.fingers.rotation.z=-k*1.52*guard
-      limb.tips.rotation.z=-k*1.36*guard
+      limb.fingers.rotation.z=mix(limb.fingers.rotation.z,-k*1.52,guard)
+      limb.tips.rotation.z=mix(limb.tips.rotation.z,-k*1.36,guard)
     }
   }
 }
@@ -640,9 +699,13 @@ function resident(seed,shopping,officer,role){
     const arm=bone(chest,side*shoulder,.417),elbow=bone(arm,0,-.3)
     const bag=shopping&&side===1?bone(elbow,.014,-.34,.005):null
     legs.push({side,hip,knee,foot,arm,elbow,bag})
-    form(hip,denim,0,0,0,[[-.472,.064,.069,0,0,1],[-.42,.064,.07,.008,0,.5],
-      [-.361,.065,.072,.006],[-.323,.064,.074],[-.125,.086,.099,-.005],[.026,.088,.11,-.009]],10,.91,knee)
-    form(knee,denim,0,0,0,[[-.397,.051,.056],[-.347,.058,.061,.003],[-.318,.05,.058,-.004],[-.301,.054,.059,-.006],[-.17,.064,.075,-.014],[-.079,.061,.066],[.008,.058,.065,.008]],10,.91)
+    // A continuous trouser and sleeve, with fewer caps than separate limb
+    // meshes. At street distance the highest contrast cue is the silhouette.
+    form(hip,denim,0,0,0,[
+      [-.817,.049,.054,0,0,1],[-.767,.057,.061,.003,0,1],[-.738,.049,.057,-.004,0,1],
+      [-.681,.055,.065,-.01,0,1],[-.581,.066,.074,-.014,0,1],[-.492,.063,.071,-.004,0,1],
+      [-.455,.061,.071,.003,0,.81],[-.418,.064,.076,.008,0,.46],[-.368,.063,.072,.005],
+      [-.268,.073,.086,.005],[-.127,.086,.103,-.002],[.026,.088,.111,-.009]],10,.94,knee)
     band(knee,shade(denim,1.23),0,-.374,0,.055,.013,.056)
     band(foot,long?ink:0x928e87,0,-.06,.046,.071,.016,.143,.57)
     form(foot,shoes,0,0,0,[[-.047,.07,.143,.046],[-.01,.066,.135,.04],[.026,.06,.077,.003],[.058,.053,.061]])
@@ -650,9 +713,12 @@ function resident(seed,shopping,officer,role){
     line(foot,long?leather:trim,.006,[[side*.065,-.026,.119],[side*.062,.009,.03],[side*.057,-.009,-.058]])
     for(let j=0;j<4;j++)line(foot,long?leather:trim,.0035,[[-.029,.026-.01*j,.068+.018*j],[0,.032-.01*j,.074+.018*j],[.029,.021-.01*j,.079+.018*j]],5)
     tiny.push([lace,mark()])
-    form(arm,coat,0,0,0,[[-.36,.056,.063,0,0,1],[-.314,.059,.065,-.004,0,.64],[-.295,.062,.07,.001,0,.46],[-.208,.058,.068],
-      [-.073,.073,.081],[-.014,.078,.084,0,-side*.008],[.011,.071,.077,0,-side*.016],[.034,.058,.061,0,-side*.023],[.048,.033,.039,0,-side*.035]],10,.95,elbow)
-    form(elbow,coat,0,0,0,[[-.27,.039,.043],[-.227,.048,.052],[-.212,.044,.049,.003],[-.095,.059,.064],[-.055,.058,.063,-.004],[-.039,.06,.066],[.008,.054,.06]])
+    form(arm,coat,0,0,0,[
+      [-.57,.039,.043,0,0,1],[-.527,.048,.052,0,0,1],[-.512,.044,.049,.003,0,1],
+      [-.409,.057,.063,.005,0,1],[-.358,.058,.063,-.002,0,1],[-.331,.055,.062,-.004,0,.85],
+      [-.3,.056,.064,-.004,0,.5],[-.268,.056,.063,0,0,.09],[-.208,.058,.066,.002],
+      [-.118,.069,.074,.002],[-.062,.072,.078],[-.014,.074,.081,0,-side*.006],
+      [.014,.068,.074,0,-side*.015],[.035,.056,.061,0,-side*.026],[.053,.032,.039,0,-side*.041]],9,.95,elbow)
     band(elbow,athletic?trim:shade(coat,.71),0,-.258,0,.046,.017,.048)
     if(officer){
       band(arm,0x284b84,side*.063,-.11,0,.017,.041,.042)
@@ -693,6 +759,7 @@ function resident(seed,shopping,officer,role){
     band(chest,shade(leather,1.3),.14,.087,.119,.099,.044,.056)
     band(chest,0xe0ba69,.14,.045,.174,.017,.012,.007)
   }
+  const track=stridePose(legs)
   let film,record=0
   const temperament=pick(.93,1,1.055),age=grandpa||hair===0xb7b2ac
   let phase=seed*.531%1,last=0,walk=0,pace=0,look=0,talk=0
@@ -702,35 +769,38 @@ function resident(seed,shopping,officer,role){
     const a=1-Math.exp(-dt*11)
     pace=mix(pace,clip(speed/scale,0,3.8),a)
     walk=mix(walk,smooth(speed/.78),a)
+    if(walk<.0001)walk=0
     look=mix(look,gaze,1-Math.exp(-dt*4))
     talk=mix(talk,chat?1:0,1-Math.exp(-dt*5))
     const cycle=clip((.93+.37*pace)*temperament,1.04,2.52)
     phase=(phase+dt*speed/(scale*cycle))%1
-    const p=phase*TAU,stride=cos(p),sway=sin(p),run=smooth((pace-1.6)/1.9)
-    root.position.y=.902+.003*sin(2*t)+walk*(-.028-(.02+.013*run)*cos(2*p))
-    root.position.x=.027*sway*walk+.016*sin(t*1.6)*(1-walk)
-    root.rotation.set(0,-.095*stride*walk,-.015*sway*walk)
-    chest.rotation.set(.025+(age?.076:0)+run*.157+.01*sin(2*t),.195*stride*walk,.032*sway*walk+(shopping?.022:0))
-    head.rotation.set(-chest.rotation.x*.63+.019*sin(2*t)+talk*.053*sin(t*5),look-.076*stride*walk+.13*sin(.83*t),.023*sin(1.7*t))
+    const p=phase*TAU,sway=sin(p),run=smooth((pace-1.6)/1.9)
+    const m=walk?sample(track,phase,run):track,rest=1-walk
+    const amplitude=walk*(age?.78:shopping?.85:temperament)
+    // Let the shoulders follow a sustained look after the head turns.
+    // Avoid overriding aimed interactions or a character already falling.
+    const facing=hit||fight||part||witness?0:look*(.28-.14*walk)
+    const lean=rest*(.013*sin(t*.71)+.011*sin(1.34*t))
+    root.position.y=.906+.003*sin(2*t)+walk*(-.024+run*.016+m[1])
+    root.position.x=m[0]*amplitude+lean
+    root.rotation.set(0,m[2]*amplitude+.34*facing,.62*m[3]*amplitude)
+    chest.rotation.set(.046+(age?.076:0)+walk*(.116+m[6]*.7)+.009*sin(2*t),
+      m[4]*amplitude-root.rotation.y+.05*talk*sin(t*3)+facing,m[5]*amplitude-root.rotation.z+.57*lean+(shopping?.022:0))
+    head.rotation.set(-chest.rotation.x*.63+.019*sin(2*t)+talk*.053*sin(t*5),
+      look-facing-.73*m[4]*amplitude+.105*sin(.83*t),.019*sin(1.7*t)-m[5]*amplitude*.76)
+    plant(root,legs,m,phase,cycle,walk,run)
     eyes.scale.y=1-.92*Math.max(0,1-abs(t%3.73-1.74)/.086)
-    for(const {side,hip,knee,foot,arm,elbow,bag,palm} of legs){
+    for(const {side,track:j,arm,elbow,bag,palm} of legs){
       palm.rotation.set(-.065+walk*.095*sin(p-.32)*side,side*.074,side*.035*sin(t*1.41))
-      // The planted half of each stride travels backwards at road speed.
-      // Swing follows an eased arc with heel strike and rolling toe-off.
-      const u=(phase+(side<0?.5:0))%1,f=clip(2*u-1),flight=sin(PI*f)
-      const reach=(u<.5?.25-u:.5*smooth(f)-.25)*Math.min(cycle,1.76)
-      const z=walk*(reach-.008*stride*side)
-      const pitch=walk*(-.135*stride*side+flight*(.226+.32*run))
-      const lift=walk*(.083+run*.106)*flight+Math.max(-pitch*.09,pitch*.173)
-      const drop=root.position.y-.076-lift,bend=2*Math.acos(clip(Math.hypot(drop,z)/.84))
-      // Rebuild the entire pose, including lateral tilt, on every frame.
-      // Neighbours keep their skeleton when they return to the crowd.
-      hip.rotation.set(Math.atan2(-z,drop)-bend*.5,0,0)
-      knee.rotation.x=bend
-      foot.rotation.set(pitch-hip.rotation.x-bend,0,0)
-      const speaking=side<0?talk*(.54+.34*sin(t*3.8)):0
-      arm.rotation.set(.129+walk*stride*side*(bag?.105:.32+run*.245)-speaking*.36,0,side*(bag?.249:.111+.018*sin(2.4*t)+speaking*.25))
-      elbow.rotation.x=bag?-.165:-.22-.126*walk-.39*run-speaking*1.05
+      // Give a speaker a lead hand, a response, and gaps between phrases.
+      const lead=side===(shopping||seed%2?-1:1)
+      const beat=.5+.5*sin(t*(2.33+.13*(seed%4))+side+.36*sin(t*1.5))
+      const speaking=bag?0:talk*(lead?.38+.59*beat:.43*beat*beat)
+      palm.rotation.y-=side*speaking*.81
+      const swing=amplitude*(bag?.24:1)
+      arm.rotation.set(.129+swing*(m[j+7]*1.23-.13)-speaking*.36+rest*.037*sin(.97*t+side),-side*(.19*run*swing+.26*speaking),
+        side*(bag?.249:.109+.018*sin(2.4*t)+speaking*.25+swing*m[j+8]*.54))
+      elbow.rotation.x=bag?-.165:mix(-.25,-m[j+9]*.85,walk)-speaking*1.05
       if(bag){
         bag.rotation.x=-chest.rotation.x-arm.rotation.x-elbow.rotation.x+.104*walk*sin(p-.58)
         bag.rotation.z=-arm.rotation.z-chest.rotation.z+.045*sway*walk
@@ -780,6 +850,9 @@ function resident(seed,shopping,officer,role){
         stance.knee.rotation.x=mix(stance.knee.rotation.x,bend,weight)
         stance.foot.rotation.set(-stance.hip.rotation.x-stance.knee.rotation.x,0,-roll)
         // Chamber the knee, reach the handset, then fold before lowering.
+        // Here the lateral correction aims a raised foot, so rotate about
+        // the local axis after flexing, not around the walking support axis.
+        strike.hip.rotation.order='XYZ'
         strike.hip.rotation.x=mix(strike.hip.rotation.x,-1.47-.78*snap,lift)
         strike.hip.rotation.z=-(.1+.5*(part.offset||0))*lift
         strike.knee.rotation.x=mix(strike.knee.rotation.x,1.64-1.24*snap,lift)
@@ -816,7 +889,7 @@ function resident(seed,shopping,officer,role){
 
 export function createPerson(seed=0,shopping=false,officer=false,role=null){
   if(seed!==0)return resident(seed,shopping,officer,role)
-  const {bone,form,oval,band,line,finish,mark,skinTone,webbing,visor}=rig(true)
+  const {bone,form,oval,band,line,finish,mark,skinTone,webbing,visor,tailoredPanel,trainer}=rig(true)
   const skin=0xbc805f,ear=0x9d5a40,fade=0x49332b,hair=0x251d1c,stubble=0x594036
   skinTone(skin)
   const jersey=0x253136,panel=0x1c242c,rib=0x141b20,piping=0xe6e1d7,leather=0x724532,edge=0x3f291f
@@ -858,8 +931,8 @@ export function createPerson(seed=0,shopping=false,officer=false,role=null){
   // Tucked under the hood, over the shoulder and back into the pouch.
   webbing(spine,[
    [-.08,.116,-.145,0,0,-1],[-.057,.193,-.136,0,0,-1],[.014,.297,-.152,0,0,-1],
-   [.072,.384,-.147,.3,0,-1],[.117,.454,-.097,.5,.5,-1],[.144,.49,-.057,.3,1,-.6],
-   [.149,.509,-.009,.35,1,0],[.147,.5,.039,.45,1,.56],[.138,.466,.086,.55,.4,.9],
+   [.072,.384,-.147,.3,0,-1],[.117,.454,-.097,.5,.5,-1],[.14,.483,-.057,.3,1,-.6],
+   [.142,.498,-.009,.35,1,0],[.141,.49,.039,.45,1,.56],[.136,.465,.083,.55,.4,.9],
    [.11,.424,.132,.52,.33,1],[.071,.37,.166,.33,.13,1],[.038,.329,.173,.18,0,1],
    [-.015,.269,.163,0,0,1],[-.072,.207,.146,-.28,0,1],[-.119,.155,.118,-.68,0,1],
    [-.165,.113,.087,-1,0,.56],[-.189,.083,.045,-1,0,.32],[-.196,.067,0,-1,0,0],
@@ -913,49 +986,61 @@ export function createPerson(seed=0,shopping=false,officer=false,role=null){
     const arm=bone(spine,k*.199,.414),elbow=bone(arm,0,-.309),hand=bone(elbow,0,-.244)
     const fingers=bone(hand,0,-.087),tips=bone(fingers,0,-.037)
     joints.push({k,hip,knee,foot,arm,elbow,hand,fingers,tips})
-    // Tapered track trousers, ribbed cuffs and stitched side stripes.
-    const thigh=[[-.491,.067,.074,0,0,1],[-.439,.067,.082,.006,0,.64],[-.413,.075,.082,.005,0,.43],
-      [-.391,.069,.076,.004,0,.23],[-.331,.073,.085],[-.222,.086,.096,.008],[-.099,.095,.113,.002],[.024,.088,.119,-.004]]
-    const calf=[[-.39,.052,.059],[-.366,.058,.063],[-.34,.057,.068,.007],[-.315,.054,.059],
-      [-.261,.059,.069,-.006],[-.154,.072,.077,-.016],[-.11,.074,.078,-.011],[-.042,.067,.073],[.003,.067,.074]]
-    form(hip,panel,0,0,0,thigh,16,.91,knee)
-    form(knee,panel,0,0,0,calf,16)
-    band(knee,rib,0,-.386,0,.055,.026,.062,.77,14)
-    // Split the piping at joints so the stripes flex as the knees bend.
-    const stripes=(joint,rows)=>{for(const n of [-1,0,1]){
-      const angle=.52+n*.27
-      line(joint,piping,.0057,rows.map(([y,w,d,z=0])=>[k*(w+.002)*cos(angle),y,z-(d+.002)*sin(angle)]),6)
-    }}
-    stripes(hip,thigh.slice(1,-1))
-    stripes(knee,calf.slice(1))
-    band(foot,0x6a6e69,0,-.078,.044,.067,.013,.144,.51,18)
-    form(foot,piping,0,0,0,[[-.074,.069,.146,.044],[-.049,.072,.149,.046],[-.039,.068,.144,.045]],18,.56)
-    form(foot,0x454d50,0,0,0,[[-.047,.07,.147,.044],[-.027,.07,.146,.044],[-.002,.066,.13,.032],[.033,.061,.084,-.004],[.064,.057,.066,-.014]],18,.78)
-    band(foot,0xb89668,0,.004,-.084,.045,.02,.014)
-    for(let i=0;i<4;i++)line(foot,piping,.0038,[[-.036,.03-.009*i,.066+.019*i],[0,.038-.009*i,.069+.019*i],[.036,.03-.009*i,.066+.019*i]],5)
-    for(let i=0;i<3;i++)line(foot,piping,.007,[[k*.067,-.037,.007+i*.022],[k*.057,.018,.037+i*.022]],6)
-    const sleeve=[[-.347,.06,.062,0,0,.97],[-.307,.06,.065,0,0,.56],[-.277,.057,.067,0,0,.18],[-.235,.061,.071],
-      [-.176,.068,.076],[-.093,.073,.078],[-.036,.079,.086],[.011,.075,.08],[.037,.063,.071,0,-k*.011],[.055,.046,.063,0,-k*.033],[.066,.026,.045,0,-k*.061]]
-    const lower=[[-.223,.047,.046],[-.198,.054,.055],[-.18,.05,.054,.005],[-.124,.058,.056],[-.084,.062,.063],[-.046,.063,.065],[-.015,.057,.063],[.01,.058,.066]]
-    form(arm,jersey,0,0,0,sleeve,16,.92,elbow)
-    form(elbow,jersey,0,0,0,lower,16)
-    band(elbow,rib,0,-.227,0,.047,.022,.048,.87,14)
-    stripes(arm,sleeve.slice(1,-3))
-    stripes(elbow,lower)
-    for(const n of [-1,0,1]){
-      const angle=.52+n*.27
-      line(arm,piping,.0057,[[k*.078*cos(angle),.011,-.082*sin(angle)],[k*.052*cos(angle),.038,-.071*sin(angle)],[k*.012,.058,-.062*sin(angle)],[-k*.031,.067,-.056*sin(angle)],[-k*.073,.069,-.043*sin(angle)]],6)
+    // Each limb is a single skin. Keep a little extra cloth at the
+    // elbow, rise over the kneecap and gather at the ribbed cuffs.
+    tailoredPanel(hip,knee,k,panel,piping,[
+      [-.803,.048,.057,-.003,0,1],[-.785,.054,.064,.003,0,1],
+      [-.766,.058,.068,.001,0,1],[-.748,.054,.059,-.005,0,1],
+      [-.709,.055,.062,-.007,0,1],[-.65,.061,.071,-.011,0,1],
+      [-.58,.073,.078,-.015,k*.004,1],[-.535,.074,.08,-.013,k*.003,1],
+      [-.491,.067,.074,-.005,0,.98],[-.456,.065,.078,.004,0,.82],
+      [-.425,.067,.083,.01,0,.51],[-.392,.069,.081,.008,0,.19],
+      [-.365,.068,.076,.006],[-.332,.073,.085,.011],[-.266,.081,.094,.012],
+      [-.19,.091,.106,.011],[-.115,.096,.117,.001],[-.056,.095,.123,-.01],
+      [.035,.089,.115,-.009]])
+    band(knee,rib,0,-.386,0,.051,.026,.057,.83,18)
+    trainer(foot,k,[[-.091,.066,.141,.045,0x292d2f],[-.082,.071,.149,.046,0x393e3e],
+      [-.079,.071,.149,.046,0x858882],[-.076,.071,.149,.046,piping],
+      [-.055,.071,.149,.046,piping],[-.048,.069,.147,.046,0xaaa79c],
+      [-.046,.068,.146,.046,0x32383d],[-.026,.067,.144,.045,0x454d50],
+      [-.017,.066,.132,.034,0x41494b],[-.006,.064,.103,.012,0x51595b],
+      [.014,.061,.084,.002,0x41484c],[.042,.057,.072,-.009,0x454d50],
+      [.061,.054,.064,-.012,0x2e3337]])
+    band(foot,0xaf845b,0,.007,-.082,.038,.019,.012,.67,12)
+    form(foot,0x353c3e,0,0,0,[[-.02,.04,.019,.112],[.03,.04,.019,.075],[.061,.043,.018,.052]],12)
+    for(let i=0;i<5;i++){
+      const y=.044-.013*i,z=.068+.014*i
+      for(const r of [-1,1])line(foot,piping,.0024,[[r*.029,y,z],[0,y+.004,z+.008],[-r*.029,y-.009,z+.009]],5)
     }
-    form(hand,skin,0,0,0,[[-.108,.019,.039,.006],[-.083,.022,.045,.006],[-.037,.024,.044,.005],[.009,.026,.033]],12)
+    for(let i=0;i<3;i++)line(foot,piping,.0054,[[k*.068,-.04,.002+i*.019],[k*.059,.004,.031+i*.019]],6)
+    tailoredPanel(arm,elbow,k,jersey,piping,[
+      [-.531,.043,.044,.001,0,1],[-.515,.05,.052,0,0,1],[-.491,.048,.051,.004,0,1],
+      [-.443,.055,.057,.006,0,1],[-.392,.06,.062,.007,0,1],
+      [-.368,.062,.064,.005,0,1],[-.345,.061,.062,.002,0,.94],
+      [-.324,.057,.063,-.004,0,.73],[-.309,.056,.066,-.006,0,.51],
+      [-.285,.056,.064,-.004,0,.23],[-.261,.059,.063,-.003,0,.03],
+      [-.214,.062,.069,.002],[-.164,.068,.076,.005],[-.105,.071,.078,.004],
+      [-.062,.072,.077,.001],[-.025,.075,.08],[.003,.071,.079,0,-k*.002],
+      [.026,.063,.071,0,-k*.009],[.042,.058,.068,0,-k*.023],
+      [.054,.045,.06,0,-k*.045],[.065,.024,.044,0,-k*.069]])
+    band(elbow,rib,0,-.227,0,.044,.022,.047,.92,18)
+    form(hand,skin,0,0,0,[[-.098,.013,.036,.007],[-.084,.019,.042,.005],
+      [-.067,.02,.042,.004],[-.04,.023,.039,.005],[.009,.024,.03]],12)
+    // Tapered digits overlap the palm at the knuckles and curl with the fist.
     for(let n=0;n<4;n++){
-      const z=n*.018-.022,l=.139+.022*Math.sin((n+.18)*.94)
-      line(fingers,skin,.0102,[[0,0,z],[0,-.037,z+.005]],8)
-      line(tips,skin,.0102,[[0,0,z+.005],[-k*.014,.124-l,z+.01],[-k*.028,.132-l,z+.01]],8)
+      const z=n*.0185-.023,r=[.008,.009,.0097,.0094][n],l=[.139,.152,.162,.154][n]-.087
+      form(fingers,skin,0,0,z,[
+        [-l-.003,.004,.004,.007,-k*.019,1],[-l+.002,r*.84,r*.85,.007,-k*.016,1],
+        [-l+.013,r*.92,r*.92,.006,-k*.009,1],[-.037,r,r,.004,-k*.003,.48],
+        [-.023,r*.95,r*.96,.002,0,.05],[0,r*1.12,r*1.1]],8,.9,tips)
     }
-    line(hand,skin,.014,[[-k*.012,-.042,.025],[-k*.024,-.074,.052],[-k*.028,-.106,.048]],8)
+    line(hand,skin,.013,[[-k*.01,-.039,.021],[-k*.022,-.06,.043],[-k*.03,-.084,.049],[-k*.033,-.099,.044]],9)
+    oval(hand,skin,-k*.033,-.099,.044,.012,.012,.012,8,4)
     if(k>0){
       band(hand,rib,0,-.006,0,.031,.012,.038,.8)
-      oval(hand,0xb3b6b1,.032,-.006,0,.006,.02,.021,10,6)
+      oval(hand,0x93938b,.032,-.006,0,.005,.02,.021,16,6)
+      oval(hand,0x142229,.035,-.006,0,.0032,.017,.017,16,5)
+      line(hand,0xe8e8d9,.0011,[[.038,.002,.006],[.0385,-.006,0],[.038,-.012,.011]],5)
     }
   }
   const cap=bone(head,0,.201)
@@ -976,7 +1061,7 @@ export function createPerson(seed=0,shopping=false,officer=false,role=null){
   visor(cap,bill,jersey,rib)
   line(cap,jersey,.0036,bill,6)
   line(cap,0x909590,.0008,bill.map(([x,y,z])=>[x,y+.003,z-.006]),4)
-  const motionState=motion(0)
+  const motionState=motion(0),track=stridePose(joints)
   let last=0,phase=0
   function animate(time,speed=0,air,act,bank=0,slope=0,body=null,fight=null,story=null){
     const m=motionState,dt=clip(time-last,0,.1)
@@ -989,28 +1074,36 @@ export function createPerson(seed=0,shopping=false,officer=false,role=null){
     const stairs=clip(abs(slope)*4)
     const cycle=body?.stride??stride(run,stairs)
     phase=body?.gait!=null?body.gait%1:(phase+Math.min(2.42,speed/cycle)*dt)%1
-    const p=phase*TAU,swing=cos(p),beat=cos(2*p)
+    const p=phase*TAU,swing=cos(p)
     const pivot=body?.pivot||0,landing=body?.landing||0,guard=fight?.guard||0
     const back=body?.back||0
-    const weight=sin(p-.09)*walking,twist=swing*walking*(1-2*back)
-    // Pelvis over the support foot. In a sprint the low point follows
-    // contact, with a higher flight point before the opposite heel lands.
-    const bounce=mix(-.025*beat,-.042*cos(2*p-1.11),run)
-    root.position.y=.924+.003*sin(time*2.9)+walking*(-.038+bounce-.04*stairs)-pet*.196-jump*.087-.096*landing-.033*guard-.39*scoop
-    root.position.x=.032*weight+.012*(1-walking)*sin(time*1.1)-bank*.032
-    root.rotation.set(0,-.107*twist-pivot*.13,0)
-    spine.rotation.set(.035+run*.205+pet*.75+jump*.2+walking*(.016*beat+slope*.4)+landing*.16-back*.18,
-      twist*(.207+.09*run)+pivot*.29,.034*weight-.15*bank+pet*.1+.017*(1-walking)*sin(time*1.1))
+    const s=walking?sample(track,phase,run):track
+    const torso=walking*(1-2*back)
+    const settle=(1-walking)*(1-guard)*(1-pet)*(1-jump)
+    root.position.y=.923+.003*sin(time*2.9)+walking*(-.029+.019*run+s[1]-.033*stairs)-pet*.196-jump*.087-.096*landing-.033*guard-.39*scoop
+    root.position.x=s[0]*walking+.016*settle*sin(time*1.1)-bank*.032
+    root.rotation.set(0,s[2]*torso-pivot*.13+.038*settle,s[3]*walking*.63)
+    spine.rotation.set(.054+pet*.75+jump*.2+walking*(.124+s[6]*.8+.052*run+slope*.4)+landing*.16-back*.18,
+      (s[4]-s[2])*torso+pivot*.29-.065*settle,
+      s[5]*walking-root.rotation.z-.15*bank+pet*.1+.017*settle*sin(time*1.1))
     bag.position.y=.064-walking*(.006+.011*run)*sin(2*p-.6)
     bag.rotation.set(-.04-.066*run*sin(2*p),.27+.045*walking*swing,-.12+.043*walking*sin(p-.5))
     // Breathing and small glances interrupt the mannequin-like idle pose.
-    const still=(1-walking)*(1-guard)*(1-pet)*(1-jump)*(1-hold)
+    const still=settle*(1-hold)
     const breath=still*sin(time*1.79+.41)
     spine.scale.set(1+.003*breath,1+.005*breath,1+.009*breath)
     const glance=still*(sin(.49*time)+.33*sin(1.42*time))
+    // A glance leads a small shoulder shift while standing. Keep the
+    // handset, combat and car interaction poses in their own layers.
+    const relax=story||fight?.engaged?0:still
+    const focus=relax*(smooth((sin(time*.812)-.53)/.44)-.63*smooth((sin(time*1.11-2.8)-.64)/.33))
+    spine.rotation.y+=.084*focus
+    spine.rotation.z+=.013*relax*sin(time*.78)
     head.rotation.set(-spine.rotation.x*.74+.012*sin(time*2.7)+.035*glance+pet*.85,
-      -(spine.rotation.y+root.rotation.y)*.71+.14*glance+pivot*.34,-.02*sin(time*1.4))
-    eyes.scale.y=1-.93*Math.max(0,1-abs((time%3.61)-1.44)/.07)
+      -(spine.rotation.y+root.rotation.y)*.71+.14*glance+pivot*.34+.32*focus,-.02*sin(time*1.4)-root.rotation.z*.18)
+    const blink=abs((time%3.61)-1.44)
+    const second=abs((time%10.83)-1.718)
+    eyes.scale.y=1-.93*(1-smooth(Math.min(blink/.083,second/.061)))
     spine.rotation.x+=.94*scoop+.28*tap-.29*flinch
     spine.rotation.y-=.14*tap+.086*hold
     head.rotation.x+=.31*scoop+.12*hold-.17*flinch
@@ -1020,30 +1113,18 @@ export function createPerson(seed=0,shopping=false,officer=false,role=null){
       head.rotation.y=mix(head.rotation.y,.36,hold)
       spine.rotation.x+=.042*hold
     }
-    for(const {k,hip,knee,foot,arm,elbow,hand} of joints){
-      const u=(phase+(k<0?.5:0))%1
-      const contact=.52-.265*run,progress=clip((u-contact)/(1-contact))
-      const flight=sin(PI*progress)
-      // Match the horizontal speed of the ground through stance and ease
-      // the return arc. Roll from heel to toe around the sole's two ends.
-      const reach=(u<contact?contact/2-u:(smooth(progress)-.5)*contact-.036*sin(TAU*progress))*cycle
-      const z=walking*(reach-k*.01*swing)*(1-2*back)+jump*(k>0?.23:-.28)+pet*(k>0?.108:-.206)+k*.13*guard
-      const roll=-.17*(1-smooth(u/.094))+.34*smooth((u-contact+.112)/.112)
-      const pitch=walking*(u<contact?roll:mix(.34,-.17,smooth(progress))+flight*(.18+.63*run))+jump*(k>0?.12:.79)
-      const toe=Math.max(-sin(pitch)*.1,sin(pitch)*.188)
-      const lift=walking*flight*(.062+run*.15+.09*stairs)+jump*(k>0?.3:.175)+toe
-      const drop=root.position.y-.091*cos(pitch)-lift-2*z*slope
-      const bend=2*Math.acos(clip(Math.hypot(drop,z)/.85,0,.998))
-      hip.rotation.x=Math.atan2(-z,drop)-bend*.5
-      hip.rotation.z=k*(.018+.046*(1-walking)+.067*guard)-root.position.x*.72
-      knee.rotation.x=bend
-      foot.rotation.x=pitch-hip.rotation.x-bend
-      foot.rotation.z=-hip.rotation.z
-      foot.rotation.y=k*.114*(1-run)-root.rotation.y
-      const drive=cos(p-.19)*k*walking
-      arm.rotation.set(.124+drive*(.395+.37*run)+.025*sin(time*2+k)+.048*glance*k+jump*k*.8+.29*run,0,k*(.095+.018*breath+.047*walking+.26*jump+.1*landing))
-      elbow.rotation.x=-.23-.13*walking-.91*run+.11*drive
-      hand.rotation.set(-.095-.1*run,0,0)
+    plant(root,joints,s,phase,cycle,walking,run,true,slope,jump,pet,guard,back)
+    for(const {k,track:j,arm,elbow,hand,fingers,tips} of joints){
+      const drive=s[j+7]*(1.52-.38*run)+.066-.103*run
+      const pumping=run*walking
+      arm.rotation.set(mix(.117+.045*k,drive,walking)+.025*sin(time*2+k)+.048*glance*k+jump*k*.8,
+        -k*(.29*pumping+.055*walking),
+        k*(.104+.018*breath+walking*(.028+s[j+8]*.47)+.26*jump+.1*landing))
+      elbow.rotation.x=mix(-.29-.053*k,-s[j+9]*(.84+.035*run),walking)
+      hand.rotation.set(-.072-.064*pumping,k*.079,k*(.045-.12*pumping))
+      fingers.rotation.z=-k*(.24+.54*pumping)
+      tips.rotation.z=-k*(.29+.48*pumping)
+      hand.scale.setScalar(1)
       if(reading&&k>0){
         arm.rotation.x=mix(arm.rotation.x,-.77,hold)
         arm.rotation.z=mix(arm.rotation.z,.027,hold)

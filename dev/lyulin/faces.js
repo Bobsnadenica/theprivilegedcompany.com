@@ -38,11 +38,16 @@ export function faceMaterial(){
    float strand=sin(lock*179.+sin(90.*p.z+131.*p.x));
    float broad=sin(38.*lock-2.*sin(25.*p.x)+12.*p.z);
    float groom=clamp(skinDetail.w-1.,0.,1.);
+   // Directional stubble and a softer transition on the clipped sides.
+   float whiskers=smoothstep(.15,.55,skinDetail.w)*(1.-groom);
    float micro=1.-smoothstep(.72,2.4,fwidth(lock)*179.);
    vec3 cell=floor(p*1530.);
    float grain=fract(52.982*fract(dot(cell,vec3(.06711,.00584,.0237))))-.5;
-   diffuseColor.rgb*=1.+closeUp*(grain*(.034+.32*min(skinDetail.w,1.))+
-     groom*(.08*broad+micro*.13*strand));`)
+   diffuseColor.rgb*=1.+closeUp*(grain*(.025+.34*min(skinDetail.w,1.)+.2*whiskers)+
+     groom*(.1*broad+micro*.19*strand));`)
+   .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+    roughnessFactor=mix(.66,.84,groom);
+    if(pigment.z<.001 && skinDetail.w<.01 && p.z>.089 && p.y>.107 && p.y<.132)roughnessFactor=.23;`)
  }
  return material
 }
@@ -110,7 +115,7 @@ function faceGeometry(keyId,compact=false){
    const reduced=middleFace(source.points,source.indices)
    // Keep the eye and lip surfaces. Share the surrounding face indices.
    const index=Array.from(reduced)
-   index.push(...full.index.array.subarray(source.indices.length))
+   index.push(...full.index.array.subarray(source.indices.length,full.userData.streetEnd))
    small.setIndex(index)
    shapes.set(key,small)
   }
@@ -129,26 +134,29 @@ function faceGeometry(keyId,compact=false){
  for(let i=0,j=0;i<points.length;i+=3,j+=6){
   const x=points[i],y=points[i+1],z=points[i+2],u=Math.abs(x)
   const chin=1-ramp(y,.005,.112),neck=1-ramp(y,-.028,.002)
-  const neckRadius=(female?.049:.058)-.01*ramp(-y,.025,.089)
+  const neckRadius=(female?.05:.063)-.006*ramp(-y,.025,.089)
   const taper=1-neck*(1-neckRadius/Math.max(neckRadius,Math.hypot(x,z+.021)))
   const side=clamp((.101-z)*9)
   const fore=ramp(z,.015,.083),sides=ramp(u,.04,.071)
   const part=variant%2===0?1:-1
   const sweep=Math.sin(61*x+42*z-.87)+.47*Math.sin(135*x-70*z)
-  const hairline=(female?.174:.184+.003*variant)+.008*sides-.059*side-.025*ramp(-z,.035,.092)
+  const hairline=(female?.174:.18+.004*variant)+.017*sides-.049*side-.041*ramp(-z,.035,.092)
    +.004*sweep+.003*x*part*12
   const crop=ramp(y,hairline-.011,hairline+.008)*(u>.079&&y<.143?0:1)
   const hairHeight=ramp(y,.145,.218)
   const volume=capped?0:hairHeight*(female?.012:variant===1?.004:.012+.009*fore)
-  const jaw=female?-.085:.079+variant*.015
+  const jaw=female?-.085:.104+variant*.019
   const lip=clamp(1-u/.031)*ramp(z,.081,.099)*(1-ramp(y,.054,.056))
   const eye=ramp(z,.054,.081)*(1-ramp(Math.abs(u-.032),.011,.019))*(1-ramp(Math.abs(y-.1204),.004,.012))
-  const eyelid=eye*(.1198-y)*.13
+  const eyelid=eye*(.1198-y)*.161
+  const cheek=ramp(z,.026,.067)*ramp(u,.026,.061)
+  const hollow=cheek*(1-ramp(Math.abs(y-.072),.004,.032))
+  const ridge=ramp(z,.065,.09)*(1-ramp(Math.abs(y-.14),.003,.022))
   const collar=neck*ramp(-y,.005,.056)
   const tucked=capped?1-.12*ramp(y,.154,.203):1
-  p.push(x*width*(1+jaw*chin+(.063+.067*hairHeight)*crop)*taper*tucked-part*volume*.34,
+  p.push(x*width*(1+jaw*chin-.036*hollow+(.063+.067*hairHeight)*crop)*taper*tucked-part*volume*.34,
    y+crop*(.004+volume*(1-.33*part*x*13+.14*sweep))+eyelid,
-   ((z+.021)*taper-.021+neck*.012+crop*(z*.064+volume*fore*.5)+chin*.002+collar*.002)*tucked)
+   ((z+.021)*taper-.021+neck*.012+crop*(z*.064+volume*fore*.5)+chin*.003+collar*.002+.0019*ridge-.0018*hollow)*tucked)
   blink.push(0,eye*(.1198-y-eyelid)*1.21,eye*.0003)
   talk.push(0,-lip*.009,lip*.001)
   const k=j+(mature?3:0)
@@ -160,13 +168,13 @@ function faceGeometry(keyId,compact=false){
   const temple=ramp(u,.054,.072)*ramp(z,.008,.047)*(1-ramp(z,.06,.085))*ramp(y,.064,.125)
   const moustache=ramp(z,.091,.109)*ramp(y,.056,.064)*(1-ramp(y,.068,.075))*(1-ramp(u,.023,.032))
   const whiskers=Math.max(stubble,(moustache*.87+temple)*beard)
-  const brightness=skinTint*(1-.95*arch)*(1-.76*whiskers)*(.71+.29*ramp(socket,.011,.03))*(1-.26*neck)
+  const brightness=skinTint*(1-.95*arch)*(1-.76*whiskers)*(.74+.26*ramp(socket,.011,.03))*(1-.26*neck-.095*hollow)
   talk[talk.length-2]+=.0028*arch*(x>0?1:.6)
   const theta=Math.atan2(x,z+.020)
   const chartWeight=(1-ramp(Math.abs(theta),1.1,1.63))*ramp(y,-.029,.008)*(1-ramp(y,.19,.218))
   complexion.push(.5+theta/3.6,.5+(.036+y)/.52-(mature?.5:0),chartWeight*(1-crop)*.94,brightness)
   const faceColour=[skin[k]*1.18,skin[k+1]*.938,skin[k+2]*.82]
-  const wool=crop*(.77+noise*.48)
+  const wool=crop*(.61+noise*.53)
   grain.push(Math.max(2*crop,whiskers,arch))
   gaze.push(0,0,0)
   rgb.push(faceColour[0]*brightness*(1-crop)+hair.r*wool,faceColour[1]*brightness*(1-crop)+hair.g*wool,faceColour[2]*brightness*(1-crop)+hair.b*wool)
@@ -217,7 +225,57 @@ function faceGeometry(keyId,compact=false){
   ellipsoid(x-.0016,.1216,.09369,.00071,.00066,.00028,0xbcd4dc,true)
  }
  ellipsoid(0,.052,.087,.026,.014,.014,0x371b19)
+ // Break up the silhouette with tapered locks rooted on the sculpt, never
+ // a transparent shell. Each cut uses the same deterministic seed every
+ // visit. The street index buffer stops here, before the close-up strands.
+ const streetEnd=index.length
+ if(!capped){
+  let seed=1057+style*29
+  const noise=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
+  const a=new T.Vector3(),b=new T.Vector3(),c=new T.Vector3(),root=new T.Vector3()
+  const across=new T.Vector3(),normal=new T.Vector3(),direction=new T.Vector3()
+  for(let i=0;i<indices.length;i+=3){
+   const ia=indices[i],ib=indices[i+1],ic=indices[i+2]
+   if(grain[ia]+grain[ib]+grain[ic]<5.13)continue
+   a.fromArray(p,ia*3);b.fromArray(p,ib*3).sub(a);c.fromArray(p,ic*3).sub(a)
+   normal.crossVectors(b,c)
+   const area=normal.length()*.5
+   if(area<1e-10)continue
+   normal.normalize()
+   const count=Math.floor(area*12400+noise())
+   for(let j=0;j<count;j++){
+    const u=Math.sqrt(noise()),v=noise()
+    root.copy(a).addScaledVector(b,u*(1-v)).addScaledVector(c,u*v)
+    const x=root.x,y=root.y,z=root.z
+    // Close cut on the temples and nape, the longer crown swept over.
+    const top=ramp(y,.152,.213),long=variant===1?.4:1
+    const front=ramp(z,-.02,.08)
+    const curl=(noise()-.5)*.51
+    direction.set((variant%2?.8:-.79)*top-x*3+curl,front*1.14-.57+curl,-.87+curl)
+    direction.addScaledVector(normal,-normal.dot(direction)).normalize()
+    across.crossVectors(direction,normal)
+    const length=(.006+long*top*.019)*(.61+noise()*.6)
+    const lift=(.0022+.0039*top*long)*(.57+.69*noise())
+    const width=.00035+.00068*noise(),tone=.79+.61*noise()
+    for(let row=0;row<=2;row++){
+     const f=row/2,reach=length*f,height=lift*Math.sin(2.37*f)-reach*reach*4-.0009
+     const start=p.length/3,shade=tone*(.67+f*.38)
+     for(const side of [-1,1]){
+      const w=side*width*(row?.997-.987*f*f:.16)+curl*reach*f
+      p.push(x+direction.x*reach+normal.x*height+across.x*w,
+       y+direction.y*reach+normal.y*height+across.y*w,
+       z+direction.z*reach+normal.z*height+across.z*w)
+      rgb.push(hair.r*shade,hair.g*shade,hair.b*shade)
+      grain.push(2);complexion.push(.5,.3,0,1)
+      gaze.push(0,0,0);blink.push(0,0,0);talk.push(0,0,0)
+     }
+     if(row)index.push(start-2,start-1,start,start,start-1,start+1)
+    }
+   }
+  }
+ }
  const geometry=new T.BufferGeometry()
+ geometry.userData.streetEnd=streetEnd
  geometry.setIndex(index)
  geometry.setAttribute('position',new T.Float32BufferAttribute(p,3))
  geometry.setAttribute('color',new T.Float32BufferAttribute(rgb,3))
@@ -262,7 +320,7 @@ export function fitPortrait(model,head,eyes,range,style,hero=false,tiny=[]){
   if(!face){
    face=new T.Mesh(faceGeometry(style,small),model.userData.softFace||surfaces)
    face.name='Portrait'
-   face.position.set(0,hero?.011:-.008,hero?.004:.01)
+   face.position.set(0,hero?.001:-.01,hero?.009:.013)
    face.scale.setScalar(hero?1.06:1.046)
    face.castShadow=face.receiveShadow=true
    face.layers.mask=body.layers.mask

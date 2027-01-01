@@ -1,11 +1,11 @@
 import {setHidden,viewport} from './hud.js?v=fast1'
 import {bg,t,latin,homeAddress,streetName} from './language.js?v=morning1'
-import {arcade} from './market.js?v=life22'
-import {roomAtHome} from './flat.js?v=life22'
+import {arcade} from './market.js?v=human23'
+import {roomAtHome} from './flat.js?v=human23'
 import {residence,moveHome,guideOut,walkingHome,approachHome,zone,homeHint,homeAction,talkAtHome} from './residence.js?v=real1'
-import {materialRevision} from './finishes.js?v=life22'
-import {homeScene} from './residence-scene.js?v=life22'
-import {newsroom} from './pocket.js?v=life22'
+import {materialRevision} from './finishes.js?v=human23'
+import {homeScene} from './residence-scene.js?v=human23'
+import {newsroom} from './pocket.js?v=human23'
 import {pedalSite} from './street-stories.js?v=pedal2'
 import {linkFunding} from './funding.js?v=street1'
 import {linkPassages,fromPlatform,nearStall,passageGuide} from './passage.js?v=morning1'
@@ -15,9 +15,9 @@ import {extra,mountPulse} from '../public-money/pulse.js'
 import {ids} from '../public-money/model.js'
 import {loadFinance,renderFinance} from './finance.js?v=parks1'
 import {metroLine,nearEntrance,enterMetro,metroZone,onIsland,axis,platformEnd,platformGuide,moveMetro,boardMetro,stationMenu,trainFrame} from './metro.js?v=morning1'
-import {underground} from './platform.js?v=life22'
+import {underground} from './platform.js?v=human23'
 import {retailDirectory,nearStore,walkingIn,roomFor,moveInside,nearGate,directoryPanel} from './interiors.js'
-import {retailScene} from './retail-scene.js?v=life22'
+import {retailScene} from './retail-scene.js?v=human23'
 import {locateSites,lookup,colors} from './sites.js'
 import {nearbySite,streetCard} from './walk-money.js?v=morning1'
 import {spending,siteLabels,atlasURL} from './spending.js?v=morning1'
@@ -34,7 +34,7 @@ import {makeIndex,metroViews,shopTerms,shopMatcher,categoryOf,categories,streetV
 import {Game} from './game.js?v=motors21'
 import {castLife} from './life.js?v=morning1'
 import {departureShot,windowView,leavingView,duration} from './departure.js?v=real1'
-import {graphics,loadSky} from './scene.js?v=life22'
+import {graphics,loadSky} from './scene.js?v=human23'
 import {navigator as mapUI} from './map.js?v=morning1'
 import {createSound} from './sound.js?v=city4'
 import {connect,board} from './service.js'
@@ -741,7 +741,7 @@ function graphicsSettings(sheet){
     </select>
    </div><label class="quality" for="fpsToggle">${bg?'Показвай FPS на миникартата':'Show FPS on the minimap'}
     <input id="fpsToggle" type="checkbox" ${meter.hidden?'':'checked'}>
-   </label><p><a href="./models/credits.html" rel="noopener" target="_blank">${bg?'3D модели на автомобилите · Автори и лиценз':'3D cars · Artists and license'}</a></p>`)
+   </label><p><a href="./models/credits.html" rel="noopener" target="_blank">${bg?'Модели и движения · Автори и лицензи':'Models and motion · Credits and licenses'}</a></p>`)
  $('fpsToggle').onchange=e=>{
   meter.hidden=!e.target.checked
   store.set('fps',meter.hidden?'0':'1')
