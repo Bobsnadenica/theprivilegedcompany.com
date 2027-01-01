@@ -17,14 +17,16 @@ async function visit(browser,width,height,lang,touch){
  const bg=lang==='bg'
  await page.addInitScript(()=>{localStorage.setItem('lyulin.lang','en');localStorage.setItem('lyulin.eye.foot','1');localStorage.setItem('lyulin.eye.ride','1')})
  await page.goto(host+'/dev/index.html?lang='+lang)
- const link='a[href="/share/lyulin/"]'
+ const link='a[href="/share/lyulin/?lang='+lang+'"]'
  await page.fill('#project-search',bg?'Люлин':'Lyulin')
  await click(link)
- await page.waitForURL(host+'/share/lyulin/')
+ await page.waitForURL(host+'/share/lyulin/?lang='+lang)
  await page.waitForSelector('#play:enabled')
  assert.equal(await page.locator('#error').textContent(),'')
- assert.equal(await page.locator('html').getAttribute('lang'),'bg')
- assert.equal(await page.locator('#language').count(),0)
+ assert.equal(await page.locator('html').getAttribute('lang'),lang)
+ assert.equal(await page.locator('#language button[aria-pressed=true]').getAttribute('lang'),lang)
+ assert.equal(await page.textContent('#play'),bg?'Разходка':'Free roam')
+ if(!bg)await click('#language [data-lang=bg]')
  assert.ok(await page.evaluate(()=>document.querySelector('#city').getContext('webgl2')?.drawingBufferWidth>0))
  await click('#shops')
  // Includes the four street views around school 56 and Tarnovo.
@@ -227,14 +229,14 @@ async function visit(browser,width,height,lang,touch){
  assert.equal(new URL(page.url()).searchParams.get('place'),null)
  if(!touch){
   await page.goto(host+'/dev/lyulin/?lang=bg')
-  await page.waitForURL(host+'/share/lyulin/')
+  await page.waitForURL(host+'/share/lyulin/?lang=bg')
   await page.waitForSelector('#play:enabled')
   assert.equal(await page.getAttribute('meta[property="og:url"]','content'),'https://www.theprivilegedcompany.com/share/lyulin/')
  }
  await page.goto(host+'/dev/lyulin/'+(touch?'':'index.html')+'?lang='+lang+'&place=block-625#view')
  await view('follow')
  assert.equal(page.url(),host+'/share/lyulin/?lang='+lang+'&place=block-625#view')
- assert.equal(await page.locator('html').getAttribute('lang'),'bg')
+ assert.equal(await page.locator('html').getAttribute('lang'),lang)
  await page.waitForFunction(()=>document.querySelector('#task').textContent.includes('625'))
  if(!touch||width<500){
   await page.goto(host+'/share/public-money/#map?layer=projects')

@@ -4,7 +4,7 @@ import {mapping} from './coordinates.js'
 import {load,rows,group,curFor,fields,fx,sum} from '../public-money/model.js'
 import {audit} from '../public-money/audit.js'
 import {projectEvidence} from '../public-money/projects.js'
-import {showDetail} from './finance-detail.js'
+import {showDetail} from './finance-detail.js?v=parks1'
 export function renderFinance(el,project,bg,requestedId){
  return showDetail(el,project,bg,requestedId,{amountNames,kindNames,euros})
 }

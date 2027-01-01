@@ -1,6 +1,10 @@
 # Lyulin City
 
-[Explore public finances in Lyulin](https://www.theprivilegedcompany.com/share/lyulin/) on foot, by car, by metro, on tram 8 or as a bus and trolleybus passenger. The game covers a stylized 3.94 × 3.13 km section of Sofia in a WebGL 2 browser. It needs no sign-in, API key, location permission or installation. The game is in Bulgarian, including links opened with older language parameters. Camera, weather, lighting, graphics and sound settings are stored on this device when available. Viewed locations are tracked only during the current session.
+[Explore public finances in Lyulin](https://www.theprivilegedcompany.com/share/lyulin/) on foot, by car, by metro, on tram 8 or as a bus and trolleybus passenger. The game covers a stylized 3.94 × 3.13 km section of Sofia in a WebGL 2 browser. It needs no sign-in, API key, location permission or installation. Choose [Български](https://www.theprivilegedcompany.com/share/lyulin/?lang=bg) or [English](https://www.theprivilegedcompany.com/share/lyulin/?lang=en) on the start screen. An explicit link takes priority over the device preference (`lyulin.lang`). New players without a preference start in Bulgarian. Camera, weather, lighting, graphics and sound settings are stored on this device when available. Viewed locations are tracked only during the current session.
+
+## Languages and records
+
+[language.js](./language.js) selects the interface language independently of mission progress. [english.js](./english.js) loads only when English is selected. Keep both language variants in the search index for contracts. Translate labels, subtitles and explanatory text. Preserve source documents, registry names, player notes and amounts. In-world signs and voices retain their local Bulgarian character. The English title artwork [title-en.webp](./title-en.webp) was adapted from the game's own [cover.jpg](./cover.jpg) with ImageGen (exec-7a9d210b-8906-487c-a60c-d8828093c199). The shared social preview retains the Bulgarian edition.
 
 ## Bird's-eye view
 
@@ -177,6 +181,12 @@ Original procedural scenery, characters, vehicles and synthesized sound effects.
 
 The play equipment at mapped playgrounds is illustrative. Regenerate its candidate locations with `python3 dev/lyulin/tools/parks.py /path/to/Sofia.osm.pbf`. The loader also checks clearance against game objects.
 
+### Neighbourhood detail
+
+Street and overhead views share [greenery.json](./greenery.json). After generating the playgrounds and cityscape, run `python3 dev/lyulin/tools/greenery.py /path/to/Sofia.osm.pbf` using the same 26 December 2026 extract, osmium and Shapely 2. Append `--check` to verify the checked-in result. The district layer distinguishes 677 mapped areas including lawns, scrub, parks, woodland, play and fitness areas. West Park retains its separate woodland layer. The generator proposes 1,227 additional trees, 2,628 plant groups and 68 sets of equipment. Game clearance checks can suppress individual props.
+
+Facade treatments, small plantings and equipment are visual interpretations. They provide no evidence of spending or completion. [Coverage tests](./greenery.test.mjs) check all ten microdistricts and the centre by proximity to their map labels. They do not measure administrative boundaries or verify each facade against a photograph.
+
 ### Metro approaches and Tsaritsa Yoanna
 
 The [service lane](https://www.openstreetmap.org/way/88525240), [tower](https://www.openstreetmap.org/way/477866726) and [mixed-use building](https://www.openstreetmap.org/way/1241685528) follow mapped positions. Compare the [street panorama near exit 1](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=42.71824,23.25718&heading=140&pitch=12&fov=90), the [building description at 65 Tsaritsa Yoanna](https://polarisbuilding-a.com/project/%D0%BE%D0%B1%D0%B5%D0%BA%D1%82-%D1%86%D0%B0%D1%80%D0%B8%D1%86%D0%B0-%D0%B9%D0%BE%D0%B0%D0%BD%D0%B0/) and the [shop address](https://www.sportdepot.bg/shops/sport_depot_lyulin-12.html). The street scene uses original geometry and locally drawn surfaces. The arched roofs, balconies, windows, retail displays and parked cars are illustrative. No photo tiles or remote mapping service are needed to play.
@@ -260,6 +270,7 @@ node dev/lyulin/tools/woodland.mjs --check
 node dev/lyulin/tools/traffic.mjs
 SITE=http://127.0.0.1:5393 node dev/lyulin/tools/street-scenes.cjs
 SITE=http://127.0.0.1:5393 node dev/lyulin/tools/skyline.cjs
+SITE=http://127.0.0.1:5393 node dev/lyulin/tools/language.cjs
 python3 dev/public-money/tools/check.py
 python3 dev/public-money/tools/sync_share.py --check
 node dev/lyulin/tools/browser.cjs

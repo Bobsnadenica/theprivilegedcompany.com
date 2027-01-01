@@ -2,6 +2,7 @@ import {money} from '../public-money/model.js'
 import {residentLabel} from './resident.js'
 import {colors} from './sites.js'
 import {dist} from './world.js'
+import {bg,t} from './language.js?v=parks1'
 
 const kinds={
  award:'Обществена поръчка',schoolDeal:'Училищен договор',notice:'Процедура',
@@ -47,16 +48,17 @@ export function spendingLines(p,hall=false){
  const years=[...new Set(p.payments.map(t=>t.year))].sort().join('–')
  const amount=p.amount==null?'':money(p.amount)
  const paid=p.paid==null?'':money(p.paid)
- const label=[p.amountLabel.bg,p.record?.vat].filter(Boolean).join(' · ')
+ const measure=bg?p.amountLabel.bg:p.amountLabel.en||p.amountLabel.bg
+ const label=[measure,p.record?.vat].filter(Boolean).join(' · ')
  const kind=kinds[p.kind]||'Документ'
- const title=p.kind==='ledger'?p.payments.length+(p.payments.length===1?' превод':' превода')+' за този адрес':p.bg
+ const title=p.kind==='ledger'?p.payments.length+(p.payments.length===1?' превод':' превода')+' за този адрес':bg?p.bg:p.en||p.bg
  const heading=kind+(p.kind==='ledger'?'':' · '+p.year)
  const transfer=paid?scopes[p.scope]+' · '+years:'Без потвърден превод'
  const note=p.scope==='metro'?'За имоти, включително вътрешни преводи':
   p.kind==='ledger'?'Адресът може да е само на платеца':
   p.company?(p.kind==='award'||p.kind==='schoolDeal'?'Изпълнител · ':'')+p.company:p.record?.status||''
  const marker=paid?(p.scope==='metro'?'Терени':p.scope==='ledger'?'СЕБРА':'Преводи')+' · '+paid:
-  amount?p.amountLabel.bg+' · '+amount:'Без отделна сума'
+  amount?measure+' · '+amount:'Без отделна сума'
  return {heading,title,note,paid,amount,label,transfer,marker,check:p.level==='check'}
 }
 
@@ -66,6 +68,7 @@ export function streetCard(root,open,visit){
  let site,record,ordered
  const set=(key,v)=>{
   const el=get(key)
+  v=t(v)
   if(el.textContent!==v)el.textContent=v
  }
  function paint(){

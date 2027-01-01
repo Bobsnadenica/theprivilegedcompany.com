@@ -1,3 +1,4 @@
+import {t as ui} from './language.js?v=parks1'
 import * as T from '../wreckshift/vendor/three.module.min.js'
 import {impactAt,ease,pedalSite} from './street-stories.js?v=pedal2'
 
@@ -99,17 +100,17 @@ export function streetPhoto(canvas,pedal=false){
   c.fillStyle='#73f4d0'
   c.fillRect(size,h-4.82*size,.19*size,2.18*size)
   c.font='bold '+size*.8+'px Arial, sans-serif'
-  c.fillText('„САМО ЗА ПЕТ МИНУТИ.“',size*1.6,h-4.2*size,w-3*size)
+  c.fillText(ui('„САМО ЗА ПЕТ МИНУТИ.“'),size*1.6,h-4.2*size,w-3*size)
   c.fillStyle='#fff'
   c.font='bold '+size*1.45+'px Arial, sans-serif'
   c.fillText(pedalSite,1.56*size,h-2.75*size,w-3*size)
  }
  c.font='900 '+size+'px Arial, sans-serif';c.fillStyle='#ffcb4b'
- c.fillText('ЛЮЛИН CITY',size,h-size*1.72,w*.41)
+ c.fillText(ui('ЛЮЛИН CITY'),size,h-size*1.72,w*.41)
  c.font='600 '+size*.71+'px Arial, sans-serif';c.textAlign='right';c.fillStyle='#fff9e2'
- c.fillText('КАДЪР ОТ ИГРАТА',w-size,h-size*1.72,w*.41)
+ c.fillText(ui('КАДЪР ОТ ИГРАТА'),w-size,h-size*1.72,w*.41)
  c.font='500 '+Math.max(10,size*.6)+'px Arial, sans-serif'
  c.textAlign='left'
- c.fillText('© Сътрудници на OpenStreetMap · openstreetmap.org/copyright',size,h-size*.56,w-size*2)
+ c.fillText(ui('© Сътрудници на OpenStreetMap · openstreetmap.org/copyright'),size,h-size*.56,w-size*2)
  return shot
 }

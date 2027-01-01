@@ -1,3 +1,4 @@
+import {t as ui} from './language.js?v=parks1'
 // A field report belongs to one contract. Never add amounts from a nearby
 // ledger or compare a gross transfer with a net award.
 import {date,money} from '../public-money/model.js'
@@ -48,7 +49,7 @@ export function printReport(task,r,frame){
  const ink='#0b1c2b',cream='#fff9ea',muted='#b6ccdc',mint='#84f6da',gold='#ffd164'
  function rect(x,y,w,h,tone){c.fillStyle=tone;c.fillRect(x,y,w,h)}
  function type(value,x,y,size,color=cream,max=1080,weight=750){
-  c.font=weight+' '+size+'px Arial, sans-serif';c.fillStyle=color;c.fillText(value,x,y,max)
+  c.font=weight+' '+size+'px Arial, sans-serif';c.fillStyle=color;c.fillText(ui(value),x,y,max)
  }
  function wrap(value,y,px,color){
   c.font='750 '+px+'px Arial, sans-serif'
@@ -75,7 +76,7 @@ export function printReport(task,r,frame){
  type('ЛЮЛИН  /  НА ТЕРЕН',68,91,31,ink,320,900)
  type('КАДЪР ОТ ИГРАТА',867,558,25,cream,285)
  type(task.name+'   /   Договор C'+r.id+' от '+date(r.date),60,629,31,mint)
- wrap(r.title,703,48,cream)
+ wrap(ui(r.title),703,48,cream)
  rect(60,799,1080,2,'#345162')
  for(const [x,title,value,color] of [[60,f.priceLabel,f.price,cream],[630,f.paidLabel,f.paid,gold]]){
   type(title,x,860,34,muted)

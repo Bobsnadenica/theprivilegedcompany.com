@@ -1,9 +1,10 @@
-import {headline,spendingLines} from './walk-money.js'
+import {headline,spendingLines} from './walk-money.js?v=parks1'
+import {t} from './language.js?v=parks1'
 import {residentLabel} from './resident.js'
-import {showStatement} from './site-statement.js'
+import {showStatement} from './site-statement.js?v=parks1'
 import {dist} from './world.js'
 import {colors,levels} from './sites.js'
-import {renderFinance} from './finance.js'
+import {renderFinance} from './finance.js?v=parks1'
 import {siteView} from '../public-money/site-view.js'
 
 const el=(tag,cls,label)=>{
@@ -157,7 +158,7 @@ export function spending({game,bg,open,go,route,visited,error}){
      if(p.level==='check')marker(pricing,p.level,label('check'))
      pricing.append(el('span','budget-basis',title))
      if(value!=null)pricing.append(el('b','',money.format(value)))
-     if(transfers&&bg&&p.paid!=null)pricing.append(el('span','resident-share',residentLabel(p)))
+     if(transfers&&p.paid!=null)pricing.append(el('span','resident-share',residentLabel(p)))
      if(level==='buildings'){
       const proof=s.funding.records.find(r=>r.item===p)
       if(proof.paid){
@@ -255,7 +256,7 @@ export function siteLabels(container,open,receipt){
     b.classList.toggle('funded',!!primary)
    }
    const sub=(s.funding&&s.level!=='check'?(s.funding.area?'Терен':'Сграда')+' · '+s.funding.primary.item.year:s.outline?'Контур по проект':s.level==='planned'?(bg?'Непотвърдено':'Unverified'):levels[s.level][bg?1:0])+' · '+Math.round(s.meters)+(bg?' м':' m')
-   if(b.children[1].textContent!==sub)b.children[1].textContent=sub
+   if(b.children[1].textContent!==t(sub))b.children[1].textContent=t(sub)
    b.style.transform=`translate3d(${x}px,${y}px,0) translate(-50%,-100%)`
    b.hidden=false;used.push({x,y})
   }

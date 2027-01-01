@@ -665,6 +665,10 @@ const WHITE=0xffffff
 const levels=[3.05,3.05,3.5,2.85,4]
 const tints=[0xfff9e9,0xb0cac5,0xe9c588,0xfff3e7,0xf5bd99,0xbfcfdd,0xede3bf,0xe2d6c9]
 const newRender=[0xfaf7ef,0xf5ecdc,0xf8efe4,0xf9f8ed,0xe9e9df,0xe0e7e9,0xeee9d9]
+// Muted aggregate, old plaster and painted lime render. Keep known
+// finishes ahead of illustrative variation, including hand-built landmarks.
+const slabTints=[0xd6cdbd,0xc6ced1,0xe6d4ba,0xd1d4c6,0xe8ddd0,0xeee8d7,0xd4cdcd]
+const cores=[0x944f45,0x567985,0x91a493,0xc79651,0x78838b,0x977363,0x66867f,0x919ba4]
 function mix(n) {
   n=Math.imul(n^(n>>>16), 0x7feb352d)
   n=Math.imul(n^(n>>>15), 0x846ca68b)
@@ -762,7 +766,9 @@ function profile(block,fact,shops){
   else if(garage||serviceBox)estimate=floors*2.62
   const height=Number(fact.height)
   const top=height>rise+1.5&&height<=180?height-rise:estimate
-  const colorway=mix(seed+49)
+  // The compact map only stores way ID modulo 997. Combine it with a
+  // fixed footprint anchor so that nearby slabs don't share every detail.
+  const colorway=mix(seed+Math.imul(Math.round(points[0].x*2),5171)+Math.imul(Math.round(points[0].y*2),271))
   const renewed=(panel||tower)&&!fact.colour&&colorway%9===0
   const fresh=!panel&&home&&(!tower||fact.material==='brick')&&(!fact.ref||fact.material==='brick')
   const compact=fresh&&floors>=4&&floors<=9&&area<=700&&!pitch&&!fact.style&&!fact.ref
@@ -770,14 +776,16 @@ function profile(block,fact,shops){
     industrial?0x9ca5a6:panel?0x959293:tower?0x818994:roofs[seed%roofs.length])
   const paint=facadeTint(fact.colour||fact.look?.paint,fact.material==='brick'?0xd5a387:
     cottage?limewash[colorway%limewash.length]:renewed?0xfff5dc:
-    panel?newRender[colorway%newRender.length]:tower?[0xe8ecf1,0xffefd7,0xd4dce4][seed%3]:education?0xfff3dc:whites[seed%whites.length])
+    panel?slabTints[colorway%slabTints.length]:tower?[0xe8ecf1,0xffefd7,0xd4dce4][seed%3]:education?0xfff3dc:whites[seed%whites.length])
   // A continuous elevation uses a consistent finish. Small repairs and
   // different glazing remain local to each apartment in the atlas.
   const accent=facadeTint(fact.look?.trim||fact.colour,education?(use==='kindergarten'?0xe2a44a:0xaa6954):
     compact?[0xb39784,0x9a8072,0xb19a84,0xa6a7a4,0x778292][colorway%5]:
-    renewed||tower||panel||fresh?renewals[(colorway>>>3)%renewals.length]:accents[seed%accents.length])
+    (tower||panel)&&!renewed&&!fresh?cores[(colorway>>>7)%cores.length]:
+    renewed||fresh?renewals[(colorway>>>3)%renewals.length]:accents[seed%accents.length])
   const s={fact,seed,floors,area,points,sides,main,longest,top,roof,pitch,rise,paint,accent,cottage,
-    home,panel,tower,office,retail,education,industrial,canopy,garage,serviceBox,fresh,compact,renewed}
+    home,panel,tower,office,retail,education,industrial,canopy,garage,serviceBox,fresh,compact,renewed,
+    core:(colorway>>>11)%4}
   if(panel||fact.look?.bands){
     const frame=roofFrame(points,sides[main])
     s.bands=slabBands(s,frame)
@@ -1057,7 +1065,33 @@ function apartments(g,s,e,l,r,base,fh,floors,fine){
   function windows(left,right){
     if(right<=left)return
     if(fine){
-      if(!(s.panel||s.tower)||base>=1||w<2.1)return
+      if(w<2.1)return
+      // Outside blinds, individual sill caps and sunshades for upper
+      // flats. Leave the existing balcony and staircase runs unobstructed.
+      for(let j=left;j<right;j++){
+        const x=l+(j+.5)*w,span=w*(s.tower?.286:.32)
+        const seed=mix(e.finish+Math.round(x*37))
+        for(let i=base<1?1:0;i<floors;i++){
+          const code=mix(seed+i*313)
+          if(code%10>=3)continue
+          const y=base+fh*i,head=y+fh*.84
+          if(code%10===0){
+            const bottom=head-fh*(.09+((code>>>6)%6)*.059)
+            const tone=[0xc9cbc5,0xe5e4d7,0x9ca5a5,0xe9ddc9][(code>>>10)%4]
+            g.face(x-span,bottom,x+span,head,.135,tone)
+            g.face(x-span,bottom-.04,x+span,bottom,.15,0x424e50)
+            for(let h=bottom+.089;h<head-.055;h+=.104)
+              g.face(x-span,h,x+span,h+.012,.142,0x909795)
+          }else if(!s.fresh&&code%7===1&&fh>2.42){
+            g.awning(x-span,x+span,head+.095,.131,[0x417064,0xc69150,0x657a8b,0xc97054][(code>>>12)%4])
+          }else{
+            const h=y+fh*.331
+            g.cap(x-span,h,x+span,.22,.07,0xe1dfd3)
+            g.face(x-span,h-.054,x+span,h,.22,0xc1bdb5)
+          }
+        }
+      }
+      if(!(s.panel||s.tower)||base>=1)return
       // Pavement-level projecting sills and grilles on individual flats.
       for(let j=left;j<right;j++){
         const x=l+(j+.5)*w,y=base+fh*.325,span=w*.323
@@ -1170,6 +1204,15 @@ function elevation(g,s,e,left,right,base,fh,floors,fine){
         for(let n=0;n<floors;n++){
           const y=base+fh*n
           g.ledge(x-w,x+w,y+fh*.166,y+fh*.197,.213,0xf4ddc0)
+          if(s.core===1||s.core===3){
+            // Timber shutters and stone lintels on smaller detached homes.
+            const tone=s.core===1?0x516853:0x80513b
+            for(const a of [x-w*1.35,x+w*.89]){
+              g.face(a,y+fh*.205,a+w*.46,y+fh*.833,.075,tone)
+              for(const h of [.31,.71])g.face(a,y+fh*h,a+w*.46,y+fh*h+.064,.09,0x493e37)
+            }
+            g.ledge(x-w*1.4,x+w*1.4,y+fh*.84,y+fh*.878,.128,0xe9d8bd)
+          }
           if(n&&j===0&&s.seed%3&&w>.88){
             g.ledge(x-w*1.41,x+w*1.41,y-.14,y,.94,0xaaa799)
             g.ledge(x-w*1.41,x+w*1.41,y+.79,y+.851,.918,0x403632,.85)
@@ -1323,7 +1366,12 @@ function faceRun(g,s,e,l,r,hidden,fine){
         panels(g,l,r,base,fh*s.floors,s.floors,s.paint)
         g.face(l,0,r,base,.02,0x898b85)
         g.face(l,top-cornice,r,top,.02,0xd1d0c8)
-        if(s.renewed||s.seed%2===1){
+        if((s.panel||s.tower)&&!s.fact.colour&&!s.fact.look&&s.core<2){
+          const x=s.core===0?l:r-len*.21
+          g.face(x,base,x+len*.21,top-cornice,.028,s.accent,concrete(1))
+          g.face(l,top-cornice-.74,r,top-cornice,.034,s.accent)
+          g.face(x+len*.055,base,x+len*.083,top-cornice,.041,0xe8decb)
+        }else if(s.renewed||s.seed%2===1){
           const y=base+fh*(s.floors-3)
           g.face(l,y,r,y+fh,.031,s.accent,concrete(1))
           g.face(l,y+fh,r,y+fh*2,.031,0xe1ba71,concrete(0))
@@ -1334,6 +1382,22 @@ function faceRun(g,s,e,l,r,hidden,fine){
     return
   }
   if(s.garage||s.industrial||s.serviceBox){
+    if(fine&&len>2.7&&top>2){
+      // Raised door jambs, split metal gates and service eaves.
+      g.face(l,.016,r,.23,.066,0x7d7e76)
+      if(e.entries&&!e.shops&&s.garage){
+        const count=Math.max(1,Math.round(len/3.18)),w=len/count
+        for(let j=0;j<count;j++){
+          const x=l+(j+.5)*w
+          g.ledge(x-w*.5,x-w*.5+.09,0,top-.12,.114,0xbdb9aa)
+          g.face(x-.021,.04,x+.021,top*.881,.084,0x27373a)
+          g.ledge(x-.17, x+.11,.96,1.02,.133,0x4c5051)
+        }
+      }else if(s.industrial&&len>6){
+        for(let x=l+.18;x<r-.15;x+=6.2)g.ledge(x,x+.135,.14,top,.185,0x727d7b)
+        if(e.entries)g.ledge(l+.08,l+4.57,Math.min(top*.87,4.35),Math.min(top*.87,4.35)+.13,1.04,s.accent)
+      }
+    }
     if(!fine){
       if(s.garage&&e.entries&&!e.shops){
         const units=Math.max(1,Math.round(len/3.18))
@@ -1380,7 +1444,7 @@ function faceRun(g,s,e,l,r,hidden,fine){
         if(s.home){
           const trimColor=sectionTrim(s,e,(start+b)*.5)
           if(!fine){
-            const w=b-start,trim=w*.195
+            const w=b-start,trim=w*[.195,.128,.255,.17][s.core]
             g.face(start,end,b,top,0,trimColor,concrete(1))
             tile(g,start+trim,end,w-trim*2,fh*(s.floors-1),1,s.floors-1,stairs,1,WHITE,.072)
           }else{
@@ -1393,9 +1457,13 @@ function faceRun(g,s,e,l,r,hidden,fine){
                 g.ledge(x,x+.18,end,top+.23,.49,0xece9dc)
                 g.face(x,end,x+.18,top+.23,.499,trimColor)
               }
+              if(s.core===1||s.core===3){
+                g.ledge(center-.052,center+.052,end,top,.187,0xd9d8ce)
+              }
               for(let i=1;i<s.floors;i++){
                 const y=base+i*fh
-                g.ledge(start+.21,b-.21,y,y+.15,.245,0xe3e1d7)
+                g.ledge(start+.21,b-.21,y,y+(s.core===2?.37:.15),.245,s.core===2?trimColor:0xe3e1d7)
+                if(s.core===3)g.face(start+.32,y+.18,b-.32,y+.52,.16,0x6f8792)
               }
               g.ledge(start-.05,b+.05,top-.11,top+.32,.53,0xe0ded4)
               if(s.floors>=6)address(g,s.fact.ref,center,top-.52*fh,Math.min(.53,(b-start)*.172),.265)

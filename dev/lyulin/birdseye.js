@@ -1,3 +1,4 @@
+import {t as ui,bg as bulgarian} from './language.js?v=parks1'
 // The atlas borrows the street renderer’s vector layers, surveyed shells
 // and parked vehicles. No extra map tiles, 3D scene or graphics context.
 import {ShapeUtils} from '../wreckshift/vendor/three.module.min.js'
@@ -54,6 +55,7 @@ function crown(index){
  return canvas
 }
 const groundColors={
+ '#75954e':'#94ad56','#799649':'#a0b85d','#91a15b':'#b8bf70','#98a05b':'#babe6e','#7e8d55':'#9eaf61',
  '#879452':'#b8bd65','#687943':'#91a64c','#6a9c60':'#90b878','#818585':'#b7b0a7',
  '#b5b1a7':'#e2c6af','#a8aba0':'#cebfae','#54575b':'#777680','#727475':'#a39b92',
  '#746547':'#ead5b6','#3f4347':'#938976','#76914b':'#9ab368','#526f3f':'#699059'
@@ -121,6 +123,11 @@ function facade(ctx,s,e,a,b,height){
  ctx.save()
  ctx.transform(dx/w,dy/w,0,1,a[0],a[1]-height)
  ctx.fillStyle=ink(s.paint,shade);ctx.fillRect(0,0,w,height)
+ if(e.blind&&(s.panel||s.tower)&&!s.fact.colour&&!s.fact.look&&s.core<2){
+  ctx.fillStyle=ink(s.accent,shade)
+  ctx.fillRect(s.core===0?0:w*.79,0,w*.21,height)
+  ctx.fillRect(0,0,w,.91)
+ }
  ctx.fillStyle='#4b4c4a49';ctx.fillRect(0,height-.53,w,.53)
  if(!s.canopy&&!s.garage&&!s.serviceBox&&!e.blind&&w>2.3){
   const n=Math.max(1,Math.round(w/(s.industrial?5.4:3.26))),bay=w/n
@@ -140,7 +147,12 @@ function facade(ctx,s,e,a,b,height){
    }
   }
   for(const entry of e.entries||[]){
-   ctx.fillStyle=ink(s.accent,shade);ctx.fillRect(entry-1,0,2,height)
+   ctx.fillStyle=ink(s.accent,shade);ctx.fillRect(entry-1.42,0,2.84,height)
+   if(s.home){
+    const glass=[.96,1.18,.74,1.04][s.core]
+    ctx.fillStyle='#567381'
+    for(let i=0;i<s.floors-1;i++)ctx.fillRect(entry-glass,step*(i+.1),glass*2,step*.78)
+   }
    ctx.fillStyle='#334c60';ctx.fillRect(entry-.72,height-1.6,1.44,1.6)
   }
  }
@@ -289,7 +301,7 @@ function streetNames(ctx,data,project,unit,w,h,taken){
   if(taken.some(([x,y])=>Math.hypot(x/unit-a,y/unit-b)<half+5))continue
   ctx.save();ctx.translate(a,b);ctx.rotate(Math.cos(angle)<0?angle+Math.PI:angle)
   ctx.lineWidth=3.1;ctx.strokeStyle='#343342c9';ctx.fillStyle='#fff9ea'
-  ctx.strokeText(title,0,0);ctx.fillText(title,0,0);ctx.restore()
+  ctx.strokeText(ui(title),0,0);ctx.fillText(ui(title),0,0);ctx.restore()
   taken.push([a*unit,b*unit])
  }
 }
@@ -333,7 +345,7 @@ function overlay(ctx,game,state,view,labels,unit){
    if(Math.abs(a)+width/2>w/2-4||Math.abs(b)>h/2-14)continue
    const t=b+(taken.some(([x,y])=>Math.abs(u-x)<width*unit*.52&&Math.abs(v-y)<20*unit)?-24:0)
    ctx.fillStyle='#123e76';ctx.beginPath();ctx.roundRect(a-width/2,t-9,width,18,6);ctx.fill()
-   ctx.fillStyle='#fff';ctx.fillText('М · '+name,a,t)
+   ctx.fillStyle='#fff';ctx.fillText(ui('М · '+name),a,t)
    taken.push([u,t*unit])
   }
  }
@@ -341,7 +353,7 @@ function overlay(ctx,game,state,view,labels,unit){
   if(taken.some(([x,y])=>Math.abs(x-u)<30*unit&&Math.abs(y-v)<18*unit))continue
   taken.push([u,v])
   ctx.lineWidth=3.3;ctx.strokeStyle='#192d3bcd';ctx.fillStyle='#fffef1'
-  ctx.strokeText(text,u/unit,v/unit);ctx.fillText(text,u/unit,v/unit)
+  ctx.strokeText(ui(text),u/unit,v/unit);ctx.fillText(ui(text),u/unit,v/unit)
  }
  if(mode==='jump'||mode==='route')streetNames(ctx,game.city.data,project,unit,w,h,taken)
  ctx.translate(w/2-24,-h/2+24)
@@ -355,7 +367,7 @@ function overlay(ctx,game,state,view,labels,unit){
  ctx.scale(unit,unit)
  ctx.fillStyle='#102839dc';ctx.beginPath();ctx.roundRect(-5,-18,m/unit+10,23,4);ctx.fill()
  ctx.fillStyle='#fff';ctx.fillRect(0,0,m/unit,1.8);ctx.textAlign='center'
- ctx.font='bold 11px system-ui';ctx.fillText(m+' м',m/unit/2,-4)
+ ctx.font='bold 11px system-ui';ctx.fillText(m+(bulgarian?' м':' m'),m/unit/2,-4)
  ctx.restore()
  return markers
 }

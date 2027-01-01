@@ -98,6 +98,45 @@ function model(type,low){
    }
   }
   for(const z of [-.316,.316])pole(foot,[1.624,0,z],[1.624,.302,z],.082)
+ }else if(type===4){
+  // Street workout station. Two bar heights share a post, with dip bars
+  // on the open side of the rubber pad.
+  mat(3.43,2.4,0x557268)
+  for(const [x,h] of [[-1.42,2.46],[0,2.46],[1.42,1.98]]){
+   pole(foot,[x,.07,-.77],[x,h,-.77],.11)
+   pole(steel,[x,h-.02,-.77],[x,h+.04,-.77],.124)
+   for(const y of [.1,h-.22])pole(sun,[x,y,-.77],[x,y+.14,-.77],.139)
+  }
+  pole(sun,[-1.42,2.31,-.77],[0,2.31,-.77],.046)
+  pole(sun,[0,1.83,-.77],[1.42,1.83,-.77],.046)
+  for(const z of [.24,.88]){
+   for(const x of [-.9,.9])pole(foot,[x,.06,z],[x,1.18,z],.085)
+   pole(sun,[-1.114,1.18,z],[1.114,1.18,z],.067)
+  }
+ }else if(type===5){
+  // Painted climbing frame with a ladder at each end and overhead rungs.
+  mat(2.72,1.72,0x866047)
+  for(const x of [-1.12,1.12]){
+   for(const z of [-.55,.55]){
+    pole(blue,[x,.07,z],[x,2.03,z],.09)
+    pole(sun,[x,.07,z],[x,.32,z],.11)
+    pole(red,[x,1.91,z],[x,2.08,z],.108)
+   }
+   for(let i=1;i<=7;i++)pole(i%2?red:sun,[x,.278*i,-.55],[x,.278*i,.55],.048)
+  }
+  for(const z of [-.55,.55])pole(blue,[-1.12,1.95,z],[1.12,1.95,z],.087)
+  for(let i=-3;i<=3;i++)pole(sun,[.28*i,1.95,-.55],[.28*i,1.95,.55],.044)
+ }else if(type===6){
+  mat(3.3,1.18,0x598480)
+  box(blue,0,.32,0,.235,.52,.436)
+  box(wood,0,.623,0,3.01,.108,.233)
+  pole(steel,[0,.6,-.25],[0,.6,.25],.14)
+  for(const s of [-1,1]){
+   box(red,s*1.292,.718,0,.44,.096,.32)
+   pole(grip,[s*1.29,.155,0],[s*1.29,.28,0],.25)
+   pole(blue,[s*.956,.64,0],[s*.956,1.036,0],.053)
+   pole(sun,[s*.956,1.036,-.236],[s*.956,1.036,.236],.069)
+  }
  }else if(type===3){
   // Small sandpit with a timber rim, two seat boards and a toy bucket.
   pole(wood,[0,.02,0],[0,.24,0],1.68)
@@ -151,9 +190,11 @@ export function playparks(scene,city,low){
      else if(color.b>.4 && color.r<.05)vColor.rgb=vec3(.018,.28,.194);
     }`)
  }
- const groups=['Swings','Slides','Park benches','Sandpits'].map((name,kind)=>{
-  const mesh=new T.InstancedMesh(model(kind,low),material,locations.length)
-  const paint=new T.InstancedBufferAttribute(new Float32Array(locations.length),1)
+ const layouts=locations.concat(city.data.greenery?.equipment||[])
+ const groups=['Swings','Slides','Park benches','Sandpits','Outdoor gyms','Climbing frames','Seesaws'].map((name,kind)=>{
+  const capacity=layouts.filter(row=>row.slice(2).some(([k])=>k===kind)).length||1
+  const mesh=new T.InstancedMesh(model(kind,low),material,capacity)
+  const paint=new T.InstancedBufferAttribute(new Float32Array(capacity),1)
   mesh.geometry.setAttribute('paintScheme',paint)
   mesh.name=name
   mesh.receiveShadow=mesh.castShadow=true
@@ -162,7 +203,7 @@ export function playparks(scene,city,low){
   return {mesh,paint,items:[]}
  })
  city.playgroundViews=[]
- for(const [id,yaw,...entries] of locations){
+ for(const [index,[id,yaw,...entries]] of layouts.entries()){
   let view
   for(const [kind,x,z] of entries){
    // A street prop may have been placed here after the map was generated.
@@ -170,7 +211,9 @@ export function playparks(scene,city,low){
    const facesAway=Math.cos(yaw)*(entries[0][2]-z)-Math.sin(yaw)*(entries[0][1]-x)<0
    const angle=yaw+((kind===2?facesAway:id%2)?Math.PI:0)
    const c=Math.cos(angle),s=Math.sin(angle)
-   const rails=kind===3?[[0,0,0,0,.83]]:
+   const rails=kind===4?[[-1.42,-.77,1.42,-.77,.085],[-.96,.55,.96,.55,.37]]:
+    kind===5?[[-1.12,-.55,-1.12,.55,.075],[1.12,-.55,1.12,.55,.075]]:
+    kind===6?[[-1.47,0,1.47,0,.15]]:kind===3?[[0,0,0,0,.83]]:
     kind===0?[[-1.73,-1.07,-1.73,1.07,.08],[1.73,-1.07,1.73,1.07,.08],[-1,0,1,0,.12]]:
     kind===1?[[-2.05,0,2.09,0,.43]]:[[-.91,0,.91,0,.289]]
    let barrier
@@ -180,7 +223,9 @@ export function playparks(scene,city,low){
    groups[kind].items.push({x,z,barrier,scheme:id%3,pose:new T.Matrix4().makeRotationY(-angle).setPosition(x,0,z)})
    if(kind!==2&&!view)view={id,x,z}
   }
-  if(view)city.playgroundViews.push(view)
+  // Public-map lookups only use the original playground way IDs. A node
+  // with the same numeric ID must never hijack an existing deep link.
+  if(view&&index<locations.length)city.playgroundViews.push(view)
  }
  let px=Infinity,pz=Infinity,revision=-1
  const radius=low?86:135

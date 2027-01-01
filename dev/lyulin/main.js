@@ -1,8 +1,9 @@
+import {bg,t,latin,homeAddress,streetName} from './language.js?v=parks1'
 import {arcade} from './market.js?v=city4'
 import {roomAtHome} from './flat.js?v=city4'
 import {residence,moveHome,walkingHome,approachHome,zone,homeHint,homeAction,talkAtHome} from './residence.js?v=inside1'
 import {homeScene} from './residence-scene.js?v=inside1'
-import {newsroom} from './pocket.js?v=skyline1'
+import {newsroom} from './pocket.js?v=parks1'
 import {pedalSite} from './street-stories.js?v=pedal2'
 import {linkFunding} from './funding.js?v=street1'
 import {linkPassages,fromPlatform,nearStall,passageGuide} from './passage.js?v=inside1'
@@ -10,14 +11,14 @@ import {mapping} from './coordinates.js'
 import {transitData,placeTransit,arrive} from './transit.js'
 import {extra,mountPulse} from '../public-money/pulse.js'
 import {ids} from '../public-money/model.js'
-import {loadFinance,renderFinance} from './finance.js'
+import {loadFinance,renderFinance} from './finance.js?v=parks1'
 import {metroLine,nearEntrance,enterMetro,metroZone,onIsland,axis,platformEnd,platformGuide,moveMetro,boardMetro,stationMenu} from './metro.js?v=inside1'
 import {underground} from './platform.js?v=inside1'
 import {retailDirectory,nearStore,walkingIn,roomFor,moveInside,nearGate,directoryPanel} from './interiors.js'
 import {retailScene} from './retail-scene.js?v=city4'
 import {locateSites,lookup,colors} from './sites.js'
-import {nearbySite,streetCard} from './walk-money.js?v=street1'
-import {spending,siteLabels,atlasURL} from './spending.js'
+import {nearbySite,streetCard} from './walk-money.js?v=parks1'
+import {spending,siteLabels,atlasURL} from './spending.js?v=parks1'
 import {world,dist,turn,clamp,walk} from './world.js?v=skyline1'
 import {planting} from './woodland.js'
 import {Pedals} from './pedals.js'
@@ -29,8 +30,8 @@ import {cityData,approach} from './streetscape.js?v=skyline1'
 import {makeIndex,metroViews,shopTerms,shopMatcher,categoryOf,categories,streetView,satellite} from './places.js'
 import {Game} from './game.js?v=street1'
 import {castLife} from './life.js?v=inside1'
-import {graphics,loadSky} from './scene.js?v=skyline1'
-import {navigator as mapUI} from './map.js?v=skyline1'
+import {graphics,loadSky} from './scene.js?v=parks1'
+import {navigator as mapUI} from './map.js?v=parks1'
 import {createSound} from './sound.js?v=city4'
 import {connect,board} from './service.js'
 import {plans,approachPlan,planCard,nearbyPlan} from './planning.js?v=street2'
@@ -40,7 +41,7 @@ import {assignment,fieldRadius,scan,onGround,tours,progress,atLocation} from './
 // Keep old bookmarks playable and make copying the address use the public preview.
 // The document's <base> keeps assets under /dev/lyulin/ without a second load.
 if(location.pathname==='/dev/lyulin/'||location.pathname==='/dev/lyulin/index.html'){
- const query=location.search==='?lang=bg'?'':location.search
+ const query=location.search
  history.replaceState(history.state,'','/share/lyulin/'+query+location.hash)
 }
 
@@ -49,9 +50,13 @@ const store={
  get(k){try{return localStorage.getItem('lyulin.'+k)}catch{return null}},
  set(k,v){try{localStorage.setItem('lyulin.'+k,v)}catch{}}
 }
-// Old bilingual links and stored language settings must open the same game.
-const bg=true
-const text=(id,value)=>{if($(id).textContent!==value)$(id).textContent=value}
+const text=(id,value)=>{
+ const node=$(id)
+ // Menu text can change language in place. Localise the running HUD before
+ // comparison so that a stationary player produces no repeated DOM writes.
+ const label=bg||node.closest('#start')?String(value):t(String(value))
+ if(node.textContent!==label)node.textContent=label
+}
 const metres=n=>n.toFixed(1).replace('.',',')+' м'
 const seconds=n=>n.toFixed(1).replace('.',',')+' с'
 const labels={
@@ -535,7 +540,7 @@ function directory(html,gameOn){
   const end=offset+28
   for(const s of matches.slice(offset,end)){
    const item=document.createElement('div')
-   const [brand,...address]=s.bg.split(' · ')
+   const [brand,...address]=(bg?s.bg:s.en||s.bg).split(' · ')
    const title=document.createElement('div'),name=document.createElement('b'),street=document.createElement('div')
    name.textContent=s.category==='park'?address[0]:brand
    street.textContent=s.category==='park'?brand:address.join(' · ')
@@ -645,7 +650,7 @@ function files(html,page){
  let live=true
  text('heading',page.missions||page.task?'На терен':'Строежи и сделки')
  html.innerHTML='<p role="status">Зареждане на документите…</p>'
- import('./records.js?v=street1').then(async mod=>{
+ import('./records.js?v=parks1').then(async mod=>{
   const data=await mod.records()
   if(!live)return
   mod.mountFiles(html,data,game,page,{
@@ -682,7 +687,7 @@ function panel(which,page={}){
  const gameOn=mode==='play'
  const button=(key,bul,primary=false)=>`<button class="${primary?'primary':'pill'}" data-do="${key}">${bul}</button>`
  const row=(name,value)=>`<div class="row"><span>${name}</span><b>${value}</b></div>`
- const cancel=button('resume',gameOn?'Продължи':'Ясно',true)
+ const cancel=button('resume',gameOn?'Продължи':bg?'Ясно':'Got it',true)
  const shuttle=button('van','Повикай буса')+button('tram','Карай трамвай 8')
  const help='Как се играе'
  dialog.classList.toggle('map',which==='map')
@@ -828,7 +833,7 @@ function panel(which,page={}){
    <div class="actions">${cancel}${button('journeys','Градски транспорт')}${button('spending','Публични финанси')+button('layers','Тематични карти')+(game.nav?button('route','Изчисти целта'):'')}${shuttle}</div>`
   const here=game.city.data.park.contains(p.x,p.z)
   html.querySelector('.actions').insertAdjacentHTML('afterbegin',button('records','Строежи и сделки')+button('missions','Мисии'))
-  text('current',here?'Западен парк':road.name||'Люлин · София')
+  text('current',here?'Западен парк':streetName(road))
   const plan=game.sites.find(s=>s.outline&&s.pin)
   if(plan){
    const b=document.createElement('button')
@@ -886,7 +891,7 @@ function panel(which,page={}){
    try{
     if(skyline){skyline.close();skyline=null}
     else{
-     const {birdseye}=await import('./birdseye.js?v=skyline1')
+     const {birdseye}=await import('./birdseye.js?v=parks1')
      if(!chart.isConnected||!dialog.open)return
      skyline=birdseye(game,chart,toolbar,select)
     }
@@ -992,7 +997,7 @@ function panel(which,page={}){
    if(!places.length)text('matches','Няма съвпадение в района на играта')
    for(const place of places){
     const button=document.createElement('button')
-    button.textContent=place.bg
+    button.textContent=bg?place.bg:place.en||place.bg
     const metres=document.createElement('small')
     metres.textContent=Math.round(dist(p,place.point))+' м'
     button.append(metres)
@@ -1079,8 +1084,8 @@ function panel(which,page={}){
    ${button('missions','Мисии')}${button('records','Строежи и сделки')}${button('spending','Публични финанси')}${button('restart','Възстанови града')}${button('home','При буса')}
    <a class="pill" href="${atlasURL}">Публичен регистър ↗</a>
    <a class="pill" href="${$('back').href}">Проекти ↗</a></div>`
-  text('resident',game.life.name+' · '+game.life.age+' г. · Живот '+game.life.number)
-  text('address','Люлин, '+game.life.address)
+  text('resident',(bg?game.life.name:latin(game.life.name))+' · '+game.life.age+' г. · Живот '+game.life.number)
+  text('address','Люлин, '+homeAddress(game.life,game.city))
   $('rain').value=rainy?'rain':'clear'
   $('rain').onchange=e=>{
    rainy=e.target.value==='rain';phone.local.weather=rainy?1:0;store.set('rain',rainy?'on':'off');view.rain(rainy)
@@ -1174,12 +1179,12 @@ function prologue(reason){
  audio()
  text('lifeCount','Живот '+String(life.number).padStart(2,'0'))
  text('lifeIntro',fresh?'Сега си':'Ти си')
- text('lifeName',life.name)
+ text('lifeName',bg?life.name:latin(life.name))
  $('lifeTitle').classList.toggle('long',life.name.length>7)
  text('lifeAge',life.age)
- text('lifeBlock',life.address)
+ text('lifeBlock',homeAddress(life,game.city))
  text('lifeMessage',life.message)
- $('beginLife').firstElementChild.textContent='Тръгни от бл. '+life.home.brand
+ $('beginLife').firstElementChild.textContent=bg?'Тръгни от бл. '+life.home.brand:'Start at block '+latin(String(life.home.brand))
  $('prologue').hidden=false
  $('prologue').scrollTop=0
  $('lifeTitle').focus({preventScroll:true})
@@ -1524,7 +1529,7 @@ function wiperCue(car,primary){
  button.hidden=!car||primary
  if(!button.hidden){
   const label=say(car.wipers?'lowerWipers':'wipers')
-  if(button.lastElementChild.textContent!==label)button.lastElementChild.textContent=label
+  if(button.lastElementChild.textContent!==t(label))button.lastElementChild.textContent=t(label)
  }
  if(!car){arrow.hidden=true;return}
  // Mark the windscreen, especially in densely parked rows.
@@ -1609,7 +1614,7 @@ function hud(shop){
  take.hidden=!alternate
  if(alternate){
   const prompt=say(alternate.claimed?'car':'steal')
-  if(take.lastElementChild.textContent!==prompt)take.lastElementChild.textContent=prompt
+  if(take.lastElementChild.textContent!==t(prompt))take.lastElementChild.textContent=t(prompt)
  }
  doorCue(p,act)
  const label=act==='shop'?'Влез · '+action.item.place.name:say(act)
@@ -1643,7 +1648,7 @@ function hud(shop){
  $('taxi').hidden=p.type!=='car'||!!game.encounter.wanted||!!game.nav&&!taxi
  $('rear').hidden=!['car','van'].includes(p.type)
  text('taxi',taxi?'Отказ':'Стани максимче')
- const title=taxi?'Откажи курса (T)':'Вземи пътник (T)'
+ const title=t(taxi?'Откажи курса (T)':'Вземи пътник (T)')
  if($('taxi').title!==title)$('taxi').title=title
  const race=game.nav?.course
  const mission=game.nav?.field
@@ -1709,13 +1714,14 @@ function hud(shop){
   name=p.route.label+' · '+next.pole.name
   hint=p.dwell?'Спирка '+next.code+' · Можеш да слезеш':'Следваща спирка · '+next.code
  }else if(game.nav){
-  name=game.nav.place?game.nav.place.bg:'Избрана цел'
+  name=game.nav.place?(bg?game.nav.place.bg:game.nav.place.en||game.nav.place.bg):'Избрана цел'
   if(taxi)hint='Спри в кръга · Курсове '+(game.completed||0)
  }else if(rail){
   const stop=game.city.stops.reduce((a,b)=>Math.abs(a.s-p.s)<Math.abs(b.s-p.s)?a:b)
   name='Трамвай 8 · '+stop.name+(stop.source?.ref?' · '+stop.source.ref:'')
  }else if(destination&&dist(destination,p)<18){
-  name=destination.category==='street'?destination.bg.split(' · ')[0]:destination.bg
+  const placeName=bg?destination.bg:destination.en||destination.bg
+  name=destination.category==='street'?placeName.split(' · ')[0]:placeName
   if(destination.stop&&!destination.stop.station){
    name=destination.stop.ref+' · '+destination.stop.name
    const lines=game.city.poles.find(p=>p.source===destination.stop)?.lines
@@ -1747,7 +1753,8 @@ function hud(shop){
  }
  if(mission){
   const distance=dist(p,goal)
-  caption='Мисия '+(tours.indexOf(mission)+1)+'/'+tours.length+' · '+mission.name+'  ›'
+  const place=!bg&&innerWidth<600?'':' · '+mission.name
+  caption='Мисия '+(tours.indexOf(mission)+1)+'/'+tours.length+place+'  ›'
   name=goal.scanned?'Отвори въпроса  ›':distance>fieldRadius?'До кръга · '+Math.ceil(distance)+' м':
    ride||bike?'Слез и спри в кръга':game.encounter.wanted?'Изчакай края на гонитбата':
     goal.progress?'Снимка · '+Math.floor(100*goal.progress)+'%':'Спри в кръга'
@@ -1771,7 +1778,7 @@ function hud(shop){
   const metres=dist(p,goal)
   const braking=taxi&&metres<10||ride&&speed>3&&metres<speed*speed/(rail?26:34)+speed*.31+1
   aim.classList.toggle('brake',!!braking)
-  const distance=(braking?'Спри · ':'')+(mission?Math.ceil(metres):Math.round(metres))+' м'
+  const distance=t((braking?'Спри · ':'')+(mission?Math.ceil(metres):Math.round(metres))+' м')
   if(aim.firstElementChild.textContent!==distance)aim.firstElementChild.textContent=distance
   aim.lastElementChild.style.transform='rotate('+(-angle)+'rad)'
  }
@@ -1782,7 +1789,7 @@ function hud(shop){
   const limit=road&&road.d<=road.w/2?road.limit:0
   $('limit').hidden=!limit
   if(limit)text('limit',String(limit))
-  text('street',game.city.data.park.contains(p.x,p.z)?'Западен парк':street.name||'Люлин · София')
+  text('street',game.city.data.park.contains(p.x,p.z)?'Западен парк':streetName(street))
  }
 }
 let lastTime=0
@@ -1871,12 +1878,15 @@ async function boot(){
  const services=extra('services').catch(()=>null)
  const groves=fetch('./groves.json').then(r=>r.ok?r.json():null).catch(()=>null)
  const permits=fetch('./permits.json').then(r=>r.ok?r.json():null).catch(()=>null)
+ const greenery=fetch('./greenery.json?v=parks1').then(r=>r.ok?r.json():null).catch(()=>null)
  const [photo,district,features,relief,shops,detail,park]=await Promise.all([loadSky(),...['district','features','relief','shops','streetscape','west-park'].map(async name=>{
   const response=await fetch('./'+name+'.json'+(name==='streetscape'?'?v=skyline1':''))
   if(!response.ok)throw Error('Missing '+name)
   return response.json()
  })])
  const raw=withPark(cityData(district,features,relief,shops,detail),park)
+ const plantingPlan=await greenery
+ if(plantingPlan?.timestamp===district.timestamp)raw.greenery=plantingPlan
  raw.park.planting=planting(raw.park,await groves)
  const mobility=await mobilityData
  const city=world(transitData(raw,mobility))
@@ -1975,7 +1985,7 @@ async function boot(){
 canvas.addEventListener('webglcontextlost',event=>{
  event.preventDefault()
  closed=true;sound.enable(false)
- alert('Графиката прекъсна. Презареди играта.')
+ alert(t('Графиката прекъсна. Презареди играта.'))
 })
 canvas.addEventListener('webglcontextrestored',()=>location.reload())
 boot().catch(err=>{

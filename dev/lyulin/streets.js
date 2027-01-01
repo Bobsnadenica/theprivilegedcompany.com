@@ -158,7 +158,27 @@ function terrain(scene,city,low,points,reflection){
   features.push({p,fill,stroke,width,dash,cap,l:l-padding,r:r+padding,t:t-padding,b:b+padding})
  }
  const palette=['','#6ba5af','#879452','#687943','#be785a','#6a9c60','#d7a367','#818585','#b5b1a7','#a8aba0']
- for(const k of [9,8,2,3,7,5,4,6,1])for(const [kind,...xy] of ground)if(k===kind)shape(xy,palette[k])
+ const planting=city.data.greenery
+ // One set of world-space surfaces feeds both the walking view and atlas.
+ // A large playground polygon is a perimeter, not a solid rubber slab.
+ const greens={garden:'#75954e',park:'#799649',recreation_ground:'#91a15b',grassland:'#98a05b',
+  meadow:'#a1a561',scrub:'#7e8d55',wood:'#526f3f',dog_park:'#949855'}
+ const pavingByType={rubber:'#aa6852',sand:'#d6bf97',grass:'#8d9c59',asphalt:'#898882',
+  paved:'#b6ad98',concrete:'#aca693','sand;grass;dirt':'#b9a67d'}
+ for(const k of [9,8,2,3,7,5,4,6,1])for(let i=0;i<ground.length;i++){
+  if(ground[i][0]!==k)continue
+  const xy=ground[i].slice(1)
+  const [type,surface]=planting?.surfaces[i]||[]
+  if(k===6){
+   let area=0
+   for(let j=0,h=xy.length-2;j<xy.length;h=j,j+=2)area+=xy[h]*xy[j+1]-xy[j]*xy[h+1]
+   const base=type==='fitness_station'?'#78948a':Math.abs(area)>920?'#94a25c':['#b3a581','#c8ae89','#bd996d'][i%3]
+   shape([...xy,xy[0],xy[1]],pavingByType[surface]||base,'#9b926f',.33)
+  }else shape(xy,greens[type]||palette[k])
+ }
+ for(const [kind,x,z,u,v] of planting?.beds||[]){
+  if(kind!==1)shape([x,z,u,v],null,kind===3?'#8a7753':'#697c46',1.8)
+ }
  paintCourts(mappedCourts(city.data),shape)
  if(city.data.school)paintYard(city.data.school,shape)
  if(city.data.tarnovo)paintTarnovo(city.data.school,shape)
@@ -1022,6 +1042,13 @@ export function streets(scene,city,low,reflection,clearView){
  // Share the street grid and its update cadence with the garden layer.
  const plant=gardens(batch,low,batches,tuft,(mat,key)=>softenForeground(mat,key,clearView))
  gardenSites(city.data.gardens||[],low,parts)
+ if(city.data.greenery){
+  gardenSites(city.data.greenery.beds,low,parts)
+  // Existing barriers and modeled doors take priority over illustrative trees.
+  for(const [x,z] of city.data.greenery.trees){
+   if(!city.obstacle(x,z,1.3))tree(x,z,true)
+  }
+ }
  if(city.data.school)gardenSites(city.data.school.beds,low,parts)
  // Bucket by location. Moving ten metres only refreshes nearby instances.
  const cells=new Map(),lights=[]

@@ -1,3 +1,4 @@
+import {t as ui,bg as bulgarian} from './language.js?v=parks1'
 import {colors} from './sites.js'
 import {dist,clamp} from './world.js'
 export function navigator(game,mini){
@@ -78,7 +79,7 @@ export function navigator(game,mini){
    c.beginPath();c.arc(q.x,q.z,r*unit,0,Math.PI*2);c.fill();c.stroke()
    if(label){
     c.fillStyle='#10213a';c.font=`900 ${unit*14}px sans-serif`;c.textAlign='center';c.textBaseline='middle'
-    c.fillText(label,q.x,q.z+unit)
+    c.fillText(ui(label),q.x,q.z+unit)
    }
   }
   const compact=large&&canvas.clientWidth<540
@@ -87,7 +88,7 @@ export function navigator(game,mini){
    for(const [east,south,label] of city.data.quarters){
     const z=clamp(south,z0+85,z1-85)
     const n=label.match(/\d+/)?.[0]
-    const title=n?'Люлин '+n:'Център'
+    const title=ui(n?'Люлин '+n:'Център')
     c.fillStyle='#fff5d5';c.strokeStyle='#15394b';c.lineWidth=compact?24:12
     const sx=east+(n==='2'?-56:n==='1'?103:n==='7'?-130:0)
     const sz=z+(n==='7'?101:0)
@@ -98,7 +99,7 @@ export function navigator(game,mini){
    if(large&&overlay.extended){
     c.font='900 '+(compact?174:119)+'px sans-serif'
     c.fillStyle='#ddffbd';c.strokeStyle='#123934'
-    c.strokeText('Западен парк',810,1600);c.fillText('Западен парк',810,1600)
+    c.strokeText(ui('Западен парк'),810,1600);c.fillText(ui('Западен парк'),810,1600)
    }
    for(const q of park.visits)if(large?overlay.extended:dist(p,q)<126)spot(q,'#aff598',12,q.id==='west-park'?'⚑':'')
   }
@@ -176,7 +177,7 @@ export function navigator(game,mini){
   for(const dog of game.dogs)if(!dog.met)spot(dog,'#ffaacc',large?12:9,large?'♥':'')
   if(!large)for(const bus of city.buses||[])if(bus!==p&&dist(bus,p)<137)spot(bus,bus.route.mode==='ТБ'?'#65d6ff':'#ffb850',11,bus.route.number)
   if(!tram)spot(game.tram,'#ff815e',14,'8')
-  if(game.player!==game.van)spot(game.van,'#fff9e9',13,'Б')
+  if(game.player!==game.van)spot(game.van,'#fff9e9',13,bulgarian?'Б':'V')
   if(t&&!tram)spot(t,game.nav?'#5be6fc':'#ffdc45',14,'◆')
   for(const s of game.sites||[]){
    if(!s.outline||!large&&dist(s,p)>240)continue
@@ -203,7 +204,7 @@ export function navigator(game,mini){
    c.restore()
   }
   if(!large&&!game.passage)for(const a of game.encounter.actors){
-   if(a.officer&&a.model.visible&&!a.hit&&!a.dead&&!a.fight?.down)spot(a,a.fight?'#ff8b82':'#82c4ff',12,'П')
+   if(a.officer&&a.model.visible&&!a.hit&&!a.dead&&!a.fight?.down)spot(a,a.fight?'#ff8b82':'#82c4ff',12,bulgarian?'П':'P')
   }
   c.translate(p.x,p.z);c.rotate(-p.yaw);c.scale(unit,unit)
   path(c,[0,20,13,-13,0,-8,-13,-13]);c.closePath()

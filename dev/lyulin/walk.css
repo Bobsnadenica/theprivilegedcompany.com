@@ -150,6 +150,19 @@ body[data-ride=foot] #job #advice {display:none}
 #start .key-art{position:absolute;inset:0;z-index:-2;width:100%;height:100%;object-fit:cover;object-position:0 36%}
 #start:before{content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,#06122252,transparent 16%,transparent 69%,#05131dde 88%,#07131efc)}
 #start .top{top:var(--top)}
+#language{display:flex;padding:3px;border:1px solid #ebe9dc66;border-radius:28px;background:#0b1c2af5;box-shadow:0 3px 12px #07132350}
+#language button{min-height:40px;padding:0 17px;border-radius:24px;color:#f5fbff;font-size:14px;font-weight:800}
+#language button[aria-pressed=true]{background:#ffcf51;color:#201903}
+#language button[aria-pressed=false]:hover{background:#28465d}
+#language button:focus-visible{outline-offset:1px}
+@media(max-width:850px) and (orientation:landscape){
+ #language button{font-size:12px;padding:0 10px}
+ #start .top #back{width:42px}
+ #start .top #back span{display:none}
+}
+@media(max-width:610px) and (orientation:landscape){
+ #language{position:absolute;top:50px;left:0}
+}
 #start h1{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
 #start .intro{display:grid;align-items:center;grid-template-columns:1fr auto;gap:7px 3vw;margin:0;padding:24px 4vw calc(var(--bottom) + 10px);width:100%;text-align:left}
 #start .intro .actions{position:static;width:auto;grid-area:1/2/3/3;gap:10px;justify-content:center;flex-wrap:wrap}
@@ -161,8 +174,8 @@ body[data-ride=foot] #job #advice {display:none}
 #start .primary:hover{background:#ffe17f}
 #reportStart:disabled{background:linear-gradient(105deg,#ffbd24 24%,#fff5b4 44%,#ffbd24 66%) 100%/250%;animation:waiting 1.65s linear infinite}
 @keyframes waiting{to{background-position:-80%}}
-#error{grid-column:1/-1;color:#ffda8b}
-#error:empty{display:none}
+#error,#languageError{grid-column:1/-1;color:#ffda8b}
+#error:empty,#languageError:empty{display:none}
 @media(min-aspect-ratio:19/10){
  #start .key-art{object-fit:contain;object-position:50% 20%;background:#081621}
  #start:before{background:linear-gradient(0deg,#07131e 0,#07131eec 10%,transparent 25%)}
@@ -174,9 +187,11 @@ body[data-ride=foot] #job #advice {display:none}
  #start .intro .actions{margin-top:7px}
 }
 @media(max-aspect-ratio:1/1){
- #start .key-art{height:min(62%,70vw);top:clamp(58px,11vh,140px);object-position:1% 50%}
- #start:before{inset:clamp(58px,11vh,140px) 0 auto;height:min(62%,70vw);background:linear-gradient(#091620 0%,transparent 7%,transparent 83%,#091620)}
- #start .intro{flex:1;justify-content:center;margin-top:calc(clamp(58px,11vh,140px) + min(60svh,69vw));padding:10px 6% calc(var(--bottom) + 9px)}
+ #start{--art-start:calc(var(--top) + 102px);--art-size:min(54svh,68vw,max(36svh,100svh - var(--art-start) - 330px));justify-content:start}
+ #language{position:absolute;top:53px;left:50%;transform:translateX(-50%)}
+ #start .key-art{height:var(--art-size);top:var(--art-start);object-position:1% 50%}
+ #start:before{inset:var(--art-start) 0 auto;height:var(--art-size);background:linear-gradient(#091620 0%,transparent 7%,transparent 83%,#091620)}
+ #start .intro{flex:1;justify-content:center;margin-top:calc(var(--art-start) + var(--art-size));padding:10px 6% calc(var(--bottom) + 9px)}
  #start .intro p{font-size:clamp(14px,1.9vh,18px);max-width:33em}
  #start .intro .actions{width:min(100%,440px)}
  #start .intro .actions #reportStart{flex:1 0 100%;font-size:18px}

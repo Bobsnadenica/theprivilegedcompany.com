@@ -1,6 +1,6 @@
 import {execution} from '../public-money/execution.js'
 import {money,sum,date} from '../public-money/model.js'
-import {period,purpose,renderTransfers} from './finance-detail.js'
+import {period,purpose,renderTransfers} from './finance-detail.js?v=parks1'
 import {residentLabel,priceReview} from './resident.js'
 
 // Different reports, tenders and the ledger can reference the same row.

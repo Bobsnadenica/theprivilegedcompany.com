@@ -97,7 +97,7 @@ export function renderTransfers(parent,items,{bg=true,requestedId,expandOne=fals
    if(!item.open||item.childElementCount>1)return
    const details=add(item,'div',null,'evidence')
    if(t.title!==purpose(t))add(details,'b',t.title)
-   if(bg&&!t.metroInternal)add(details,'div',residentLabel({paid:sum([t],'paid')}),'resident')
+   if(!t.metroInternal)add(details,'div',residentLabel({paid:sum([t],'paid')}),'resident')
    if(!showPayer)pair(details,tr('Payer','Наредител'),t.authority)
    pair(details,tr('Contract','Договор'),t.contract)
    pair(details,tr('Invoice','Фактура'),[t.invoice,t.invoiceDate&&date(t.invoiceDate)].filter(Boolean).join(' · '))
@@ -142,10 +142,10 @@ export function showDetail(host,p,bg,requestedId,{amountNames,kindNames,euros}){
  const category=tr(kindNames[p.kind],labels[p.kind]||'Преводи от СЕБРА')
  add(root,'small',[year,category].join(' · '),'eyeline')
  add(root,'h3',tr(p.en,p.bg))
- if(!bg&&r)note(root,r.title)
+ if(!bg&&r)add(root,'div',r.title,'note').setAttribute('translate','no')
  if(r)add(root,'div',[r.place,r.micro&&tr('Lyulin ','Люлин ')+r.micro,r.status].filter(Boolean).join(' · '),'meta')
 
- if(bg&&r){
+ if(r){
   const work=execution(r,g)
   root.insertAdjacentHTML('beforeend',projectTerms(work))
   if(work.contract===r){
@@ -158,17 +158,17 @@ export function showDetail(host,p,bg,requestedId,{amountNames,kindNames,euros}){
   add(total,'span',(bg?labelsBG:labelsEN)[p.scope]+' · '+p.payments.length)
   const amounts=add(total,'div',null,'amounts')
   add(amounts,'strong',fmt(p.paid))
-  if(bg)add(amounts,'span',residentLabel(p),'resident')
+  add(amounts,'span',residentLabel(p),'resident')
   add(total,'div',period(p.payments),'period')
   if(statement[p.scope])note(total,tr(...statement[p.scope]))
  }else{
   add(total,'strong',tr('No verified transfer','Без потвърден превод'),'unknown')
  }
- const review=bg?priceReview(p):null
+ const review=priceReview(p)
  if(review?.childElementCount)total.after(review)
  if(r){
   const values=add(root,'div',null,'metrics')
-  const shown=bg&&r.contract&&r.agreed!=null?(r.amended!=null?'amended':'agreed'):''
+  const shown=r.contract&&r.agreed!=null?(r.amended!=null?'amended':'agreed'):''
   for(const key of Object.keys(fields))if(key!==shown&&r[key]!=null){
    pair(values,tr(amountNames[key],fields[key]),fmt(euros(r,key)),'value')
   }
@@ -243,7 +243,7 @@ export function showDetail(host,p,bg,requestedId,{amountNames,kindNames,euros}){
     })
     label.textContent=(!selected&&!filters.length)?tr('Choose a bar to see that month’s transfers.','Избери колона, за да видиш преводите за месеца.'):
      (selected?format(selected)+' · ':'')+(matches.length?matches.length+(matches.length===1?tr(' transfer · ',' превод · '):tr(' transfers · ',' превода · '))+fmt(sum(matches,'paid')):tr('No match','Няма съвпадения'))
-    if(bg&&(selected||filters.length)&&matches.length){
+    if((selected||filters.length)&&matches.length){
      const share=residentLabel({paid:sum(matches,'paid'),payments:matches})
      if(share)add(label,'div',share,'resident')
     }

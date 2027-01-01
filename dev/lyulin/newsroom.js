@@ -1,3 +1,4 @@
+import {t as ui,bg as bulgarian} from './language.js?v=parks1'
 import {dossier,localLead} from './street-leads.js?v=city4'
 import {rows,ids,sources,docs,esc,money,fields,date,labels,sum,months} from '../public-money/model.js'
 import {projectEvidence} from '../public-money/projects.js'
@@ -16,6 +17,7 @@ const base='https://www.theprivilegedcompany.com/share/public-money/'
 const url=r=>base+'?id='+encodeURIComponent(r.id)
 const safe=(href,title)=>/^https:\/\//.test(href)?`<a href="${esc(href)}" target="_blank" rel="noopener noreferrer">${esc(title)} ↗</a>`:''
 const sub=t=>`<div class="nd-sub">${esc(t)}</div>`
+const sourceTitle=value=>`<h3 translate="no">${esc(value)}</h3>`
 const heading=t=>`<h3>${esc(t)}</h3>`
 const tile=t=>`<section class="nd-tile">${t}</section>`
 const badge=t=>`<span class="nd-tag">${esc(t)}</span>`
@@ -98,7 +100,7 @@ export function reporter(game,api){
   const pick=(title,fn)=>btn(title,()=>{fn();book.save();screen(tab)})
   const note=label=>`<small>${esc(label)}</small>`
   const siteCard=s=>s?actions(btn('Досие',()=>api.openSite(s)),s.visit?btn('На място',()=>api.atSite(s,s.items[0],true)):'',s.pin?btn('GPS',()=>api.routeSite(s,s.items[0])):''):''
-  const row=r=>btn(`<small>${esc(when(r))} · ${esc(kindText(r))}</small><strong>${esc(r.title)}</strong><span>${esc(r.company||r.authority)}</span><b>${valueText(r)} ›</b>`,()=>{if(tab!=='detail')returnView=tab;open(r.id)},'nd-line',`data-doc-id="${esc(r.id)}"`)
+  const row=r=>btn(`<small>${esc(when(r))} · ${esc(ui(kindText(r)))}</small><strong translate="no">${esc(r.title)}</strong><span translate="no">${esc(r.company||r.authority)}</span><b>${valueText(r)} ›</b>`,()=>{if(tab!=='detail')returnView=tab;open(r.id)},'nd-line',`data-doc-id="${esc(r.id)}"`)
   const summary=arr=>{
    const s=statement(arr)
    return `<div class="nd-number">${money(s.total/100)}</div>${sub(s.count+' изходящи превода · брутно')}${fact('Без точка на картата',s.missing+' · '+money(s.unplaced/100))}`
@@ -226,7 +228,7 @@ export function reporter(game,api){
    const reviewed=payments.length?{id:r.id,paid:sum(payments,'paid'),payments}:null
    const ref=draft(r)
    out+=btn('‹ Назад',()=>page.transfer?open(page.transfer):screen(returnView),'nd-back')
-   out+=tile(badge(when(r)+' · '+(labels[r.type]||'Документ'))+heading(r.title)+
+   out+=tile(badge(when(r)+' · '+(labels[r.type]||'Документ'))+sourceTitle(r.title)+
     sub(kindText(r)+(r.vat?' · '+r.vat:''))+`<div class="nd-number">${valueText(r)}</div>`+
     (value==='amended'?fact('Първоначално',money(euros(r,'agreed'))):'')+
     (isContract(r)?fact('Свързани плащания',direct?.length?money(sum(direct,'paid')):'Няма потвърден превод по договора'):'')+
@@ -242,9 +244,9 @@ export function reporter(game,api){
     const matched=rows.filter(x=>x.id!==r.id&&!x.month&&projectEvidence(x).direct?.includes(r))
     if(matched.length)out+=heading('Връзка по документ')+matched.map(row).join('')
    }
-   out+=heading('Документални следи')+sub(r.ref)+actions(...docs(r).map((href,i)=>safe(href,'Източник '+(i+1))),safe(url(r),'Регистър'))
-   if(r.note)out+=sub(r.note)
-   if(r.dossier?.note)out+=sub(r.dossier.note)
+   out+=heading('Документални следи')+`<div class="nd-sub" translate="no">${esc(r.ref)}</div>`+actions(...docs(r).map((href,i)=>safe(href,ui('Източник')+' '+(i+1))),safe(url(r),'Регистър'))
+   if(r.note)out+=`<div class="nd-sub" translate="no">${esc(r.note)}</div>`
+   if(r.dossier?.note)out+=`<div class="nd-sub" translate="no">${esc(r.dossier.note)}</div>`
    for(const flag of r.flags||[])out+=`<div class="nd-flag">${heading(flag.title)}${sub(flag.question)}${flag.proof.map(([href,t])=>safe(href,t)).join(' ')}</div>`
    if(reviewed&&assessment(reviewed))out+=tile(badge('AI коментар · мнение')+`<p>${esc(assessment(reviewed))}</p>`)
    out+=actions(`<a href="${esc(mailURL(ref.to,ref.subject,ref.body))}">Поискай справка от ${esc(ref.to.name)} ↗</a>`)
@@ -289,8 +291,8 @@ export function reporter(game,api){
    for(const k of info.clips){
     if(!Object.hasOwn(ids,k))continue
     const r=ids[k]
-    out+=tile(badge(when(r))+heading(r.title)+sub(kindText(r)+' · '+valueText(r))+
-     (info.notes[k]?sub(info.notes[k]):'')+safe(url(r),'Виж документа ↗'))
+    out+=tile(badge(when(r))+sourceTitle(r.title)+sub(kindText(r)+' · '+valueText(r))+
+     (info.notes[k]?`<div class="nd-sub" translate="no">${esc(info.notes[k])}</div>`:'')+safe(url(r),'Виж документа ↗'))
    }
    out+=btn('Стани от бюрото',api.resume,'nd-go')
   }else if(tab==='desk'){
@@ -304,7 +306,7 @@ export function reporter(game,api){
    if(!info.clips.length)out+=linkTab('Запази първия си документ','payments','nd-go')
    for(const k of info.clips){
     const r=Object.hasOwn(ids,k)?ids[k]:null
-    out+=tile((r?row(r):sub('Липсващ документ · '+k))+(info.notes[k]?sub(info.notes[k]):'')+
+    out+=tile((r?row(r):sub('Липсващ документ · '+k))+(info.notes[k]?`<div class="nd-sub" translate="no">${esc(info.notes[k])}</div>`:'')+
      actions(btn('Премахни от таблото',()=>{info.clips=info.clips.filter(v=>v!==k);book.save();screen(tab)})))
    }
    out+=linkTab('Кадри от обектите','photos')+heading('Постижения')
@@ -334,13 +336,13 @@ export function reporter(game,api){
    for(const [i,r] of leads.entries()){
     const enabled=i<=count+1||solved(r)
     out+=btn(note((solved(r)?'✓ ':enabled?'':'Заключено · ')+when(r))+
-     `<strong>${esc(r.title)}</strong><b>${solved(r)?'Преглед':enabled?'Провери превода →':'Завърши предишна проверка'}</b>`,
+     `<strong translate="no">${esc(r.title)}</strong><b>${solved(r)?'Преглед':enabled?'Провери превода →':'Завърши предишна проверка'}</b>`,
      ()=>screen('quiz',{id:r.id}),'nd-line',enabled?'':'disabled')
    }
    out+=heading('Квартална хроника')+note('Измислени истории от играта')+info.chat.map(x=>tile(sub(x))).join('')
   }else if(tab==='quiz'&&ids[id]){
    const r=ids[id],site=lookup(game,r),quiz=question(r)
-   out+=tile(badge('СЕБРА · '+when(r))+heading(r.title)+sub('Коя сума е преведена на '+company(r)+'?')+sub(r.ref)+safe(sources[r.source].url,'Свери с източника'))
+   out+=tile(badge('СЕБРА · '+when(r))+sourceTitle(r.title)+sub('Коя сума е преведена на '+company(r)+'?')+`<div class="nd-sub" translate="no">${esc(r.ref)}</div>`+safe(sources[r.source].url,'Свери с източника'))
    out+=actions(btn('Виж документа',()=>{returnView='mail';open(id)}),linkTab('Друг сигнал','mail'))+siteCard(site)
    if(solved(r))out+=heading('✓ '+money(euros(r)))+sub('Запазихме записа на таблото в редакцията.')+linkTab('Към таблото','desk')
    else out+=quiz.map(x=>btn(money(euros(x)),()=>{
@@ -493,10 +495,10 @@ function poster(r){
 // No scripts, remote media, unsolicited requests or automatic publication.
 function printable(info,r,shot){
  const whenShot=new Date(shot.at).toLocaleDateString('bg-BG')
- const data=`<!doctype html><html lang="bg"><meta charset="utf-8">
+ const data=`<!doctype html><html lang="${bulgarian?'bg':'en'}"><meta charset="utf-8">
  <meta name="viewport" content="width=device-width, initial-scale=1">
  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:">
- <title>${esc(r.place)} · Репортаж</title>
+ <title>${esc(r.place)}${ui(' · Репортаж')}</title>
  <style>
  body{font:17px/1.48 system-ui;margin:4vh auto;max-width:760px;padding:0 6vw;color:#10243a;overflow-wrap:anywhere}
  h1,h2{line-height:1.13}h1{font-size:clamp(25px,5vw,39px);margin:16px 0}
@@ -505,14 +507,14 @@ function printable(info,r,shot){
  img{width:100%;height:auto;max-height:400px;object-fit:contain;background:#10243a}
  figure{margin:18px 0;break-inside:avoid}aside{white-space:pre-wrap;border-left:4px solid #ca950e;padding-left:16px}
  a{display:block;margin:8px 0}@media print{body{font-size:12pt;margin:0;padding:0}img{max-height:280px}a:after{font:9pt system-ui;content:' ' attr(href)}}
- </style><header>ЛЮЛИН CITY ・ ЛИЧЕН РЕПОРТАЖ</header>
+ </style><header>${ui('ЛЮЛИН CITY ・ ЛИЧЕН РЕПОРТАЖ')}</header>
  <h1>${esc(r.title)}</h1>${esc(r.place)} · ${esc(when(r))}
- <strong>${esc(valueText(r))}</strong>${esc(kindText(r))} ${esc(r.vat||'')}
+ <strong>${esc(valueText(r))}</strong>${esc(ui(kindText(r)))} ${esc(ui(r.vat||''))}
  <p>${esc(r.authority||'')} → ${esc(company(r))}</p>
- <figure><img alt="Игрови кадър" src="${shot.src}"><figcaption>Илюстрация от 3D играта · ${esc(whenShot)}. Кадърът не удостоверява състоянието на обекта.</figcaption></figure>
- <h2>Лична бележка на играча</h2><aside>${esc(info.notes[r.id])}</aside>
- <h2>Проверка по документи</h2>${esc(r.ref)}
- ${safe(url(r),'Запис в регистъра')}${docs(r).map((href,i)=>safe(href,'Източник '+(i+1))).join('')}</html>`
+ <figure><img alt="${ui('Игрови кадър')}" src="${shot.src}"><figcaption>${ui('Илюстрация от 3D играта ·')} ${esc(whenShot)}${ui('. Кадърът не удостоверява състоянието на обекта.')}</figcaption></figure>
+ <h2>${ui('Лична бележка на играча')}</h2><aside>${esc(info.notes[r.id])}</aside>
+ <h2>${ui('Проверка по документи')}</h2>${esc(r.ref)}
+ ${safe(url(r),ui('Запис в регистъра'))}${docs(r).map((href,i)=>safe(href,ui('Източник')+' '+(i+1))).join('')}</html>`
  const file=URL.createObjectURL(new Blob([data],{type:'text/html;charset=utf-8'}))
  save(file,'lyulin-report.html')
  setTimeout(()=>URL.revokeObjectURL(file),30000)

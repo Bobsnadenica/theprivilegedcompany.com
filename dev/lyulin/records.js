@@ -1,7 +1,8 @@
 import {date,esc,link,money} from '../public-money/model.js'
 import {residentLabel,priceReview} from './resident.js'
 import {tours,progress,grounds} from './fieldwork.js?v=street1'
-import {difference,findings,printReport} from './dispatch.js'
+import {bg,exact} from './language.js?v=parks1'
+import {difference,findings,printReport} from './dispatch.js?v=parks1'
 
 const titles={deal:'Договори',permits:'Разрешения',act16:'В експлоатация'}
 const labels={deal:'Договор',permits:'Разрешение за строеж',act16:'Удостоверение за въвеждане в експлоатация'}
@@ -34,7 +35,7 @@ export function catalogue(data,game){
   return {...d,title,paid,kind:'deal',site,item,key:'c'+d.id,located:!!site?.visit,
    playgrounds:playgrounds.includes(d)?playgrounds:undefined,
    paidSource:d.report?'Отчетено като платено':'Свързани преводи',
-   search:tidy([d.id,'C'+d.id,d.tender,title,d.company,d.notice,d.report,site?.place,
+   search:tidy([d.id,'C'+d.id,d.tender,title,exact(title),d.company,d.notice,d.report,site?.place,
     item?.record?.order,...d.annexes].join(' '))}
  })
  const docs=data.documents.map(d=>{
@@ -42,7 +43,7 @@ export function catalogue(data,game){
   const title=plan?.title||d.title
   const site=deals.find(r=>r.id===d.contract)?.site
   return {...d,plan,site,title,located:!!(plan||site?.visit),key:d.kind+'-'+d.slug,
-   search:tidy([d.number,d.date,d.area,d.title,title,...d.parcels].join(' '))}
+   search:tidy([d.number,d.date,d.area,d.title,title,exact(d.title),...d.parcels].join(' '))}
  })
  return [...deals,...docs]
 }
@@ -70,7 +71,7 @@ export function streetFile(r){
 }
 function dealSummary(r){
  return `<div class="file-type">Район „Люлин“ · Договор C${r.id}</div>
-  <h3>${esc(r.title)}</h3>${totals(r)}
+  <h3 data-exact>${esc(r.title)}</h3>${totals(r)}
   <div class="file-note">Без ДДС${!r.report&&r.paid!=null?' по договора. Преводите са по данни на СЕБРА.':''}</div>
   <dl class="file-facts">${line(r.company.includes(' · ')?'Фирми по договора':'Изпълнител',r.company)}${line('Подписан',date(r.date))}
    ${r.amended?line('Първоначална цена',money(r.agreed)):''}
@@ -90,7 +91,7 @@ function dealSummary(r){
   <div class="file-note">Обявление F-${r.notice}${r.report?' · Приключване F-'+r.report+' · IV.6':''}${r.previous?' · Срокове в „Договори“':''}</div>`
 }
 function buildingSummary(r){
- return `<div class="file-type">${labels[r.kind]}</div><h3>${esc(r.title)}</h3>
+ return `<div class="file-type">${labels[r.kind]}</div><h3 data-exact>${esc(r.title)}</h3>
   <dl class="file-facts">${line('Документ','№ '+r.number+' от '+date(r.date))}
   ${r.plan?line('В сила от',date(r.plan.effective)):''}
   ${line('Местоположение',r.area||'Район „Люлин“')}
@@ -105,8 +106,8 @@ function preview(r){
  const sub=r.kind==='deal'?r.company:[r.area||'Район „Люлин“',r.parcels.slice(0,2).join(' · ')].filter(Boolean).join(' · ')
  return `<button class="file-result" data-key="${r.key}">
  <span class="file-overline">${date(r.date)}　·　${badge}${r.located?'<em>В 3D</em>':''}</span>
- <b>${esc(r.title)} <span aria-hidden="true">›</span></b>
- <small>${esc(sub)}</small>${r.kind==='deal'?totals(r):''}</button>`
+ <b data-exact>${esc(exact(r.title))} <span aria-hidden="true">›</span></b>
+ <small translate="no">${esc(sub)}</small>${r.kind==='deal'?totals(r):''}</button>`
 }
 export function answers(task,deals){
  const val=(id,key)=>deals.find(r=>r.id===id)[key]
@@ -190,6 +191,7 @@ export function mountFiles(root,data,game,page,api){
    ${filter.kind==='deal'?`<label><input type="checkbox" name="report" ${filter.report?'checked':''}> С отчет</label>`:''}
    <small role="status"></small></div>
    ${filter.site?btn('clear',esc(page.site.place)+'　×'):''}
+   ${bg?'':'<div class="file-note">Original documents, place names and company names are in Bulgarian.</div>'}
    <div id="fileRows"></div>
    <div class="file-bottom">${btn('prev','← Назад')}<small></small>${btn('next','Още →')}</div>
    <div class="file-note">${filter.kind==='deal'?'Без ДДС · По дата на подписване. Прегледани са '+data.tenders+' процедури на '+link('https://app.eop.bg/buyer/27287','район „Люлин“ в ЦАИС ЕОП')+'. За плащанията по месеци виж „Пари и карти“.':link('https://akt16.org/data/','Акт 16 Тракер (akt16.org)')+' по данни на НАГ — Столична община. Един документ може да е само за част от сграда.'} Проверка на ${date(data.checked)} г.</div>`)
@@ -268,7 +270,7 @@ export function mountFiles(root,data,game,page,api){
    open(next?'Репортаж от '+task.name:'Градски репортер',`<div class="field-success">
     ${frame?'<div class="field-photo"><span>Кадър от играта</span></div>':''}
     <div class="file-type">✓ Проверки ${done.size}/${tours.length} · C${r.id} от ${date(r.date)}</div>
-    <h3>${esc(r.title)}</h3>${totals(r)}
+    <h3 data-exact>${esc(r.title)}</h3>${totals(r)}
     <div class="file-note">Суми без ДДС</div>
     <strong>${esc(f.result)}</strong>
     <dl class="file-facts">${line(r.company.includes(' · ')?'Фирми по договора':'Изпълнител',r.company)}${line('Изпълнение',f.status)}</dl>
