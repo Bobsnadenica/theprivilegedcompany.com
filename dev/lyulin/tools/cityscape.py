@@ -38,7 +38,7 @@ USES = {
 }
 
 
-def wings(g, items, doors):
+def wings(g, items, doors, *, staggered=False, shop_front=None):
     """Approximate seams only on narrow, contiguous apartment slabs.
 
     The municipal points identify sections, not their boundaries. Cut the
@@ -46,7 +46,7 @@ def wings(g, items, doors):
     Reject ambiguous corners, slivers, irregular towers and area mismatch.
     """
     rect = list(g.minimum_rotated_rectangle.exterior.coords)
-    if g.area<330 or g.area<.73*g.minimum_rotated_rectangle.area:
+    if g.area<330 or g.area<(.68 if staggered else .73)*g.minimum_rotated_rectangle.area:
         return
     dx,dz = max(((u-x,v-z) for (x,z),(u,v) in zip(rect,rect[1:])),key=lambda p:hypot(*p))
     span = hypot(dx,dz)
@@ -63,6 +63,13 @@ def wings(g, items, doors):
             return
         bounds.append((pos(a)+pos(b))/2-shift)
     bounds.append(span)
+    if shop_front:
+        # A shop must remain on one section, including the full width of
+        # its fascia. Snap only the internal seam, not the exterior wall.
+        l,r = sorted(pos(Point(*p)) for p in (shop_front[:2],shop_front[2:]))
+        for i,k in enumerate(bounds):
+            if l<k<r:
+                bounds[i] = l-.05 if k-l<r-k else r+.05
     parts = []
     for a,b,(_,area,n,_) in zip(bounds,bounds[1:],ordered):
         slab = Polygon([(g.centroid.x+x*dx-z*dz,g.centroid.y+x*dz+z*dx)
@@ -75,11 +82,24 @@ def wings(g, items, doors):
     return parts
 
 
+# The plan points on this stretch have a systematic offset from the newer
+# building outlines. Match each reviewed GROUP, never move the street or
+# assign a facility, address or payment by proximity. 806 has a stepped
+# footprint. 805 also has a shop, whose door was checked against the seam.
+GODECH = {
+    '803': [(408,-311.5),(422.5,-300),(436,-287),(449.5,-276),(462.5,-265)],
+    '805': [(458.5,-127),(470.5,-139.5),(481,-155),(493,-167.5),(504,-182.5)],
+    '806': [(530.5,-192.5),(545.5,-180.5),(557.5,-168.5),(570.5,-153.5),(585,-142.5),(598.5,-129.5)],
+    '811': [(503,-298),(515,-311.5),(527,-326),(539.5,-340.5)],
+}
+
+
 def plan_hints(path, detail):
     # The published x/y are BGS2005 cadastral coordinates, not network
     # access points (snapx/snapy) and not web Mercator coordinates.
     transform = Transformer.from_crs(7801, 4326, always_xy=True).transform
     candidates = defaultdict(list)
+    anchors = {point: None for points in GODECH.values() for point in points}
     raw = Path(path).read_bytes()
     if sha256(raw).hexdigest() != PLAN:
         raise ValueError('Recheck SofiaPlan dataset 397 before changing the pinned source')
@@ -95,9 +115,12 @@ def plan_hints(path, detail):
         n, area = row['floorcount'], row['buildingar']
         if not area or area<6 or not n or not 1<=n<=30:
             continue
+        item = (p, area, int(n), USES.get(row['funkc']))
+        if (p.x,p.y) in anchors and item[3]=='apartments':
+            anchors[p.x,p.y] = item
         hits = index.query(p, predicate='within')
         if len(hits)==1:
-            candidates[int(hits[0])].append((p, area, int(n), USES.get(row['funkc'])))
+            candidates[int(hits[0])].append(item)
 
     result, sections = {}, {}
     fronts = {store['block'] for store in shops+detail['businesses'] if 'block' in store}
@@ -141,6 +164,28 @@ def plan_hints(path, detail):
             use = None
         if level or use:
             result[i] = [level, use or '']
+    for ref, points in GODECH.items():
+        ids = [i for i,*_ in detail['views'] if features['facts'].get(str(i),{}).get('ref')==ref]
+        assert len(ids)==1, ref
+        i, = ids
+        g = geoms[i]
+        items = [anchors[pt] for pt in points]
+        assert all(items) and str(i) not in detail['sections']
+        area = sum(a for _,a,*_ in items)
+        center = Point(*(sum(getattr(p,k)*a for p,a,*_ in items)/area for k in ('x','y')))
+        # 803 has the largest measured centre offset here (13.42 m).
+        assert .94<area/g.area<1.06 and g.centroid.distance(center)<14, ref
+        shops_here = [s for s in detail['businesses'] if s.get('block')==i and s.get('front')]
+        assert len(shops_here)==int(ref=='805')
+        parts = wings(g,items,features['facts'][str(i)].get('entrances',[]),staggered=ref=='806',
+                      shop_front=shops_here[0]['front'] if shops_here else None)
+        assert parts and len(parts)==len(points), ref
+        if shops_here:
+            for part in parts:
+                shape = Polygon(zip(part['xy'][::2],part['xy'][1::2]))
+                part['shopFront'] = shape.distance(Point(*shops_here[0]['door']))<.03
+            assert sum(p['shopFront'] for p in parts)==1
+        sections[i] = parts
     return result, sections
 
 

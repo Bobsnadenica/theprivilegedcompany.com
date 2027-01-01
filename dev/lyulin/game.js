@@ -71,6 +71,8 @@ export class Game{
   }
   for(const e of [city.street(start.x,start.z),...city.edges.filter(e=>e.len>=18&&rng()<.043)]){
    if(this.cars.length>=88)break
+   // Dedicated kerb rows already reserve access and a clear traffic lane.
+   if(e.hasBays)continue
    const ref=e.from||start
    const p=walk(ref,e.yaw,e.from?e.len*.5:-22,e.w*.5-1.08)
    if(!city.inside(p,12)||city.transitLane?.(p,e.yaw)||!this.space(p,e.yaw)||this.cars.some(a=>dist(a,p)<14)||city.nearShop(p.x,p.z,3.8))continue

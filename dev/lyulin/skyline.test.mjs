@@ -42,6 +42,23 @@ test('The city overlay preserves the source and only supplements missing heights
  }
 })
 
+test('Godech sections retain individual rooflines and the shop at 805 has a single entrance',()=>{
+ assert.equal(Object.values(data.facts).filter(f=>f.godech).length,12)
+ assert.deepEqual(data.godech.map(view=>view.id),['godech-805','godech-812','godech-883'])
+ for(const [ref,floors] of Object.entries({
+  '803':[8,8,7,7,6],'805':[7,8,8,9,9],'806':[7,8,8,7,8,8],
+  '811':[8,7,6,6],'812':[6,7,7,8,9,9],'812П':[8]
+ })){
+  const parts=structures.filter(s=>s.fact.ref===ref)
+  assert.deepEqual(parts.map(s=>s.floors),floors,ref)
+  assert.ok(parts.every(s=>s.fact.colour&&s.fact.roofColour))
+  if(parts.length>1)assert.ok(new Set(parts.map(s=>s.fact.look.trim)).size>1,ref)
+ }
+ const shops=architecture(data)[2].filter(s=>s.id==='n4512834989')
+ assert.equal(shops.length,1)
+ assert.ok(facts[shops[0].block].shopFront)
+})
+
 function checkPitch(s){
  const frame=roofFrame(s.points,s.sides[s.main])
  let area=0

@@ -1,4 +1,4 @@
-import {boulevardFace} from './yoanna.js'
+import {boulevardFace} from './yoanna.js?v=godech1'
 import * as T from '../wreckshift/vendor/three.module.min.js'
 import {drawCorner,drawNeighbour} from './vladigerov.js'
 import {arcade96,roofSections} from '../public-money/landmarks.js'
@@ -897,11 +897,14 @@ function survey(blocks,facts,fronts){
     }
     // A single, coherent access elevation when ground access was not mapped.
     // Choose a useful exposed face instead of a short end on a surveyed slab.
-    if(!s.fact.entrances?.length&&!fronts.has(id)){
+    if(!s.fact.entrances?.length&&(!fronts.has(id)||s.fact.godech)){
       let choice=null,score=0
       for(const e of sides){
-        if(e.coverage||e.blind||e.len<2.1||e.projected)continue
-        const rank=s.garage&&s.longest<8?1/Math.max(.15,Math.abs(e.len-3.25)):
+        if(e.coverage||e.blind||e.len<2.1||e.projected||e.shops)continue
+        const face=s.fact.front
+        const facing=face?e.dx*face[1]-e.dz*face[0]:0
+        const rank=face&&e.len>=3.2&&facing>.88?30+Math.min(14,e.len)*facing:
+          s.garage&&s.longest<8?1/Math.max(.15,Math.abs(e.len-3.25)):
           e.len*(s.home&&e.dx<0?1.18:1)*(e.recessed?1.3:1)
         if(rank>score){score=rank;choice=e}
       }
@@ -1366,7 +1369,12 @@ function faceRun(g,s,e,l,r,hidden,fine){
         panels(g,l,r,base,fh*s.floors,s.floors,s.paint)
         g.face(l,0,r,base,.02,0x898b85)
         g.face(l,top-cornice,r,top,.02,0xd1d0c8)
-        if((s.panel||s.tower)&&!s.fact.colour&&!s.fact.look&&s.core<2){
+        if(s.fact.godech){
+          const strip=Math.min(1.34,len*.12)
+          g.face(l,base,l+strip,top-cornice,.04,s.accent,concrete(1))
+          g.face(l+strip,top-fh*.57,r,top-cornice,.038,s.accent)
+          g.face(r-.24,base,r,top-fh*.57,.034,0xe5e2d9)
+        }else if((s.panel||s.tower)&&!s.fact.colour&&!s.fact.look&&s.core<2){
           const x=s.core===0?l:r-len*.21
           g.face(x,base,x+len*.21,top-cornice,.028,s.accent,concrete(1))
           g.face(l,top-cornice-.74,r,top-cornice,.034,s.accent)
@@ -1463,6 +1471,12 @@ function faceRun(g,s,e,l,r,hidden,fine){
               for(let i=1;i<s.floors;i++){
                 const y=base+i*fh
                 g.ledge(start+.21,b-.21,y,y+(s.core===2?.37:.15),.245,s.core===2?trimColor:0xe3e1d7)
+                if(s.fact.godech){
+                  // Recessed landing windows between full-width precast sills.
+                  g.ledge(start+.16,b-.16,y+.14,y+.23,.42,0xcac9be)
+                  g.face(start+.24,y+.28,b-.24,y+.56,.115,trimColor,concrete(0))
+                  g.face(center-.028,y+.53,center+.028,y+fh,.205,0xf0f0ea)
+                }
                 if(s.core===3)g.face(start+.32,y+.18,b-.32,y+.52,.16,0x6f8792)
               }
               g.ledge(start-.05,b+.05,top-.11,top+.32,.53,0xe0ded4)

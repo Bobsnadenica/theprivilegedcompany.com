@@ -231,7 +231,16 @@ test('all three metro stations have dense accessible car rows, clear exits and t
   assert.ok(at.filter(v=>v.across).length>=cross,name+' across')
   assert.ok(at.every(v=>v.batch&&variant(v.batch)!=='taxi'))
  }
- assert.equal(laneVisits.length,3)
+ assert.equal(laneVisits.length,4)
+ // Split the cars by the centre line of the boulevard. Each carriageway
+ // should have both types of parking, even after excluding doorways.
+ for(const north of [true,false]){
+  const side=station.filter(c=>c.station==='Люлин'&&(c.z<.716*(c.x-334))===north)
+  assert.ok(side.filter(c=>c.across).length>=60)
+  assert.ok(side.filter(c=>!c.across).length>=24)
+ }
+ const local=g.cars.filter(c=>c.parkingStreet==='Годеч')
+ assert.ok(local.length>=160)
  for(const view of laneVisits){
   g.visit(view)
   assert.ok(dist(g.person,view)<.1,view.id)
@@ -246,7 +255,7 @@ test('all three metro stations have dense accessible car rows, clear exits and t
    }
   }
  }
- for(const v of [...extra,...station]){
+ for(const v of [...extra,...station,...local]){
   assert.ok(city.data.stairways.every(([x,z])=>dist(v,{x,z})>(v.station?3.59:10)))
   assert.ok(!g.nearCars(v).some(b=>b!==v&&separation(v,b)<.44))
   const door=g.exitPoint(v)

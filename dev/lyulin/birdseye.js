@@ -123,7 +123,11 @@ function facade(ctx,s,e,a,b,height){
  ctx.save()
  ctx.transform(dx/w,dy/w,0,1,a[0],a[1]-height)
  ctx.fillStyle=ink(s.paint,shade);ctx.fillRect(0,0,w,height)
- if(e.blind&&(s.panel||s.tower)&&!s.fact.colour&&!s.fact.look&&s.core<2){
+ if(e.blind&&s.fact.godech){
+  ctx.fillStyle=ink(s.accent,shade)
+  ctx.fillRect(0,0,Math.min(1.34,w*.12),height)
+  ctx.fillRect(0,0,w,step*.57)
+ }else if(e.blind&&(s.panel||s.tower)&&!s.fact.colour&&!s.fact.look&&s.core<2){
   ctx.fillStyle=ink(s.accent,shade)
   ctx.fillRect(s.core===0?0:w*.79,0,w*.21,height)
   ctx.fillRect(0,0,w,.91)

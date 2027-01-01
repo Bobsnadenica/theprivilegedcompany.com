@@ -7,7 +7,7 @@ import {pavementDetails} from './pavement-details.js'
 import {paintYard} from './school56.js'
 import {paintTarnovo} from './tarnovo.js?v=street2'
 import {mappedCourts,paintCourts,paintPasteur} from './pasteur.js?v=skyline1'
-import {paintBays} from './metro-parking.js'
+import {paintBays} from './metro-parking.js?v=godech1'
 import {paintForecourt} from './vladigerov.js'
 import {carriageway,paintCarriageway} from './lanes.js?v=skyline1'
 

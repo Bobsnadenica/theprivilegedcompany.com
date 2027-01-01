@@ -4,7 +4,7 @@ import {arcade} from './market.js?v=city4'
 import {roomAtHome} from './flat.js?v=city4'
 import {residence,moveHome,walkingHome,approachHome,zone,homeHint,homeAction,talkAtHome} from './residence.js?v=inside1'
 import {homeScene} from './residence-scene.js?v=inside1'
-import {newsroom} from './pocket.js?v=fast1'
+import {newsroom} from './pocket.js?v=godech1'
 import {pedalSite} from './street-stories.js?v=pedal2'
 import {linkFunding} from './funding.js?v=street1'
 import {linkPassages,fromPlatform,nearStall,passageGuide} from './passage.js?v=inside1'
@@ -21,18 +21,18 @@ import {locateSites,lookup,colors} from './sites.js'
 import {nearbySite,streetCard} from './walk-money.js?v=parks1'
 import {spending,siteLabels,atlasURL} from './spending.js?v=fast1'
 import {simulationSteps} from './quality.js?v=fast1'
-import {world,dist,turn,clamp,walk} from './world.js?v=skyline1'
+import {world,dist,turn,clamp,walk} from './world.js?v=godech1'
 import {planting} from './woodland.js'
 import {Pedals} from './pedals.js'
 import {nearbyBike,toggleBike} from './bmx.js?v=city4'
 import {taxiToggle} from './rides.js'
 import {withPark,startSprint,canSprint,gates} from './west-park.js?v=park1'
-import {laneVisits} from './metro-parking.js'
-import {cityData,approach} from './streetscape.js?v=skyline1'
-import {makeIndex,metroViews,shopTerms,shopMatcher,categoryOf,categories,streetView,satellite} from './places.js'
-import {Game} from './game.js?v=fast1'
+import {laneVisits} from './metro-parking.js?v=godech1'
+import {cityData,approach} from './streetscape.js?v=godech1'
+import {makeIndex,metroViews,shopTerms,shopMatcher,categoryOf,categories,streetView,satellite} from './places.js?v=godech1'
+import {Game} from './game.js?v=godech1'
 import {castLife} from './life.js?v=inside1'
-import {graphics,loadSky} from './scene.js?v=fast1'
+import {graphics,loadSky} from './scene.js?v=godech1'
 import {navigator as mapUI} from './map.js?v=fast1'
 import {createSound} from './sound.js?v=city4'
 import {connect,board} from './service.js'
@@ -542,14 +542,15 @@ function directory(html,gameOn){
   const end=offset+28
   for(const s of matches.slice(offset,end)){
    const item=document.createElement('div')
-   const [brand,...address]=(bg?s.bg:s.en||s.bg).split(' · ')
+   const label=bg?s.bg:s.en||s.bg
+   const [brand,...address]=label.split(' · ')
    const title=document.createElement('div'),name=document.createElement('b'),street=document.createElement('div')
    name.textContent=s.category==='park'?address[0]:brand
    street.textContent=s.category==='park'?brand:address.join(' · ')
    const source=document.createElement('a')
    source.href=s.source;source.target='_blank';source.rel='noopener noreferrer'
    source.textContent='Източник ↗'
-   source.ariaLabel='Източник за '+s.bg
+   source.ariaLabel=(bg?'Източник за ':'Source for ')+label
    const distance=document.createElement('small')
    distance.textContent=Math.round(dist(s,game.player))+' м · '
    title.append(name,street,distance,source)
@@ -569,13 +570,13 @@ function directory(html,gameOn){
    const actions=document.createElement('div')
    const go=document.createElement('button')
    go.className='pill';go.textContent=s.category==='park'?'Отиди':s.pinOnly?'Наблизо':s.indoor||s.mall?'До входа':visit;go.dataset.visit=s.id
-   go.ariaLabel=go.textContent+' · '+s.bg
+   go.ariaLabel=t(go.textContent)+' · '+label
    go.onclick=()=>startWalk(s)
    const place=retail.places.get(s.id)
    if(place){
     const enter=document.createElement('button')
     enter.className='pill';enter.textContent='Влез';enter.dataset.enter=s.id
-    enter.ariaLabel='Влез · '+s.bg
+    enter.ariaLabel=t('Влез')+' · '+label
     enter.onclick=()=>visitInside(place)
     actions.append(enter)
     go.className=''
@@ -583,7 +584,7 @@ function directory(html,gameOn){
    actions.append(go)
    if(gameOn){
     const pin=document.createElement('button')
-    pin.textContent=route;pin.dataset.route=s.id;pin.ariaLabel=route+' · '+s.bg
+    pin.textContent=route;pin.dataset.route=s.id;pin.ariaLabel=t(route)+' · '+label
     pin.onclick=()=>{game.nav={x:s.x,z:s.z,place:s};navigate()}
     actions.append(pin)
    }
@@ -893,7 +894,7 @@ function panel(which,page={}){
    try{
     if(skyline){skyline.close();skyline=null}
     else{
-     const {birdseye}=await import('./birdseye.js?v=parks1')
+     const {birdseye}=await import('./birdseye.js?v=godech1')
      if(!chart.isConnected||!dialog.open)return
      skyline=birdseye(game,chart,toolbar,select)
     }
@@ -1882,7 +1883,7 @@ async function boot(){
  const permits=fetch('./permits.json').then(r=>r.ok?r.json():null).catch(()=>null)
  const greenery=fetch('./greenery.json?v=parks1').then(r=>r.ok?r.json():null).catch(()=>null)
  const [photo,district,features,relief,shops,detail,park]=await Promise.all([loadSky(),...['district','features','relief','shops','streetscape','west-park'].map(async name=>{
-  const response=await fetch('./'+name+'.json'+(name==='streetscape'?'?v=skyline1':''))
+  const response=await fetch('./'+name+'.json'+(name==='streetscape'?'?v=godech1':''))
   if(!response.ok)throw Error('Missing '+name)
   return response.json()
  })])
@@ -1903,6 +1904,7 @@ async function boot(){
  walks=[...game.city.data.shops,...game.city.data.businesses,...game.city.data.blockViews,...metroViews(game.city),...laneVisits,...raw.park.visits]
  if(city.data.school)walks.push(city.data.school.visit)
  if(city.data.tarnovo)walks.push(...city.data.tarnovo.visits)
+ walks.push(...city.data.godech)
  if(city.data.pasteur)walks.push(city.data.pasteur.visit)
  if(city.data.corner)walks.push(city.data.corner.visit)
  if(quality!=='auto')view.qualityMode(quality)

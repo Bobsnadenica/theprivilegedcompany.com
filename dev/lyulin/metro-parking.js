@@ -24,8 +24,14 @@ export function metroLanes(roads){
  }
  const parallel=(side,edge)=>({side,edge,center:edge-1.03})
  const bays=(side,edge,gravel=false)=>({side,edge,center:edge-2.53,cross:true,gravel})
- // A single through lane, with one deep bank facing the boulevard.
+ // The two one-way service roads run in opposite directions, each with
+ // deep bays towards the boulevard and parallel parking by the stairs.
  lane('Люлин',129.5,-136.5,2,7,-.54,bays(-1,6.99),parallel(1,3.54))
+ lane('Люлин',468,90,2,6,-.54,bays(-1,6.99),parallel(1,3.54))
+ // Continue along Godech opposite 805, 812 and 883. The bays here
+ // are outside the two travel lanes. Do not narrow this two-way road.
+ lane('Годеч',424.5,-115,1,3,null,bays(-1,8.64),parallel(1,5.55))
+ lane('Годеч',714.5,-462.5,1,3,null,bays(-1,8.64),parallel(1,5.55))
  // Two long parallel rows at West Mall. Preserve the bends at both ends.
  lane('Западен парк',1319,724.5,2,5,0,parallel(-1,3.78),parallel(1,3.78))
  // Short aisles by the other exits and the parking area behind the shops.
@@ -72,7 +78,10 @@ export function paintBays(lanes,shape){
 // approach clear even when a parallel kerb is closer than the path itself.
 function approaches(data){
  const index=grid(16)
- const centres=data.metro||[]
+ const centres=[...(data.metro||[])]
+ for(const {sections} of data.metroLanes.values()){
+  for(const {start} of sections.values())centres.push([start.x,start.z])
+ }
  for(const road of data.roads){
   const radius=road[0]/2+1
   for(let i=5;i<road.length;i+=2){
@@ -89,13 +98,14 @@ function approaches(data){
 // stair entry links. Leave a gap at the kerb, outside the through lane.
 export const laneVisits=[
  ['lyulin','Люлин','локалното на бул. „Царица Йоанна“',248.7,-29.4,1.06,'42.71824,23.25718',140],
+ ['lyulin-north','Люлин','откъм ул. „Годеч“',391,12.4,-2.16,'42.71789,23.25878',304],
  ['zapaden-park','Западен парк','локалното до мола',1298.6,686.5,-2.07,'42.71181,23.26986',305],
  ['slivnitsa','Сливница','западен подход',558.1,-949,-.18,'42.72684,23.26078',148]
 ].map(([id,name,address,x,z,heading,point,bearing])=>{
  const target=walk({x,z},heading,15)
  const panorama='https://www.google.com/maps/@?api=1&map_action=pano&viewpoint='+point+'&heading='+bearing+'&pitch=0&fov=90'
  return {id:'lane-'+id,category:'street',brand:'Metro',bg:'МС „'+name+'“ · '+address,
-  en:'Local street '+id,x,z,heading,door:[target.x,target.z],panorama,
+  en:id==='lyulin-north'?'Lyulin Metro · Godech St side':'Local street '+id,x,z,heading,door:[target.x,target.z],panorama,
   source:'https://www.openstreetmap.org/#map=19/'+point.replace(',','/')}
 })
 
@@ -105,7 +115,7 @@ export function metroRows(city,existing){
  const result=[],{data}=city
  if(!data.metroLanes?.size)return result
  const blocked=approaches(data)
- const keep=[...(city.poles||[]),...city.stops,...city.junctions,...laneVisits]
+ const keep=[...(city.poles||[]),...city.stops,...city.junctions,...laneVisits,...(data.godech||[])]
  const exits=(data.stairways||data.entrances||[]).map(([x,z])=>({x,z}))
  const variants=Array.from({length:22},(_,i)=>i+1).filter(id=>variant(id)!=='taxi')
  for(const [road,{name,sections}] of data.metroLanes){
@@ -125,7 +135,9 @@ export function metroRows(city,existing){
      const angle=yaw+turn+(random()-.5)*(gravel?.15:.072)
      let batch=variants[Math.floor(random()*variants.length)]
      if(batch===last)batch=variants[(variants.indexOf(batch)+5)%variants.length]
-     const car={...p,yaw:angle,type:'car',batch,station:name,across:!!cross}
+     const car={...p,yaw:angle,type:'car',batch,across:!!cross}
+     if(name==='Годеч')car.parkingStreet=name
+     else car.station=name
      if(guard.some(q=>dist(q,p)<4.8)||doors.some(q=>dist(q,p)<3.6))continue
      if(city.transitLane?.(p,angle)||city.nearShop(p.x,p.z,4)||city.track.closest(p.x,p.z).d<4.2)continue
      if(nearby.some(q=>dist(q,p)<6&&separation(car,q)<.52))continue

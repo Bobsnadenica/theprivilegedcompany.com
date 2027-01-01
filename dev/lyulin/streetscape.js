@@ -1,8 +1,9 @@
 import {school56} from './school56.js'
+import {godechStreet} from './godech.js?v=godech1'
 import {refineStreet} from './tarnovo.js?v=street2'
 import {pasteur} from './pasteur.js'
-import {yoanna} from './yoanna.js?v=metro2'
-import {metroLanes} from './metro-parking.js'
+import {yoanna} from './yoanna.js?v=godech1'
+import {metroLanes} from './metro-parking.js?v=godech1'
 import {cornerBuilding} from './vladigerov.js'
 import {additionalBuildings,reference} from '../public-money/landmarks.js'
 
@@ -46,6 +47,7 @@ export function cityData(district,features,relief,shops,detail){
  const facts={...features.facts}
  for(const [id,f] of Object.entries(detail.extra))facts[id]={...facts[id],...f}
  const extension=extendCity(district,features,facts,detail.city)
+ const godech=godechStreet(district,facts)
  const businesses=detail.businesses.map(s=>({
   ...s,source:s.category==='tenant'?'https://www.westmall.bg/bg/magazini/'+s.id.slice(3):
    'https://www.openstreetmap.org/'+(s.id.startsWith('n')?'node':'way')+'/'+s.id.slice(1)
@@ -67,7 +69,7 @@ export function cityData(district,features,relief,shops,detail){
  }
  const tarnovo=refineStreet(school,blocks,facts)
  const courtyards=(detail.courtyards||[]).filter(([x,z])=>!tarnovo||Math.hypot(x-524.8,z+726)>10)
- return {...district,...features,...extension,metroLanes:metroLanes(extension.roads||district.roads),blocks,relief,shops,facts,businesses,blockViews,fronts,canopies,school,corner,tarnovo,
+ return {...district,...features,...extension,metroLanes:metroLanes(extension.roads||district.roads),blocks,relief,shops,facts,businesses,blockViews,fronts,canopies,school,corner,tarnovo,godech,
   pasteur:pasteur(district,facts),yoanna:yoanna(district,facts),sections:{...detail.city?.wings,...detail.sections},gardens:detail.gardens||[],courtyards}
 }
 
@@ -98,10 +100,10 @@ export function architecture(data){
   if(data.canopies.has(id)||data.facts[id]?.underground)continue
   const base=data.facts[id]||{}
   const parts=data.sections[id]||[null]
-  for(const part of parts){
-   const f={...base,...part,footprint:id}
-   // Keep the same identity across all wings of the original footprint.
-   const look=base.look||reference(block[2],block[3]*2,block[4]*2)
+  for(const [index,part] of parts.entries()){
+   const f={...base,...base.godech?.[index],...part,footprint:id}
+   // Preserve the footprint identity, allowing separate finishes by entrance.
+   const look=f.look||reference(block[2],block[3]*2,block[4]*2)
    if(look){
     f.look=look
     if(look.number&&(!f.kind||f.kind==='yes'))f.kind='kindergarten'
@@ -114,7 +116,7 @@ export function architecture(data){
    const n=blocks.length
    blocks.push([kind,floors,block[2],...(part?.xy||block.slice(3))])
    facts[n]=f
-   if(byBlock.has(id))for(const shop of byBlock.get(id))fronts.push({...shop,block:n})
+   if(part?.shopFront!==false&&byBlock.has(id))for(const shop of byBlock.get(id))fronts.push({...shop,block:n})
   }
  }
  return [blocks,facts,fronts]

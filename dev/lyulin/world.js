@@ -160,7 +160,8 @@ export function world(data){
  }
  for(const [index,[w,one,id,...pts]] of data.roads.entries()){
   if(w<4)continue
-  const offset=data.metroLanes?.get(data.roads[index])?.offset
+  const layout=data.metroLanes?.get(data.roads[index])
+  const offset=layout?.offset
   const mapped=data.roadInfo?.get(data.roads[index])
   const laneWidth=mapped?.lanes?w/mapped.lanes:0
   for(let i=2;i<pts.length;i+=2){
@@ -175,6 +176,7 @@ export function world(data){
     from.next.push(to);to.next.push(from)
     if(w>=6){
      const forward={from,to,w,one,yaw:e.yaw,len:len/n}
+     if(layout?.sections.has(i))forward.hasBays=true
      if(offset!=null)forward.laneOffset=offset
      else if(one&&mapped?.lanes===1)forward.laneOffset=0
      else if(one&&mapped?.lanes>=3)forward.laneOffset=w/2-laneWidth*.5
@@ -182,6 +184,7 @@ export function world(data){
      from.out.push(forward);edges.push(forward)
      if(!one){
       const back={from:to,to:from,w,one,yaw:e.yaw+Math.PI,len:len/n}
+      if(forward.hasBays)back.hasBays=true
       if(mapped?.back)back.laneOffset=w/2-(mapped.back-.5)*laneWidth
       to.out.push(back);edges.push(back)
      }

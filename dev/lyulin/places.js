@@ -86,6 +86,7 @@ export function categoryOf(s){
  if(s.category==='block')return 'block'
  if(s.mall||s.category==='tenant'||s.brand==='West Mall')return 'mall'
  if(s.brand==='Metro')return 'metro'
+ if(s.brand==='Godech')return 'block'
  if(['Fantastico','Lidl','BILLA','Kaufland','T MARKET','HIT Max'].includes(s.brand)||
    ['supermarket','dairy','butcher','convenience','deli','alcohol','marketplace','greengrocer','seafood','nuts','farm'].includes(s.category))return 'groceries'
  if(['KFC',"Domino's",'Papa Johns'].includes(s.brand)||
