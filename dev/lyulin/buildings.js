@@ -995,7 +995,68 @@ function entrance(g,s,u,v,h,fine){
     g.ledge(u-.11,v+.11,s.top+1.94,s.top+2.17,-.55,0x63696b,-3.33)
   }
 }
+// Lyulin 8: the projection belongs to the outline when mapped. Behind each
+// rail, fit either a recessed wall or a later enclosed balcony, flat by flat.
+function godechGallery(g,s,e,u,v,base,fh,floors,fine){
+  const w=v-u,style=s.fact.gallery
+  const depth=e.projected?.115:style==='r'?1.08:style==='m'?.89:1.19
+  const exposed=style==='g'?14:style==='m'?38:68
+  const span=w>5.2?2:1,step=w/span
+  const end=base+floors*fh
+  if(!fine){
+    g.side(u,base,end,0,depth,s.paint)
+    g.side(v,base,end,depth,0,s.paint)
+    g.cap(u,base,v,0,depth,0x78797a)
+    g.cap(u,end,v,depth,0,s.paint)
+    g.ledge(u-.045,v+.045,end-.11,end+.13,depth+.19,0xaca99f)
+  }
+  for(let n=0;n<floors;n++){
+    const y=base+fh*n
+    if(!fine)g.ledge(u,v,y,y+.12,depth+.08,0xd1cdc0)
+    for(let i=0;i<span;i++){
+      const l=u+step*i,r=l+step
+      const k=mix(e.finish+Math.round(l*91)+n*271)
+      const open=k%100<exposed
+      const paint=[s.paint,0xe5ddd1,0xc0c7c3,0xf5f2e6,0xcbd6cb,s.accent][(k>>>8)%6]
+      const frame=(k>>>10)%5?0xefece0:0x554843
+      const sill=y+fh*(open?.34:.392)
+      const inset=open?.018:depth
+      if(!fine){
+        const t=bay((k>>>5)%6)
+        g.face(l,y+.12,r,y+fh,inset,WHITE,[t[0],t[1]+CELL*((k>>>12)%4),256,CELL])
+        g.face(l,y+.12,r,sill,depth+.019,open?0xa9a59a:paint,concrete(k%2))
+        g.face(l,sill-.05,r,sill+.035,depth+.047,0x686966)
+        if(!open){
+          for(const j of [l,r-.068])g.face(j,sill,j+.068,y+fh,depth+.045,frame)
+        }
+        continue
+      }
+      if(open){
+        g.ledge(l,r,sill+.16,sill+.21,depth+.15,0x404547,depth+.035)
+        for(let x=l+.10;x<r;x+=.29)g.face(x,y+.135,x+.028,sill+.17,depth+.11,0x515254)
+        if((k>>>3)%3===1&&step>2.42)g.awning(l+.12,r-.12,y+fh-.083,depth+.06,k%2?0x799455:0xc9a866)
+      }else{
+        const panes=Math.max(2,Math.round(step/((k>>>6)%2?.92:1.14)))
+        const upper=y+fh-.16
+        for(let j=1;j<panes;j++){
+          const x=l+step*j/panes
+          g.face(x-.029,sill,x+.029,upper,depth+.059,frame)
+        }
+        if(k%3)g.face(l,upper-.39,r,upper-.338,depth+.06,frame)
+        g.face(l,upper,r,upper+.105,depth+.05,frame)
+        if(k%6===0){
+          const x=l+.13
+          g.ledge(x,x+.78,y+.31,y+.8,depth+.31,0xbfbeb0,depth)
+          g.face(x,y+.31,x+.78,y+.8,depth+.32,WHITE,vent)
+        }
+      }
+    }
+  }
+}
+
+
 function loggia(g,s,e,u,v,y,fh,floors,fine){
+  if(s.fact.gallery&&v-u>2.1)return godechGallery(g,s,e,u,v,y,fh,floors,fine)
   const high=y+fh*floors,w=v-u
   if(s.compact&&!e.projected&&w>2&&fh>2.2){
     // Keep the windows set back behind open balconies on short elevations.
@@ -1161,7 +1222,7 @@ function apartments(g,s,e,l,r,base,fh,floors,fine){
             g.face(l+(j+first)*w,base+fh*f,l+(j+first+width)*w,base+fh*(f+n),.032,sectionTrim(s,e,l+j*w),
               [batch[0]+CELL*(offset+first),batch[1]+CELL*row,CELL*width,CELL*n])
           }
-        }else if((s.panel||s.tower)&&!s.fact.colour){
+        }else if((s.panel||s.tower)&&(!s.fact.colour||s.fact.gallery)){
           // Separate renovations often run horizontally across neighbouring
           // rooms of a single flat. Vary their span and leave uninsulated gaps.
           for(let level=0;level<n;level++){
@@ -1169,7 +1230,7 @@ function apartments(g,s,e,l,r,base,fh,floors,fine){
             if(key%100>=(count===1?29:56))continue
             const first=(key>>>7)%count,width=Math.min(1+(key>>>11)%3,count-first)
             const x=l+(j+first)*w,y=base+(f+level)*fh,repair=wall(2)
-            const color=key%4?tints[(key>>>16)%tints.length]:WHITE
+            const color=s.fact.gallery?[0xd4e5e2,0xfff9ec,0xfffefe,0xead6c1,0xdde8ca][(key>>>16)%5]:key%4?tints[(key>>>16)%tints.length]:WHITE
             g.face(x,y,x+width*w,y+fh,.077,color,
               [repair[0]+CELL*((key>>>12)%(5-width)),repair[1]+CELL*((key>>>21)%4),CELL*width,CELL])
           }
@@ -1188,7 +1249,7 @@ function apartments(g,s,e,l,r,base,fh,floors,fine){
     const sections=Math.max(1,Math.round(columns/(s.tower?5:6)))
     for(let j=0;j<sections;j++){
       const left=Math.round(columns*j/sections),right=Math.round(columns*(j+1)/sections)
-      const count=broad&&right-left>=4?2:1
+      const count=(s.fact.gallery?s.fact.gallery==='g':broad)&&right-left>=4?2:1
       const k=s.tower?(j===0?left:right-count):left+Math.floor((right-left-count)/(2+s.seed%3))
       windows(left,k)
       const u=l+w*k,v=u+count*w
@@ -1388,9 +1449,13 @@ function faceRun(g,s,e,l,r,hidden,fine){
         g.face(l,0,r,base,.02,0x898b85)
         g.face(l,top-cornice,r,top,.02,0xd1d0c8)
         if(s.fact.godech){
-          const strip=Math.min(1.34,len*.12)
-          g.face(l,base,l+strip,top-cornice,.04,s.accent,concrete(1))
-          g.face(l+strip,top-fh*.57,r,top-cornice,.038,s.accent)
+          const strip=Math.min(3.84,len*.31)
+          g.face(l,base,l+strip,top-cornice,.04,s.fact.endBand,concrete(1))
+          for(let j=1;j<s.floors;j++){
+            const y=base+fh*j
+            g.face(l,y,l+strip,y+.092,.052,0xe4ddca)
+          }
+          g.face(l+strip,top-fh*.40,r,top-cornice,.038,0x938f86,concrete(0))
           g.face(r-.24,base,r,top-fh*.57,.034,0xe5e2d9)
         }else if((s.panel||s.tower)&&!s.fact.colour&&!s.fact.look&&s.core<2){
           const x=s.core===0?l:r-len*.21
@@ -1490,6 +1555,8 @@ function faceRun(g,s,e,l,r,hidden,fine){
                 const y=base+i*fh
                 g.ledge(start+.21,b-.21,y,y+(s.core===2?.37:.15),.245,s.core===2?trimColor:0xe3e1d7)
                 if(s.fact.godech){
+                  const frame=s.fact.gallery==='g'?0xededdf:0x989d99
+                  g.face(start+.17,y+fh-.43,b-.17,y+fh-.35,.237,frame)
                   // Recessed landing windows between full-width precast sills.
                   g.ledge(start+.16,b-.16,y+.14,y+.23,.42,0xcac9be)
                   g.face(start+.24,y+.28,b-.24,y+.56,.115,trimColor,concrete(0))

@@ -1,6 +1,7 @@
+import {casinoRoom} from './hall-scene.js?v=halls42'
 import * as T from '../wreckshift/vendor/three.module.min.js'
 import {rand,clamp} from './world.js'
-import {blocked,format} from './interiors.js'
+import {blocked,format} from './interiors.js?v=halls42'
 import {courtyard} from './market.js?v=ride40'
 import {suite} from './flat.js?v=ride40'
 import {interior,batch,tileFloor,walker,follow} from './indoor-kit.js?v=ride40'
@@ -339,6 +340,7 @@ function departments(kit,room){
 }
 
 function build(room){
+ if(room.kind==='casino')return casinoRoom(room)
  const kit=interior(),rng=rand(718+room.place.site.id.length)
  kit.fruit=batch(kit.scene,new T.MeshLambertMaterial(),new T.SphereGeometry(.5,8,6))
  const doors=shell(kit,room)
@@ -379,7 +381,7 @@ export function retailScene(renderer,reduced,person){
    const x=(i===1?-1:1)*(mall?5.09:large?3.86:3.74)
    const z=mall?room.length*.5+Math.sin(a)*(room.length/2-5):large?14.8+Math.sin(a)*7:7.67+i*2.45
    const visible=(mall||large||i<2)&&!blocked(room,x,z)&&Math.hypot(room.x-x,room.z-z)>1.21
-   draw(scene,x,0,z,mall||large?pace<0?pi:0:-1.45,reduced?0:t,mall||large?Math.abs(pace)*1.25:0,visible)
+   draw(scene,x,0,z,mall||large?pace<0?pi:0:room.kind==='casino'?Math.sign(x)*1.48:-1.45,reduced?0:t,mall||large?Math.abs(pace)*1.25:0,visible)
   }
   if(old&&old!==active)old.scene.traverse(obj=>{
    if(obj.isInstancedMesh)obj.dispose()

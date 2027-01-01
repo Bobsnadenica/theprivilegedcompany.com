@@ -5,6 +5,7 @@ import {itinerary} from './directions.js?v=guide41'
 export function navigator(game,mini){
  const {city}=game
  const local=(city.data.businesses||[]).filter(s=>!s.indoor)
+ const arcades=local.filter(s=>s.category==='casino')
  const [x0,z0,x1,z1]=city.data.bounds
  const dotRadius=width=>width<540?9:7.6
  const district={W:x1-x0+60,H:z1-z0+70,X:30-x0,Z:35-z0}
@@ -155,8 +156,15 @@ export function navigator(game,mini){
   }
   // Detailed signs are already visible at street scale. Keep the overview
   // legible and show only small nearby markers at walking scale.
+  for(const s of arcades){
+   if(!large&&dist(s,p)>150)continue
+   const [x,z]=s.door,r=unit*(large?7:9)
+   c.fillStyle='#ffcf79';c.strokeStyle='#301e2f';c.lineWidth=2*unit
+   c.beginPath();c.moveTo(x,z-r);c.lineTo(x+r*.75,z);c.lineTo(x,z+r);c.lineTo(x-r*.75,z);c.closePath();c.fill();c.stroke()
+  }
   if(!large){
    for(const s of local){
+    if(s.category==='casino')continue
     if((s.x-p.x)**2+(s.z-p.z)**2>105**2)continue
     const [x,z]=s.door
     if(s.pinOnly){

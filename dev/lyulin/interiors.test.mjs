@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs'
 import {world} from './world.js'
 import {cityData} from './streetscape.js'
 import {retailDirectory,nearStore,walkingIn,roomFor,blocked,moveInside,nearGate} from './interiors.js'
+import {shopTerms,shopMatcher,categoryOf} from './places.js'
 import {metroLine,stairRise,platformEnd,blockedPlatform,enterMetro,moveMetro} from './metro.js'
 
 const read=k=>JSON.parse(readFileSync(new URL(k+'.json',import.meta.url)))
@@ -41,6 +42,26 @@ test('Mapped shops use their own or a shared entrance. Map pins and fuel canopie
   assert.ok(!walkingIn(near,{go:0,steer:0},angle))
   assert.ok(!nearStore({entrances:[d]},p,()=>false))
   assert.ok(!nearStore({entrances:[d]},{x:d.x-d.nx,z:d.z-d.nz}))
+ }
+})
+test('Aurelia sites are searchable, have public doors off the road and leave a walking aisle',()=>{
+ const halls=data.businesses.filter(s=>categoryOf(s)==='casino')
+ assert.equal(halls.length,6)
+ const find=q=>halls.filter(s=>shopMatcher(q)(s,shopTerms(s)))
+ for(const q of ['казина','игрална зала','Aurelia','аврелия','casino'])assert.equal(find(q).length,6)
+ for(const q of ['казино Годеч','Сезам','Lyulin metro casino'])assert.deepEqual(find(q).map(s=>s.id),['w1149818688'])
+ for(const site of halls){
+  const front=nearStore(retail,site)
+  assert.equal(front?.door.place.site,site)
+  assert.ok(city.street(site.x,site.z).d>city.street(site.x,site.z).w/2)
+  assert.ok(!city.obstacle(site.x,site.z,.46))
+  assert.ok(data.fronts.every(s=>s===site||s.block!==site.block||s.front.join()!==site.front.join()))
+  const room=roomFor(front.door.place)
+  assert.equal(room.kind,'casino')
+  assert.equal(nearGate(room),undefined)
+  assert.ok(blocked(room,0,9))
+  for(let z=1;z<=14;z+=.5)assert.ok(!blocked(room,3,z)&&!blocked(room,-3,z))
+  assert.equal(traverse(room,backward,10)?.type,'exit')
  }
 })
 test('Each West Mall store opens from its floor and returns to a clear part of the gallery',()=>{

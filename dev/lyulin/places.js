@@ -48,6 +48,7 @@ export function metroViews(city){
 }
 
 const aliases={
+ Aurelia:['аурелия','аврелия'],
  Lidl:['лидл'],BILLA:['била','билла'],Kaufland:['кауфланд'],'T MARKET':['т маркет','тмаркет'],
  KFC:['кфс','кей еф си'],Praktiker:['практикер'],'HIT Max':['хит макс'],"Domino's":['доминос','dominos'],
  'Papa Johns':['папа джонс'],'SPORT DEPOT':['спорт депо'],Fantastico:['фантастико'],dm:['дм'],
@@ -67,6 +68,7 @@ export const categories={
  care:['Health & beauty','Здраве и красота'],
  banking:['Banks & services','Банки и услуги'],
  motor:['Cars & fuel','Автомобили и горива'],
+ casino:['Casinos','Казина'],
  retail:['Other shops','Други магазини'],
  mall:['West Mall','West Mall'],
  metro:['Metro','Метро']
@@ -77,9 +79,11 @@ const words={
  hairdresser:'фризьор фризьорски салон',clothes:'дрехи мода',car_repair:'автосервиз',
  post_office:'поща куриер',supermarket:'супермаркет',florist:'цветя',insurance:'застраховки',
  car_wash:'автомивка',beauty:'козметика',butcher:'месарница',fitness_centre:'фитнес',
+ casino:'казино игрална зала игрални зали демо casino arcade',
  veterinary:'ветеринар',tenant:'мол',chemist:'дрогерия',shoes:'обувки'
 }
 export function categoryOf(s){
+ if(s.category==='casino')return 'casino'
  if(s.category==='architecture')return 'architecture'
  if(s.category==='school')return 'school'
  if(s.category==='park')return 'park'
@@ -101,7 +105,7 @@ const latin='a b v g d e zh z i y k l m n o p r s t u f h ts ch sh sht a y yu ya
 export function shopTerms(s){
  const category=categoryOf(s)
  const n=category==='school'?parseInt(s.bg):0
- const key=normalize([s.brand,s.bg,s.en,s.category||'',n?n+'-то '+n+'то':'',aliases[s.brand]?.join(' ')||'',words[s.category]||'',...categories[category]].join(' '))
+ const key=normalize([s.brand,s.bg,s.en,s.category||'',s.searchTerms||'',n?n+'-то '+n+'то':'',aliases[s.brand]?.join(' ')||'',words[s.category]||'',...categories[category]].join(' '))
  return key+' '+key.replace(/[а-я]/g,c=>latin[letters.indexOf(c)]||c)
 }
 export function shopMatcher(query){

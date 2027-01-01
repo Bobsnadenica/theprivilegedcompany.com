@@ -1,5 +1,6 @@
 import {school56} from './school56.js'
-import {godechStreet} from './godech.js?v=godech1'
+import {arcadeFronts} from './halls.js?v=halls42'
+import {godechStreet} from './godech.js?v=halls42'
 import {refineStreet} from './tarnovo.js?v=street2'
 import {pasteur} from './pasteur.js'
 import {yoanna} from './yoanna.js?v=ride40'
@@ -58,6 +59,7 @@ export function cityData(district,features,relief,shops,detail){
    block,x,z,door:[u,v],source:'https://www.openstreetmap.org/way/'+way,
    tilt:-Math.min(.55,.055+Math.atan2(height*.42-1.67,Math.hypot(u-x,v-z)))}
  })
+ businesses.push(...arcadeFronts(district,facts))
  const fronts=[...shops,...businesses.filter(s=>s.front)]
  const canopies=new Set(businesses.filter(s=>s.canopy).map(s=>s.block))
  const school=school56(district,facts),corner=cornerBuilding(district,facts,businesses)

@@ -336,3 +336,10 @@ body[data-car-action] #maneuver,body[data-story] #maneuver{display:none}
  #maneuver{max-width:27vw;top:8%;bottom:auto;left:calc(100% + 10px)}
 }
 @media(max-width:365px){#maneuver strong{font-size:12px}}
+
+/* Keep the return control outside the demo, including on short screens. */
+#arcade{inset:0;margin:auto;padding:0;border:0;border-radius:0;background:#061c1a;width:100%;height:100%;max-width:none;max-height:none;overflow:hidden}
+#arcade[open]{display:flex;flex-direction:column}
+#arcade>div{display:flex;align-items:center;justify-content:space-between;gap:8px;color:#eddfbb;font:600 13px/1.2 system-ui,sans-serif;padding:calc(5px + env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) 5px max(12px,env(safe-area-inset-left));border-bottom:1px solid #eddfbb40}
+#arcade .pill{min-height:42px;border-color:#eddfbb65;color:#fff4d7;font-size:14px}
+#arcade iframe{flex:1;min-height:0;border:0;width:100%;background:#061c1a}

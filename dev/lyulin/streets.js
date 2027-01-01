@@ -196,7 +196,7 @@ function terrain(scene,city,low,points,reflection,wind){
  // Paved aprons follow the actual orientation of the selected shop wall.
  for(const {door:[x,z],outside:[nx,nz],width,category} of city.data.fronts||city.data.shops||[]){
   const w=Math.min(15,width/2+2)
-  const depth=category?2.45:6
+  const depth=category==='casino'?6.5:category?2.45:6
   const points=[[-w,-.4],[w,-.4],[w,depth],[-w,depth]]
   shape(points.flatMap(([u,d])=>[x+nz*u+nx*d,z-nx*u+nz*d]),'#c6c1b6')
  }

@@ -469,10 +469,96 @@ function cornerShop(g,a,entry,low){
   }
 }
 
+// Flared stone piers and blind, round-headed bays wrap the Lyulin metro
+// corner. All six game doors carry the same fictional arcade insignia.
+function arcade(g,site,low){
+ const {face,quad,box,label}=g
+ const main=site.block===6097,dark=0x1d1922,gold=0xffcb74,stone=0x40353a
+ const h=main?5.68:site.block===6323?4.66:3.64
+ const trim=({1868:0xe45855,251:0x9aa3ff,1309:0xeeb475,6323:0x71e6cb,627:0x62c5e1})[site.block]||gold
+ function bays(left,right,n){
+  const step=(right-left)/n,top=h-.85
+  for(let i=0;i<n;i++){
+   const x=left+(i+.5)*step,r=(step-.53)/2,y=top-r-.1
+   face(x,.21,.205,step,top-.2,dark)
+   face(x,.43,.237,2*r,y-.43,0xe5ded0)
+   for(let j=0;j<12;j++){
+    const pt=(a,d)=>[x+d*Math.cos(a*Math.PI/12),y+d*Math.sin(a*Math.PI/12),.245]
+    quad([x,y,.245],pt(j,r),pt(j+1,r),[x,y,.245],0xe5ded0)
+    quad(pt(j,r),pt(j,r+.07),pt(j+1,r+.07),pt(j+1,r),0x897560,metal)
+   }
+   for(let j=1;j<=3;j++)face(x,.43+(y-.43)*j/3,.248,2*r,.025,0x948677)
+   box(x-step*.5+.16,.17,.42,.31,top-.17,.39,dark)
+   box(x,.04,.43,step,.31,.4,stone)
+   if(!low)box(x,top-.09,.52,.45,.04,.15,gold,glow)
+  }
+  box((left+right)/2,top,.64,right-left,.83,.62,stone)
+  face((left+right)/2,top+.06,.65,right-left,.044,gold,glow)
+ }
+ if(main){
+  for(const [a,b,c,d] of [[375,-28,365.5,-16],[365.5,-16,350.5,-26.5],[350.5,-26.5,348.5,-35.5],[398.5,-30.5,389.5,-18]]){
+   const len=Math.hypot(c-a,d-b)
+   g.orient({door:[a,b],outside:[(d-b)/len,(a-c)/len]})
+   bays(-len,0,Math.round(len/3.25))
+  }
+  g.orient(site)
+ }
+ const span=site.width/2,edge=main?2.36:1.75,signTop=main?4.94:3.56
+ face(0,0,.146,site.width,h,dark)
+ for(const side of [-1,1]){
+  const n=Math.max(1,Math.round((span-edge)/3))
+  if(main)bays(side<0?-span:edge,side<0?-edge:span,n)
+  else{
+   // Smaller units keep their own street scale, material and lighting.
+   const panel=(span-edge)/n
+   for(let j=0;j<n;j++){
+    const u=side*(edge+panel*(j+.5))
+    box(u,.12,.23,panel-.05,h-.23,.16,0x35343a,metal)
+    face(u,.47,.242,panel-.23,h-1.42,0x151b26,glass)
+    const y=h*.48,r=Math.min(.59,panel*.26)
+    for(const scale of [1,.75]){
+     const d=scale===1?.26:.27
+     quad([u,y-r,d],[u+r*.68,y,d],[u,y+r,d],[u-r*.68,y,d],scale===1?trim:dark,scale===1?sign:flat)
+    }
+    face(u,.37,.247,panel-.1,.036,trim,glow)
+    face(u,h-.4,.247,panel-.1,.036,trim,glow)
+   }
+  }
+  box(side*(edge-.23),.02,.66,.46,signTop,.65,stone)
+  box(side*(edge-.42),.16,.68,.039,signTop-.18,.06,trim,glow)
+ }
+ const opening=2*edge-.93
+ face(0,0,.21,opening,2.52,0xefe3cb)
+ for(const side of [-1,1]){
+  box(side*.525,.1,.29,1.04,2.28,.08,0xa47645,metal)
+  face(side*.525,.21,.30,.90,2.06,0x191727,glass)
+  for(let i=0;i<5;i++)face(side*(.21+i*.16),.23,.32,.022,2.01,brass,metal)
+  box(side*.15,.94,.421,.05,.52,.105,gold,metal)
+ }
+ for(let i=0;i<3;i++)box(0,0,1.33-i*.32,opening+i*.14,.044+i*.04,.42,0x413939)
+ box(0,2.43,.94,2*edge,signTop-2.43,.93,0x261d2a)
+ const mid=(signTop+2.43)*.5
+ for(const y of [2.48,signTop-.085])face(0,y,.955,2*edge,.043,trim,glow)
+ if(main){
+  // Gold sunburst with ruby and ink inlays.
+  for(let j=0;j<32;j++){
+   const p=(k,r)=>[r*Math.cos(k*Math.PI/16),mid+.89+r*Math.sin(k*Math.PI/16),.97]
+   quad(p(j,.41),p(j,.72),p(j+1,.72),p(j+1,.41),j%2?0xa73b49:0x492c30)
+   quad(p(j,.72),p(j,.78),p(j+1,.78),p(j+1,.72),gold,glow)
+   const [x,y]=p(j,.58)
+   face(x-.02,y,.98,.054,.054,gold,glow)
+  }
+  quad([0,mid+.53,.98],[.23,mid+.88,.98],[0,mid+1.23,.98],[-.23,mid+.88,.98],gold,glow)
+ }
+ label('AURELIA',0,main?mid-.48:mid,.972,2*edge-.34,main?1.13:.85,0xffdf83,true)
+}
+
+
 function draw(g,a,entry,city,low){
   const {site,name,type,color,face:paint,letters,classic,seed}=entry
   const {face,quad,box,label}=g
   g.orient(site)
+  if(site.category==='casino')return arcade(g,site,low)
   if(site.block===city.data.corner?.block)return cornerShop(g,a,entry,low)
   const [kind,floors]=city.data.blocks[site.block]||[]
   const facts=city.data.facts?.[site.block]
@@ -586,7 +672,8 @@ export function localShops(scene,city,low,cut){
     .filter(s=>s.front&&!s.pinOnly&&!s.indoor&&!s.canopy&&s.category!=='fuel'&&s.door&&s.outside)
     .map(storefront).filter(e=>e.name)
   if(!entries.length)return ()=>{}
-  const art=atlas(city.data.corner?entries.concat(cornerSigns.map(name=>({name,classic:false}))):entries,low)
+  const names=entries.concat({name:'AURELIA',classic:true})
+  const art=atlas(city.data.corner?names.concat(cornerSigns.map(name=>({name,classic:false}))):names,low)
   cut?.(art.material)
   const cells=new Map(),active=new Set(),size=64,range=low?122:187
   const key=(x,z)=>x*10000+z

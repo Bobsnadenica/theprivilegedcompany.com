@@ -62,6 +62,7 @@ export function walkingIn(near,key,look){
 }
 
 export function format(s){
+ if(s.category==='casino')return 'casino'
  if(s.category==='mall')return 'mall'
  const id=s.category,n=s.name||s.brand
  if(['BILLA','Fantastico','Lidl','Kaufland','T MARKET','HIT Max'].includes(s.brand)||id==='supermarket')return 'market'
@@ -94,7 +95,11 @@ export function roomFor(place,floor=place.floor,returnFrom=null){
    put('plant',-2.52,z,.98,.98)
   }
  }else{
-  if(kind==='lobby'){
+  if(kind==='casino'){
+   for(const side of [-1,1])for(const z of [3.2,4.6,6,7.4,9.6,11,12.4,13.8])put('cabinet',side*6.42,z,2.1,1.26)
+   put('wheel',0,9,3.8,3.8)
+   put('desk',0,15.2,7.6,1.25)
+  }else if(kind==='lobby'){
    put('desk',0,12.6,6.6,1.04)
    for(const side of [-1,1]){put('sofa',side*4.22,7.58,.91,3.8);put('plant',side*4.33,4,.93,.93)}
   }else if(kind==='food'){

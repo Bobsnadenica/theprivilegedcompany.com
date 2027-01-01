@@ -397,7 +397,7 @@ test('school steps are confined to the front entrance and join the yard smoothly
 
 test('street visits, shared entrances and pins use distinct sourced records',()=>{
  const all=[...shops,...city.data.businesses]
- assert.equal(new Set(all.map(s=>s.id)).size,665)
+ assert.equal(new Set(all.map(s=>s.id)).size,671)
  assert.equal(detail.businesses.filter(s=>s.front).length,442)
  assert.equal(detail.businesses.filter(s=>s.pinOnly).length,60)
  assert.equal(city.data.canopies.size,17)

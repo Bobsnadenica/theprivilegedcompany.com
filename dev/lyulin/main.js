@@ -5,7 +5,7 @@ import {roomAtHome} from './flat.js?v=ride40'
 import {residence,moveHome,guideOut,walkingHome,approachHome,zone,homeHint,homeAction,talkAtHome} from './residence.js?v=real1'
 import {materialRevision} from './finishes.js?v=ride40'
 import {homeScene} from './residence-scene.js?v=ride40'
-import {newsroom} from './pocket.js?v=ride40'
+import {newsroom} from './pocket.js?v=halls42'
 import {pedalSite} from './street-stories.js?v=pedal2'
 import {linkFunding} from './funding.js?v=street1'
 import {linkPassages,fromPlatform,nearStall,passageGuide} from './passage.js?v=morning1'
@@ -16,8 +16,8 @@ import {ids} from '../public-money/model.js'
 import {loadFinance,renderFinance} from './finance.js?v=parks1'
 import {metroLine,nearEntrance,enterMetro,metroZone,onIsland,axis,platformEnd,platformGuide,moveMetro,boardMetro,stationMenu,trainFrame} from './metro.js?v=morning1'
 import {underground} from './platform.js?v=ride40'
-import {retailDirectory,nearStore,walkingIn,roomFor,moveInside,nearGate,directoryPanel} from './interiors.js'
-import {retailScene} from './retail-scene.js?v=ride40'
+import {retailDirectory,nearStore,walkingIn,roomFor,moveInside,nearGate,directoryPanel} from './interiors.js?v=halls42'
+import {retailScene} from './retail-scene.js?v=halls42'
 import {locateSites,lookup,colors} from './sites.js'
 import {nearbySite,streetCard} from './walk-money.js?v=morning1'
 import {spending,siteLabels,atlasURL} from './spending.js?v=morning1'
@@ -29,13 +29,13 @@ import {nearbyBike,toggleBike} from './bmx.js?v=city4'
 import {taxiToggle} from './rides.js'
 import {withPark,startSprint,canSprint,gates} from './west-park.js?v=park1'
 import {laneVisits} from './metro-parking.js?v=ride40'
-import {cityData,approach} from './streetscape.js?v=ride40'
-import {makeIndex,metroViews,shopTerms,shopMatcher,categoryOf,categories,streetView,satellite} from './places.js?v=godech1'
+import {cityData,approach} from './streetscape.js?v=halls42'
+import {makeIndex,metroViews,shopTerms,shopMatcher,categoryOf,categories,streetView,satellite} from './places.js?v=halls42'
 import {Game} from './game.js?v=guide41'
 import {castLife} from './life.js?v=morning1'
 import {departureShot,windowView,leavingView,duration} from './departure.js?v=real1'
-import {graphics,loadSky} from './scene.js?v=guide41'
-import {navigator as mapUI} from './map.js?v=guide41'
+import {graphics,loadSky} from './scene.js?v=halls42'
+import {navigator as mapUI} from './map.js?v=halls42'
 import {createSound} from './sound.js?v=city4'
 import {connect,board} from './service.js'
 import {plans,approachPlan,planCard,nearbyPlan} from './planning.js?v=street2'
@@ -212,11 +212,13 @@ function showRoom(place,floor,from){
  const mall=host.site.category==='mall'
  const details=mall?(place.parent?host.name+' · ':'')+'Етаж '+indoor.floor:
   place.parent?.name||place.site.bg.split(' · ').slice(1).join(' · ')
- text('storeInfo',details)
+ const casino=indoor.kind==='casino'
+ text('storeInfo',casino?(bg?'Скреч карти · Само демо кредити':'Scratch cards · Play credits only'):details)
  $('directory').hidden=!host.children.length
  text('directory',mall?'Магазини и етажи':'Още тук')
  text('retailExit',place.parent?'Към '+host.name:'Към улицата')
- text('hint','WASD  Разходка　 Плъзни за оглед　 E  '+(indoor.kind==='mall'?'Магазини':'Изход')+'　 Esc  Пауза')
+ if(casino)text('hint',bg?'WASD  Разходка　 E  Играй Aurelia　 Esc  Пауза':'WASD  Walk　 E  Play Aurelia　 Esc  Pause')
+ else text('hint','WASD  Разходка　 Плъзни за оглед　 E  '+(indoor.kind==='mall'?'Магазини':'Изход')+'　 Esc  Пауза')
  const url=navigationURL()
  url.searchParams.set('place',place.site.id)
  url.searchParams.set('inside','1')
@@ -281,6 +283,37 @@ function leaveShop(){
  clear();align();resume()
  sound.play('exit')
 }
+// Load the existing same-origin demo only on an explicit play action.
+// The city and its current investigation remain paused in this room.
+function openArcade(){
+ if(closed)return
+ const dialog=$('arcade')
+ const frame=document.createElement('iframe')
+ frame.title=bg?'Aurelia · Скреч карти':'Aurelia · Scratch cards'
+ frame.src='/dev/aurelia/?lang='+(bg?'bg':'en')
+ frame.onload=()=>{
+  const doc=frame.contentDocument
+  if(!doc||!dialog.open)return
+  doc.addEventListener('keydown',e=>{
+   if(e.key==='Escape'&&!doc.querySelector('dialog[open]')){
+    e.preventDefault()
+    dialog.close()
+   }
+  })
+ }
+ clear();closed=true;audio()
+ text('leaveArcade',bg?'← Към залата':'← Back to hall')
+ text('arcadeInfo',bg?'Без реални пари':'No real money')
+ dialog.append(frame)
+ dialog.onclose=()=>{
+  frame.remove()
+  dialog.onclose=null
+  clear();resume()
+ }
+ dialog.showModal()
+}
+$('leaveArcade').onclick=()=>$('arcade').close()
+
 function useGate(gate){
  if(indoor?.personal){
   const kind=indoor.kind
@@ -299,6 +332,7 @@ function useGate(gate){
  if(gate?.type==='tenant')return showRoom(gate.tenant)
  if(gate?.type==='lift')return panel('tenants')
  if(gate?.type==='exit')return leaveShop()
+ if(indoor.kind==='casino')return openArcade()
  if(indoor.kind==='mall')panel('tenants')
  else leaveShop()
 }
@@ -310,7 +344,8 @@ function retailFrame(key,dt){
  if(crossed){useGate(crossed);return}
  const gate=nearGate(indoor)
  const office=indoor.personal
- const label=indoor.kind==='bazaar'?(gate?.type==='vendor'?'Говори с хлебаря':gate?.type==='exit'?'Изход':''):office?(gate?.type==='board'?'На гишето':
+ const label=indoor.kind==='casino'?(gate?.type==='exit'?'Изход':bg?'Играй Aurelia':'Play Aurelia'):
+  indoor.kind==='bazaar'?(gate?.type==='vendor'?'Говори с хлебаря':gate?.type==='exit'?'Изход':''):office?(gate?.type==='board'?'На гишето':
   Math.hypot(indoor.x+2.64,indoor.z-6.57)<1.9?'Разговор':gate?.type==='exit'?'Изход':''):gate?.type==='tenant'?'Влез · '+gate.tenant.name:gate?.type==='lift'?'Асансьор':''
  insideAction(label)
  sound.update(dt,'foot',indoor.speed,0,0,false)
@@ -550,7 +585,7 @@ function startWalk(shop,share=true){
  if(shop.brand==='Metro')tilt=0
  // Open the street panorama unobstructed. The live sums return on the
  // first few steps, or immediately if the player unfolds the receipt.
- if(shop.brand==='Metro'||shop.category==='street'&&shop.id!=='hall-56'){
+ if(shop.brand==='Metro'||shop.category==='casino'||shop.category==='street'&&shop.id!=='hall-56'){
   const receipt=$('receipt')
   if(!receipt.classList.contains('folded')){
    receipt.querySelector('[data-fold]').click()
@@ -564,12 +599,12 @@ function directory(html,gameOn){
  const shops=[...walks].sort((a,b)=>dist(a,game.player)-dist(b,game.player))
  const search='Име, номер на блок, улица или услуга'
  const help='До всяка точка в Западен парк има BMX. От Западна порта се състезаваш пеша или с колело. За магазините избери „Влез“. Интериорите са игрови.'
- const popular=['Западен парк','Fantastico','Lidl','BILLA','West Mall','Метро']
+ const popular=['Западен парк','Fantastico','Lidl','BILLA','West Mall','Метро','Aurelia']
  html.innerHTML=`<p>${help}</p>
   <input type="search" id="shopSearch" autocomplete="off" placeholder="${search}" aria-label="${search}" aria-controls="shopList">
   <div class="filters">${popular.map(name=>`<button aria-pressed="false" data-brand="${name}">${name}</button>`).join('')}</div>
   <div class="scope"><select id="category" aria-label="Категория">
-  <option value="">Всички места</option>${Object.entries(categories).map(([id,label])=>`<option value="${id}">${label[1]}</option>`).join('')}</select>
+  <option value="">Всички места</option>${Object.entries(categories).map(([id,label])=>`<option value="${id}">${label[bg?1:0]}</option>`).join('')}</select>
   <span id="results" role="status"></span></div>
   <div id="shopList"></div>`
  const input=$('shopSearch'),list=$('shopList')
@@ -615,7 +650,7 @@ function directory(html,gameOn){
    kind.className='representation'
    kind.textContent=s.category==='park'?(s.id==='west-park'?'Спринт пеша или с BMX':s.id==='park-lake'?'BMX · Има участък през тревата':'Разходка и BMX'):s.category==='block'?'Жилищен блок':s.pinOnly?'Само на картата':
     s.indoor||s.mall?'Общ вход':
-    s.category==='school'?'Училищен двор':s.category==='street'?'Улична гледка':s.brand==='Metro'?'Вход на метрото':
+    s.category==='casino'?(bg?'Игрална зала · Демо':'Arcade · Demo'):s.category==='school'?'Училищен двор':s.category==='street'?'Улична гледка':s.brand==='Metro'?'Вход на метрото':
     s.canopy?'Бензиностанция':'Моделирана фасада'
    title.append(kind)
    const actions=document.createElement('div')
@@ -1482,6 +1517,7 @@ function press(code){
  if(code==='Escape'||code==='KeyP')panel('pause')
 }
 window.addEventListener('keydown',e=>{
+ if($('arcade').open)return
  if(e.altKey||e.ctrlKey||e.metaKey)return
  if(mode==='prologue'){
   if(e.repeat){e.preventDefault();return}

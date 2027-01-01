@@ -44,14 +44,19 @@ test('The city overlay preserves the source and only supplements missing heights
 
 test('Godech sections retain individual rooflines and the shop at 805 has a single entrance',()=>{
  assert.equal(Object.values(data.facts).filter(f=>f.godech).length,12)
- assert.deepEqual(data.godech.map(view=>view.id),['godech-805','godech-812','godech-883'])
+ assert.deepEqual(data.godech.map(view=>view.id),['godech-metro','godech-805','godech-812','godech-883'])
+ const row=[2277,3043,2275].map(id=>structures.find(s=>s.fact.footprint===id))
+ assert.deepEqual(row.map(s=>s.floors),[5,7,5])
+ assert.ok(row.every(s=>s.home&&!s.panel))
+ assert.ok(architecture(data)[2].some(s=>s.id==='n6248836503'))
  for(const [ref,floors] of Object.entries({
   '803':[8,8,7,7,6],'805':[7,8,8,9,9],'806':[7,8,8,7,8,8],
   '811':[8,7,6,6],'812':[6,7,7,8,9,9],'812П':[8]
  })){
   const parts=structures.filter(s=>s.fact.ref===ref)
   assert.deepEqual(parts.map(s=>s.floors),floors,ref)
-  assert.ok(parts.every(s=>s.fact.colour&&s.fact.roofColour))
+  assert.ok(parts.every(s=>s.fact.colour&&s.fact.roofColour&&s.fact.gallery))
+  if(parts.length>1)assert.ok(new Set(parts.map(s=>s.fact.gallery)).size>1,ref)
   if(parts.length>1)assert.ok(new Set(parts.map(s=>s.fact.look.trim)).size>1,ref)
  }
  const shops=architecture(data)[2].filter(s=>s.id==='n4512834989')
