@@ -11,6 +11,7 @@ export function at(x,z,yaw){
 export const yard=at(823,-439,siteYaw)
 export const house=at(524.8,-726,streetYaw)
 export const road46=at(514,-699.5,streetYaw)
+export const loopYaw=siteYaw+Math.atan2(29,21)
 const outline=(pt,x,z,w,d)=>[[x,z],[x,z+d],[x+w,z+d],[x+w,z]].flatMap(p=>pt(...p))
 const maps='https://www.openstreetmap.org/'
 export function refineStreet(school,blocks,facts){
@@ -39,7 +40,8 @@ export function refineStreet(school,blocks,facts){
  return {home,frame,visits:[
   visit('tarnovo-46','Ул. „Търново“ 46',maps+'way/642877460',[507.6,-693.5],[525.7,-715.5],-.25),
   visit('hall-56','Спортна зала · 56. СУ',maps+'way/'+gymWay,pt(106,94),pt(121,64),-.095),
-  visit('loop-56','Обръщалото при 56. СУ',maps+'way/17340575',pt(-6,116.5),pt(-41,127),-.03)
+  visit('loop-56','Обръщалото на автобус 42 · ул. „Търново“',maps+'way/30726337',pt(-25,-19),pt(-43,-40),-.045),
+  visit('zlatoplast-56','Паркингът на ул. „Златопласт“',maps+'way/17340575',pt(-6,116.5),pt(-41,127),-.03)
  ]}
 }
 
@@ -55,6 +57,9 @@ export function paintTarnovo(school,shape){
  pad(pt,-81,129,-15,134.5,'#808080',2.92)
  pad(pt,88,124,145,131,'#7c7c78',2.96)
  pad(pt,158,29,172,111,'#828382')
+ const arm=at(...pt(-40,-38),loopYaw)
+ pad(arm,-7.55,-3,-3.18,19.5,'#928f86')
+ pad(arm,3.18,8,8.35,25,'#a4a094')
  pad(road46,-11,-13,-2,31,'#a39b88')
  pad(road46,3,-23,8,36,'#aaa59a')
  pad(road46,3,3,31,8,'#757579')

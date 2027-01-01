@@ -1,6 +1,6 @@
 import * as T from '../wreckshift/vendor/three.module.min.js'
 import {dist,clamp} from './world.js'
-import {startedParcel,gymWay,yard} from './tarnovo.js?v=street1'
+import {startedParcel,gymWay,yard} from './tarnovo.js?v=street2'
 
 // The two layers have different meanings. An administrative area is not
 // a surveyed building footprint, and neither is evidence of public spending.

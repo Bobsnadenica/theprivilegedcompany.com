@@ -30,8 +30,10 @@ barriers(new Scene(),city,false)
 const initial=fleet.cars.length
 const bays=schoolParking(city,fleet.cars.concat(fleet.traffic))
 console.log('School and Tarnovo bays',bays.length)
-const loop=city.data.school.pt(-49,126)
-assert.ok(bays.filter(p=>Math.hypot(p.x-loop[0],p.z-loop[1])<40).length>20)
+for(const [u,v,r,min] of [[-49,126,40,21],[-32,-31,17,5],[-55,-101,45,20]]){
+ const [x,z]=city.data.school.pt(u,v)
+ assert.ok(bays.filter(p=>Math.hypot(p.x-x,p.z-z)<r).length>=min,`Missing parking at ${u}, ${v}`)
+}
 for(const p of bays){
  assert.ok(!city.transitLane(p,p.yaw))
  assert.ok(city.data.school.gates.every(q=>Math.hypot(q.x-p.x,q.z-p.z)>4))

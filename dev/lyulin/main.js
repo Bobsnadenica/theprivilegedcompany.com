@@ -25,15 +25,15 @@ import {nearbyBike,toggleBike} from './bmx.js?v=city4'
 import {taxiToggle} from './rides.js'
 import {withPark,startSprint,canSprint,gates} from './west-park.js?v=park1'
 import {laneVisits} from './metro-parking.js'
-import {cityData,approach} from './streetscape.js?v=street1'
+import {cityData,approach} from './streetscape.js?v=street2'
 import {makeIndex,metroViews,shopTerms,shopMatcher,categoryOf,categories,streetView,satellite} from './places.js'
 import {Game} from './game.js?v=street1'
 import {castLife} from './life.js?v=inside1'
-import {graphics,loadSky} from './scene.js?v=street1'
+import {graphics,loadSky} from './scene.js?v=street2'
 import {navigator as mapUI} from './map.js?v=street1'
 import {createSound} from './sound.js?v=city4'
 import {connect,board} from './service.js'
-import {plans,approachPlan,planCard,nearbyPlan} from './planning.js?v=street1'
+import {plans,approachPlan,planCard,nearbyPlan} from './planning.js?v=street2'
 import {journeys} from './journeys.js'
 import {assignment,fieldRadius,scan,onGround,tours,progress,atLocation} from './fieldwork.js?v=street1'
 
@@ -973,7 +973,7 @@ function panel(which,page={}){
    <p>Осем допълнителни контура при 96. СУ и детски градини № 47, 55, 68 и 122 · <a href="https://github.com/microsoft/GlobalMLBuildingFootprints" target="_blank" rel="noopener">© Microsoft Global ML Building Footprints</a> · ODbL 1.0. Височините и фасадите са приблизителни.</p>
    <p><a href="?place=vladigerov-51">Бул. „Панчо Владигеров“ 51</a> · Контурът е от <a href="https://www.openstreetmap.org/way/914158154" target="_blank" rel="noopener">OpenStreetMap</a>. Виж панорамата в „Места“ → „Архитектура“ и <a href="https://www.oink.bg/biz/ekont_ofis_sofiya112619" target="_blank" rel="noopener">снимките при входа на Еконт</a>. Височините и фасадата към двора са приблизителни.</p>
    <p><a href="?place=school-40">40. СУ „Луи Пастьор“</a> · Дворът следва <a href="https://www.openstreetmap.org/way/17340273" target="_blank" rel="noopener">картата</a> и <a href="https://40-su.com/" target="_blank" rel="noopener">снимките на училището</a>. Кадрите са илюстрации. Договорът се отнася до училището, без да посочваме конкретно игрище.</p>
-   <p><a href="?place=school-56">56. СУ „Проф. Константин Иречек“</a> · Оградата, входовете и <a href="?place=loop-56">паркингът</a> са по <a href="https://spasisofia.org/wp-content/uploads/2025/05/5-uchilishta-patna-bezopasnost.pdf#page=28" target="_blank" rel="noopener">план на района</a> и <a href="https://commons.wikimedia.org/wiki/File:56-th_high_school,_Sofia,_BG_(1).JPG" target="_blank" rel="noopener">архивна снимка</a>. <a href="?place=hall-56">Залата</a> следва <a href="https://citybuild.bg/news/parvata-ot-mnogofunkcionalnite-uchenicheski-sportni-zali-v-sofiya-se-izgrajda-v-rayon-lyulin-v-56-su" target="_blank" rel="noopener">публикувания проект</a>. Положението в двора и етапът са приблизителни. <a href="?records=c109553">Договор и анекси</a></p>
+   <p><a href="?place=school-56">56. СУ „Проф. Константин Иречек“</a> · Оградата, входовете и <a href="?place=zlatoplast-56">паркингът на „Златопласт“</a> са по <a href="https://spasisofia.org/wp-content/uploads/2025/05/5-uchilishta-patna-bezopasnost.pdf#page=28" target="_blank" rel="noopener">план на района</a> и <a href="https://commons.wikimedia.org/wiki/File:56-th_high_school,_Sofia,_BG_(1).JPG" target="_blank" rel="noopener">архивна снимка</a>. <a href="?place=loop-56">Обръщалото на автобус 42</a> е до спирка 2397, на ул. „Търново“. <a href="?place=hall-56">Залата</a> следва <a href="https://citybuild.bg/news/parvata-ot-mnogofunkcionalnite-uchenicheski-sportni-zali-v-sofiya-se-izgrajda-v-rayon-lyulin-v-56-su" target="_blank" rel="noopener">публикувания проект</a>. Положението в двора и етапът са приблизителни. <a href="?records=c109553">Договор и анекси</a></p>
    <p><a href="?place=tarnovo-46">Ул. „Търново“ 46</a> · <a href="https://www.openstreetmap.org/way/642877460" target="_blank" rel="noopener">Блокът</a> и <a href="https://www.openstreetmap.org/node/13059297170" target="_blank" rel="noopener">къщата</a> са моделирани по карта. Цветовете и тротоарите са интерпретация. За <a href="?permit=68134.4357.560">откритата строителна площадка</a> виж протоколите в <a href="https://nag.sofia.bg/RegisterInfo/Info?url=trRURZ_5Rjg%3D" target="_blank" rel="noopener">НАГ</a>.</p>
    <p>Метрото · По снимки на „Метрополитен“ от <a href="https://www.metropolitan.bg/shema/galeriya-virtualna-razxodka/galeriya/liniya-1-snimki/lyulin" target="_blank" rel="noopener">„Люлин“</a>, <a href="https://www.metropolitan.bg/shema/galeriya-virtualna-razxodka/galeriya/liniya-1-snimki/slivnicza" target="_blank" rel="noopener">„Сливница“</a> и <a href="https://www.metropolitan.bg/shema/galeriya-virtualna-razxodka/galeriya/liniya-1-snimki/zapaden-park" target="_blank" rel="noopener">„Западен парк“</a>. 24 входа са по данни на OpenStreetMap. Две стълбища при „Сливница“ към „Обеля“ са добавени за играта. Връзките под земята, касите и ескалаторите са игрова възстановка. За пътуване следвай указателите на място.</p>
    <p>Между блоковете · Виж <a href="https://architexturez.net/file/block-69-2-jpg" target="_blank" rel="noopener">панелен блок в Люлин</a> и <a href="https://stolica.bg/raion-liulin/vhod-za-primer-v-stolichniya-kvartal-lyulin" target="_blank" rel="noopener">снимки на квартала</a>. Цветовете на отделните апартаменти, градинките пред входовете и част от дърветата са художествена възстановка.</p>

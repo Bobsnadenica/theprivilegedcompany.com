@@ -1,5 +1,5 @@
 import {school56} from './school56.js'
-import {refineStreet} from './tarnovo.js?v=street1'
+import {refineStreet} from './tarnovo.js?v=street2'
 import {pasteur} from './pasteur.js'
 import {yoanna} from './yoanna.js?v=metro2'
 import {metroLanes} from './metro-parking.js'

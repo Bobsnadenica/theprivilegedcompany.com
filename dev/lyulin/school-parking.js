@@ -1,13 +1,13 @@
 import {dist,walk,project} from './world.js'
 import {separation} from './transit-traffic.js?v=street1'
-import {siteYaw,streetYaw,road46} from './tarnovo.js?v=street1'
+import {siteYaw,streetYaw,road46,loopYaw,at} from './tarnovo.js?v=street2'
 
 // Parking pockets on Zlatoplast, along the short return lane, and on
 // Tarnovo. Place these before the general kerb sampler reserves the rows.
 export function schoolParking(city,vehicles){
  if(!city.data.tarnovo)return []
  const {pt,gates}=city.data.school,spots=[]
- const nearby=p=>dist(p,{x:610,z:-400})<214||dist(p,{x:517,z:-706})<59
+ const nearby=p=>dist(p,{x:610,z:-400})<300||dist(p,{x:517,z:-706})<59
  const local=vehicles.filter(nearby)
  const trees=city.data.trees.filter(([x,z])=>nearby({x,z}))
  const crossings=[...gates,...city.poles||[],...city.junctions,...city.data.tarnovo.visits,
@@ -36,6 +36,15 @@ export function schoolParking(city,vehicles){
   if(![-1,1].some(k=>safe(walk(p,yaw,k*3.2),1)&&safe(walk(p,yaw,k*4.85),1)))return
   spots.push({x,z,yaw,batch:1+(spots.length*7+3)%22})
   local.push(p)
+ }
+ // Stop 2397. Preserve the inside of the bus curve and both footpaths.
+ const arm=at(...pt(-40,-38),loopYaw)
+ for(let n=0;n<4;n++)bay(arm(-5.84,n*5.45),loopYaw,n)
+ for(let n=0;n<5;n++)bay(arm(6.26,9.95+n*3.1),loopYaw+Math.PI/2,n+1)
+ // The adjoining car park, OSM 196489195, has an offset service lane.
+ for(let n=0;n<28;n++){
+  const v=-60.8-n*2.96
+  if(n!==8&&n!==21)bay(pt(-55.45,v),siteYaw+Math.PI/2,n)
  }
  for(let n=0;n<23;n++){
   const u=-80+n*2.94,v=125.12-u*.026

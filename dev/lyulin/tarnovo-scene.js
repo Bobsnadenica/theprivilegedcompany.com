@@ -1,7 +1,7 @@
 import * as T from '../wreckshift/vendor/three.module.min.js'
 import {interiorKit} from './indoor-kit.js?v=street1'
 import {rand} from './world.js'
-import {siteYaw,streetYaw} from './tarnovo.js?v=street1'
+import {siteYaw,streetYaw} from './tarnovo.js?v=street2'
 
 // Render near details in three small, independently culled batches. The
 // underlying footprints still supply the map, far view and collision.
