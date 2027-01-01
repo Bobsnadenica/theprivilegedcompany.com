@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#050914">
+  <title>The Evolution of Intelligence · 1943–2026</title>
+  <meta name="description" content="Explore the history of AI from 1943 to 2026. Follow a neuron to the chessboard, protein science and the Millennium Prize Problems in this illustrated timeline.">
+  <link rel="canonical" href="https://www.theprivilegedcompany.com/dev/intelligence/">
+  <meta property="og:url" content="https://www.theprivilegedcompany.com/dev/intelligence/">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="The Evolution of Intelligence">
+  <meta property="og:description" content="From the birth of AI to the frontiers of human knowledge | 1943–2026. A visual history in seven eras.">
+  <meta property="og:image" content="https://www.theprivilegedcompany.com/dev/intelligence/cover.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="The Evolution of Intelligence, 1943–2026. A glowing brain made of connected points of light.">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:image" content="https://www.theprivilegedcompany.com/dev/intelligence/cover.jpg">
+  <link rel="icon" href="mark.svg">
+  <link rel="preload" as="font" type="font/woff2" crossorigin href="../../assets/fonts/manrope-latin.woff2">
+  <link rel="stylesheet" href="../../assets/fonts/site.css">
+  <link rel="stylesheet" href="museum.css">
+  <script type="module" src="museum.js"></script>
+</head>
+<body>
+  <a class="skip" href="#timeline">Skip to the timeline</a>
+  <svg aria-hidden="true" class="icons" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="arr" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
+    <symbol id="external" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
+    <symbol id="share" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 10.5 6.8-4M8.6 13.5l6.8 4"/></symbol>
+    <symbol id="magnify" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></symbol>
+    <symbol id="topics" viewBox="0 0 24 24"><path d="M3 7h3m5 0h10M3 17h10m5 0h3"/><circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></symbol>
+    <symbol id="cross" viewBox="0 0 24 24"><path d="M5 5 19 19M19 5 5 19"/></symbol>
+    <symbol id="star" viewBox="0 0 24 24"><path d="m12 2 2.92 6.28 6.83.8-5.06 4.8 1.35 7.12L12 17.45 5.96 21l1.35-7.12-5.06-4.8 6.83-.8Z"/></symbol>
+    <symbol id="list" viewBox="0 0 24 24"><path d="M8 5h13M8 12h13M8 19h13M3 5h.2M3 12h.2M3 19h.2"/></symbol>
+    <symbol id="chevron" viewBox="0 0 24 24"><path d="m5 9 7 7 7-7"/></symbol>
+    <symbol id="chain" viewBox="0 0 24 24"><path d="m9 15 6-6m-4-2 2-2a4.25 4.25 0 0 1 6 6l-2 2m-4 4-2 2a4.25 4.25 0 0 1-6-6l2-2"/></symbol>
+    <symbol id="pause" viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke-width="3.3"/></symbol>
+    <symbol id="play" viewBox="0 0 24 24"><path d="M7 4v16l13-8Z" fill="currentColor"/></symbol>
+    <symbol id="book" viewBox="0 0 24 24"><path d="M12 6q-4-3-10-2v15q6-1 10 2 4-3 10-2V4q-6-1-10 2v15"/></symbol>
+  </svg>
+  <div id="top" class="opening">
+    <header class="wrap">
+      <a class="brand" href="#top"><img src="mark.svg" width="36" height="36" alt="">AI Atlas</a>
+      <nav aria-label="Exhibition">
+        <a href="#timeline">Timeline</a>
+        <a href="#millennium">Millennium Problems</a>
+        <a href="#methodology">Methodology</a>
+      </nav>
+      <button class="share" data-copy="top"><svg><use href="#share"/></svg> Share</button>
+      <button id="menu" class="square" aria-expanded="false" aria-label="Navigation menu"><svg><use href="#list"/></svg></button>
+    </header>
+    <div class="wrap hero" role="region" aria-label="Introduction">
+      <div class="lead">
+        <div class="eyebrow"><span></span> An interactive history of AI</div>
+        <h1>The Evolution <br>of <em>Intelligence</em></h1>
+        <p>From the birth of AI to the frontiers of human knowledge <span class="years"><span>|</span> 1943–2026<span class="period">.</span></span></p>
+        <a class="explore" href="#timeline">Explore timeline <svg><use href="#arr"/></svg></a>
+      </div>
+      <figure aria-label="Five visual stages of artificial intelligence" id="exhibit">
+        <canvas aria-hidden="true"></canvas>
+        <figcaption hidden>
+          <div class="selector" aria-label="Illustration" role="group"></div>
+          <span id="scene-title"></span>
+          <button id="pause-art" class="square" aria-label="Pause animation"><svg><use href="#pause"/></svg></button>
+        </figcaption>
+      </figure>
+    </div>
+  </div>
+  <main>
+    <section id="timeline" aria-label="Chronological timeline">
+      <nav id="decades" aria-label="Jump to decade">
+        <div class="wrap dates"><div class="date-row"></div>
+          <input type="range" min="0" max="1" value="0" aria-label="Browse milestones chronologically">
+          <output id="current" aria-hidden="true"></output>
+          <a href="#timeline" class="find-again" aria-label="Back to search and filters" hidden><svg><use href="#magnify"/></svg></a>
+        </div>
+      </nav>
+      <div class="wrap">
+        <div class="filters">
+          <div class="modes" role="group" aria-label="Timeline scope">
+            <button aria-pressed="true" id="all"><svg><use href="#list"/></svg>All milestones</button>
+            <button aria-pressed="false" id="featured" title="Landmark achievements"><svg><use href="#star"/></svg>Landmarks</button>
+          </div>
+          <div class="search">
+            <svg><use href="#magnify"/></svg>
+            <input id="search" type="search" placeholder="Search milestones" autocomplete="off" aria-label="Search by year, name, organization or achievement">
+            <kbd>/</kbd>
+          </div>
+          <div class="topics"><button id="filters" aria-expanded="false" aria-controls="selection"><svg><use href="#topics"/></svg><span>Topics</span><svg><use href="#chevron"/></svg></button>
+            <div id="selection" hidden></div>
+          </div>
+        </div>
+        <div id="summary" aria-live="polite"></div>
+        <div id="events"><p role="status">Loading the exhibition…</p></div>
+        <noscript>Enable JavaScript to explore the timeline or read the <a href="milestones.json">complete data and sources</a>.</noscript>
+      </div>
+    </section>
+    <section id="millennium">
+      <div class="wrap">
+        <div class="eyebrow"><span></span> The Millennium Prize Problems</div>
+        <h2>Can AI solve the world’s hardest problems?</h2>
+        <p class="dek">Seven problems, one accepted solution. What changes when a computer can check the steps of a proof?</p>
+        <div id="problem-filter" role="group" aria-label="Show problems by Clay status"></div>
+        <div class="problems"></div>
+        <div class="review">
+          <div><h3>Machine verification</h3><p>A proof assistant checks a formal argument against precise definitions and assumptions. People still have to check the statement matches the question.</p></div>
+          <div><h3>Community acceptance</h3><p>Researchers examine the reasoning, its scope and its connection to earlier work. Clay uses “Active” for the three problems with major proposals under scrutiny.</p></div>
+          <div><h3>Prize decision</h3><p>Before Clay considers a solution, it requires qualifying publication, at least two years after publication and general acceptance in the mathematics community.</p></div>
+        </div>
+        <p class="references"><a href="https://www.claymath.org/millennium-problems/">Clay’s official list ↗</a><a href="https://www.claymath.org/millennium-problems/rules/">Prize rules ↗</a> Status at 31 December 2026</p>
+      </div>
+    </section>
+    <section id="open" class="wrap">
+      <div class="eyebrow"><span></span> Open questions</div>
+      <h2>What remains unsolved?</h2>
+      <div class="review">
+        <div><h3>Reasoning we can trust</h3><p>How can a system recognize that its confident answer rests on a false premise, especially when there is no automatic way to check?</p></div>
+        <div><h3>From model to measurement</h3><p>Which predicted molecules or materials actually work? A researcher still has to decide what to test, how to measure it and whether the effect lasts.</p></div>
+        <div><h3>Beyond a single task</h3><p>A champion at Go can still be lost outside its board. What evidence would show that a system can transfer a skill safely to unfamiliar conditions?</p></div>
+      </div>
+    </section>
+    <section id="methodology" class="wrap">
+      <h2>Methodology</h2>
+      <p>Research cutoff <strong>31 December 2026</strong>. This is a selection of changes in what machines can do, how we test them and how people use them. Landmarks highlight turning points in those capabilities. The AI winters provide historical context.</p>
+      <p>Dates refer to events, published results or public announcements. A span begins with the earliest documented part of the work. Coarse dates stay coarse. Illustrations explain ideas, while charts use the figures in the linked sources. A score describes one test under its own rules.</p>
+      <p>Each entry links to research, an institution or a historical collection. A team’s announcement describes its claim. The mathematics dashboard follows the Clay Mathematics Institute’s separate classification.</p>
+      <a href="milestones.json" download>Download the exhibition data <svg><use href="#arr"/></svg></a>
+    </section>
+  </main>
+  <footer class="wrap"><a href="../index.html?lang=en">The Privileged Company · Projects</a><a href="#top">Back to top ↑</a></footer>
+  <div id="toast" role="status"></div>
+  <dialog aria-labelledby="share-label"><h2 id="share-label">Share this link</h2><input readonly aria-label="Link"><button>Close</button></dialog>
+</body>
+</html>

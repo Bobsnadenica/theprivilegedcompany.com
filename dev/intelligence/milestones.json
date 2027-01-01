@@ -1,0 +1,1854 @@
+{
+  "cutoff": "2026-12-31",
+  "categories": [
+    "Foundations",
+    "Games",
+    "Robotics",
+    "Language",
+    "Creativity",
+    "Medicine",
+    "Biology",
+    "Physics/Energy",
+    "Earth Science",
+    "Mathematics",
+    "Computer Science"
+  ],
+  "eras": [
+    {
+      "id": 1,
+      "range": "1943–1969",
+      "title": "Foundations and symbolic reasoning",
+      "description": "Could a machine reason? Early researchers built logical switches, wrote rules and taught computers to search for proofs."
+    },
+    {
+      "id": 2,
+      "range": "1970–1989",
+      "title": "Expert systems, neural networks and AI winters",
+      "description": "Writing down an expert’s rules was expensive. Another approach was taking shape. Let examples change the connections inside a network."
+    },
+    {
+      "id": 3,
+      "range": "1990–2011",
+      "title": "Machines master specialized tasks",
+      "description": "A board, a bank check and a quiz show set very different tests. Each system had to excel within the rules of its own world."
+    },
+    {
+      "id": 4,
+      "range": "2012–2017",
+      "title": "The deep learning revolution",
+      "description": "Large datasets and faster processors let networks learn patterns in pictures, games and language. Some of those patterns surprised their teachers."
+    },
+    {
+      "id": 5,
+      "range": "2018–2022",
+      "title": "Large models and practical scientific discoveries",
+      "description": "The test moved beyond the leaderboard. Could a prediction help a doctor, guide a machine or give a scientist a better question to ask?"
+    },
+    {
+      "id": 6,
+      "range": "2023–2025",
+      "title": "Generative AI and advanced reasoning",
+      "description": "Generating a candidate was only half the task. Measurements, competition graders and programs that checked the answers made the other half possible."
+    },
+    {
+      "id": 7,
+      "range": "2026",
+      "title": "AI at the frontier of mathematics and science",
+      "description": "A proposed proof, a measured improvement and a prediction carry different kinds of evidence. Start with the question, then see what passed its test."
+    }
+  ],
+  "problems": [
+    {
+      "name": "Navier–Stokes",
+      "status": "Active",
+      "question": "Can a smooth three-dimensional fluid develop a singularity?",
+      "detail": "OpenAI announced a Lean-checked argument for a fluid with external forcing in September 2026. Assessment of the proposed solution is ongoing.",
+      "id": "navier-stokes",
+      "url": "https://www.claymath.org/news/navier-stokes-announcement/"
+    },
+    {
+      "name": "Riemann Hypothesis",
+      "status": "Active",
+      "question": "How accurately can we estimate how many primes lie below a given number?",
+      "detail": "Levent Alpöge announced a formal proof in November 2026, developed with Claude. The Lean files are available for scrutiny.",
+      "id": "riemann",
+      "url": "https://www.claymath.org/news/millennium-prize-problems-update-2/"
+    },
+    {
+      "name": "Birch and Swinnerton-Dyer",
+      "status": "Active",
+      "question": "Can an associated function tell us how many independent rational points lie on an elliptic curve?",
+      "detail": "A proposed proof with formal verification was released in December 2026. Mathematical review continues.",
+      "id": "birch-swinnerton-dyer",
+      "url": "https://www.claymath.org/news/millennium-prize-problems-update-2/"
+    },
+    {
+      "name": "P vs NP",
+      "status": "Unsolved",
+      "question": "If an answer is quick to check, must a way to find it also be quick?",
+      "detail": "The question concerns how the time needed grows with the size of the problem. Success on selected examples cannot settle the general case.",
+      "url": "https://www.claymath.org/millennium-problems/"
+    },
+    {
+      "name": "Hodge Conjecture",
+      "status": "Unsolved",
+      "question": "Which features of a complex geometric shape can be built from pieces described by polynomial equations?",
+      "detail": "The conjecture predicts a bridge between the study of shape and the study of equations for a particular class of spaces.",
+      "url": "https://www.claymath.org/millennium-problems/"
+    },
+    {
+      "name": "Yang–Mills and the mass gap",
+      "status": "Unsolved",
+      "question": "Why should there be a positive minimum energy for an excitation above the vacuum?",
+      "detail": "The task includes giving the quantum theory a rigorous mathematical foundation in four dimensions and establishing this gap.",
+      "url": "https://www.claymath.org/millennium-problems/"
+    },
+    {
+      "name": "Poincaré Conjecture",
+      "status": "Solved",
+      "question": "When is a closed three-dimensional space essentially a three-dimensional sphere?",
+      "detail": "Grigori Perelman resolved it in work published in 2002–2003, building on Richard Hamilton’s ideas. Clay awarded him the prize in 2010. He declined it. This was a human achievement.",
+      "id": null,
+      "url": "https://www.claymath.org/millennium-problems/poincare-conjecture/"
+    }
+  ],
+  "milestones": [
+    {
+      "id": "artificial-neurons",
+      "date": "1943",
+      "title": "The first artificial neurons",
+      "era": 1,
+      "categories": [
+        "Foundations",
+        "Mathematics"
+      ],
+      "people": [
+        "Warren McCulloch",
+        "Walter Pitts"
+      ],
+      "summary": "What would it take to build a thinking machine? McCulloch and Pitts started with one tiny decision. Their model neuron took in signals and switched on only when the inputs met a rule.",
+      "significance": "Connecting these switches showed how a network of simple parts could carry out logical operations. The researchers had to choose the connections themselves.",
+      "result": "A mathematical model of a neuron",
+      "evidence": "Published paper",
+      "sources": [
+        {
+          "label": "Computer History Museum",
+          "url": "https://www.computerhistory.org/timeline/1943/"
+        }
+      ],
+      "featured": true,
+      "motif": "neuron",
+      "illustration": "Three inputs converge on a threshold unit and a single output."
+    },
+    {
+      "id": "turing-test",
+      "date": "1950",
+      "title": "The Turing test",
+      "era": 1,
+      "categories": [
+        "Foundations",
+        "Language"
+      ],
+      "people": [
+        "Alan Turing"
+      ],
+      "summary": "Turing imagined a judge exchanging written messages with two hidden partners. Could the judge tell which one was a computer?",
+      "significance": "The imitation game gave researchers a way to ask what a machine could do in conversation. It left open what the machine understood.",
+      "result": "An experiment in judging behavior",
+      "evidence": "Thought experiment",
+      "sources": [
+        {
+          "label": "CHM · AI & Robotics",
+          "url": "https://www.computerhistory.org/timeline/ai-robotics/"
+        }
+      ],
+      "featured": false,
+      "motif": "chat",
+      "illustration": "Two message streams meet a question mark."
+    },
+    {
+      "id": "logic-theorist",
+      "date": "1955",
+      "endDate": "1956",
+      "title": "Logic Theorist",
+      "era": 1,
+      "categories": [
+        "Foundations",
+        "Mathematics",
+        "Computer Science"
+      ],
+      "people": [
+        "Allen Newell",
+        "Herbert Simon",
+        "Cliff Shaw"
+      ],
+      "summary": "The team represented the steps of a mathematical proof as choices a program could search. Logic Theorist eventually proved 38 theorems from Principia Mathematica.",
+      "significance": "A program could try promising steps first. That made it possible to reason through problems with too many paths to check one by one.",
+      "result": "38 theorems proved",
+      "evidence": "Program demonstration",
+      "sources": [
+        {
+          "label": "Computer History Museum",
+          "url": "https://www.computerhistory.org/timeline/1955/"
+        }
+      ],
+      "featured": false,
+      "motif": "proof",
+      "illustration": "Branches narrow to a single sequence of proof steps.",
+      "dateLabel": "1955–1956"
+    },
+    {
+      "id": "dartmouth",
+      "date": "1956",
+      "title": "A field gets its name",
+      "era": 1,
+      "categories": [
+        "Foundations"
+      ],
+      "people": [
+        "John McCarthy",
+        "Marvin Minsky",
+        "Nathaniel Rochester",
+        "Claude Shannon",
+        "Dartmouth College"
+      ],
+      "summary": "The organizers of a summer research project at Dartmouth brought researchers together around a name McCarthy had proposed the year before, “artificial intelligence.”",
+      "significance": "Language, learning and reasoning became parts of a shared research agenda. Researchers could now compare very different attempts to build intelligence.",
+      "result": "The Dartmouth summer project",
+      "evidence": "Historical event",
+      "sources": [
+        {
+          "label": "AI at Dartmouth",
+          "url": "https://ai.dartmouth.edu/our-story"
+        },
+        {
+          "label": "Dartmouth",
+          "url": "https://home.dartmouth.edu/about/artificial-intelligence-ai-coined-dartmouth"
+        }
+      ],
+      "featured": true,
+      "motif": "orbit",
+      "illustration": "Four orbital paths meet around one bright point."
+    },
+    {
+      "id": "lisp",
+      "date": "1958",
+      "title": "LISP gives ideas a structure",
+      "era": 1,
+      "categories": [
+        "Foundations",
+        "Computer Science"
+      ],
+      "people": [
+        "John McCarthy",
+        "MIT"
+      ],
+      "summary": "McCarthy designed LISP around lists. A program could represent a sentence, a rule or even another program as nested lists.",
+      "significance": "AI researchers gained a flexible way to experiment with symbols and to write programs that transformed expressions.",
+      "result": "A programming language for symbolic AI",
+      "evidence": "Language design",
+      "sources": [
+        {
+          "label": "Computer History Museum",
+          "url": "https://www.computerhistory.org/timeline/1958/"
+        }
+      ],
+      "featured": false,
+      "motif": "code",
+      "illustration": "Nested parentheses frame a branching list."
+    },
+    {
+      "id": "samuel-checkers",
+      "date": "1959",
+      "dateLabel": "1950s",
+      "title": "Learning to play checkers",
+      "era": 1,
+      "categories": [
+        "Games",
+        "Foundations"
+      ],
+      "people": [
+        "Arthur Samuel",
+        "IBM"
+      ],
+      "summary": "Through the 1950s Samuel let his checkers program play games, remember positions and refine how it rated a board. He described the work in a 1959 paper.",
+      "significance": "A programmer could supply the rules of play while experience helped decide which move looked good.",
+      "result": "A game evaluation learned from play",
+      "evidence": "Published research",
+      "sources": [
+        {
+          "label": "IBM · Early games",
+          "url": "https://www.ibm.com/history/early-games"
+        },
+        {
+          "label": "Samuel’s paper (PDF)",
+          "url": "https://www.cs.virginia.edu/~evans/greatworks/samuel1959.pdf"
+        }
+      ],
+      "featured": false,
+      "motif": "checkers",
+      "illustration": "Counters on a diagonal checkerboard."
+    },
+    {
+      "id": "dendral",
+      "date": "1965",
+      "dateLabel": "1960s",
+      "title": "DENDRAL reads chemical clues",
+      "era": 1,
+      "categories": [
+        "Foundations",
+        "Computer Science"
+      ],
+      "people": [
+        "Edward Feigenbaum",
+        "Joshua Lederberg",
+        "Carl Djerassi",
+        "Stanford University"
+      ],
+      "summary": "Stanford researchers encoded a chemist’s knowledge in DENDRAL. It used the way molecules break into fragments to narrow down possible structures.",
+      "significance": "A small, well-defined field of knowledge made a computer useful to working scientists. This became a model for expert systems.",
+      "result": "Candidate molecular structures",
+      "evidence": "Expert system",
+      "sources": [
+        {
+          "label": "CHM · AI & Robotics",
+          "url": "https://www.computerhistory.org/timeline/ai-robotics/"
+        }
+      ],
+      "featured": false,
+      "motif": "molecule",
+      "illustration": "A molecule with connected atoms and fragment peaks."
+    },
+    {
+      "id": "eliza",
+      "date": "1966",
+      "title": "ELIZA holds a conversation",
+      "era": 1,
+      "categories": [
+        "Language",
+        "Foundations"
+      ],
+      "people": [
+        "Joseph Weizenbaum",
+        "MIT"
+      ],
+      "summary": "One ELIZA script spotted key words and turned a person’s statements back into questions, in the style of a therapist.",
+      "significance": "People read meaning into the exchange. A convincing reply could emerge from pattern matching alone.",
+      "result": "Scripted text dialogue",
+      "evidence": "Program demonstration",
+      "sources": [
+        {
+          "label": "Computer History Museum",
+          "url": "https://www.computerhistory.org/timeline/1966/"
+        }
+      ],
+      "featured": false,
+      "motif": "chat",
+      "illustration": "An input is reflected as a question."
+    },
+    {
+      "id": "shakey",
+      "date": "1966",
+      "endDate": "1972",
+      "title": "Shakey plans a route",
+      "era": 1,
+      "categories": [
+        "Robotics",
+        "Foundations"
+      ],
+      "people": [
+        "SRI",
+        "Stanford Research Institute"
+      ],
+      "summary": "Shakey used a camera and sensors to find its way through rooms of simple objects. It could plan steps such as moving a block before passing through a space.",
+      "significance": "Perception, planning and movement had to work together in a physical setting where actions changed the next view.",
+      "result": "A mobile robot in a controlled environment",
+      "evidence": "Robot demonstration",
+      "sources": [
+        {
+          "label": "CHM · Shakey",
+          "url": "https://www.computerhistory.org/revolution/artificial-intelligence-robotics/13/289"
+        }
+      ],
+      "featured": false,
+      "motif": "robot",
+      "illustration": "A wheeled camera tower follows a path around a block.",
+      "dateLabel": "1966–1972"
+    },
+    {
+      "id": "ai-winters",
+      "date": "1970s",
+      "endDate": "1990s",
+      "dateLabel": "1970s and late 1980s to early 1990s",
+      "title": "The AI winters",
+      "era": 2,
+      "categories": [
+        "Foundations",
+        "Computer Science"
+      ],
+      "people": [
+        "AI researchers",
+        "Public funders",
+        "Expert system developers"
+      ],
+      "summary": "Promises ran ahead of what machines could do. Funding cooled in the 1970s. Commercial expert systems later flourished, but their rules were expensive to maintain and confidence fell again.",
+      "significance": "The downturns were uneven. Research on learning and representation continued even when it was harder to win support.",
+      "result": "Two periods of retrenchment",
+      "evidence": "Historical context",
+      "sources": [
+        {
+          "label": "CHM · AI & Robotics",
+          "url": "https://www.computerhistory.org/timeline/ai-robotics/"
+        },
+        {
+          "label": "IBM · AI winters",
+          "url": "https://www.ibm.com/think/topics/evolution-of-ai-agents"
+        }
+      ],
+      "featured": false,
+      "motif": "winter",
+      "illustration": "A branching tree with two breaks in its light."
+    },
+    {
+      "id": "mycin",
+      "date": "1970s",
+      "title": "MYCIN explains a recommendation",
+      "era": 2,
+      "categories": [
+        "Medicine",
+        "Foundations"
+      ],
+      "people": [
+        "Stanford University",
+        "Edward Shortliffe"
+      ],
+      "summary": "At Stanford, MYCIN used rules supplied by specialists to reason about bacterial infections and suggest treatments. It remained a research system.",
+      "significance": "A program could make a recommendation in a narrow field and explain which rules it had applied. Fitting a tool into day-to-day clinical practice was a separate hurdle.",
+      "result": "Rule-based medical advice in a research setting",
+      "evidence": "Expert system",
+      "sources": [
+        {
+          "label": "Stanford Medicine (PDF)",
+          "url": "https://med.stanford.edu/content/dam/sm/ortho/documents/DIGITAL-HEALTH-at-STANFORD.pdf#page=62"
+        }
+      ],
+      "featured": false,
+      "motif": "proof",
+      "illustration": "Different case observations converge on a recommendation."
+    },
+    {
+      "id": "backpropagation",
+      "date": "1986",
+      "title": "Learning from mistakes",
+      "era": 2,
+      "categories": [
+        "Foundations",
+        "Computer Science",
+        "Mathematics"
+      ],
+      "people": [
+        "David Rumelhart",
+        "Geoffrey Hinton",
+        "Ronald Williams"
+      ],
+      "summary": "The researchers popularized backpropagation. Starting with an error at the output, the method works backward to calculate how changes to each connection would affect the error.",
+      "significance": "Earlier layers could learn useful features even when nobody supplied an answer for those layers. This made deeper networks practical to train.",
+      "result": "Backpropagation through multiple layers",
+      "evidence": "Published paper",
+      "sources": [
+        {
+          "label": "Nature · Original paper",
+          "url": "https://www.nature.com/articles/323533a0"
+        },
+        {
+          "label": "ACM · Turing Award (PDF)",
+          "url": "https://awards.acm.org/binaries/content/assets/press-releases/2019/march/turing-award-2018.pdf"
+        }
+      ],
+      "featured": true,
+      "motif": "network",
+      "illustration": "Linked layers with a signal moving back toward the inputs."
+    },
+    {
+      "id": "handwriting",
+      "date": "1990s",
+      "title": "Reading handwritten checks",
+      "era": 3,
+      "categories": [
+        "Computer Science",
+        "Foundations"
+      ],
+      "people": [
+        "Yann LeCun",
+        "Bell Labs"
+      ],
+      "summary": "LeCun and colleagues trained convolutional neural networks to recognize handwritten digits. Banks used this work to read numbers on checks.",
+      "significance": "A stroke could be recognized at different positions on a page. Finding the same small patterns across an image became a powerful idea in computer vision.",
+      "result": "Handwritten digits read at scale",
+      "evidence": "Deployed system",
+      "sources": [
+        {
+          "label": "NYU · Turing Award",
+          "url": "https://engineering.nyu.edu/news/professor-yann-lecun-wins-am-turing-award-computings-highest-honor"
+        },
+        {
+          "label": "ACM · Turing Award (PDF)",
+          "url": "https://awards.acm.org/binaries/content/assets/press-releases/2019/march/turing-award-2018.pdf"
+        }
+      ],
+      "featured": false,
+      "motif": "digits",
+      "illustration": "A handwritten digit resolved into a grid of pixels."
+    },
+    {
+      "id": "td-gammon",
+      "date": "1992",
+      "title": "TD-Gammon teaches itself",
+      "era": 3,
+      "categories": [
+        "Games",
+        "Computer Science"
+      ],
+      "people": [
+        "Gerald Tesauro",
+        "IBM"
+      ],
+      "summary": "By playing backgammon against itself, Tesauro’s program learned to revise its estimate of winning after each turn. The dice meant it had to account for luck.",
+      "significance": "It reached competitive human play in a game with uncertain outcomes. Learning could replace much of the strategy people used to write by hand.",
+      "result": "Competitive self-play in backgammon",
+      "evidence": "Research demonstration",
+      "sources": [
+        {
+          "label": "IBM · Early games",
+          "url": "https://www.ibm.com/history/early-games"
+        }
+      ],
+      "featured": false,
+      "motif": "gammon",
+      "illustration": "Backgammon points, dice and playing pieces."
+    },
+    {
+      "id": "deep-blue",
+      "date": "1997-05",
+      "title": "Deep Blue beats Kasparov",
+      "era": 3,
+      "categories": [
+        "Games",
+        "Computer Science"
+      ],
+      "people": [
+        "IBM",
+        "Garry Kasparov"
+      ],
+      "summary": "A year after losing their first match, IBM’s chess computer faced the reigning world champion again. Three draws kept the rematch close. Deep Blue won the deciding sixth game.",
+      "significance": "Fast search and knowledge from chess experts could beat the world’s strongest player under match conditions. Those skills stayed on the chessboard.",
+      "result": "3½ to 2½ in six games",
+      "evidence": "Match result",
+      "sources": [
+        {
+          "label": "IBM · Deep Blue",
+          "url": "https://www.ibm.com/history/deep-blue"
+        }
+      ],
+      "featured": true,
+      "motif": "chess",
+      "illustration": "Two bars compare the match points of Deep Blue and Garry Kasparov.",
+      "chart": {
+        "kind": "score",
+        "title": "New York · Six games",
+        "labels": [
+          "Deep Blue",
+          "Kasparov"
+        ],
+        "values": [
+          3.5,
+          2.5
+        ],
+        "max": 6
+      }
+    },
+    {
+      "id": "stanley",
+      "date": "2005",
+      "title": "A driverless crossing of the desert",
+      "era": 3,
+      "categories": [
+        "Robotics"
+      ],
+      "people": [
+        "Stanford Racing Team",
+        "DARPA",
+        "Sebastian Thrun"
+      ],
+      "summary": "No vehicle finished the first DARPA Grand Challenge. A year later five completed a 132-mile desert course. Stanford’s robotic car Stanley crossed the line with the fastest time.",
+      "significance": "The teams had to connect sensing, decisions and steering over hours of driving. The test exposed problems that were easy to miss in a lab.",
+      "result": "132 miles without a human driver",
+      "evidence": "Competition result",
+      "sources": [
+        {
+          "label": "DARPA · Grand Challenge",
+          "url": "https://www.darpa.mil/about/innovation-timeline/grand-challenge"
+        }
+      ],
+      "featured": false,
+      "motif": "route",
+      "illustration": "A driving route around obstacles on a map."
+    },
+    {
+      "id": "imagenet",
+      "date": "2009",
+      "title": "ImageNet gives vision a common test",
+      "era": 3,
+      "categories": [
+        "Computer Science",
+        "Foundations"
+      ],
+      "people": [
+        "Jia Deng",
+        "Fei-Fei Li",
+        "Princeton University"
+      ],
+      "summary": "Researchers presented a collection of 3.2 million labeled images arranged in a hierarchy. It put many different examples of the same kinds of objects within reach of computer vision researchers.",
+      "significance": "Shared data let teams measure progress against the same task. The later ImageNet challenge made the impact of AlexNet visible.",
+      "result": "3.2 million images in the 2009 paper",
+      "evidence": "Research dataset",
+      "sources": [
+        {
+          "label": "CVPR paper (PDF)",
+          "url": "https://vision.stanford.edu/documents/ImageNet_CVPR2009.pdf"
+        }
+      ],
+      "featured": false,
+      "motif": "pixels",
+      "illustration": "Image tiles organized into related categories."
+    },
+    {
+      "id": "watson",
+      "date": "2011-02",
+      "title": "Watson wins Jeopardy!",
+      "era": 3,
+      "categories": [
+        "Games",
+        "Language"
+      ],
+      "people": [
+        "IBM",
+        "Ken Jennings",
+        "Brad Rutter"
+      ],
+      "summary": "IBM’s Watson beat two Jeopardy! champions. It searched a collection of text, weighed possible answers and estimated when it was confident enough to buzz in.",
+      "significance": "The system had to work with clues written for people, including wordplay. Confidence became part of the decision to act.",
+      "result": "A televised win over two champions",
+      "evidence": "Match result",
+      "sources": [
+        {
+          "label": "IBM · Watson",
+          "url": "https://www.ibm.com/history/watson-jeopardy"
+        }
+      ],
+      "featured": false,
+      "motif": "quiz",
+      "illustration": "Clue tiles illuminate a single answer."
+    },
+    {
+      "id": "alexnet",
+      "date": "2012",
+      "title": "AlexNet changes computer vision",
+      "era": 4,
+      "categories": [
+        "Computer Science",
+        "Foundations"
+      ],
+      "people": [
+        "Alex Krizhevsky",
+        "Ilya Sutskever",
+        "Geoffrey Hinton",
+        "University of Toronto"
+      ],
+      "summary": "AlexNet trained a deep image classifier on graphics processors. In the ImageNet competition, the right label missed its five best guesses on 15.3% of test images. The next team missed on 26.2%.",
+      "significance": "The gap of 10.9 percentage points showed what learned image features, large datasets and fast hardware could achieve together.",
+      "result": "ImageNet top-five error",
+      "evidence": "Competition result",
+      "sources": [
+        {
+          "label": "NeurIPS paper (PDF)",
+          "url": "https://papers.nips.cc/paper/2012/file/c399862d3b9d6b76c8436e924a68c45b-Paper.pdf"
+        }
+      ],
+      "featured": true,
+      "motif": "pixels",
+      "illustration": "Two bars contrast the top-five error rates at ImageNet in 2012.",
+      "chart": {
+        "kind": "error",
+        "title": "Top-five error · Lower is better",
+        "labels": [
+          "AlexNet",
+          "Runner-up"
+        ],
+        "values": [
+          15.3,
+          26.2
+        ],
+        "max": 30
+      }
+    },
+    {
+      "id": "gan",
+      "date": "2014-06-10",
+      "title": "Two networks learn by competing",
+      "era": 4,
+      "categories": [
+        "Creativity",
+        "Computer Science"
+      ],
+      "people": [
+        "Ian Goodfellow",
+        "Université de Montréal"
+      ],
+      "summary": "In a generative adversarial network, or GAN, one network makes samples and another tries to distinguish them from training examples. Each gets better by testing the other.",
+      "significance": "A model could learn what makes a sample look plausible without a human writing a detailed scoring rule for every feature.",
+      "result": "Generative adversarial networks",
+      "evidence": "Research paper",
+      "sources": [
+        {
+          "label": "Original paper",
+          "url": "https://arxiv.org/abs/1406.2661"
+        }
+      ],
+      "featured": false,
+      "motif": "orbit",
+      "illustration": "Two interlocking loops representing the competing networks."
+    },
+    {
+      "id": "alphago",
+      "date": "2016-03",
+      "title": "AlphaGo surprises a Go champion",
+      "era": 4,
+      "categories": [
+        "Games",
+        "Computer Science"
+      ],
+      "people": [
+        "DeepMind",
+        "Lee Sedol"
+      ],
+      "summary": "AlphaGo combined learned judgment with a search through possible moves. In game two it placed a stone far from where experts expected. The play became famous as Move 37.",
+      "significance": "Go offers far too many choices to search exhaustively. By learning where to look, the program found a strategy that players went on to study.",
+      "result": "4–1 against Lee Sedol in Seoul",
+      "evidence": "Match result",
+      "sources": [
+        {
+          "label": "DeepMind · AlphaGo",
+          "url": "https://deepmind.google/research/alphago/"
+        }
+      ],
+      "featured": true,
+      "motif": "go",
+      "illustration": "Two bars compare five games won by AlphaGo and Lee Sedol.",
+      "chart": {
+        "kind": "score",
+        "title": "Seoul · Five games",
+        "labels": [
+          "AlphaGo",
+          "Lee Sedol"
+        ],
+        "values": [
+          4,
+          1
+        ],
+        "max": 5
+      }
+    },
+    {
+      "id": "transformer",
+      "date": "2017-06-12",
+      "title": "The Transformer connects words",
+      "era": 4,
+      "categories": [
+        "Language",
+        "Computer Science"
+      ],
+      "people": [
+        "Ashish Vaswani",
+        "Noam Shazeer",
+        "Google",
+        "University of Toronto"
+      ],
+      "summary": "In Attention Is All You Need, a team led by Google researchers showed how a translation model could weigh relationships between words across a sentence in parallel.",
+      "significance": "A word could draw directly on distant context. The same design later helped models work with text, images and other kinds of input.",
+      "result": "An architecture built around attention",
+      "evidence": "Research paper",
+      "sources": [
+        {
+          "label": "Original paper",
+          "url": "https://arxiv.org/abs/1706.03762"
+        }
+      ],
+      "featured": true,
+      "motif": "attention",
+      "illustration": "Arcs between tokens show different strengths of attention."
+    },
+    {
+      "id": "alphazero",
+      "date": "2017-12",
+      "title": "AlphaZero learns three games",
+      "era": 4,
+      "categories": [
+        "Games",
+        "Computer Science"
+      ],
+      "people": [
+        "DeepMind",
+        "David Silver"
+      ],
+      "summary": "Starting with the rules of chess, Go or shogi, separate runs of the same approach learned to play through self-play, without examples from human matches.",
+      "significance": "Researchers could reuse a learning method across games instead of engineering a new strategy for each one.",
+      "result": "Chess, Go and shogi",
+      "evidence": "Research demonstration",
+      "sources": [
+        {
+          "label": "First preprint",
+          "url": "https://arxiv.org/abs/1712.01815"
+        },
+        {
+          "label": "DeepMind · AlphaZero",
+          "url": "https://deepmind.google/blog/alphazero-shedding-new-light-on-chess-shogi-and-go/"
+        }
+      ],
+      "featured": false,
+      "motif": "chess",
+      "illustration": "A chess piece on a grid representing strategy games."
+    },
+    {
+      "id": "idx-dr",
+      "date": "2018-04-11",
+      "title": "An eye screening decision",
+      "era": 5,
+      "categories": [
+        "Medicine"
+      ],
+      "people": [
+        "IDx",
+        "US Food and Drug Administration"
+      ],
+      "summary": "The FDA authorized IDx-DR to analyze retinal images for more than mild diabetic retinopathy in specified adults with diabetes. It could issue a screening result without a clinician interpreting the images.",
+      "significance": "The authorization defined the patients, task and type of image for which the result could be used. Other eye diseases still required separate evaluation.",
+      "result": "FDA De Novo decision DEN180001",
+      "evidence": "Regulatory authorization",
+      "sources": [
+        {
+          "label": "FDA decision DEN180001",
+          "url": "https://www.accessdata.fda.gov/scripts/cdrh/cfdocs/cfpmn/denovo.cfm?id=DEN180001"
+        }
+      ],
+      "featured": false,
+      "motif": "eye",
+      "illustration": "A retinal image inside a circular scanning frame."
+    },
+    {
+      "id": "halicin",
+      "date": "2020-02-20",
+      "title": "A search turns up halicin",
+      "era": 5,
+      "categories": [
+        "Medicine",
+        "Biology"
+      ],
+      "people": [
+        "Jonathan Stokes",
+        "James Collins",
+        "Regina Barzilay",
+        "MIT"
+      ],
+      "summary": "A research team used deep learning to flag an existing compound as a potential antibacterial. Experiments, including studies in mice, found antibacterial activity.",
+      "significance": "The computer helped choose what scientists should examine. The findings were preclinical and did not establish safety or effectiveness in people.",
+      "result": "A preclinical candidate, not an approved antibiotic",
+      "evidence": "Experimental study",
+      "sources": [
+        {
+          "label": "Cell · Research paper",
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC8349178/"
+        }
+      ],
+      "featured": false,
+      "motif": "molecule",
+      "illustration": "A highlighted molecule among candidate structures."
+    },
+    {
+      "id": "gpt-3",
+      "date": "2020-05-28",
+      "title": "GPT-3 learns from examples in a prompt",
+      "era": 5,
+      "categories": [
+        "Language",
+        "Computer Science"
+      ],
+      "people": [
+        "Tom Brown",
+        "OpenAI"
+      ],
+      "summary": "A model with 175 billion parameters could often continue a pattern after seeing only a handful of examples in its input. Researchers tested tasks such as translation and answering questions.",
+      "significance": "A user could show the model what to do without retraining its weights for every new task. Performance varied considerably by task.",
+      "result": "Few-shot learning across text tasks",
+      "evidence": "Research paper",
+      "sources": [
+        {
+          "label": "Original paper",
+          "url": "https://arxiv.org/abs/2005.14165"
+        }
+      ],
+      "featured": false,
+      "motif": "chat",
+      "illustration": "Short example prompts lead to a new line of text."
+    },
+    {
+      "id": "waymo",
+      "date": "2020-10-08",
+      "title": "A ride without a driver",
+      "era": 5,
+      "categories": [
+        "Robotics"
+      ],
+      "people": [
+        "Waymo"
+      ],
+      "summary": "Waymo opened fully driverless rides to members of the public in a defined part of the Phoenix metropolitan area in Arizona.",
+      "significance": "People outside a test team could request a trip. The service boundary mattered because driving elsewhere could involve unfamiliar conditions.",
+      "result": "Public rides within a limited service area",
+      "evidence": "Public rollout",
+      "sources": [
+        {
+          "label": "Waymo",
+          "url": "https://waymo.com/blog/2020/10/waymo-is-opening-its-fully-driverless-service-in-phoenix/"
+        }
+      ],
+      "featured": false,
+      "motif": "route",
+      "illustration": "A route between two stops inside a mapped boundary."
+    },
+    {
+      "id": "alphafold-2",
+      "date": "2020-11-30",
+      "title": "AlphaFold 2 predicts protein shapes",
+      "era": 5,
+      "categories": [
+        "Biology",
+        "Medicine"
+      ],
+      "people": [
+        "DeepMind",
+        "CASP14",
+        "John Jumper",
+        "Demis Hassabis"
+      ],
+      "summary": "A protein begins as a chain of amino acids. Its shape helps determine what it can do. In the blind CASP14 assessment, AlphaFold 2 predicted many structures close to those determined by experiment.",
+      "significance": "Scientists gained a starting point for investigating proteins with unknown structures. A prediction alone cannot explain every motion, interaction or step in folding.",
+      "result": "92.4 out of 100 · median structural similarity (GDT) at CASP14",
+      "evidence": "Blind assessment",
+      "sources": [
+        {
+          "label": "DeepMind · CASP14",
+          "url": "https://deepmind.google/blog/alphafold-a-solution-to-a-50-year-old-grand-challenge-in-biology/"
+        }
+      ],
+      "featured": true,
+      "motif": "protein",
+      "illustration": "Folded ribbons with helices joined by loops."
+    },
+    {
+      "id": "fusion",
+      "date": "2022-02-16",
+      "title": "Keeping plasma in shape",
+      "era": 5,
+      "categories": [
+        "Physics/Energy",
+        "Robotics"
+      ],
+      "people": [
+        "DeepMind",
+        "EPFL",
+        "Swiss Plasma Center"
+      ],
+      "summary": "A controller trained with reinforcement learning adjusted magnets in the TCV experimental tokamak in Switzerland. It held very hot plasma in a variety of shapes.",
+      "significance": "The experiment showed that learned control could coordinate many magnets on real hardware. It did not demonstrate commercial fusion electricity.",
+      "result": "Magnetic control in an experimental tokamak",
+      "evidence": "Physical experiment",
+      "sources": [
+        {
+          "label": "DeepMind & EPFL",
+          "url": "https://deepmind.google/blog/accelerating-fusion-science-through-learned-plasma-control/"
+        }
+      ],
+      "featured": false,
+      "motif": "plasma",
+      "illustration": "A loop of plasma is suspended inside magnetic coils."
+    },
+    {
+      "id": "protein-atlas",
+      "date": "2022-07-28",
+      "title": "A library of protein predictions",
+      "era": 5,
+      "categories": [
+        "Biology"
+      ],
+      "people": [
+        "DeepMind",
+        "EMBL-EBI",
+        "AlphaFold DB"
+      ],
+      "summary": "The AlphaFold Protein Structure Database grew to more than 200 million predicted structures, spanning nearly all catalogued proteins at the time.",
+      "significance": "Researchers could look up a likely shape in minutes and inspect its confidence before planning an experiment. These entries are predictions, not 200 million lab measurements.",
+      "result": "Over 200 million predicted structures",
+      "evidence": "Database release",
+      "sources": [
+        {
+          "label": "DeepMind · Database release",
+          "url": "https://deepmind.google/blog/alphafold-transforms-biology-for-millions-around-the-world/"
+        }
+      ],
+      "featured": true,
+      "motif": "protein",
+      "illustration": "Two hundred dots represent the first two hundred million protein predictions.",
+      "chart": {
+        "kind": "atlas",
+        "title": "Predicted structures",
+        "value": 200,
+        "unit": "million",
+        "legend": "Each dot represents one million predictions. The grid shows the first 200 million."
+      }
+    },
+    {
+      "id": "stable-diffusion",
+      "date": "2022-08-22",
+      "title": "Image generation comes home",
+      "era": 5,
+      "categories": [
+        "Creativity",
+        "Language"
+      ],
+      "people": [
+        "Stability AI",
+        "CompVis",
+        "Runway"
+      ],
+      "summary": "The Stable Diffusion release made model weights downloadable. With suitable hardware, people could turn a written description into an image on their own computer.",
+      "significance": "Artists and developers could adapt the model, build tools and test how changing a prompt changed a picture.",
+      "result": "Downloadable text-to-image weights",
+      "evidence": "Model release",
+      "sources": [
+        {
+          "label": "Stability AI",
+          "url": "https://stability.ai/news-updates/stable-diffusion-public-release"
+        }
+      ],
+      "featured": false,
+      "motif": "pixels",
+      "illustration": "Image tiles emerge from a field of noise."
+    },
+    {
+      "id": "alphatensor",
+      "date": "2022-10-05",
+      "title": "AlphaTensor finds new shortcuts",
+      "era": 5,
+      "categories": [
+        "Mathematics",
+        "Computer Science"
+      ],
+      "people": [
+        "DeepMind"
+      ],
+      "summary": "DeepMind turned the search for faster ways to multiply matrices into a game. AlphaTensor found ways to use fewer steps for particular matrix sizes and number systems.",
+      "significance": "A candidate shortcut could be checked mathematically. Improvements in this setting were precise, with clear limits on where they applied.",
+      "result": "New algorithms for specific matrix products",
+      "evidence": "Published research",
+      "sources": [
+        {
+          "label": "DeepMind · AlphaTensor",
+          "url": "https://deepmind.google/blog/discovering-novel-algorithms-with-alphatensor/"
+        }
+      ],
+      "featured": false,
+      "motif": "matrix",
+      "illustration": "Two square matrices feed a third."
+    },
+    {
+      "id": "chatgpt",
+      "date": "2022-11-30",
+      "title": "ChatGPT opens a conversation",
+      "era": 5,
+      "categories": [
+        "Language",
+        "Creativity"
+      ],
+      "people": [
+        "OpenAI"
+      ],
+      "summary": "A public research preview let people ask a question, follow up, correct a misunderstanding or ask for a different explanation in the same conversation.",
+      "significance": "The dialogue format gave a broad audience a way to try a language model. It also made a recurring problem easy to see. Fluent answers can be wrong.",
+      "result": "A public conversational interface",
+      "evidence": "Public preview",
+      "sources": [
+        {
+          "label": "OpenAI · Research preview",
+          "url": "https://openai.com/index/chatgpt/"
+        }
+      ],
+      "featured": true,
+      "motif": "chat",
+      "illustration": "Overlapping message bubbles show a follow-up question."
+    },
+    {
+      "id": "gpt-4",
+      "date": "2023-03-14",
+      "title": "GPT-4 reads images and text",
+      "era": 6,
+      "categories": [
+        "Language",
+        "Computer Science"
+      ],
+      "people": [
+        "OpenAI"
+      ],
+      "summary": "GPT-4 could accept pictures as well as text and respond in words. OpenAI reported high scores on several professional and academic tests.",
+      "significance": "A single model could reason about a diagram alongside a question. Passing a benchmark does not establish professional judgment in a real setting.",
+      "result": "Multimodal input and exam benchmarks",
+      "evidence": "Benchmark report",
+      "sources": [
+        {
+          "label": "OpenAI · GPT-4",
+          "url": "https://openai.com/index/gpt-4/"
+        }
+      ],
+      "featured": false,
+      "motif": "pixels",
+      "illustration": "Image and text inputs share a grid."
+    },
+    {
+      "id": "alphadev",
+      "date": "2023-06-07",
+      "title": "Faster sorting reaches real software",
+      "era": 6,
+      "categories": [
+        "Computer Science"
+      ],
+      "people": [
+        "DeepMind",
+        "LLVM"
+      ],
+      "summary": "AlphaDev searched for shorter sequences of instructions for sorting small groups of numbers. Developers incorporated new routines into LLVM’s C++ standard library implementation, libc++.",
+      "significance": "A change discovered in a research setting could benefit everyday programs that used the library.",
+      "result": "Sorting routines integrated into libc++",
+      "evidence": "Software integration",
+      "sources": [
+        {
+          "label": "DeepMind · AlphaDev",
+          "url": "https://deepmind.google/blog/alphadev-discovers-faster-sorting-algorithms/"
+        }
+      ],
+      "featured": false,
+      "motif": "code",
+      "illustration": "An unordered row becomes a sorted row."
+    },
+    {
+      "id": "graphcast",
+      "date": "2023-11-14",
+      "title": "GraphCast looks ten days ahead",
+      "era": 6,
+      "categories": [
+        "Earth Science"
+      ],
+      "people": [
+        "DeepMind",
+        "Rémi Lam"
+      ],
+      "summary": "GraphCast learned from historical weather data and produced a ten-day global forecast in under a minute on a single TPU. It beat the leading conventional system used for comparison on most evaluated targets.",
+      "significance": "Fast forecasts could give forecasters time to explore more scenarios. The comparison depended on the variable, altitude and forecast horizon.",
+      "result": "10 days of global weather in under a minute",
+      "evidence": "Published evaluation",
+      "sources": [
+        {
+          "label": "DeepMind · GraphCast paper",
+          "url": "https://deepmind.google/research/publications/22598/"
+        }
+      ],
+      "featured": true,
+      "motif": "earth",
+      "illustration": "Weather currents spiral across a gridded globe."
+    },
+    {
+      "id": "gnome",
+      "date": "2023-11-29",
+      "title": "GNoME searches for stable crystals",
+      "era": 6,
+      "categories": [
+        "Physics/Energy",
+        "Computer Science"
+      ],
+      "people": [
+        "DeepMind",
+        "GNoME"
+      ],
+      "summary": "A graph neural network helped propose about 2.2 million new crystal structures. Computations put roughly 380,000 among the most stable candidates.",
+      "significance": "The search gave materials scientists a shorter list to investigate. Predicted stability does not mean someone has made the crystal in a lab.",
+      "result": "About 380,000 stability candidates",
+      "evidence": "Computational predictions",
+      "sources": [
+        {
+          "label": "DeepMind · GNoME",
+          "url": "https://deepmind.google/blog/millions-of-new-materials-discovered-with-deep-learning/"
+        }
+      ],
+      "featured": false,
+      "motif": "molecule",
+      "illustration": "A crystalline unit cell with repeated intersections."
+    },
+    {
+      "id": "funsearch",
+      "date": "2023-12-14",
+      "title": "FunSearch tests its own suggestions",
+      "era": 6,
+      "categories": [
+        "Mathematics",
+        "Computer Science"
+      ],
+      "people": [
+        "DeepMind"
+      ],
+      "summary": "A language model wrote small programs and an evaluator scored what they produced. The loop improved constructions for the cap-set problem, a puzzle about arranging points, and rules for packing items into bins.",
+      "significance": "With an objective test, researchers could keep promising ideas and discard attractive guesses that failed.",
+      "result": "Improved mathematical constructions and heuristics",
+      "evidence": "Published research",
+      "sources": [
+        {
+          "label": "DeepMind · FunSearch",
+          "url": "https://deepmind.google/blog/funsearch-making-new-discoveries-in-mathematical-sciences-using-large-language-models/"
+        }
+      ],
+      "featured": false,
+      "motif": "points",
+      "illustration": "A selection of points in a geometric grid."
+    },
+    {
+      "id": "alphageometry",
+      "date": "2024-01-17",
+      "title": "AlphaGeometry adds the missing line",
+      "era": 6,
+      "categories": [
+        "Mathematics"
+      ],
+      "people": [
+        "DeepMind",
+        "Trieu H. Trinh"
+      ],
+      "summary": "A language model suggested extra construction lines. A symbolic engine checked which deductions followed. Together they solved 25 of 30 historical Olympiad geometry problems under competition time limits.",
+      "significance": "The system could propose a creative step and then give a chain of reasons that a reader could inspect.",
+      "result": "25 of 30 geometry problems",
+      "evidence": "Timed benchmark",
+      "sources": [
+        {
+          "label": "DeepMind · AlphaGeometry",
+          "url": "https://deepmind.google/blog/alphageometry-an-olympiad-level-ai-system-for-geometry/"
+        }
+      ],
+      "featured": false,
+      "motif": "geometry",
+      "illustration": "Twenty-five of thirty historical geometry problems solved.",
+      "chart": {
+        "kind": "points",
+        "value": 25,
+        "max": 30,
+        "legend": "Geometry problems solved"
+      }
+    },
+    {
+      "id": "imo-silver",
+      "date": "2024-07-25",
+      "title": "Olympiad mathematics at silver standard",
+      "era": 6,
+      "categories": [
+        "Mathematics"
+      ],
+      "people": [
+        "DeepMind",
+        "AlphaProof",
+        "AlphaGeometry 2",
+        "International Mathematical Olympiad"
+      ],
+      "summary": "The two systems solved four of six problems from the 2024 International Mathematical Olympiad. People translated the questions into formal language, and some solutions took up to three days.",
+      "significance": "The 28 points reached the silver-medal range. The extra time and manual translation matter when comparing this performance with a student’s.",
+      "result": "28 out of 42 points",
+      "evidence": "Silver-medal standard",
+      "sources": [
+        {
+          "label": "DeepMind · IMO 2024",
+          "url": "https://deepmind.google/blog/ai-solves-imo-problems-at-silver-medal-level/"
+        }
+      ],
+      "featured": true,
+      "motif": "geometry",
+      "illustration": "Twenty-eight of the forty-two points light up for the 2024 Olympiad.",
+      "chart": {
+        "kind": "points",
+        "value": 28,
+        "max": 42,
+        "legend": "4 of 6 problems solved"
+      }
+    },
+    {
+      "id": "o1",
+      "date": "2024-09-12",
+      "title": "More time to reason",
+      "era": 6,
+      "categories": [
+        "Mathematics",
+        "Computer Science"
+      ],
+      "people": [
+        "OpenAI"
+      ],
+      "summary": "OpenAI trained o1 with reinforcement learning to work through difficult questions before responding. It reported better results on selected science, mathematics and coding tests with more computation at answer time.",
+      "significance": "How much computation a model uses on one question became another way to influence accuracy, alongside how it was trained.",
+      "result": "Gains on selected reasoning benchmarks",
+      "evidence": "Benchmark report",
+      "sources": [
+        {
+          "label": "OpenAI · Reasoning",
+          "url": "https://openai.com/index/learning-to-reason-with-llms/"
+        }
+      ],
+      "featured": false,
+      "motif": "network",
+      "illustration": "Several paths are explored before a response."
+    },
+    {
+      "id": "nobel-prizes",
+      "date": "2024-10",
+      "title": "Two Nobel Prizes recognize AI research",
+      "era": 6,
+      "categories": [
+        "Foundations",
+        "Biology",
+        "Physics/Energy"
+      ],
+      "people": [
+        "John Hopfield",
+        "Geoffrey Hinton",
+        "Demis Hassabis",
+        "John Jumper",
+        "David Baker",
+        "Royal Swedish Academy of Sciences"
+      ],
+      "summary": "Hopfield and Hinton shared the physics prize for foundations of neural learning. In chemistry, Baker received half for computational protein design. Hassabis and Jumper shared the other half for structure prediction.",
+      "significance": "The prizes traced two paths from physics and computation to biology. One set of ideas explained how networks can learn, another helped researchers understand and design molecules.",
+      "result": "Physics and chemistry prizes awarded to five scientists",
+      "evidence": "Nobel Prizes",
+      "sources": [
+        {
+          "label": "Nobel · Physics (PDF)",
+          "url": "https://www.nobelprize.org/uploads/2024/11/press-physicsprize2024-2.pdf"
+        },
+        {
+          "label": "Nobel · Chemistry (PDF)",
+          "url": "https://www.nobelprize.org/uploads/2024/11/popular-chemistryprize2024.pdf"
+        }
+      ],
+      "featured": true,
+      "motif": "medal",
+      "illustration": "Two gold medallions represent the separate prizes."
+    },
+    {
+      "id": "sora",
+      "date": "2024-12-09",
+      "title": "Sora brings prompts to moving images",
+      "era": 6,
+      "categories": [
+        "Creativity",
+        "Language"
+      ],
+      "people": [
+        "OpenAI"
+      ],
+      "summary": "OpenAI released Sora to eligible ChatGPT subscribers in supported regions. People could describe a scene and generate short video clips.",
+      "significance": "Motion introduced a new challenge. A model had to keep objects and characters consistent from frame to frame, and the results could still violate physics.",
+      "result": "Public video generation rollout",
+      "evidence": "Product release",
+      "sources": [
+        {
+          "label": "OpenAI · Sora",
+          "url": "https://openai.com/index/sora-is-here/"
+        }
+      ],
+      "featured": false,
+      "motif": "film",
+      "illustration": "A sequence of frames shows a moving subject."
+    },
+    {
+      "id": "deepseek-r1",
+      "date": "2025-01",
+      "title": "DeepSeek-R1 opens reasoning research",
+      "era": 6,
+      "categories": [
+        "Computer Science",
+        "Mathematics"
+      ],
+      "people": [
+        "DeepSeek"
+      ],
+      "summary": "DeepSeek released reasoning model weights and described how its team used reinforcement learning. It reported competitive results on selected mathematics and programming benchmarks.",
+      "significance": "Other teams could run the weights, examine the behavior and compare methods outside a closed service.",
+      "result": "Publicly available reasoning weights",
+      "evidence": "Model and paper",
+      "sources": [
+        {
+          "label": "DeepSeek paper",
+          "url": "https://arxiv.org/abs/2501.12948"
+        }
+      ],
+      "featured": false,
+      "motif": "network",
+      "illustration": "Branches converge on a selected answer."
+    },
+    {
+      "id": "alphaevolve",
+      "date": "2025-05-14",
+      "title": "One less multiplication",
+      "era": 6,
+      "categories": [
+        "Mathematics",
+        "Computer Science"
+      ],
+      "people": [
+        "Google DeepMind",
+        "AlphaEvolve"
+      ],
+      "summary": "AlphaEvolve proposed programs and kept changes that passed automated tests. It found a way to multiply two four-by-four complex matrices with 48 scalar multiplications, improving on 49 for this setting.",
+      "significance": "The improvement is small enough to count and specific enough to verify. Fewer multiplications alone do not guarantee faster performance on every computer.",
+      "result": "49 to 48 scalar multiplications",
+      "evidence": "Research announcement",
+      "sources": [
+        {
+          "label": "DeepMind · AlphaEvolve",
+          "url": "https://deepmind.google/blog/alphaevolve-a-gemini-powered-coding-agent-for-designing-advanced-algorithms/"
+        }
+      ],
+      "featured": false,
+      "motif": "matrix",
+      "illustration": "Two four-by-four grids and a reduced operation count."
+    },
+    {
+      "id": "imo-gold",
+      "date": "2025-07-21",
+      "title": "Olympiad mathematics at gold standard",
+      "era": 6,
+      "categories": [
+        "Mathematics",
+        "Language"
+      ],
+      "people": [
+        "Google DeepMind",
+        "Gemini Deep Think",
+        "International Mathematical Olympiad"
+      ],
+      "summary": "An advanced version of Gemini Deep Think worked from natural-language questions within the contest time limits. Official IMO graders gave its written solutions 35 out of 42 points.",
+      "significance": "The system solved five problems under tighter conditions than the previous year. The score met the gold standard. No student medal was awarded to the model.",
+      "result": "35 out of 42 points",
+      "evidence": "Officially graded · gold standard",
+      "sources": [
+        {
+          "label": "DeepMind · IMO 2025",
+          "url": "https://deepmind.google/blog/advanced-version-of-gemini-with-deep-think-officially-achieves-gold-medal-standard-at-the-international-mathematical-olympiad/"
+        }
+      ],
+      "featured": true,
+      "motif": "geometry",
+      "illustration": "Thirty-five of the forty-two points light up for the 2025 Olympiad.",
+      "chart": {
+        "kind": "points",
+        "value": 35,
+        "max": 42,
+        "legend": "5 of 6 problems solved"
+      }
+    },
+    {
+      "id": "gpt-5-math",
+      "date": "2025-11",
+      "title": "A collaborator at the blackboard",
+      "era": 6,
+      "categories": [
+        "Mathematics"
+      ],
+      "people": [
+        "Ernest Ryu",
+        "UCLA",
+        "OpenAI",
+        "GPT-5"
+      ],
+      "summary": "UCLA mathematician Ernest Ryu used GPT-5 to explore why a method for finding a minimum could speed up without becoming unstable. Model suggestions and human argument led to a proof for a decades-old optimization question.",
+      "significance": "A difficult research project could move forward through back-and-forth exploration. The researchers still had to identify a useful argument and check it.",
+      "result": "A proof about accelerated optimization",
+      "evidence": "Author account",
+      "sources": [
+        {
+          "label": "OpenAI · Ernest Ryu",
+          "url": "https://openai.com/index/gpt-5-mathematical-discovery/"
+        },
+        {
+          "label": "OpenAI · Research cases",
+          "url": "https://openai.com/index/accelerating-science-gpt-5/"
+        }
+      ],
+      "featured": false,
+      "motif": "curve",
+      "illustration": "A sequence of improving estimates approaches a minimum."
+    },
+    {
+      "id": "erdos-problems",
+      "date": "2026-01",
+      "endDate": "2026-02",
+      "dateLabel": "January–February 2026",
+      "title": "New answers to Erdős problems",
+      "era": 7,
+      "categories": [
+        "Mathematics"
+      ],
+      "people": [
+        "OpenAI",
+        "GPT-5.2",
+        "Terence Tao",
+        "Lean",
+        "Aristotle"
+      ],
+      "question": "Paul Erdős left hundreds of short questions about numbers and patterns. Could a machine find an argument that holds in every case?",
+      "summary": "General reasoning models contributed solutions to several previously open problems. Mathematicians examined the arguments and, in some cases, proof assistants checked formal versions.",
+      "significance": "The work made it possible to separate finding an idea from checking each step and from deciding whether a result was already known.",
+      "result": "Several open problems addressed",
+      "evidence": "Research reports",
+      "sources": [
+        {
+          "label": "OpenAI · Science report (PDF)",
+          "url": "https://cdn.openai.com/pdf/f4b4a5da-b2de-418d-9fcd-6b293e9dc157/oai_ai-as-a-scientific-collaborator_jan-2026.pdf"
+        },
+        {
+          "label": "Quanta Magazine",
+          "url": "https://www.quantamagazine.org/why-the-legendary-erdos-problems-are-falling-to-ai-20260803/"
+        }
+      ],
+      "featured": false,
+      "motif": "points",
+      "illustration": "A geometric arrangement of points linked by equal lengths."
+    },
+    {
+      "id": "gluon-scattering",
+      "date": "2026-02-13",
+      "title": "An unexpected particle interaction",
+      "era": 7,
+      "categories": [
+        "Physics/Energy",
+        "Mathematics"
+      ],
+      "people": [
+        "OpenAI",
+        "GPT-5.2 Pro",
+        "Alfredo Guevara",
+        "Alex Lupsasca"
+      ],
+      "question": "Gluons carry the force that binds quarks. Can an interaction thought to vanish still occur when the particles move in a special arrangement?",
+      "summary": "GPT-5.2 Pro suggested a formula for a gluon scattering amplitude. A second, internal model produced a proof that the authors checked. Their preprint describes special conditions where the quantity can be nonzero.",
+      "significance": "A concrete exception tells physicists where a familiar simplifying assumption stops working. The finding is theoretical.",
+      "result": "A proposed formula and proof",
+      "evidence": "Research preprint",
+      "sources": [
+        {
+          "label": "OpenAI · Preprint",
+          "url": "https://openai.com/index/new-result-theoretical-physics/"
+        }
+      ],
+      "featured": false,
+      "motif": "scatter",
+      "illustration": "Several particle paths meet at an interaction point."
+    },
+    {
+      "id": "unit-distance",
+      "date": "2026-05-20",
+      "title": "The unit-distance conjecture",
+      "era": 7,
+      "categories": [
+        "Mathematics"
+      ],
+      "people": [
+        "OpenAI",
+        "Paul Erdős"
+      ],
+      "question": "Place a set of points on a flat page. How many different pairs can be exactly one unit apart?",
+      "summary": "An internal OpenAI model produced a family of arrangements with more unit-distance pairs than Erdős’s proposed bound allowed.",
+      "significance": "A single family of counterexamples rules out the conjectured limit. The precise maximum remains a separate question.",
+      "result": "Counterexamples to the proposed upper bound",
+      "evidence": "Research announcement",
+      "sources": [
+        {
+          "label": "OpenAI · Unit distances",
+          "url": "https://openai.com/index/model-disproves-discrete-geometry-conjecture/"
+        }
+      ],
+      "featured": true,
+      "motif": "points",
+      "illustration": "Segments connect only pairs of points exactly one unit apart."
+    },
+    {
+      "id": "weathernext",
+      "date": "2026-08-06",
+      "title": "WeatherNext tracks cyclones",
+      "era": 7,
+      "categories": [
+        "Earth Science"
+      ],
+      "people": [
+        "Google DeepMind",
+        "WeatherNext"
+      ],
+      "question": "Where will a cyclone go, how strong will it become and how far will its winds reach?",
+      "summary": "The team reported improvements in forecasts of cyclone tracks, intensity and wind structure using one global weather model. It evaluated the predictions against past storms.",
+      "significance": "The area affected by dangerous winds can change even when two storms follow similar paths. Predicting all three quantities gives forecasters a fuller picture.",
+      "result": "Track, intensity and wind structure",
+      "evidence": "Published evaluation",
+      "sources": [
+        {
+          "label": "DeepMind · WeatherNext",
+          "url": "https://deepmind.google/blog/weathernext-ai-model-achieves-breakthrough-in-forecasting-cyclones/"
+        }
+      ],
+      "featured": false,
+      "motif": "earth",
+      "illustration": "A spiral of wind wraps around a cyclone’s eye."
+    },
+    {
+      "id": "navier-stokes",
+      "date": "2026-09-08",
+      "title": "When fluid motion breaks down",
+      "era": 7,
+      "categories": [
+        "Physics/Energy",
+        "Mathematics"
+      ],
+      "people": [
+        "OpenAI",
+        "Tristan Buckmaster",
+        "Levent Alpöge",
+        "Diego Córdoba",
+        "Luis Martínez-Zoroa"
+      ],
+      "question": "Can a fluid start at rest, experience a smooth push and then develop unbounded speed in a finite time?",
+      "summary": "OpenAI announced a Lean-checked proof of a finite-time singularity in the three-dimensional Navier–Stokes equations with a smooth external force. Related AI-assisted work by Buckmaster and Alpöge tackled forced Euler flow. Earlier work by Córdoba and Martínez-Zoroa helped open this line of attack.",
+      "significance": "This concerns a particular forced setting. The formal check and the independent assessment of how it answers Clay’s question are separate steps.",
+      "result": "Forced Navier–Stokes · active at Clay",
+      "evidence": "Announced proof · review pending",
+      "sources": [
+        {
+          "label": "OpenAI · Navier–Stokes",
+          "url": "https://openai.com/index/navier-stokes-solution/"
+        },
+        {
+          "label": "Clay · September statement",
+          "url": "https://www.claymath.org/news/navier-stokes-announcement/"
+        },
+        {
+          "label": "El País · Prior work",
+          "url": "https://elpais.com/tecnologia/2026-09-10/openai-corrige-de-tapadillo-su-prueba-del-milenio-para-citar-a-los-matematicos-clave-que-ninguneo-al-anunciar-el-descubrimiento.html"
+        }
+      ],
+      "featured": true,
+      "motif": "flow",
+      "illustration": "Flow lines coil into a tight vortex."
+    },
+    {
+      "id": "quantum-factoring",
+      "date": "2026-09-25",
+      "title": "Exact quantum integer factoring",
+      "era": 7,
+      "categories": [
+        "Mathematics",
+        "Computer Science"
+      ],
+      "people": [
+        "OpenAI"
+      ],
+      "question": "Can a theoretical quantum computation find the factors of a whole number with certainty?",
+      "summary": "An AI-generated research manuscript reports a polynomial-time quantum circuit construction with exact success in its stated mathematical model.",
+      "significance": "This is a theoretical quantum claim. It gives no classical polynomial-time result or practical demonstration of breaking RSA.",
+      "result": "A claim about a quantum model",
+      "evidence": "Research manuscript",
+      "sources": [
+        {
+          "label": "OpenAI · Manuscript record",
+          "url": "https://github.com/openai/math/tree/main/preprints/Exact-quantum-factoring-over-a-fixed-finite-gate-set-September-25-2026"
+        }
+      ],
+      "featured": false,
+      "motif": "orbit",
+      "illustration": "Two orbital paths represent a quantum model."
+    },
+    {
+      "id": "polynomial-factorization",
+      "date": "2026-10-04",
+      "title": "Factoring polynomials over prime fields",
+      "era": 7,
+      "categories": [
+        "Mathematics",
+        "Computer Science"
+      ],
+      "people": [
+        "OpenAI"
+      ],
+      "question": "Can a polynomial be split into simpler expressions with a predictable amount of work when its coefficients belong to a finite number system?",
+      "summary": "An AI-generated manuscript proposes a deterministic polynomial-time result for factoring polynomials over prime fields.",
+      "significance": "The objects here are algebraic expressions in a particular arithmetic system. The claim does not extend to factoring arbitrary large integers.",
+      "result": "A result proposed for polynomials",
+      "evidence": "Research manuscript",
+      "sources": [
+        {
+          "label": "OpenAI · Manuscript record",
+          "url": "https://github.com/openai/math/tree/main/preprints/Deterministic-Polynomial-Factorization-over-Prime-Fields-October-4-2026"
+        }
+      ],
+      "featured": false,
+      "motif": "curve",
+      "illustration": "Curves represent algebraic expressions."
+    },
+    {
+      "id": "riemann",
+      "date": "2026-11-20",
+      "title": "The Riemann hypothesis",
+      "era": 7,
+      "categories": [
+        "Mathematics"
+      ],
+      "people": [
+        "Levent Alpöge",
+        "Anthropic",
+        "Claude",
+        "Lean community"
+      ],
+      "question": "Prime numbers appear irregularly. How closely does their count follow its expected trend as the numbers get larger?",
+      "summary": "Alpöge announced a formally verified proof developed with Claude, including related generalized results. The Lean community began organizing and checking the released formalization.",
+      "significance": "A formal proof lets others inspect the precise statement and dependencies. Understanding the argument and assessing it under the prize rules take further work.",
+      "result": "Riemann hypothesis · active at Clay",
+      "evidence": "Formal proof announced · review pending",
+      "sources": [
+        {
+          "label": "Lean community",
+          "url": "https://github.com/leanprover-community/riemann-hypothesis"
+        },
+        {
+          "label": "Clay · December update",
+          "url": "https://www.claymath.org/news/millennium-prize-problems-update-2/"
+        },
+        {
+          "label": "Le Monde",
+          "url": "https://www.lemonde.fr/en/science/article/2026/11/21/the-likely-solution-to-the-riemann-hypothesis-by-ai-marks-a-turning-point-for-mathematics_6786232_10.html"
+        }
+      ],
+      "featured": true,
+      "motif": "curve",
+      "illustration": "Oscillations cross a marked vertical line in the complex plane."
+    },
+    {
+      "id": "alphafold-kinome",
+      "date": "2026-12-10",
+      "title": "Mapping signals inside cells",
+      "era": 7,
+      "categories": [
+        "Biology"
+      ],
+      "people": [
+        "Google DeepMind",
+        "EMBL-EBI",
+        "AlphaFold Kinome"
+      ],
+      "question": "Kinases help send messages by modifying other proteins. With so many possible partners, which connections should researchers investigate?",
+      "summary": "The partners released more than 150 million kinase signaling predictions across six species, including humans. These are proposed relationships involving enzymes and their possible targets.",
+      "significance": "Researchers can use the predictions to prioritize experiments. Counting relationships is different from counting individual protein shapes.",
+      "result": "Over 150 million signaling predictions",
+      "evidence": "Prediction database",
+      "sources": [
+        {
+          "label": "DeepMind & EMBL-EBI",
+          "url": "https://deepmind.google/blog/alphafold-kinome-mapping-the-internal-wiring-of-the-cell/"
+        }
+      ],
+      "featured": false,
+      "motif": "protein",
+      "illustration": "Linked protein ribbons illustrate possible signaling relationships."
+    },
+    {
+      "id": "alphaproof-code",
+      "date": "2026-12-16",
+      "title": "AlphaProof Code checks software",
+      "era": 7,
+      "categories": [
+        "Computer Science",
+        "Mathematics"
+      ],
+      "people": [
+        "Google DeepMind",
+        "AlphaProof Code",
+        "Signal"
+      ],
+      "question": "Does the code people actually run meet the mathematical requirements of its design?",
+      "summary": "Google DeepMind introduced AlphaProof Code on 10 November. Its 16 December paper reports how humans and AI agents specified requirements and machine-checked proofs about a compiled build of Signal’s messaging library.",
+      "significance": "The checks cover the specified properties under their assumptions. They do not certify every aspect of an application or every device it runs on.",
+      "result": "Proofs of specified security properties",
+      "evidence": "Research preprint",
+      "sources": [
+        {
+          "label": "December paper",
+          "url": "https://arxiv.org/abs/2612.26424"
+        },
+        {
+          "label": "DeepMind · November announcement",
+          "url": "https://deepmind.google/blog/introducing-alphaproof-code/"
+        }
+      ],
+      "featured": false,
+      "motif": "proof",
+      "illustration": "A sequence of checks converges on a verified statement."
+    },
+    {
+      "id": "birch-swinnerton-dyer",
+      "date": "2026-12-19",
+      "endDate": "2026-12-25",
+      "dateLabel": "19–25 December 2026",
+      "title": "Birch and Swinnerton-Dyer",
+      "era": 7,
+      "categories": [
+        "Mathematics"
+      ],
+      "people": [
+        "OpenAI",
+        "Bryan Birch",
+        "Peter Swinnerton-Dyer"
+      ],
+      "question": "Can the behavior of a function associated with an elliptic curve reveal how many independent rational points the curve has?",
+      "summary": "OpenAI released a proposed solution with accompanying formal verification on 19 December, followed by expanded manuscripts on 25 December. Clay acknowledged the initial announcement.",
+      "significance": "A proposed bridge between two ways of studying curves is now open to scrutiny. Formal verification alone does not establish community acceptance or a prize decision.",
+      "result": "Birch and Swinnerton-Dyer · active at Clay",
+      "evidence": "Proposed solution · review pending",
+      "sources": [
+        {
+          "label": "Clay · December update",
+          "url": "https://www.claymath.org/news/millennium-prize-problems-update-2/"
+        },
+        {
+          "label": "OpenAI · Manuscripts",
+          "url": "https://github.com/openai/math/tree/main/preprints/The-strong-Birch-and-Swinnerton-Dyer-conjecture-for-elliptic-curves-over-Q-December-25-2026"
+        },
+        {
+          "label": "OpenAI · Research record",
+          "url": "https://github.com/openai/math/blob/main/history.md"
+        }
+      ],
+      "featured": true,
+      "motif": "curve",
+      "illustration": "A smooth curve and marked rational points."
+    }
+  ]
+}
