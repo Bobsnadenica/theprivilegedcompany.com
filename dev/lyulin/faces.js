@@ -51,7 +51,44 @@ export function loadFaces(){
   .catch(()=>false)
 }
 
-function faceGeometry(style){
+// Re-index the original face for normal following distance. Preserve
+// the eye and mouth regions, shared shading normals and both morphs.
+let reducedHead
+function middleFace(points,indices){
+ if(reducedHead)return reducedHead
+ const cells=new Map(),lookup=new Uint16Array(points.length/3),result=[]
+ for(let i=0;i<lookup.length;i++){
+  const x=points[i*3],y=points[i*3+1],z=points[i*3+2]
+  const fine=z>.073&&y>.027&&y<.146
+  const factor=fine?139:60
+  const key=(Math.round(x*factor)+40)*10000+(Math.round(y*factor)+40)*100+Math.round(z*factor)+40+(fine?1000000:0)
+  if(!cells.has(key))cells.set(key,i)
+  lookup[i]=cells.get(key)
+ }
+ for(let i=0;i<indices.length;i+=3){
+  const a=lookup[indices[i]],b=lookup[indices[i+1]],c=lookup[indices[i+2]]
+  if(a!==b&&b!==c&&c!==a)result.push(a,b,c)
+ }
+ return reducedHead=result
+}
+
+function faceGeometry(style,compact=false){
+ if(compact){
+  const key='street'+style
+  if(!shapes.has(key)){
+   const full=faceGeometry(style),small=new T.BufferGeometry()
+   for(const [name,attr] of Object.entries(full.attributes))small.setAttribute(name,attr)
+   small.morphAttributes=full.morphAttributes
+   small.morphTargetsRelative=true
+   const reduced=middleFace(source.points,source.indices)
+   // Keep the eye and lip surfaces. Share the surrounding face indices.
+   const index=Array.from(reduced)
+   index.push(...full.index.array.subarray(source.indices.length))
+   small.setIndex(index)
+   shapes.set(key,small)
+  }
+  return shapes.get(key)
+ }
  if(shapes.has(style))return shapes.get(style)
  const {points,skin,indices}=source
  const p=[],rgb=[],grain=[],blink=[],talk=[],index=Array.from(indices)
@@ -138,11 +175,12 @@ export function fitPortrait(model,head,eyes,range,style,hero=false,tiny=[]){
  copy(next,indices.length)
  const simpleCount=cursor
  for(const pair of tiny)copy(...pair)
- let face,wanted=true,active=false,distant=false
- function select(value,far=false){
+ let face,wanted=true,active=false,distant=false,small=false
+ function select(value,far=false,compact=false){
   wanted=value
   const use=!!(value&&source)
-  if(active===use&&distant===far)return
+  if(active===use&&distant===far&&small===compact)return
+  small=compact
   distant=far
   active=use
   const first=active?headCount:0
@@ -152,7 +190,7 @@ export function fitPortrait(model,head,eyes,range,style,hero=false,tiny=[]){
    return
   }
   if(!face){
-   face=new T.Mesh(faceGeometry(style),model.userData.softFace||surfaces)
+   face=new T.Mesh(faceGeometry(style,small),model.userData.softFace||surfaces)
    face.name='Portrait'
    face.position.set(0,hero?.011:-.008,hero?.004:.01)
    face.scale.setScalar(hero?1.06:1.046)
@@ -160,13 +198,14 @@ export function fitPortrait(model,head,eyes,range,style,hero=false,tiny=[]){
    face.layers.mask=body.layers.mask
    head.add(face)
   }
+  face.geometry=faceGeometry(style,small)
   face.visible=true
  }
  model.userData.detail=select
  const tick=model.userData.tick
  model.userData.tick=function(time,speed,air,chat,...other){
   tick(time,speed,air,chat,...other)
-  if(wanted&&!active&&source)select(true)
+  if(wanted&&!active&&source)select(true,distant,small)
   if(!active)return
   face.morphTargetInfluences[0]=1-eyes.scale.y
   face.morphTargetInfluences[1]=chat&&!hero?.45+.32*Math.sin(time*17)+.18*Math.sin(time*29):0

@@ -1,5 +1,5 @@
-import {swatch} from './finishes.js?v=city20'
-import {boulevardFace} from './yoanna.js?v=city20'
+import {swatch} from './finishes.js?v=motors21'
+import {boulevardFace} from './yoanna.js?v=motors21'
 import * as T from '../wreckshift/vendor/three.module.min.js'
 import {drawCorner,drawNeighbour} from './vladigerov.js'
 import {arcade96,roofSections} from '../public-money/landmarks.js'

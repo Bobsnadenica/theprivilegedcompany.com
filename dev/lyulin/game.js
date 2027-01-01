@@ -1,8 +1,8 @@
 import {blockedTransit,givePriority,obstructed,separation,yieldToService} from './transit-traffic.js?v=street1'
-import {carSurface} from './fleet.js?v=city20'
+import {carSurface} from './fleet.js?v=motors21'
 import {curbPose} from './parking.js?v=city20'
 import {Encounter} from './encounter.js?v=city4'
-import {crumple} from './bodywork.js'
+import {crumple} from './bodywork.js?v=motors21'
 import {StreetStories} from './street-stories.js?v=pedal2'
 import {approachCar,advanceCarAction,leaveCar} from './car-actions.js?v=civic5'
 import {rideHeight,handling} from './ride-dynamics.js?v=city4'
@@ -98,7 +98,7 @@ export class Game{
   for(const p of poses){
    if(this.city.transitLane?.(p,p.yaw))continue
    const id=this.cars.length
-   const car={...fixed('car',p,p.yaw),id,color:p.color??palette[(p.batch??id)%palette.length],initial:{...p}}
+   const car={...fixed('car',p,p.yaw),id,color:p.color??palette[(p.batch?p.batch+Math.floor(p.batch/palette.length)*3:id)%palette.length],initial:{...p}}
    if(!p.batch)car.bodyNumber=++this.bodyCount
    this.cars.push(car)
    this.carIndex?.update(car)

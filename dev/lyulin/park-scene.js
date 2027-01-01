@@ -1,5 +1,5 @@
 import * as T from '../wreckshift/vendor/three.module.min.js'
-import {batch,signs} from './indoor-kit.js?v=city20'
+import {batch,signs} from './indoor-kit.js?v=motors21'
 import {rand,walk} from './world.js'
 import {segments} from './west-park.js'
 

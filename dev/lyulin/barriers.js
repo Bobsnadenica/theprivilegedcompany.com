@@ -262,9 +262,11 @@ export function barriers(scene,city,low){
   return m
  })
  const mat=new T.Matrix4()
- let px=Infinity,pz=Infinity,revision=-1
- return (x,z)=>{
-  if(revision===city.damage.revision&&(x-px)**2+(z-pz)**2<81)return
+ let px=Infinity,pz=Infinity,revision=-1,previous
+ return (x,z,view)=>{
+  const stable=previous===view||previous&&view&&Math.cos(previous.heading-view.heading)>.988&&Math.abs(view.angle-previous.angle)<.055
+  if(stable&&revision===city.damage.revision&&(x-px)**2+(z-pz)**2<81)return
+  previous=view
   revision=city.damage.revision
   px=x;pz=z
   for(const m of meshes)m.count=0
@@ -278,11 +280,21 @@ export function barriers(scene,city,low){
     mat.set(dz*n,0,dx,0, 0,1,0,0, -dx*n,0,dz,0, 0,0,0,1)
     for(let k=.5;k<count;k++){
      if(run.sections[k-.5]?.broken)continue
-     mat.setPosition(a+k*dx,0,b+k*dz)
+     const u=a+k*dx,v=b+k*dz,d=(x-u)**2+(z-v)**2
+     // The front and rear shadow receivers extend beyond the eye.
+     // Include whole panels and a safety margin for the cached camera.
+     if(view&&d>46*46&&!view.includes(u,v,19+Math.sqrt(d)*.24+.5/n))continue
+     mat.setPosition(u,0,v)
      m.setMatrixAt(m.count++,mat)
     }
    }
   }
-  for(const m of meshes)m.instanceMatrix.needsUpdate=true
+  for(const m of meshes){
+   m.visible=m.count>0
+   if(!m.visible)continue
+   m.instanceMatrix.clearUpdateRanges()
+   m.instanceMatrix.addUpdateRange(0,16*m.count)
+   m.instanceMatrix.needsUpdate=true
+  }
  }
 }

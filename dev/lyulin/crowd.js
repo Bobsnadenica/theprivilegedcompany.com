@@ -1,7 +1,7 @@
 import * as T from '../wreckshift/vendor/three.module.min.js'
-import {faceMaterial} from './faces.js?v=city20'
+import {faceMaterial} from './faces.js?v=motors21'
 import {tailored} from './tailoring.js?v=city20'
-import {createPerson} from './people.js?v=city20'
+import {createPerson} from './people.js?v=motors21'
 import {rand,turn,clamp,dist} from './world.js'
 import {maxReserves} from './encounter.js?v=city4'
 import {footRoute,readyToCross} from './crosswalk.js'
@@ -686,7 +686,7 @@ export function createCrowd(scene,city,low,encounter,soften){
       const {x,z,dx,dz}=g.lane
       for(const a of g.members){
         const d2=(a.x-player.x)**2+(a.z-player.z)**2
-        a.model.userData.detail(d2<(low||lean?5.5:10)**2,d2>14*14)
+        a.model.userData.detail(d2<(low||lean?5.5:8)**2,d2>13*13,d2>3.6**2)
         if(a.dead&&!a.hit){
           const fall=a.dead
           if(fall.age<1.2){

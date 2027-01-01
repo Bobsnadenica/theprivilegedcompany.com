@@ -1,11 +1,11 @@
 import * as T from '../wreckshift/vendor/three.module.min.js'
 import {dist,clamp,walk} from './world.js'
-import {interiorKit} from './indoor-kit.js?v=city20'
-import {kiosk,commuters} from './arcade.js?v=city20'
+import {interiorKit} from './indoor-kit.js?v=motors21'
+import {kiosk,commuters} from './arcade.js?v=motors21'
 import {corridor} from './vestibule.js?v=inside1'
 import {depth,lip,steps,tread,riser,flight} from './passage.js?v=morning1'
 
-import {passageFinish} from './finishes.js?v=city20'
+import {passageFinish} from './finishes.js?v=motors21'
 
 // Build the two flights and the curved connection in street coordinates.
 // All solid surfaces, handrails and inlays share one indexed vertex buffer.

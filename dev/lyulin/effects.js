@@ -186,17 +186,19 @@ export function effects(renderer,scene,camera,low,sunPosition){
  const samples=buffer.samples
  function resize(){
   const {width:w,height:h}=renderer.domElement
-  const count=level>0?0:samples
+  // The final pass already antialiases the image. Four more samples per
+  // pixel in the HDR target are reserved for High. Auto keeps full resolution.
+  const count=quality==='high'?samples:0
   if(buffer.samples!==count){
    buffer.dispose()
    buffer.samples=count
   }
   buffer.setSize(w,h)
   pixel.set(1/w,1/h)
-  const k=low?5:4
+  const k=quality==='high'?4:low?6:5
   haze.setSize(Math.ceil(w/k),Math.ceil(h/k))
   ping.setSize(haze.width,haze.height)
-  const ratio=Math.min(.55,(low?420:736)/Math.max(w,h))
+  const ratio=Math.min(.55,(low?420:quality==='high'?736:592)/Math.max(w,h))
   mirrorTarget.setSize(Math.ceil(w*ratio),Math.ceil(h*ratio))
   previous=-Infinity
  }
@@ -232,7 +234,7 @@ export function effects(renderer,scene,camera,low,sunPosition){
  function draw(sun,time,snap,sheltered=false){
   storm.frame(time,renderer.domElement.height,economy,sheltered)
   for(const child of scene.children)if(child.visible)child.updateMatrixWorld()
-  const interval=quality==='high'?0:level>0?.098:.05
+  const interval=quality==='high'?0:level>0?.12:.082
   // The pavement shader has a sky reflection. Use it on phones in Auto
   // instead of rendering the whole district a second time for puddles.
   const wet=storm.wet.value>0&&(!low||quality==='high')&&level<2&&!economy&&!sheltered&&reflect.ground.length>0

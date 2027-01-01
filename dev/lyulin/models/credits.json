@@ -1,0 +1,32 @@
+{
+  "avant": {
+    "author": "Tomaso (https://sketchfab.com/Tomasoo)",
+    "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+    "source": "https://sketchfab.com/3d-models/audi-a4-b55-avant-2f6aea1435bd4ad093146c019c8e0fb6",
+    "title": "Audi A4 B5.5 Avant"
+  },
+  "e34": {
+    "author": "KrStolorz (https://sketchfab.com/KrStolorz)",
+    "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+    "source": "https://sketchfab.com/3d-models/low-poly-bmw-e34-free-download-1baa016f2c814cd7ace8ea86a927fa4a",
+    "title": "(Low-poly) BMW E34 (free download)"
+  },
+  "golf": {
+    "author": "giuffridamassimino (https://sketchfab.com/giuffridamassimino)",
+    "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+    "source": "https://sketchfab.com/3d-models/volkswagen-golf-gti-d576cd566ab74a37bfb4168c5348c21a",
+    "title": "Volkswagen Golf GTI"
+  },
+  "q7": {
+    "author": "razor24 (https://sketchfab.com/razor24)",
+    "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+    "source": "https://sketchfab.com/3d-models/2015-audi-q7-65917c52e0b24f1289126128600ed7aa",
+    "title": "2015 Audi Q7"
+  },
+  "passat": {
+    "author": "I3D (https://sketchfab.com/I3D99)",
+    "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+    "source": "https://sketchfab.com/3d-models/volkswagen-passat-480c0793f02b43d78b0d0c4a0eb6acb6",
+    "title": "Volkswagen Passat"
+  }
+}

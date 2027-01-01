@@ -42,6 +42,32 @@ function fractures(points,vertices,index,seed){
  }
 }
 
+// Imported windows have curved, indexed surfaces. Locate the impact on
+// the deformed glass instead of treating four unrelated indices as a quad.
+function glassImpact(points,g,glass,hit){
+ if(hit.force<=.58)return
+ const {position,normal}=g.attributes
+ let best=1.49**2,index
+ for(const i of glass){
+  const x=position.getX(i),z=position.getZ(i),y=position.getY(i)
+  const score=(hit.x-x)**2+(hit.z-z)**2+5*(y-1.11)**2
+  if(score<best&&y>.93){best=score;index=i}
+ }
+ if(index===undefined)return
+ const centre=new T.Vector3().fromBufferAttribute(position,index)
+ const n=new T.Vector3().fromBufferAttribute(normal,index).normalize()
+ if(Math.abs(n.y)>.94||n.lengthSq()<.9)return
+ const right=new T.Vector3(n.z,0,-n.x).normalize()
+ const up=new T.Vector3().crossVectors(n,right)
+ centre.addScaledVector(n,.012)
+ const patch=new T.BufferAttribute(new Float32Array(12),3)
+ for(let i=0;i<4;i++){
+  const p=centre.clone().addScaledVector(right,i===0||i===3?-.162:.162).addScaledVector(up,i<2?-.092:.092)
+  patch.setXYZ(i,p.x,p.y,p.z)
+ }
+ fractures(points,patch,0,index)
+}
+
 export function damagedBody(source,base,marks,type){
  const g=source.clone(),vertices=g.attributes.position,rgb=g.attributes.color
  const van=type==='van',length=van?2.36:2.1,cracks=[]
@@ -74,17 +100,19 @@ export function damagedBody(source,base,marks,type){
  // keeps its own momentum even when the car reverses.
  if(clampEnd.length){
   const keep=[]
-  for(let i=0;i<vertices.count;i+=4){
-   let remove=false
-   for(const s of clampEnd){
-    remove=true
-    for(let k=i;k<i+4;k++)if(source.attributes.position.getZ(k)*s<length-.29||
-      source.attributes.position.getY(k)>.67){remove=false;break}
-    if(remove)break
-   }
-   if(!remove)keep.push(i,i+1,i+2,i+2,i+3,i)
+  const p=source.attributes.position,indices=source.index.array
+  const gone=i=>p.getY(i)<=.67&&clampEnd.includes(Math.sign(p.getZ(i)))&&Math.abs(p.getZ(i))>=length-.29
+  for(let k=0;k<indices.length;k+=3){
+   const a=indices[k],b=indices[k+1],c=indices[k+2]
+   if(!gone(a)||!gone(b)||!gone(c))keep.push(a,b,c)
   }
   g.setIndex(keep)
+ }
+ if(base.lamps)for(const i of base.lamps){
+  if(marks.some(m=>m.force>.34&&Math.hypot(m.x-vertices.getX(i),m.z-vertices.getZ(i))<1.12)){
+   rgb.setXYZ(i,.024,.032,.036)
+   g.attributes.uv.setXY(i,.923,.111)
+  }
  }
  for(const {i,glass} of base.panels){
   const mid=new T.Vector3()
@@ -99,6 +127,7 @@ export function damagedBody(source,base,marks,type){
    g.attributes.uv.setXY(j,.923,.111)
   }
  }
+ if(base.glazing)for(const hit of marks)glassImpact(cracks,g,base.glazing,hit)
  g.computeVertexNormals()
  g.computeBoundingSphere()
  return {g,cracks}

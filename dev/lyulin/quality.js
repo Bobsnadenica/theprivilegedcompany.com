@@ -8,7 +8,7 @@ export function simulationSteps(dt){
 // Only scale the WebGL canvas. Text, controls and the map keep their CSS size.
 export function renderRatio(width,height,dpr,portable,quality,level){
  const lean=portable&&quality!=='high'
- const cap=lean?540000:portable?880000:2080000
+ const cap=lean?540000:portable?880000:quality==='auto'?1820000:2080000
  const scale=quality==='light'?.85:quality==='auto'?[1,.84,.72,.72][level]:1
  return scale*Math.min(dpr||1,lean?1.35:portable?1.6:2,Math.sqrt(cap/(width*height)))
 }
@@ -36,11 +36,29 @@ export function frameBudget(){
   frames++
   if(dt>1/42)slow++
   if(elapsed<.8||frames<8)return
-  const fps=frames/elapsed,limited=slow>frames*.45
+  // At 60 Hz a missed refresh every fourth frame is already 48 fps.
+  // A 45% threshold left that stutter in place indefinitely.
+  const fps=frames/elapsed,limited=slow>frames*(level===2?.42:.14)
   elapsed=frames=slow=0
-  if(!limited||fps>=(level===2?32:42))return
+  if(!limited||fps>=[54,50,32][level])return
   level=fps<24?Math.min(3,level+2):level+1
   return level
+ }
+ return {reset,sample}
+}
+
+// Use real presentation intervals, independent of in-game slow motion.
+// A new window starts when focus returns or the pause menu closes.
+export function frameCounter(){
+ let first,count=0
+ function reset(){first=undefined;count=0}
+ function sample(now){
+  if(first===undefined){first=now;return}
+  count++
+  if(now-first<1000)return
+  const result=Math.round(1000*count/(now-first))
+  first=now;count=0
+  return result
  }
  return {reset,sample}
 }

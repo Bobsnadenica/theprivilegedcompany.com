@@ -3,7 +3,7 @@ import * as T from '../wreckshift/vendor/three.module.min.js'
 import {dist,walk,start} from './world.js'
 import {stairApron} from './sidewalks.js'
 import {pasteurProps} from './pasteur.js'
-import {stairCover} from './yoanna.js?v=city20'
+import {stairCover} from './yoanna.js?v=motors21'
 
 // Keep the mapped Cyrillic name. Use mapped Latin names where available.
 const letters={а:'a',б:'b',в:'v',г:'g',д:'d',е:'e',ж:'zh',з:'z',и:'i',й:'y',к:'k',л:'l',м:'m',н:'n',о:'o',п:'p',р:'r',с:'s',т:'t',у:'u',ф:'f',х:'h',ц:'ts',ч:'ch',ш:'sh',щ:'sht',ъ:'a',ь:'y',ю:'yu',я:'ya'}
@@ -631,14 +631,19 @@ export function landmarks(scene,city,low){
  })
  let last={x:Infinity,z:Infinity},revision=-1
  const range=low?130:184
- return (x,z)=>{
-  if(revision===city.damage?.revision&&Math.abs(x-last.x)+Math.abs(z-last.z)<10)return
+ let previous
+ return (x,z,view)=>{
+  const stable=previous===view||previous&&view&&Math.cos(previous.heading-view.heading)>.988&&Math.abs(view.angle-previous.angle)<.055
+  if(stable&&revision===city.damage?.revision&&Math.abs(x-last.x)+Math.abs(z-last.z)<10)return
+  previous=view
   revision=city.damage?.revision
   last={x,z}
   faces(x,z,range)
   for(const mesh of batches)mesh.count=0
   for(const {p,parts} of sites){
-   if(p.barrier?.broken||(x-p.x)**2+(z-p.z)**2>range**2)continue
+   const d=(x-p.x)**2+(z-p.z)**2
+   if(p.barrier?.broken||d>range**2)continue
+   if(view&&d>48*48&&!view.includes(p.x,p.z,24+Math.sqrt(d)*.25))continue
    for(const [id,m,c] of parts){
     const mesh=batches[id]
     if(mesh.count>=mesh.instanceMatrix.count)continue

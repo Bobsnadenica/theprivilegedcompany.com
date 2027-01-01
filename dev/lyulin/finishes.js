@@ -1,5 +1,5 @@
 import * as T from '../wreckshift/vendor/three.module.min.js'
-import {batch,texture} from './indoor-kit.js?v=city20'
+import {batch,texture} from './indoor-kit.js?v=motors21'
 
 // Raw colour samples, normalised in the shader. Share the upload (and the
 // neutral fallback while it loads) across the train, halls and all new lives.

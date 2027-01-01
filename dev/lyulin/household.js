@@ -1,8 +1,8 @@
 import * as T from '../wreckshift/vendor/three.module.min.js'
-import {texture,batch} from './indoor-kit.js?v=city20'
+import {texture,batch} from './indoor-kit.js?v=motors21'
 import {rand} from './world.js'
 import {TOP} from './residence.js?v=real1'
-import {finish,swatch} from './finishes.js?v=city20'
+import {finish,swatch} from './finishes.js?v=motors21'
 
 // Woven runner with stepped diamonds, rows of hooked leaves and a wool nap.
 // No external rug, product photos or resident possessions.

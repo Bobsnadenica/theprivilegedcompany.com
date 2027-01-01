@@ -95,6 +95,18 @@ export function pavementDetails(city,batch,texture,object){
  const concrete=finish(texture,kerb,98)
  concrete.vertexColors=true
  const curb=batch(block,1130,false,concrete)
+ // At distance the bevel and the two hidden ends project to a fraction
+ // of a pixel. Retain the same top and sides in the same world positions.
+ const outline=new T.BoxGeometry()
+ outline.setIndex([0,1,2].flatMap(i=>Array.from(outline.index.array.slice(6*i,6*i+6))))
+ outline.clearGroups()
+ const shades=[]
+ for(let i=0;i<outline.attributes.position.count;i++){
+  const value=outline.attributes.position.getY(i)>.4?.94:.22
+  shades.push(value,value,value)
+ }
+ outline.setAttribute('color',new T.Float32BufferAttribute(shades,3))
+ const farCurb=batch(outline,1130,false,concrete)
  const top=new T.PlaneGeometry(1,1).rotateX(-Math.PI/2)
  const iron=batch(top,70,false,finish(texture,cover(true),116))
  const hatch=batch(top,70,false,finish(texture,cover(false),157))
@@ -114,5 +126,5 @@ export function pavementDetails(city,batch,texture,object){
   const side=Math.sign((z-r.z)*Math.sin(r.yaw)-(x-r.x)*Math.cos(r.yaw))
   for(const s of [-1,1])lid(walk(r,r.yaw,7.85*s,side*(r.d+1.12)),r.yaw,s===-1)
  }
- return {curb,lid,dots}
+ return {curb,farCurb,lid,dots}
 }

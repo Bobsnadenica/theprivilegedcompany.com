@@ -1,5 +1,5 @@
 import * as T from '../wreckshift/vendor/three.module.min.js'
-import {parkedBody} from './vehicles.js?v=city20'
+import {parkedBody,vehicleSkin} from './vehicles.js?v=motors21'
 import {curbPose} from './parking.js?v=city20'
 
 // Share the shell, tyres and paint of stationary cars. Only a moving or
@@ -20,14 +20,21 @@ export function parkedFleet(scene,game,low,shadow,individual){
  scene.add(shadows)
  shade.rotation.x=-Math.PI/2
  const levels=new WeakMap()
- function group(car,tier){
+ function group(car,tier,skin){
   const key=car.batch*3+tier
+  const previous=groups.get(key)
+  if(previous&&previous.skin!==skin){
+   scene.remove(previous.body)
+   previous.body.geometry.dispose()
+   previous.body.dispose()
+   groups.delete(key)
+  }
   if(!groups.has(key)){
    const {geometry,material,scale}=parkedBody(car.batch,car.color,tier)
    const body=new T.InstancedMesh(geometry,material,64)
    body.receiveShadow=true;body.frustumCulled=false;body.count=0
    scene.add(body)
-   groups.set(key,{body,scale})
+   groups.set(key,{body,scale,skin})
   }
   return groups.get(key)
  }
@@ -53,8 +60,8 @@ export function parkedFleet(scene,game,low,shadow,individual){
  function rebuild(){
   for(const {body} of groups.values())body.count=0
   shadows.count=0
-  for(const {car,tier} of parked){
-   const {body,scale}=group(car,tier)
+  for(const {car,tier,skin} of parked){
+   const {body,scale}=group(car,tier,skin)
    dummy.position.set(car.x,0,car.z);dummy.rotation.set(0,car.yaw,0,'YXZ')
    dummy.scale.copy(scale)
    if(car.curb)curbPose(car,dummy)
@@ -85,17 +92,21 @@ export function parkedFleet(scene,game,low,shadow,individual){
    }else draw(dt,p,brake)
   }
  }
- function submit(view,p,lean=false){
+ function submit(view,p,lean=false,high=false){
   let count=0,dirty=false
   for(const car of candidates){
    // Includes the complete shadow plane, also for cars propped on kerbs.
    if(!view.includes(car.x,car.z,4.2))continue
    const d2=(car.x-p.x)**2+(car.z-p.z)**2
-   const tier=parkedTier(d2,low||lean,levels.get(car))
+   const last=levels.get(car)
+   // Reserve full interiors and alloys for the cars you can walk up to.
+   // Keep the longer sight line when High is selected.
+   const near=(low||lean?4.8:6)+(last===2?1.1:0)
+   const tier=high?parkedTier(d2,low,last):d2<near*near?2:Math.min(1,parkedTier(d2,low||lean,last))
    levels.set(car,tier)
-   const slot=parked[count]
-   if(!slot||slot.tier!==tier||slot.car!==car||slot.x!==car.x||slot.z!==car.z||slot.yaw!==car.yaw){
-    parked[count]={car,tier,x:car.x,z:car.z,yaw:car.yaw}
+   const slot=parked[count],skin=tier&&vehicleSkin('car',car.batch)
+   if(!slot||slot.skin!==skin||slot.tier!==tier||slot.car!==car||slot.x!==car.x||slot.z!==car.z||slot.yaw!==car.yaw){
+    parked[count]={car,tier,skin,x:car.x,z:car.z,yaw:car.yaw}
     dirty=true
    }
    count++

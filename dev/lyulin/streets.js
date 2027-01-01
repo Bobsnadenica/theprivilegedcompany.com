@@ -3,11 +3,11 @@ import {dist,walk,rand,start,signalAt} from './world.js'
 import {walkLight} from './crosswalk.js'
 import {paving} from './paving.js?v=city4'
 import {sidewalkPlan,stampWalks,crossingEdges,tileIndex} from './sidewalks.js?v=metro2'
-import {pavementDetails} from './pavement-details.js'
+import {pavementDetails} from './pavement-details.js?v=motors21'
 import {paintYard} from './school56.js'
 import {paintTarnovo} from './tarnovo.js?v=street2'
 import {mappedCourts,paintCourts,paintPasteur} from './pasteur.js?v=skyline1'
-import {paintBays} from './metro-parking.js?v=city20'
+import {paintBays} from './metro-parking.js?v=motors21'
 import {paintForecourt} from './vladigerov.js'
 import {carriageway,paintCarriageway} from './lanes.js?v=skyline1'
 
@@ -594,6 +594,16 @@ export function streets(scene,city,low,reflection,clearView){
  const shapes=batch(box,low?3680:5160),paint=batch(box,low?2340:3380,false)
  const canopy=batch(leaf.g,low?300:545,true,leaf.mat)
  const conifer=batch(spruce.g,low?72:120,true,spruce.mat)
+ // The outer canopy uses a subset of the same leaf cards. Keep every
+ // crown layer, but skip overlapping sheets outside the shadow camera.
+ function outerCrown({g,mat}){
+  const indices=[]
+  for(let i=0;i<g.index.count;i+=18)indices.push(...g.index.array.subarray(i,i+6))
+  const mesh=new T.BufferGeometry().setIndex(indices)
+  for(const [key,attr] of Object.entries(g.attributes))mesh.setAttribute(key,attr)
+  return batch(mesh,low?300:545,false,mat)
+ }
+ const farCanopy=outerCrown(leaf),farConifer=outerCrown(spruce)
  const grass=batch(tuft.g,low?240:530,false,tuft.mat)
  const trunk=batch(branches(),low?300:545,true,new T.MeshLambertMaterial({vertexColors:true}))
  // The canopy hides the fine twigs from across the street. Keep the two
@@ -1108,7 +1118,15 @@ export function streets(scene,city,low,reflection,clearView){
        const depth=dx*path.nx+dz*path.nz
        if(depth>=-1&&depth<=path.clear+1&&Math.abs(dx*path.nz-dz*path.nx)<path.half+1)continue
       }
-      const mesh=batches[id===trunk&&distance2>(low?48:68)**2?distantTrunk:id]
+      if(id===details.curb&&distance2>16*16&&view&&!view.includes(m.elements[12],m.elements[14],8+.22*Math.sqrt(distance2)))continue
+      let level=id
+      if(id===details.curb&&distance2>(low?13:19)**2)level=details.farCurb
+      if(id===trunk&&distance2>(low?21:34)**2)level=distantTrunk
+      if(distance2>48*48){
+       if(id===canopy)level=farCanopy
+       if(id===conifer)level=farConifer
+      }
+      const mesh=batches[level]
       if(mesh.count>=mesh.instanceMatrix.count)continue
       if(d!==undefined)lights.push([mesh,mesh.count,d,k])
       mesh.setMatrixAt(mesh.count,m);mesh.setColorAt(mesh.count++,c)

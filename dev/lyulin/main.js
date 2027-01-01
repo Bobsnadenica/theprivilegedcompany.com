@@ -1,11 +1,11 @@
 import {setHidden,viewport} from './hud.js?v=fast1'
 import {bg,t,latin,homeAddress,streetName} from './language.js?v=morning1'
-import {arcade} from './market.js?v=city20'
-import {roomAtHome} from './flat.js?v=city20'
+import {arcade} from './market.js?v=motors21'
+import {roomAtHome} from './flat.js?v=motors21'
 import {residence,moveHome,guideOut,walkingHome,approachHome,zone,homeHint,homeAction,talkAtHome} from './residence.js?v=real1'
-import {materialRevision} from './finishes.js?v=city20'
-import {homeScene} from './residence-scene.js?v=city20'
-import {newsroom} from './pocket.js?v=city20'
+import {materialRevision} from './finishes.js?v=motors21'
+import {homeScene} from './residence-scene.js?v=motors21'
+import {newsroom} from './pocket.js?v=motors21'
 import {pedalSite} from './street-stories.js?v=pedal2'
 import {linkFunding} from './funding.js?v=street1'
 import {linkPassages,fromPlatform,nearStall,passageGuide} from './passage.js?v=morning1'
@@ -15,26 +15,26 @@ import {extra,mountPulse} from '../public-money/pulse.js'
 import {ids} from '../public-money/model.js'
 import {loadFinance,renderFinance} from './finance.js?v=parks1'
 import {metroLine,nearEntrance,enterMetro,metroZone,onIsland,axis,platformEnd,platformGuide,moveMetro,boardMetro,stationMenu,trainFrame} from './metro.js?v=morning1'
-import {underground} from './platform.js?v=city20'
+import {underground} from './platform.js?v=motors21'
 import {retailDirectory,nearStore,walkingIn,roomFor,moveInside,nearGate,directoryPanel} from './interiors.js'
-import {retailScene} from './retail-scene.js?v=city20'
+import {retailScene} from './retail-scene.js?v=motors21'
 import {locateSites,lookup,colors} from './sites.js'
 import {nearbySite,streetCard} from './walk-money.js?v=morning1'
 import {spending,siteLabels,atlasURL} from './spending.js?v=morning1'
-import {simulationSteps} from './quality.js?v=finish1'
+import {simulationSteps,frameCounter} from './quality.js?v=motors21'
 import {world,dist,turn,clamp,walk} from './world.js?v=godech1'
 import {planting} from './woodland.js'
 import {Pedals} from './pedals.js'
 import {nearbyBike,toggleBike} from './bmx.js?v=city4'
 import {taxiToggle} from './rides.js'
 import {withPark,startSprint,canSprint,gates} from './west-park.js?v=park1'
-import {laneVisits} from './metro-parking.js?v=city20'
-import {cityData,approach} from './streetscape.js?v=city20'
+import {laneVisits} from './metro-parking.js?v=motors21'
+import {cityData,approach} from './streetscape.js?v=motors21'
 import {makeIndex,metroViews,shopTerms,shopMatcher,categoryOf,categories,streetView,satellite} from './places.js?v=godech1'
-import {Game} from './game.js?v=city20'
+import {Game} from './game.js?v=motors21'
 import {castLife} from './life.js?v=morning1'
 import {departureShot,windowView,leavingView,duration} from './departure.js?v=real1'
-import {graphics,loadSky} from './scene.js?v=city20'
+import {graphics,loadSky} from './scene.js?v=motors21'
 import {navigator as mapUI} from './map.js?v=morning1'
 import {createSound} from './sound.js?v=city4'
 import {connect,board} from './service.js'
@@ -413,6 +413,8 @@ $('camera').onclick=switchView
 let phone,game,view,map,findPlace,mode='menu',look=0,tilt=0,drag=null,orbit=0,dirty=true,muted=store.get('silent')==='1'
 let toastTimer,tick=0,closed=false
 let dusk=store.get('lighting')==='sunset'
+const fps=frameCounter(),meter=$('frameMeter')
+meter.hidden=(new URLSearchParams(location.search).get('fps')??store.get('fps'))!=='1'
 let quality=['high','light'].includes(store.get('graphics'))?store.get('graphics'):'auto'
 let rainy=store.get('rain')==='on',financeError=false,nearest=null,active=null
 const visited=new Set()
@@ -737,7 +739,15 @@ function graphicsSettings(sheet){
      <option value="high">Висока детайлност</option>
      <option value="light">За по-слаби устройства</option>
     </select>
-   </div>`)
+   </div><label class="quality" for="fpsToggle">${bg?'Показвай FPS на миникартата':'Show FPS on the minimap'}
+    <input id="fpsToggle" type="checkbox" ${meter.hidden?'':'checked'}>
+   </label><p><a href="./models/credits.html" rel="noopener" target="_blank">${bg?'3D модели на автомобилите · Автори и лиценз':'3D cars · Artists and license'}</a></p>`)
+ $('fpsToggle').onchange=e=>{
+  meter.hidden=!e.target.checked
+  store.set('fps',meter.hidden?'0':'1')
+  fps.reset()
+  meter.textContent=''
+ }
  $('quality').value=quality
  $('quality').onchange=e=>{
   quality=e.target.value
@@ -1909,8 +1919,14 @@ function hud(shop){
 let lastTime=0
 function animate(now){
  requestAnimationFrame(animate)
- if(document.hidden||closed||!view)return
- if(mode==='menu')return
+ if(document.hidden||closed||!view||mode==='menu'){
+  fps.reset()
+  return
+ }
+ if(!meter.hidden){
+  const rate=fps.sample(now)
+  if(rate!==undefined)meter.textContent=rate+' FPS'
+ }
  let dt=clamp((now-lastTime)/1000,.001,.1)
  lastTime=now
  const intro=mode==='prologue'

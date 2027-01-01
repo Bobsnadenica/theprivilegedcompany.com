@@ -2,7 +2,7 @@
 // and parked vehicles are staged scenery, not surveyed or live parking data.
 import {walk,rand,dist,project,grid} from './world.js'
 import {separation} from './transit-traffic.js'
-import {variant} from './fleet.js?v=city20'
+import {variant} from './fleet.js?v=motors21'
 
 // Starting vertices identify the mapped road, even after reordering the
 // extract. A section uses the same end vertex index as the road mesh.
@@ -134,7 +134,16 @@ export function metroRows(city,existing){
      const turn=cross?-side*Math.PI/2+(gravel?.18:0)+(random()<(gravel?.49:.18)?Math.PI:0):0
      const angle=yaw+turn+(random()-.5)*(gravel?.15:.072)
      let batch=variants[Math.floor(random()*variants.length)]
-     if(batch===last)batch=variants[(variants.indexOf(batch)+5)%variants.length]
+     // Adjacent bays should not look like a dealer's row. Keep the
+     // deterministic parking positions and the same number of RNG calls.
+     if(last){
+      const shape=n=>variant(n)==='estate'?'sedan':variant(n)
+      let index=variants.indexOf(batch)
+      while(shape(batch)===shape(last)||batch%11===last%11){
+       index=(index+1)%variants.length
+       batch=variants[index]
+      }
+     }
      const car={...p,yaw:angle,type:'car',batch,across:!!cross}
      if(name==='Годеч')car.parkingStreet=name
      else car.station=name

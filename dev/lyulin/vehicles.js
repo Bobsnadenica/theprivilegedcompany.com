@@ -1,10 +1,11 @@
+import {roadModel,roadScale,fitRoadCar,skin} from './road-cars.js?v=motors21'
 import {backgroundCar,carFinish} from './body-finish.js?v=city20'
-import {collisionShell} from './bodywork.js'
+import {collisionShell} from './bodywork.js?v=motors21'
 import {doorway,blade} from './coachwork.js?v=real1'
 import * as T from '../wreckshift/vendor/three.module.min.js'
 
 import {models} from './motorpool.js?v=city20'
-import {fitBody,cityBus,passengerCar,variant,profiles} from './fleet.js?v=city20'
+import {fitBody,cityBus,passengerCar,variant,profiles} from './fleet.js?v=motors21'
 
 // Metres, ground pivot, nose towards local +Z. One shared atlas for the fleet.
 const paint = -1, ivory = 0xfff0cc, trim = 0x243344, tyre = 0x171f2a, chrome = 0xb9c6c7
@@ -193,13 +194,30 @@ function atlas() {
  }
  for (const id of ['stop','light'])panel(art[id],(w,h)=>{
   const tail=id==='stop'
-  rect(0,0,w,h,tail?'#911107':'#c3a073')
-  rect(6,7,w-12,h*.43,tail?'#ce1d11':'#e0dbbc')
-  surface.fillStyle=finish(.36,.03)
-  for(let x=6;x<w;x+=12){
-   rect(x,0,3,h,'#472d3266')
-   surface.fillRect(x,0,3,h)
+  const shield=c.createLinearGradient(0,0,0,h)
+  for(const [at,color] of (tail?[[0,'#65110c'],[.17,'#941a0f'],[.5,'#c32116'],[1,'#690704']]:
+   [[0,'#434951'],[.23,'#c2cdd1'],[.5,'#52595e'],[.86,'#e2e4dc'],[1,'#888988']]))shield.addColorStop(at,color)
+  rect(0,0,w,h,shield)
+  if(tail){
+   rect(8,21,w-16,26,'#bc6847')
+   rect(9,24,80,20,'#d7c6ba')
+   rect(8,48,w-16,6,'#4e0907')
+   for(let y=5;y<h;y+=5)rect(0,y,w,1,'#27030377')
+   for(let x=4;x<w;x+=7)rect(x,0,1,h,'#efe0d442')
+  }else{
+   for(const [x,r] of [[61,44],[157,41]]){
+    const lens=c.createRadialGradient(x+5,57,1,x,54,r)
+    for(const [at,tone] of [[0,'#f9f8e9'],[.15,'#443f38'],[.31,'#afafac'],[.55,'#343c42'],
+     [.77,'#8e9aa1'],[.9,'#eff0eb'],[.97,'#2d3237'],[1,'#5b6267']])lens.addColorStop(at,tone)
+    c.fillStyle=lens;c.beginPath();c.arc(x,54,r,0,Math.PI*2);c.fill()
+    rect(x-20,28,34,4,'#fcfffab8')
+   }
+   rect(216,18,31,77,'#d68c3b9c')
+   for(let x=1;x<w;x+=5)rect(x,0,1,h,'#e2ebe831')
+   rect(0,7,w,9,'#e2ebe892')
   }
+  surface.fillStyle=finish(.22,.16)
+  surface.fillRect(0,0,w,h)
   lamp(lit,tail)
  })
  function texture(image,colorSpace=T.NoColorSpace){
@@ -317,9 +335,10 @@ function blendPanels(normal,pos,painted){
  }
 }
 
-function wheels(model,x,y,z,r,cheap,rail=false,faces=sides){
- const alloy=!rail&&r===.33
- const n=alloy?(cheap?12:30):cheap?10:16,step=2*Math.PI/n
+function wheels(model,x,y,z,r,cheap,rail=false,faces=sides,style=''){
+ const alloy=!rail&&r<=.352
+ const spokes=style==='saloon'?8:style==='suv'?6:style==='tourer'||style==='taxi'?7:5
+ const n=alloy?(cheap?12:style?spokes*(spokes>5?4:6):30):cheap?10:16,step=2*Math.PI/n
  for(const s of faces){
   const pt=(off,rad,i)=>[s*(x+off*r),y+r*rad*Math.cos(step*i),z+r*rad*Math.sin(step*i)]
   for(let i=0;i<n;i++){
@@ -343,7 +362,17 @@ function wheels(model,x,y,z,r,cheap,rail=false,faces=sides){
      ring(-.044,.437,-.044,.185,0x6a6865)
      ring(.048,.184,.048,.095,0x919195)
      ring(.048,.095,.048,0,0x25282c)
-     if(i%6===0){
+     if(style&&style!=='sedan'&&style!=='estate'){
+      // Deep-dish alloy, polished lip and inset brake rotor. The number
+      // and taper of the spokes follow the class of vehicle.
+      if(i%(n/spokes)===0){
+       const w=style==='hatch'?.98:style==='saloon'?.42:.652
+       model.quad(pt(.021,.605,i-s*w),pt(.021,.605,i+s*w),
+        pt(.053,.151,i+s*1.58),pt(.053,.151,i-s*1.58),0xadb3b4)
+       model.quad(pt(.024,.598,i-s*w),pt(.024,.598,i-s*w*.63),
+        pt(.057,.172,i-s*.65),pt(.057,.172,i-s*1.48),chrome)
+      }
+     }else if(i%6===0){
       for(const d of [-1,1]){
        const u=i+d*1.35
        model.quad(pt(.018,.606,u-s*.32),pt(.018,.606,u+s*.32),
@@ -575,20 +604,28 @@ export function busDisplay(model,route){
 }
 const templates=new Map(),finishes=new Map()
 let body,brake,parked
-function template(type,cheap,broken,raised,swing){
- const key=[type,cheap,broken,raised,swing].join(':')
+function template(type,cheap,broken,raised,swing,stationary=false){
+ const spec=cheap!==2&&roadModel(type)
+ const key=[type,!!spec,stationary,cheap,broken,raised,swing].join(':')
  if(!templates.has(key)){
+  if(cheap===2){
+   const far=builder()
+   backgroundCar(far,type,profiles[type])
+   templates.set(key,far.finish(true))
+   return templates.get(key)
+  }
   const door=swing&&builder(),shell=builder()
-  const m=swing?doorway(shell,door,swing,broken):shell
+  const m=swing&&!spec?doorway(shell,door,swing,broken):shell
   const bus=type==='bus'||type==='trolley'
   const [radius,width,axles]=bus?[.47,1.29,[-3.35,3.09]]:type==='tram'?[.358,.654,[-4.37,-2.99,2.99,4.37]]:
-   type==='van'?[.365,.958,[-1.461,1.461]]:[.33,.896,[-1.31,1.31]]
+   type==='van'?[.365,.958,[-1.461,1.461]]:spec?[spec.wheel[0],spec.wheel[1],spec.wheel.slice(2)]:[.33,.896,[-1.31,1.31]]
   let pivots,arm
   if(bus)cityBus(m,type==='trolley')
   else if(type==='tram')tram(m,cheap)
   else if(type==='van')van(m,cheap)
   else{
-   passengerCar(m,type,cheap,wheelArch)
+   if(spec)fitRoadCar(m,door,spec,type,swing)
+   else passengerCar(m,type,cheap,wheelArch)
    const {y,z,slope}=m.windshield
    if(cheap){
     // The parked fleet draws a shared, single-piece body. Three strips
@@ -619,33 +656,38 @@ function template(type,cheap,broken,raised,swing){
    }
   }
   let wheel,front
-  if(cheap)for(const z of axles)wheels(m,width,radius,z,radius,true,type==='tram')
+  if(cheap||stationary)for(const z of axles)wheels(m,width,radius,z,radius,cheap,type==='tram',sides,spec?type:'')
   else {
    const axle=builder()
    wheels(axle,width,0,0,radius,false,type==='tram')
    wheel=axle.finish().g
    if(!bus&&type!=='tram')front=sides.map(side=>{
     const tyre=builder()
-    wheels(tyre,.31*radius,0,0,radius,false,false,[side])
+    wheels(tyre,.31*radius,0,0,radius,false,false,[side],spec?type:'')
     return {shape:tyre.finish().g,x:side*(width-.31*radius)}
    })
   }
   const roundPaint=!!models[type]
-  const flap=door&&door.finish(roundPaint)
+  let frame=m.finish(roundPaint),flap=door&&door.finish(roundPaint)
+  if(spec){
+   frame=skin(frame,cheap?spec.middle:spec.close,art,swing,broken)
+   if(flap)flap=skin(flap,spec.close,art,swing,broken,true)
+  }
   if(flap)flap.g.translate(...m.hinge.map(n=>-n))
-  templates.set(key,{...m.finish(roundPaint),radius,axles,wheel,front,flap,hinge:m.hinge,pane:m.pane,pivots,arm})
+  templates.set(key,{...frame,radius,axles,wheel,front,flap,hinge:m.hinge,pane:m.pane,pivots,arm})
  }
  return templates.get(key)
 }
 function finish(base,color,n,occupied){
  const {painted,plates,driver,g}=base
- if(!painted.length&&!plates.length&&occupied)return g
+ if(!base.slots&&!painted.length&&!plates.length&&occupied)return g
  const out=new T.BufferGeometry()
  out.setIndex(g.index)
  for(const [key,attr] of Object.entries(g.attributes))out.setAttribute(key,attr)
- if(painted.length){
+ if(painted.length||base.slots){
   const rgb=g.attributes.color.clone(),tint=new T.Color(color)
   for(const start of painted)for(let i=start;i<start+4;i++)rgb.setXYZ(i,tint.r,tint.g,tint.b)
+  if(base.slots)for(const i of base.slots)rgb.setXYZ(i,tint.r,tint.g,tint.b)
   out.setAttribute('color',rgb)
  }
  if(plates.length||!occupied){
@@ -675,15 +717,24 @@ function prepareMaterials(){
  }
 }
 
+export function vehicleSkin(type,number){
+ return roadModel(type==='car'?variant(number):type)
+}
+function fit(root,style,spec){
+ if(!spec)return fitBody(root,style)
+ root.scale.set(...roadScale[style])
+}
+
 // A stationary car is one instance at each distance. Reuse the parked
 // atlas and the actual roof profile, omitting all moving parts and rigs.
 export function parkedBody(batch,color,tier){
  prepareMaterials()
  const style=variant(batch),root=new T.Group()
  if(style==='taxi')color=0xffc620
- fitBody(root,style)
- if(tier===1){
-  const base=template(style,true,0,false,0)
+ const spec=tier&&roadModel(style)
+ fit(root,style,spec)
+ if(tier===1||spec){
+  const base=template(style,tier===1,0,false,0,true)
   return {scale:root.scale,geometry:finish(base,color,batch%24,false),material:parked}
  }
  const m=builder()
@@ -704,7 +755,8 @@ export function createVehicle(type,color,number=1,cheap=false,broken=0,raised=fa
  if(type==='car')type=variant(number)
  if(type==='taxi')color=0xffc620
  const root=new T.Group(),base=template(type,cheap,broken,raised,swing)
- fitBody(root,type)
+ const spec=cheap!==2&&roadModel(type)
+ fit(root,type,spec)
  function add(g){
   const mesh=new T.Mesh(g,body)
   mesh.castShadow=!cheap;mesh.receiveShadow=true
@@ -714,13 +766,13 @@ export function createVehicle(type,color,number=1,cheap=false,broken=0,raised=fa
  const n=Math.abs(number|0)%24
  const tint=color??(type==='van'?0xffad29:0xcb483a)
  function chassis(occupied){
-  const key=[type,cheap,type==='tram'?0:tint,type==='tram'?0:n,occupied,broken,raised,swing].join(':')
+  const key=[type,!!spec,cheap,type==='tram'?0:tint,type==='tram'?0:n,occupied,broken,raised,swing].join(':')
   if(!finishes.has(key))finishes.set(key,finish(base,tint,n,occupied))
   return finishes.get(key)
  }
  const frame=add(chassis(true))
  if(base.flap){
-  const key=['door',type,tint,broken,swing].join(':')
+  const key=['door',!!spec,type,tint,broken,swing].join(':')
   if(!finishes.has(key))finishes.set(key,finish(base.flap,tint,n,true))
   const flap=add(finishes.get(key))
   flap.position.set(...base.hinge)
@@ -756,7 +808,7 @@ export function createVehicle(type,color,number=1,cheap=false,broken=0,raised=fa
   if(lastMarks)lastMarks=undefined
   frame.material=running?body:parked
  }
- root.name=models[type]||'Lyulin '+type
+ root.name=spec?.name||models[type]||'Lyulin '+type
  const axles=cheap?[]:base.axles.flatMap(z=>{
   if(base.front)return base.front.map(({shape,x})=>{
    const tyre=add(shape)

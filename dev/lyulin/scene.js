@@ -1,18 +1,19 @@
-import {loadFaces} from './faces.js?v=city20'
+import {loadRoadCars} from './road-cars.js?v=motors21'
+import {loadFaces} from './faces.js?v=motors21'
 import {loadFabric} from './tailoring.js?v=city20'
 import {viewport} from './hud.js?v=fast1'
 import {createCabin} from './cabin.js?v=skyline1'
-import {porch} from './residence-scene.js?v=city20'
+import {porch} from './residence-scene.js?v=motors21'
 import {streetEffects} from './street-effects.js?v=city20'
 import {flock} from './park-birds.js'
 import {bikes} from './bike-model.js?v=city4'
 import {facades} from './facades.js?v=street1'
-import {underpass,followStairs} from './underpass.js?v=city20'
+import {underpass,followStairs} from './underpass.js?v=motors21'
 import * as T from '../wreckshift/vendor/three.module.min.js'
 import {roomLight} from './room-light.js?v=finish1'
 import {blueprint} from './planning.js?v=street2'
 import {tyreMarks} from './tyre-marks.js'
-import {parkScene} from './park-scene.js?v=city20'
+import {parkScene} from './park-scene.js?v=motors21'
 import {playparks} from './playparks.js?v=parks1'
 import {beacons} from './beacons.js?v=fast1'
 import {fieldRadius} from './fieldwork.js?v=street1'
@@ -21,30 +22,30 @@ import {handset,streetPhoto} from './handset.js?v=morning1'
 import {ease} from './street-stories.js?v=pedal2'
 import {carShot} from './car-shot.js'
 import {glassBurst} from './glass.js'
-import {stationCars} from './yoanna.js?v=city20'
+import {stationCars} from './yoanna.js?v=motors21'
 import {parked,curbPose,curbRows,slivnitsaParking,CarIndex} from './parking.js?v=city20'
-import {parkedFleet} from './park-fleet.js?v=city20'
+import {parkedFleet} from './park-fleet.js?v=motors21'
 import {streetView} from './sight.js?v=fast1'
 import {debris} from './car-debris.js'
-import {barriers} from './barriers.js?v=metro2'
+import {barriers} from './barriers.js?v=motors21'
 import {wreckage} from './wreckage.js?v=street1'
-import {architecture} from './streetscape.js?v=city20'
+import {architecture} from './streetscape.js?v=motors21'
 import {forecourts} from './forecourts.js'
 import {localShops} from './local-shops.js'
 import {shopfronts} from './shopfronts.js'
-import {createBuildings} from './buildings.js?v=city20'
-import {createVehicle,busDisplay} from './vehicles.js?v=city20'
-import {createPerson,createDog} from './people.js?v=city20'
-import {createCrowd} from './crowd.js?v=city20'
-import {walker} from './indoor-kit.js?v=city20'
-import {tarnovoScene} from './tarnovo-scene.js?v=city20'
+import {createBuildings} from './buildings.js?v=motors21'
+import {createVehicle,busDisplay,vehicleSkin} from './vehicles.js?v=motors21'
+import {createPerson,createDog} from './people.js?v=motors21'
+import {createCrowd} from './crowd.js?v=motors21'
+import {walker} from './indoor-kit.js?v=motors21'
+import {tarnovoScene} from './tarnovo-scene.js?v=motors21'
 import {schoolParking} from './school-parking.js?v=street2'
-import {landmarks} from './landmarks.js?v=city20'
-import {streets,softenForeground} from './streets.js?v=city20'
+import {landmarks} from './landmarks.js?v=motors21'
+import {streets,softenForeground} from './streets.js?v=motors21'
 import {clamp,walk,dist,turn} from './world.js'
 
-import {effects} from './effects.js?v=city20'
-import {frameBudget,renderRatio,interiorRatio} from './quality.js?v=finish1'
+import {effects} from './effects.js?v=motors21'
+import {frameBudget,renderRatio,interiorRatio} from './quality.js?v=motors21'
 import {panorama,daylight,sunset} from './horizon.js?v=city20'
 
 // The underbody and four tyre patches share one decal and shadow draw.
@@ -147,7 +148,7 @@ function goalPost(scene,reduced){
  }
 }
 export function graphics(canvas,game,low,photo=null){
- loadFaces();loadFabric()
+ loadFaces();loadFabric();loadRoadCars()
  const renderer=new T.WebGLRenderer({canvas,antialias:!low,powerPreference:'high-performance',alpha:false})
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(56,1,.06,850)
  // The mirror camera lives below street level. Its view must never include
@@ -288,20 +289,26 @@ export function graphics(canvas,game,low,photo=null){
   }
  })
  function individual(v,i){
-  let model,position,current,broken=0,raised=false,swing=0
+  let model,position,current,skin,broken=0,raised=false,swing=0
   const traffic=game.traffic.includes(v),bus=v.type==='bus',long=bus||v===game.tram
   let cheap=low&&traffic||v.type==='car'&&!traffic&&i>8
   function draw(dt,p,brake){
    const range=v.batch?(low?86:135):v.row?(low?88:132):(low?128:198)
-   const visible=(p.x-v.x)**2+(p.z-v.z)**2<range*range
+   const d2=(p.x-v.x)**2+(p.z-v.z)**2,visible=d2<range*range
    if(!visible){if(position)position(false);return}
    const occupied=bus||traffic&&!v.taken||game.ride===v
    // Only the car being used needs a movable door, blades and wheel hubs.
    const action=game.carAction?.car===v?game.carAction:null
    const hinge=action&&(action.kind==='enter'||action.kind==='exit')?action.side:v.brokenWindow||0
-   if(hinge!==swing||cheap&&(v===game.ride||action||v.wipers||v.brokenWindow)||
+   const spec=vehicleSkin(v.type,v.bodyNumber??i+1)
+   const detailed=v===game.ride||action||v.wipers||v.brokenWindow
+   const threshold=(quality==='high'?13:low?6:8)+(model&&!cheap?2:0)
+   const far=low?25:37
+   const simple=detailed?false:v.type!=='car'?cheap:
+    d2>(far+(cheap===2?-4:0))**2&&!v.damage?2:d2>threshold*threshold
+   if(hinge!==swing||cheap!==simple||spec!==skin||
       broken!==(v.brokenWindow||0)||raised!==!!v.wipers){
-    draw.remove();model=current=null;cheap=false
+    draw.remove();model=current=position=null;cheap=simple;skin=spec
     broken=v.brokenWindow||0;raised=!!v.wipers;swing=hinge
    }
    if(!model){
@@ -366,8 +373,10 @@ export function graphics(canvas,game,low,photo=null){
  // Lower the actual depth cost, preserving the density of contact shadows
  // around the subject. Changing map type mid-drive would recompile materials.
  function shadowBudget(){
-  const lean=quality==='light'||level>=2
-  const side=lean?(low?640:1024):low?1024:2048,radius=lean?19:29
+  const lean=quality==='light'||level>=1
+  const medium=quality==='auto'&&level===1
+  const side=medium?(low?832:1536):lean?(low?640:1024):low?1024:2048
+  const radius=medium?24:lean?19:29
   if(sun.shadow.mapSize.x===side)return
   sun.shadow.mapSize.setScalar(side)
   sun.shadow.map?.dispose()
@@ -391,10 +400,10 @@ export function graphics(canvas,game,low,photo=null){
   const floor=surface?.y??step
   const incline=trip?trip.path.sample(trip.s+Math.cos(p.yaw-surface.yaw)*.5).y-floor:0
   key.intensity=trip?1.33:.35*(1-(game.district?.night||0))
-  const lean=quality==='light'||level>=2
+  const lean=quality==='light'||level>=1
   buildings(p.x,p.z,lean)
-  signs(p.x,p.z);stores(p.x,p.z);outlets(p.x,p.z);pumps(p.x,p.z)
-  fences(p.x,p.z);parks(p.x,p.z);west(p,time);drawPlans(p,trip||game.nav?.field)
+  stores(p.x,p.z);outlets(p.x,p.z);pumps(p.x,p.z)
+  parks(p.x,p.z);west(p,time);drawPlans(p,trip||game.nav?.field)
   damage.update(p,game.time)
   if(revision!==city.damage.revision){
    revision=city.damage.revision;renderer.shadowMap.needsUpdate=true
@@ -591,7 +600,8 @@ export function graphics(canvas,game,low,photo=null){
   camera.userData.wipe=p.wipe
   dashboard(driver?p.type:null,p.speed,p.steering||0,dt,camera.aspect)
   props({dt,time,p,low:low||lean,driver,cabin,trip,reduced,sun,sunPosition,daylight,sunset,fill,braking})
-  if(time-lastShadow>(lean?(low?.18:.14):low?.095:.043)||snap||time<lastShadow){
+  const shadowInterval=lean?(low?.145:.11):low?.095:quality==='high'?.043:.064
+  if(time-lastShadow>shadowInterval||snap||time<lastShadow){
    sun.target.position.set(p.x,0,p.z)
    sun.position.copy(sunPosition).multiplyScalar(118).add(sun.target.position)
    lastShadow=time;renderer.shadowMap.needsUpdate=true
@@ -603,9 +613,11 @@ export function graphics(canvas,game,low,photo=null){
   pins=lights(visibleSites,p,camera,time,game.nav?.field&&game.nav)
   camera.updateMatrixWorld()
   const view=streetView(camera)
+  fences(p.x,p.z,view);signs(p.x,p.z,view)
   ground(p.x,p.z,game.trafficTime,snap||shutter,homeWalk,view,lean)
-  sky(camera,time,district?.night||0,view,lean)
-  parking.submit(view,p,lean)
+  sky(camera,time,district?.night||0,view,lean||quality!=='high')
+  hero.userData.detail(true,false,quality!=='high'&&!snap&&camera.position.distanceToSquared(hero.position)>3.15**2)
+  parking.submit(view,p,lean,quality==='high')
   fx.reflect.storm.snow.value=!trip&&district?.weather===3?1:0
   // Deep in the concourse only the local travellers, player and passage
   // are visible. Draw at room resolution without the sky or street passes.

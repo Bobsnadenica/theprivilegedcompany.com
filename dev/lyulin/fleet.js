@@ -1,3 +1,4 @@
+import {roadModel,importedRoof} from './road-cars.js?v=motors21'
 // Local +Z points towards the front. Build each body as one shared mesh.
 // Body dimensions exclude mirrors, aerials and the taxi beacon. Ground is y=0.
 // Source sheets in README. These original meshes have fictional plates and liveries.
@@ -39,9 +40,11 @@ export const profiles=Object.fromEntries(variants.map(name=>[name,profile(name)]
 profiles.hatch={roof:1.545,belt:.96,rear:-1.89,tip:-1.52,top:.244}
 export function carSurface(car,x,z){
  const style=variant(car.batch??car.bodyNumber??(car.id??0)+1)
+ const depth=(x-car.x)*Math.sin(car.yaw)+(z-car.z)*Math.cos(car.yaw)
+ if(roadModel(style))return importedRoof(style,depth)
  const {belt,roof,tip,top,rear}=profiles[style]
  const fit=proportions[style]
- const along=((x-car.x)*Math.sin(car.yaw)+(z-car.z)*Math.cos(car.yaw))*(fit?fit[0][0]/fit[1][0]:1)
+ const along=depth*(fit?fit[0][0]/fit[1][0]:1)
  const slope=Math.max(0,Math.min(1,(along-rear)/(tip-rear),(1-along)/(1-top)))
  return (belt+(roof+.015-belt)*slope)*(fit?fit[1][2]/fit[0][2]:1)
 }

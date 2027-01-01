@@ -411,3 +411,8 @@ body[data-pursuit=death] #hud>:not(#defeat),body:is([data-ride=shop],[data-ride=
 body[data-residence] #message {top:calc(var(--top) + 82px);max-width:min(86vw,440px);pointer-events:none}
 body[data-residence] #retail .station-title {max-width:calc(100% - 132px)}
 body[data-residence] #retail .station-title small {white-space:normal}
+
+/* Optional frame counter lives inside the existing radar control. */
+#frameMeter{position:absolute;left:50%;bottom:11%;transform:translateX(-50%);white-space:nowrap;pointer-events:none;
+ font:700 11px/1.5 system-ui,sans-serif;font-variant-numeric:tabular-nums;background:#071e2de8;color:#adf2e8;border-radius:8px;padding:0 6px}
+#fpsToggle{width:20px;height:20px;accent-color:var(--mint,#65e6da);cursor:pointer}

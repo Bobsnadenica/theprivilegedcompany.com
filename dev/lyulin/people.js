@@ -1,4 +1,4 @@
-import {fitPortrait} from './faces.js?v=city20'
+import {fitPortrait} from './faces.js?v=motors21'
 import {tailored} from './tailoring.js?v=city20'
 import {vertices,triangles} from './portrait.js?v=real1'
 import {stride} from './gait.js'
