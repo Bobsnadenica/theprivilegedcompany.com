@@ -35,6 +35,13 @@ h1 strong{font-size:.76em;letter-spacing:-.068em;color:var(--yellow);font-weight
 #osm{position:fixed;bottom:0;right:0;padding:4px 9px;border-radius:9px 0 0;background:#112542dc;font-size:10px;letter-spacing:.03em}
 #hud{pointer-events:none;touch-action:none}
 #hud button,.touch>*{pointer-events:auto}
+/* Inset the visible controls without shrinking the area that accepts a tap. */
+.right .round{
+ border:4px solid transparent;background-color:#0b1c30d9;background-clip:padding-box;
+ box-shadow:inset 0 0 0 1px var(--rim,#f2faff40)
+}
+.right .round svg{width:19px;height:19px;stroke-width:1.9}
+.right .round:active{background-color:#224463}
 #job{position:absolute;left:var(--edge);top:var(--top);padding:13px 20px 16px 14px;gap:12px;max-width:min(445px,55%);overflow:hidden}
 #task{font-size:17px}
 .small,#counter{font-size:11px;text-transform:uppercase;letter-spacing:.12em;color:var(--yellow);font-weight:850}
@@ -57,7 +64,7 @@ h1 strong{font-size:.76em;letter-spacing:-.068em;color:var(--yellow);font-weight
 #hint{bottom:var(--bottom);padding:10px 15px;gap:14px;font-size:13px}
 #message{top:var(--top);max-width:38vw;padding:11px 20px;opacity:0;transition:opacity .25s;color:#fff4cc}
 #message.on{opacity:1}
-#action{bottom:calc(var(--bottom) + 64px)}
+#action{bottom:calc(var(--bottom) + 64px);padding:9px 16px;min-height:44px;font-size:14px;box-shadow:0 2px 6px #03142b30}
 #action:hover{transform:translateX(-50%)}
 kbd{border-radius:5px;border:1px solid #ffffff60;background:#ffffff20;font:800 13px Manrope,Arial;padding:2px 6px}
 #action kbd{background:var(--ink);padding:4px 8px;color:white}
@@ -89,23 +96,34 @@ h2{font-size:clamp(24px,3vw,34px);line-height:1.18;letter-spacing:-.045em;margin
  :root{--edge:max(12px,env(safe-area-inset-left),env(safe-area-inset-right));--top:max(11px,env(safe-area-inset-top))}
  #hint,#action kbd,#stamp,#street{display:none}
  .touch{display:block}
- #stick,.touch button{position:absolute;touch-action:none;background:#10233da6;border-radius:50%;box-shadow:0 0 0 2px #fff9,inset 0 0 0 2px #0c193571;color:var(--cream);font-weight:850;font-size:18px}
- #stick{width:114px;height:114px;bottom:calc(var(--bottom) + 8px);left:calc(var(--edge) + 13px);background:radial-gradient(circle,#12264180,#10233daa)}
- #stick i{display:block;position:absolute;left:34px;top:34px;width:46px;height:46px;border-radius:50%;background:#fff7d9;box-shadow:0 3px 6px #05122177}
- .touch button{width:62px;height:62px;right:var(--edge);bottom:calc(var(--bottom) + 6px);font-size:14px}
- .touch #gas{bottom:calc(var(--bottom) + 81px);background:#f8bf39;color:var(--ink);font-size:22px}
- .touch #honk{bottom:calc(var(--bottom) + 82px);right:calc(var(--edge) + 76px)}
- .touch #jump{right:calc(var(--edge) + 76px)}
+ #stick,.touch button{
+  position:absolute;touch-action:none;border-radius:50%;border:4px solid transparent;
+  background-color:#0b1c30c7;background-clip:padding-box;
+  box-shadow:inset 0 0 0 1px var(--rim,#f4fbff7a),inset 0 2px 8px #ffffff0a;
+  color:#fffaf0;font:750 12px/1.1 Manrope,Arial,sans-serif
+ }
+ #stick{width:114px;height:114px;bottom:calc(var(--bottom) + 8px);left:calc(var(--edge) + 8px);border-width:9px;background-color:#091a304d}
+ #stick i{display:block;position:absolute;inset:0;margin:auto;width:32px;height:32px;border-radius:50%;background:#fffaf0f2;box-shadow:0 2px 5px #05122155,0 0 0 5px #ffffff1a}
+ .touch button{width:60px;height:60px;right:var(--edge);bottom:calc(var(--bottom) + 10px)}
+ .touch #gas{bottom:calc(var(--bottom) + 76px);background-color:#ffcf61;color:var(--ink);font-size:18px}
+ .touch #honk{bottom:calc(var(--bottom) + 76px);right:calc(var(--edge) + 66px);font-size:11.5px}
+ .touch #jump{right:calc(var(--edge) + 66px)}
  body[data-ride=foot] .touch button:not(#jump){display:none}
- body[data-ride=foot] .touch #jump{right:calc(var(--edge) + 12px);width:78px;height:78px}
- #action{bottom:calc(var(--bottom) + 160px);font-size:15px;min-height:42px}
+ body[data-ride=foot] .touch button{width:62px;height:62px}
+ body[data-ride=foot] .touch #jump{right:calc(var(--edge) + 12px)}
+ body[data-ride=foot] .touch #jump::before{
+  content:"";display:block;width:9px;height:9px;margin:6px auto 2px;
+  border:solid currentColor;border-width:2px 2px 0 0;transform:rotate(-45deg);border-radius:2px
+ }
+ #action{bottom:calc(var(--bottom) + 150px);font-size:13px;border:4px solid transparent;background-clip:padding-box;box-shadow:none;padding:7px 13px}
  #job{padding:10px 12px;max-width:calc(100% - 166px);border-radius:12px}
  #counter{font-size:10px;letter-spacing:.04em}
  #task{font-size:14px}
  #advice{font-size:11px}
  #clock{top:calc(var(--top) + 53px);bottom:auto;font-size:14px;padding:5px 9px;gap:8px}
  #speed,#timer{font-size:12px}
- #radar{width:min(23vw,21vh,134px);bottom:calc(var(--bottom) + 150px);border-width:2px}
+ #hud{--radar-size:min(23vw,21vh,134px)}
+ #radar{width:var(--radar-size);bottom:calc(var(--bottom) + 150px);border-width:1px}
  #radar span{font-size:11px;line-height:17px;width:17px;height:17px}
  #message{top:15%;max-width:68vw;font-size:13px}
  .right{gap:6px}
@@ -122,8 +140,9 @@ h2{font-size:clamp(24px,3vw,34px);line-height:1.18;letter-spacing:-.045em;margin
  #action{bottom:calc(var(--bottom) + 5px)}
  #message{top:4%;max-width:32vw;font-size:12px;padding:8px}
  #job{max-width:36%}
- .touch #gas,.touch #honk{bottom:calc(var(--bottom) + 68px)}
- .touch button{width:52px;height:52px}
+ .touch #gas,.touch #honk{bottom:calc(var(--bottom) + 70px)}
+ .touch button,body[data-ride=foot] .touch button{width:56px;height:56px}
+ .touch #honk,.touch #jump{right:calc(var(--edge) + 60px)}
 }
 @media(max-width:365px){.intro p{font-size:14px}.intro .actions .primary,.intro .actions .pill{padding:11px 14px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -143,7 +162,7 @@ h2{font-size:clamp(24px,3vw,34px);line-height:1.18;letter-spacing:-.045em;margin
  #radar{bottom:calc(var(--bottom) + 60px)}
  #street{font-size:11px}
 }
-#camera[aria-pressed=true]{color:var(--yellow);border-color:#ffcc42b0}
+#camera[aria-pressed=true]{color:var(--yellow);--rim:#ffcc42b0}
 #limit{display:grid;place-items:center;min-width:32px;height:32px;border:4px solid #d8332b;background:white;color:#1b222a;font:900 15px/1 Manrope,Arial,sans-serif;border-radius:100%}
 @media(pointer:coarse),(max-width:800px){
  #job{max-width:calc(100% - 216px)}

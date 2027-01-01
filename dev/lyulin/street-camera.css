@@ -47,7 +47,14 @@ body:not([data-ride=foot]) #hud :is(#snap,#lastShot,#dialogue,#shutter),body[dat
  #dialogue span{font-size:10px}
  #dialogue strong{font-size:14px}
  #shutter{inset:30% 10%}
- #action.lift-wipers{font-size:13px;max-width:56vw;padding:9px 10px}
+ #action.lift-wipers{font-size:13px;padding:7px 10px}
+}
+@media (max-width:500px) and (min-height:501px){
+ /* Center the action in the same lane as the vehicle choices, beside the radar. */
+ body[data-ride=foot]:not([data-passage]) #action{
+  left:calc(50% + var(--radar-size) / 2 + 4px);
+  max-width:calc(100% - var(--edge) * 2 - var(--radar-size) - 8px)
+ }
 }
 @media (max-height:500px){
  #snap{width:44px;top:calc(var(--top) + 48px);padding:0}
@@ -70,7 +77,7 @@ body:not([data-ride=foot]) :is(#otherWipers,#wiperAim),body[data-passage] :is(#o
 body[data-car-action] #hud :is(.touch,#hint,#targetCue,#beacons,#receipt,#entranceCue,#advice,#aim){visibility:hidden}
 body:not([data-ride=foot]) #takeCar,body[data-passage] #takeCar{display:none}
 @media (pointer:coarse),(max-width:800px){
- #takeCar{bottom:calc(var(--bottom) + 218px);padding:9px 14px;font-size:13px}
+ #takeCar{bottom:calc(var(--bottom) + 204px);padding:7px 12px;font-size:12px}
  #takeCar kbd{display:none}
  #otherWipers{top:auto;bottom:calc(var(--bottom) + 276px);right:50%;transform:translateX(50%);white-space:nowrap;font-size:13px}
  #otherWipers kbd{display:none}
@@ -101,15 +108,17 @@ body:not([data-ride=foot]) #takeCar,body[data-passage] #takeCar{display:none}
 }
 @media(pointer:coarse),(max-width:800px){
  #vehicleActions:has(#snap.pedal,#otherWipers:not([hidden])){
-  bottom:calc(var(--bottom) + 218px);gap:5px;width:auto;transform:none;
-  left:calc(var(--edge) + min(23vw,21vh,134px) + 8px);right:var(--edge);
-  max-width:395px;margin:auto
+  bottom:calc(var(--bottom) + 204px);gap:6px;width:auto;transform:none;
+  left:calc(var(--edge) + var(--radar-size) + 8px);right:var(--edge);
+  max-width:350px;margin:auto
  }
  #vehicleActions:has(#snap.pedal,#otherWipers:not([hidden])) button{
-  flex:1;min-width:0;max-width:175px;min-height:48px;flex-direction:column;white-space:normal;
-  text-wrap:balance;font-size:12px;text-align:center;line-height:1.13;padding:6px 2px;gap:3px
+  flex:1;min-width:0;max-width:126px;min-height:44px;flex-direction:column;white-space:normal;
+  text-wrap:balance;font-size:11.5px;font-weight:750;text-align:center;line-height:1.13;
+  padding:4px 2px;gap:2px;border-radius:13px;box-shadow:none
  }
- #vehicleActions #snap.pedal svg{width:21px;height:21px}
+ #vehicleActions #snap.pedal{color:#92ffe3;background:#0a302ee0;border-color:#96ebcd88}
+ #vehicleActions :is(#snap.pedal,#takeCar,#otherWipers) svg{width:17px;height:17px}
  #vehicleActions:has(#otherWipers:not([hidden])) #takeCar{color:#fff7e2;border-color:#accbd2}
 }
 @media(max-height:520px) and (orientation:landscape){

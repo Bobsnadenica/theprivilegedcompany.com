@@ -10,10 +10,9 @@
 body:not([data-ride=foot]) #bmx,body[data-pursuit] #bmx,
 body[data-bike] #hud .touch #punch,body #hud #wheelie{display:none}
 body[data-bike][data-ride=foot] #hud .touch #wheelie{
- display:block;bottom:calc(var(--bottom) + 105px);right:calc(var(--edge) + 18px);width:66px;height:66px;
- font-size:13px;font-weight:850;line-height:1.05;border-color:#96ebcd
+ display:block;font-size:11px;line-height:1.05;--rim:#96ebcd
 }
-body[data-bike] #hud #wheelie.held{background:#85f5d6;color:#102334}
+body[data-bike] #hud #wheelie.held{background-color:#85f5d6;color:#102334}
 body[data-bike] #bmx{top:calc(var(--top) + 60px)}
 body[data-bike] #timer{display:none}
 @media (pointer:coarse),(max-width:800px),(max-height:500px){
@@ -37,9 +36,6 @@ body[data-bike][data-ride=foot] #ring{display:flex;position:absolute;top:calc(va
  body[data-ride=foot]:has(#bmx:not([hidden])) #job{max-width:31%}
  body[data-ride=foot]:has(#bmx:not([hidden])) #radar{
   left:var(--edge);right:auto;top:calc(var(--top) + 80px);width:min(21vh,100px)
- }
- body[data-bike][data-ride=foot] #hud .touch #wheelie{
-  bottom:calc(var(--bottom) + 13px);right:calc(var(--edge) + 107px);width:60px;height:60px
  }
  body[data-bike][data-ride=foot] #ring{top:calc(var(--top) + 100px);right:calc(var(--edge) + 57px)}
 }

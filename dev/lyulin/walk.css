@@ -4,11 +4,11 @@ body:is([data-ride=car],[data-ride=van]) #stick {display:none}
 @media (pointer:coarse),(max-width:800px){
  body:is([data-ride=car],[data-ride=van]) #hud .steer {
   display:block;left:var(--edge);right:auto;bottom:calc(var(--bottom) + 10px);
-  width:clamp(52px,16vw,75px);height:clamp(62px,19vw,76px);border-radius:20px;
-  font:800 36px/1 Arial,sans-serif;background:#10233dd9
+  width:clamp(54px,16vw,64px);height:60px;border-radius:20px;
+  font:600 27px/1 Arial,sans-serif
  }
- body:is([data-ride=car],[data-ride=van]) #hud #right {left:calc(var(--edge) + clamp(52px,16vw,75px) + 11px)}
- #hud .touch button.held,#hud .touch .steer.held {background:var(--yellow);color:var(--ink);box-shadow:0 0 0 3px #fff}
+ body:is([data-ride=car],[data-ride=van]) #hud #right {left:calc(var(--edge) + clamp(54px,16vw,64px) + 4px)}
+ #hud .touch button.held {background-color:var(--yellow);color:var(--ink);--rim:white;scale:.94}
 }
 body[data-ride=metro] #hud :is(#job,#beacons,#inspect,#receipt,#street,#radar,#clock,#aim,#camera,#atlas,.touch button) {display:none}
 body[data-ride=metro] #message {top:30%}
@@ -223,19 +223,18 @@ body[data-passage] :is(#aim,#receipt,#beacons,#jump,#inspect,#camera,#limit){dis
 body[data-passage] #job,body[data-metro-door] #job{height:auto;min-height:var(--head)}
 body[data-passage] #job{padding-right:10px}
 body[data-passage] #job #advice,body[data-metro-door]:has(#receipt.folded,#receipt[hidden]) #job #advice{display:block;color:#ffdf8d;white-space:normal;line-height:1.25;font-size:12px;padding-top:3px}
-body[data-metro-door] #action{padding:10px 18px;font-size:14px;min-height:40px;background:#102338ed;color:#ffe9ac;border:1px solid #ffd57380;box-shadow:none}
+body[data-metro-door] #action{background-color:#0b1c30e3;color:#ffe9ac;box-shadow:inset 0 0 0 1px #ffd57380}
 .site-tag.funded .tag-amount{font-variant-numeric:tabular-nums;white-space:normal;overflow:visible}
 
 /* Street encounters share the movement controls. Keep the financial
    markers interactive and leave the centre of the view unobstructed. */
 body:not([data-ride=foot]) #punch,body[data-passage] #punch{display:none}
+body[data-ride=foot] .touch :is(#punch,#wheelie){right:calc(var(--edge) + 12px);bottom:calc(var(--bottom) + 80px)}
 body[data-ride=foot]:not([data-passage]) .touch #punch{
- display:flex;flex-direction:column;justify-content:center;align-items:center;gap:2px;
- right:calc(var(--edge) + 18px);bottom:calc(var(--bottom) + 105px);
- width:66px;height:66px;background:#0f2239cf;font-size:13px
+ display:flex;flex-direction:column;justify-content:center;align-items:center;gap:1px
 }
-#punch svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
-#hud .touch #punch.ready{color:#152236;background:#ffcf61;box-shadow:0 0 0 2px #fff,0 0 16px #f4ae4970}
+#punch svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#hud .touch #punch.ready{color:var(--ink);background-color:#ffcf61;--rim:#fffa}
 #targetCue,#pursuit{position:absolute;pointer-events:none;width:max-content;font-weight:800;box-shadow:0 4px 14px #06112440}
 #targetCue{color:#ffdc81;background:#0c1a2ded;border:1px solid #ffc756bc;border-radius:20px;transform:translate(-50%,-100%);padding:4px 10px;font-size:12px}
 #pursuit:not([hidden]){display:grid;grid-template-columns:auto auto;align-items:center;gap:4px 9px}
@@ -270,7 +269,9 @@ body[data-pursuit]:has(#message.on) #beacons{visibility:hidden}
  body[data-pursuit]:not([data-ride=foot]) #message{top:calc(var(--top) + 180px)}
 }
 @media(max-height:500px){
- body[data-ride=foot]:not([data-passage]) .touch #punch{bottom:calc(var(--bottom) + 13px);right:calc(var(--edge) + 107px);width:60px;height:60px}
+ /* Leave the right side for the speed display and pedals on short screens. */
+ body:is([data-ride=car],[data-ride=van]) #radar{left:var(--edge);right:auto;top:auto;bottom:calc(var(--bottom) + 94px)}
+ body[data-ride=foot] .touch :is(#punch,#wheelie){bottom:calc(var(--bottom) + 10px);right:calc(var(--edge) + 76px)}
  #pursuit{top:calc(var(--top) + 53px);padding:6px 10px;gap:5px;font-size:12px}
  #wantedStars i{width:16px;height:16px}
  body[data-pursuit] #message{top:calc(var(--top) + 111px)}
@@ -347,7 +348,7 @@ body:not([data-ride=foot]) #entranceCue {display:none}
 #wear:empty {display:none}
 #clock :is(#rear,#taxi){border-radius:9px;min-height:36px;padding:5px 9px;font-size:13px;font-weight:800;touch-action:none}
 #taxi{color:#10233d;background:#ffcd5e;line-height:1.05}
-#hud .touch #reverse{font-size:16px;font-weight:850;white-space:nowrap;padding:0}
+#hud .touch #reverse{font-size:13px;font-weight:800;white-space:nowrap;padding:0}
 @media (max-width:680px),(pointer:coarse){
  #clock #taxi{max-width:88px;font-size:12px}
 }
