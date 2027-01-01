@@ -3,7 +3,7 @@ import {roomLight} from './room-light.js?v=finish1'
 import {clamp,dist,walk,rand} from './world.js'
 import {interior,interiorKit,walker,follow,batch} from './indoor-kit.js?v=finish1'
 import {decorate,paving,finish} from './finishes.js?v=finish1'
-import {kilim,windows,landings,study,entryway,library} from './household.js?v=finish1'
+import {kilim,windows,landings,study,entryway,library} from './household.js?v=finish2'
 import {H,TOP,FRONT,BACK,DOOR,frontDoor,footing} from './residence.js?v=morning1'
 
 const pi=Math.PI,teal=0x608580,cream=0xf2e5ce,iron=0x42494b,brass=0xc89555,oak=0x9a613d

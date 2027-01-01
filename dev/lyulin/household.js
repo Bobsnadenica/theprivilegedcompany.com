@@ -77,6 +77,8 @@ export function windows(kit,accent){
   attr.setXYZ(i,x*(1.07-v*.14),v,Math.sin(36*x+v*.35)*.067+Math.cos(9*x+v)*.026)
  }
  curtain.computeVertexNormals()
+ // The front of the sill is at 20.36. Allow 9.3 cm for the deepest pleat.
+ const rail=20.22
  const folds=batch(scene,linen,curtain)
  const voile=texture(256,512,(c,w,h)=>{
   const light=c.createLinearGradient(0,0,w,0)
@@ -99,11 +101,11 @@ export function windows(kit,accent){
     box(0x584d43,x,y+1.665+a*.82,20.791,1.23,.013,.018)
    }
    tube(0xfaf5e9,u+k*.054,y+1.6,20.742,.028,.157,.028)
-   folds(accent,u+k*1.26,y+1.56,20.38,.68,2.97,1)
-   veils(0xfff9f1,u+k*.65,y+1.66,20.57,1.316,2.68,.1)
-   for(let i=0;i<7;i++)tube(0x827668,u+k*(.98+i*.088),y+3.09,20.38,.027,.093,.027)
+   folds(accent,u+k*1.26,y+1.56,rail,.68,2.97,1)
+   veils(0xfff9f1,u+k*.65,y+1.94,20.57,1.316,2.12,.1)
+   for(let i=0;i<7;i++)tube(0x827668,u+k*(.98+i*.088),y+3.09,rail,.027,.093,.027)
   }
-  wood(0xc59865,u,y+3.144,20.38,3.13,.061,.061)
+  wood(0xc59865,u,y+3.144,rail,3.13,.061,.061)
   paint(0xf3ebdb,u,y+.78,20.64,2.92,.1,.56)
   // Cast-iron radiator, valve, feed and return.
   for(const h of [.16,.616])tube(0xb2aaa0,u,y+h,20.68,.056,2.28,.056,Math.PI/2)
