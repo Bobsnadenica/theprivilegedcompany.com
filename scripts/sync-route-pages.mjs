@@ -133,7 +133,7 @@ for (const key of Object.keys(pageMeta)) {
 }
 
 // Use the public sharing links for projects with a separate preview page.
-const paths = [...locations, '/dev/bg/', '/dev/wreckshift/', '/share/lyulin/',
+const paths = [...locations, '/dev/bg/', '/dev/wreckshift/', '/dev/judicial-radar/', '/share/lyulin/',
   '/share/public-money/', '/share/moonhollow/', '/share/russian-roulette/'];
 await write('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">

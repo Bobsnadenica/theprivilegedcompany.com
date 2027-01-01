@@ -1,0 +1,332 @@
+[
+  {
+    "id": "blagoevgrad-os",
+    "name": "Окръжен съд – Благоевград",
+    "url": "https://blagoevgrad-os.justice.bg/",
+    "city": "Благоевград",
+    "point": [
+      88.4,
+      285.0
+    ]
+  },
+  {
+    "id": "burgas-os",
+    "name": "Окръжен съд – Бургас",
+    "url": "https://burgas-os.justice.bg/",
+    "city": "Бургас",
+    "point": [
+      517.1,
+      222.9
+    ]
+  },
+  {
+    "id": "varna-os",
+    "name": "Окръжен съд – Варна",
+    "url": "https://varna-os.justice.bg/",
+    "city": "Варна",
+    "point": [
+      558.3,
+      136.7
+    ]
+  },
+  {
+    "id": "vtarnovo-os",
+    "name": "Окръжен съд – Велико Търново",
+    "url": "https://vtarnovo-os.justice.bg/",
+    "city": "Велико Търново",
+    "point": [
+      338.8,
+      152.6
+    ]
+  },
+  {
+    "id": "vidin-os",
+    "name": "Окръжен съд – Видин",
+    "url": "https://vidin-os.justice.bg/",
+    "city": "Видин",
+    "point": [
+      65.9,
+      41.4
+    ]
+  },
+  {
+    "id": "vratsa-os",
+    "name": "Окръжен съд – Враца",
+    "url": "https://vratsa-os.justice.bg/",
+    "city": "Враца",
+    "point": [
+      133.7,
+      137.4
+    ]
+  },
+  {
+    "id": "gabrovo-os",
+    "name": "Окръжен съд – Габрово",
+    "url": "https://gabrovo-os.justice.bg/",
+    "city": "Габрово",
+    "point": [
+      306.0,
+      179.2
+    ]
+  },
+  {
+    "id": "dobrich-os",
+    "name": "Окръжен съд – Добрич",
+    "url": "https://dobrich-os.justice.bg/",
+    "city": "Добрич",
+    "point": [
+      552.9,
+      91.2
+    ]
+  },
+  {
+    "id": "kardzhali-os",
+    "name": "Окръжен съд – Кърджали",
+    "url": "https://kardzhali-os.justice.bg/",
+    "city": "Кърджали",
+    "point": [
+      310.9,
+      330.5
+    ]
+  },
+  {
+    "id": "kyustendil-os",
+    "name": "Окръжен съд – Кюстендил",
+    "url": "https://kyustendil-os.justice.bg/",
+    "city": "Кюстендил",
+    "point": [
+      48.3,
+      251.2
+    ]
+  },
+  {
+    "id": "lovech-os",
+    "name": "Окръжен съд – Ловеч",
+    "url": "https://lovech-os.justice.bg/",
+    "city": "Ловеч",
+    "point": [
+      247.1,
+      146.2
+    ]
+  },
+  {
+    "id": "montana-os",
+    "name": "Окръжен съд – Монтана",
+    "url": "https://montana-os.justice.bg/",
+    "city": "Монтана",
+    "point": [
+      101.8,
+      112.3
+    ]
+  },
+  {
+    "id": "pazardzhik-os",
+    "name": "Окръжен съд – Пазарджик",
+    "url": "https://pazardzhik-os.justice.bg/",
+    "city": "Пазарджик",
+    "point": [
+      208.9,
+      262.8
+    ]
+  },
+  {
+    "id": "pernik-os",
+    "name": "Окръжен съд – Перник",
+    "url": "https://pernik-os.justice.bg/",
+    "city": "Перник",
+    "point": [
+      80.8,
+      211.2
+    ]
+  },
+  {
+    "id": "pleven-os",
+    "name": "Окръжен съд – Плевен",
+    "url": "https://pleven-os.justice.bg/",
+    "city": "Плевен",
+    "point": [
+      236.7,
+      111.1
+    ]
+  },
+  {
+    "id": "plovdiv-os",
+    "name": "Окръжен съд – Пловдив",
+    "url": "https://plovdiv-os.justice.bg/",
+    "city": "Пловдив",
+    "point": [
+      250.5,
+      267.3
+    ]
+  },
+  {
+    "id": "razgrad-os",
+    "name": "Окръжен съд – Разград",
+    "url": "https://razgrad-os.justice.bg/",
+    "city": "Разград",
+    "point": [
+      425.1,
+      97.5
+    ]
+  },
+  {
+    "id": "ruse-os",
+    "name": "Окръжен съд – Русе",
+    "url": "https://ruse-os.justice.bg/",
+    "city": "Русе",
+    "point": [
+      370.0,
+      58.2
+    ]
+  },
+  {
+    "id": "silistra-os",
+    "name": "Окръжен съд – Силистра",
+    "url": "https://silistra-os.justice.bg/",
+    "city": "Силистра",
+    "point": [
+      497.1,
+      25.5
+    ]
+  },
+  {
+    "id": "sliven-os",
+    "name": "Окръжен съд – Сливен",
+    "url": "https://sliven-os.justice.bg/",
+    "city": "Сливен",
+    "point": [
+      404.9,
+      202.6
+    ]
+  },
+  {
+    "id": "smolyan-os",
+    "name": "Окръжен съд – Смолян",
+    "url": "https://smolyan-os.justice.bg/",
+    "city": "Смолян",
+    "point": [
+      246.2,
+      337.9
+    ]
+  },
+  {
+    "id": "stzagora-os",
+    "name": "Окръжен съд – Стара Загора",
+    "url": "https://stzagora-os.justice.bg/",
+    "city": "Стара Загора",
+    "point": [
+      335.6,
+      234.2
+    ]
+  },
+  {
+    "id": "targovishte-os",
+    "name": "Окръжен съд – Търговище",
+    "url": "https://targovishte-os.justice.bg/",
+    "city": "Търговище",
+    "point": [
+      428.5,
+      132.5
+    ]
+  },
+  {
+    "id": "haskovo-os",
+    "name": "Окръжен съд – Хасково",
+    "url": "https://haskovo-os.justice.bg/",
+    "city": "Хасково",
+    "point": [
+      329.8,
+      293.1
+    ]
+  },
+  {
+    "id": "shumen-os",
+    "name": "Окръжен съд – Шумен",
+    "url": "https://shumen-os.justice.bg/",
+    "city": "Шумен",
+    "point": [
+      463.7,
+      130.0
+    ]
+  },
+  {
+    "id": "yambol-os",
+    "name": "Окръжен съд – Ямбол",
+    "url": "https://yambol-os.justice.bg/",
+    "city": "Ямбол",
+    "point": [
+      421.6,
+      227.2
+    ]
+  },
+  {
+    "id": "sgs",
+    "name": "Софийски градски съд",
+    "url": "https://sgs.justice.bg/",
+    "city": "София",
+    "point": [
+      109.4,
+      201.9
+    ]
+  },
+  {
+    "id": "sofia-os",
+    "name": "Софийски окръжен съд",
+    "url": "https://sofia-os.justice.bg/",
+    "city": "София",
+    "point": [
+      109.4,
+      201.9
+    ]
+  },
+  {
+    "id": "burgas-as",
+    "name": "Апелативен съд – Бургас",
+    "url": "https://burgas-as.justice.bg/",
+    "city": "Бургас",
+    "point": [
+      517.1,
+      222.9
+    ]
+  },
+  {
+    "id": "varna-as",
+    "name": "Апелативен съд – Варна",
+    "url": "https://varna-as.justice.bg/",
+    "city": "Варна",
+    "point": [
+      558.3,
+      136.7
+    ]
+  },
+  {
+    "id": "vtarnovo-as",
+    "name": "Апелативен съд – Велико Търново",
+    "url": "https://vtarnovo-as.justice.bg/",
+    "city": "Велико Търново",
+    "point": [
+      338.8,
+      152.6
+    ]
+  },
+  {
+    "id": "plovdiv-as",
+    "name": "Апелативен съд – Пловдив",
+    "url": "https://plovdiv-as.justice.bg/",
+    "city": "Пловдив",
+    "point": [
+      250.5,
+      267.3
+    ]
+  },
+  {
+    "id": "sofia-as",
+    "name": "Софийски апелативен съд",
+    "url": "https://sofia-as.justice.bg/",
+    "city": "София",
+    "point": [
+      109.4,
+      201.9
+    ]
+  }
+]
