@@ -175,6 +175,7 @@ body[data-ride=foot] #job #advice {display:none}
 #start .intro{display:grid;align-items:center;grid-template-columns:1fr auto;gap:7px 3vw;margin:0;padding:24px 4vw calc(var(--bottom) + 10px);width:100%;text-align:left}
 #start .intro .actions{position:static;width:auto;grid-area:1/2/3/3;gap:10px;justify-content:center;flex-wrap:wrap}
 #start .intro p{display:block;position:static;margin:0;width:auto;padding:0;max-width:49em;color:#e1e9ed;font-size:clamp(13px,1vw,17px);text-wrap:pretty}
+#start .edition{border:1px solid #ffd46678;border-radius:4px;padding:.18em .4em;font-size:.95em;letter-spacing:.04em;line-height:1}
 #start .eyebrow{justify-content:start;color:#ffdc76;font-size:clamp(11px,.96vw,16px);letter-spacing:.1em}
 #start .pill{background:#0d202fea;border-color:#ebe9dc5e}
 #start .pill:hover{background:#285368}

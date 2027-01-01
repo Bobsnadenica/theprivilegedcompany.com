@@ -1,8 +1,8 @@
 import * as T from '../wreckshift/vendor/three.module.min.js'
 import {dist,walk,clamp,rand} from './world.js'
-const sunDay=new T.Color(0xfff1d8),sunSet=new T.Color(0xffb263),moon=new T.Color(0xc8d7ff)
-const fogDay=new T.Color(0xcfdbe3),fogSet=new T.Color(0xb2817b),fogDark=new T.Color(0x263957),snow=new T.Color(0xb8c9dd)
-const skyDay=new T.Color(0xe1eeff),skyDusk=new T.Color(0xb0c3f4),ground=new T.Color(0xb6ab99),earth=new T.Color(0x826770)
+const sunDay=new T.Color(0xffdeaf),sunSet=new T.Color(0xffb263),moon=new T.Color(0xc8d7ff)
+const fogDay=new T.Color(0xc0b8ad),fogSet=new T.Color(0xb2817b),fogDark=new T.Color(0x263957),snow=new T.Color(0xb8c9dd)
+const skyDay=new T.Color(0xe1eeff),skyDusk=new T.Color(0xb0c3f4),ground=new T.Color(0x999289),earth=new T.Color(0x826770)
 const ease=x=>{x=clamp(x,0,1);return x*x*(3-2*x)}
 // Bounded pools shared by the player and the nearest actors. Never create
 // geometry inside a frame or run an extra shadow pass for accessories.
@@ -76,15 +76,19 @@ export function streetEffects(scene,game,small,soften){
   const storm=d.weather===2
   const flash=storm&&!reduced&&!trip?Math.max(0,1-(time%17)*2.1):0
   sunPosition.copy(daylight).lerp(sunset,evening)
-  sunPosition.x*=Math.min(1,Math.max(-1,(d.hour-12)*.55))
+  // Raking light reveals the relief of the slabs and concrete. Travel
+  // around the sky over the afternoon, with no abrupt flip at noon.
+  const west=ease((d.hour-12)/5)
+  sunPosition.x*=1-2*west
+  sunPosition.z-=Math.sin(west*Math.PI)*.52
   sunPosition.y+=night*.12
   sunPosition.normalize()
   sun.color.copy(sunDay).lerp(sunSet,evening).lerp(moon,night)
-  sun.intensity=(2.12+.53*evening)*(1-.88*night)*(storm?.53:1)
+  sun.intensity=(3.05-.4*evening)*(1-.88*night)*(storm?.53:1)
   fill.color.copy(skyDay).lerp(skyDusk,evening)
   fill.groundColor.copy(ground).lerp(earth,evening)
-  fill.intensity=1.66-.79*evening-.29*night+flash*.72
-  scene.environmentIntensity=.4-.23*evening-.08*night
+  fill.intensity=1.14-.27*evening-.29*night+flash*.72
+  scene.environmentIntensity=.32-.15*evening-.08*night
   scene.fog.color.copy(fogDay).lerp(fogSet,evening).lerp(fogDark,night)
   if(d.weather===3)scene.fog.color.lerp(snow,.56*(1-night))
   else if(storm)scene.fog.color.lerp(fogDark,.36)

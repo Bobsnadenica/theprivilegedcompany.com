@@ -235,9 +235,25 @@ The fence follows the [school grounds](https://www.openstreetmap.org/way/1734057
 
 When updating the OSM export, check the plot and wing keys in `school56.js`. The collision model and map share the same fence segments. Test the direct approach, all three gates and the stairs with `node --test dev/lyulin/game.test.mjs`.
 
+### Lyulin City 2.0
+
+Start at [Lyulin metro, exit 1](https://www.theprivilegedcompany.com/share/lyulin/?lang=bg&place=metro-Lyulin) for the station scene. The service road, entrance canopy and shopfronts along Tsaritsa Yoanna have extra local detailing. The new skin, fabric, paint, glazing, tyre contact and atmospheric lighting are shared citywide. The local geometry and weathering are artistic approximations. They do not establish the condition or completion of any publicly funded work.
+
+The first frames and distant pedestrians use the lightweight face described below. A single optional 108,148-byte [head asset](textures/portraits.bin) adds eleven reusable appearances, eye closure and speech movement near the camera. Each face attaches to the existing head joint. Fingers, laces and faces can change detail independently of the underlying animation. A missing or malformed asset leaves the lightweight model usable.
+
+To rebuild the head, supply the hm08 OBJ linked below and two diffuse textures from the [CC0 MakeHuman skins02 pack](https://static.makehumancommunity.org/assets/assetpacks/skins02.html). Use MargaretToigo’s light Freckles map first and jartur69’s lighter middle-aged Slavic map second. The [offline compiler](tools/portraits.cjs) checks the three inputs and retains just the head positions, indices and sampled colours. With Node and pngjs available, run the following from the repository root.
+
+```sh
+node dev/lyulin/tools/portraits.cjs base.obj young_lightskinned_male_diffuse_Freckles.png Jartur_mid_old_Slavic_Male_with_Genitals_and_Beard_lsdif_lighter.png
+```
+
+[Vehicle reflections](textures/metro-reflection.webp) use a single 1024 × 512 equirectangular image rendered from the game at local coordinates (249.8, 1.51, −21.6) near the station. The image contains the game’s interpretation of the neighbourhood using the map and material credits on this page. The reflections follow the view angle and daylight. Surroundings in the reflection remain those of the station. Rain on the road still has its own reflection pass.
+
+Parked vehicles have three levels of detail. Moving or interacted-with vehicles retain their individual rig. A padded visibility check limits distant scenery behind the camera. In Auto mode slow frames reduce the shadow-map footprint and resolution, the number of relief rows, and distant decorative detail. Collision checks, mission locations and access to the register are independent of graphics quality. High detail retains the extra local shading and distance focus. Light mode bypasses the screen effects.
+
 ### Character and vehicle models
 
-Pedestrian faces use an adapted head from [MakeHuman hm08](https://github.com/makehumancommunity/makehuman/blob/3c701a8e52f09e69922e8b598d23be2d7dfc49e3/makehuman/data/3dobjs/base.obj) ([CC0](https://static.makehumancommunity.org/about/license.html), Data Collection AB, Joel Palmius and Jonas Hauquier, 2020). The head was cropped, simplified and quantized for the existing skeleton in [portrait.js](portrait.js). Clothing, hair, eyes, hands and the recording pose use the local character builder. Witnesses carry the handset on their palm joint. The shopping bag takes the other hand.
+The lightweight pedestrian faces use an adapted head from [MakeHuman hm08](https://github.com/makehumancommunity/makehuman/blob/3c701a8e52f09e69922e8b598d23be2d7dfc49e3/makehuman/data/3dobjs/base.obj) ([CC0](https://static.makehumancommunity.org/about/license.html), Data Collection AB, Joel Palmius and Jonas Hauquier, 2020). The head was cropped, simplified and quantized for the existing skeleton in [portrait.js](portrait.js). Clothing, hair, eyes, hands and the recording pose use the local character builder. Witnesses carry the handset on their palm joint. The shopping bag takes the other hand.
 
 [Motorpool](motorpool.js) draws three original body styles based on the [Golf IV](https://www.volkswagen-newsroom.com/en/golf-4-19972003-19476), [BMW 320i E46](https://www.bmwgroup-classic.com/en/models/bmw-classics/product-description-page.ad-94-1.bmw-320i-e46.html) and A4 B7. Parked and moving versions share body profiles and the existing vehicle atlas. The drawings below informed the in-game proportions. The models are approximations.
 

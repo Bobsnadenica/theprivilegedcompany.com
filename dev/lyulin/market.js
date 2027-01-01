@@ -1,5 +1,5 @@
 import * as T from '../wreckshift/vendor/three.module.min.js'
-import {interior,tileFloor,batch} from './indoor-kit.js'
+import {interior,tileFloor,batch} from './indoor-kit.js?v=city20'
 import {rand} from './world.js'
 
 // The two public-market pins come from streetscape.json. Stalls, traders,

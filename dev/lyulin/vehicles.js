@@ -1,9 +1,10 @@
+import {backgroundCar,carFinish} from './body-finish.js?v=city20'
 import {collisionShell} from './bodywork.js'
 import {doorway,blade} from './coachwork.js?v=real1'
 import * as T from '../wreckshift/vendor/three.module.min.js'
 
-import {models} from './motorpool.js?v=real1'
-import {fitBody,cityBus,passengerCar,variant} from './fleet.js?v=real1'
+import {models} from './motorpool.js?v=city20'
+import {fitBody,cityBus,passengerCar,variant,profiles} from './fleet.js?v=city20'
 
 // Metres, ground pivot, nose towards local +Z. One shared atlas for the fleet.
 const paint = -1, ivory = 0xfff0cc, trim = 0x243344, tyre = 0x171f2a, chrome = 0xb9c6c7
@@ -141,8 +142,8 @@ function atlas() {
    }
   }
   rect(0,176,w,25,'#253c51')
-  poly('#89cee91a',0,0,w,0,w,155,0,64)
-  for(const x of [w*.14,w*.25,w*.89])poly('#d7fafb19',x,0,x+18,0,x-72,h,x-90,h)
+  if(id==='riders'||id==='cabin')poly('#89cee91a',0,0,w,0,w,155,0,64)
+  if(id==='riders'||id==='cabin')for(const x of [w*.14,w*.25,w*.89])poly('#d7fafb19',x,0,x+18,0,x-72,h,x-90,h)
   rect(0,0,w,14,'#1d334976');rect(0,h-6,w,6,'#b6d9d65c')
   if(id==='cabin'||id==='riders'){
    const wash=lit.createLinearGradient(0,0,0,h)
@@ -318,7 +319,7 @@ function blendPanels(normal,pos,painted){
 
 function wheels(model,x,y,z,r,cheap,rail=false,faces=sides){
  const alloy=!rail&&r===.33
- const n=alloy?(cheap?12:20):cheap?10:16,step=2*Math.PI/n
+ const n=alloy?(cheap?12:30):cheap?10:16,step=2*Math.PI/n
  for(const s of faces){
   const pt=(off,rad,i)=>[s*(x+off*r),y+r*rad*Math.cos(step*i),z+r*rad*Math.sin(step*i)]
   for(let i=0;i<n;i++){
@@ -328,16 +329,36 @@ function wheels(model,x,y,z,r,cheap,rail=false,faces=sides){
    }
    if(alloy)ring(-.64,0,-.64,1,tyre)
    ring(-.64,1,-.12,1,tyre)
-   ring(-.12,1,0,.91,rail?chrome:0x2a2a33)
+   if(alloy&&!cheap){
+    ring(-.12,1,-.048,.972,0x1d1d1d)
+    ring(-.048,.972,0,.91,0x212123)
+   }else ring(-.12,1,0,.91,rail?chrome:0x24252a)
    ring(0,.91,0,.64,tyre)
    if(alloy){
+    if(!cheap){
+     ring(0,.64,.019,.607,0x899096)
+     ring(.019,.607,.011,.578,chrome)
+     ring(.011,.578,-.046,.525,0x161b22)
+     ring(-.046,.525,-.044,.437,0x333237)
+     ring(-.044,.437,-.044,.185,0x6a6865)
+     ring(.048,.184,.048,.095,0x919195)
+     ring(.048,.095,.048,0,0x25282c)
+     if(i%6===0){
+      for(const d of [-1,1]){
+       const u=i+d*1.35
+       model.quad(pt(.018,.606,u-s*.32),pt(.018,.606,u+s*.32),
+        pt(.052,.15,i+d*.58+s*1.06),pt(.052,.15,i+d*.58-s*1.06),chrome)
+      }
+      ring(.054,.153,.054,.107,0x343338)
+     }
+     continue
+    }
     ring(0,.64,.023,.562,0xacb5c3)
     ring(.013,.562,.013,0,0x293039)
-    if(i%(cheap?2:4)===0){
-     const u=s*(cheap?.45:.74)
+    if(i%2===0){
+     const u=s*.45
      model.quad(pt(.031,.58,i-u),pt(.031,.58,i+u),pt(.054,.109,i+u*1.7),pt(.054,.109,i-u*1.7),0xc9ccd1)
     }
-    if(!cheap)ring(.058,.167,.058,0,0xc0c6d0)
     continue
    }
    ring(0,.64,.024,.51,chrome)
@@ -643,14 +664,43 @@ function finish(base,color,n,occupied){
  out.boundingSphere=g.boundingSphere
  return out
 }
-export function createVehicle(type,color,number=1,cheap=false,broken=0,raised=false,swing=broken){
+function prepareMaterials(){
  if(!body){
   const {brakeMap,...maps}=atlas()
   body=new T.MeshStandardMaterial({...maps,vertexColors:true,metalness:1,roughness:1,
    emissive:0xffffff,emissiveIntensity:9.5})
   parked=body.clone();parked.emissiveIntensity=0
   brake=body.clone();brake.emissiveMap=brakeMap
+  for(const m of [body,parked,brake])carFinish(m)
  }
+}
+
+// A stationary car is one instance at each distance. Reuse the parked
+// atlas and the actual roof profile, omitting all moving parts and rigs.
+export function parkedBody(batch,color,tier){
+ prepareMaterials()
+ const style=variant(batch),root=new T.Group()
+ if(style==='taxi')color=0xffc620
+ fitBody(root,style)
+ if(tier===1){
+  const base=template(style,true,0,false,0)
+  return {scale:root.scale,geometry:finish(base,color,batch%24,false),material:parked}
+ }
+ const m=builder()
+ if(tier===0)backgroundCar(m,style,profiles[style])
+ else{
+  passengerCar(m,style,false,wheelArch)
+  const {y,z,slope}=m.windshield
+  for(const side of sides){
+   const h=side>0?.039:.009
+   blade(m,side,side*.655,y+h,z+.024+h*slope,slope)
+  }
+  for(const axle of [-1.31,1.31])wheels(m,.896,.33,axle,.33,false)
+ }
+ return {scale:root.scale,geometry:finish(m.finish(true),color,batch%24,false),material:parked}
+}
+export function createVehicle(type,color,number=1,cheap=false,broken=0,raised=false,swing=broken){
+ prepareMaterials()
  if(type==='car')type=variant(number)
  if(type==='taxi')color=0xffc620
  const root=new T.Group(),base=template(type,cheap,broken,raised,swing)

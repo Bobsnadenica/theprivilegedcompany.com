@@ -12,7 +12,11 @@ export function curbPose(car,model){
   const lift=(d,side)=>{
    const h=center+side*.77*Math.cos(a)-d*Math.sin(a)
    const k=clamp((h+.12)*4,0,1)*clamp(7-Math.abs(dz*c+dx*s+d*Math.cos(a)),0,1)
-   return .1135*k*k*(3-2*k)
+   // The edge stones have real height. Beyond the stone the walking
+   // surface is a textured plane. Settle the tyre back onto that plane
+   // instead of leaving it 11 cm in the air above the paving.
+   const lip=clamp((.55-h)*3.2,0,1)
+   return (.009+.1045*lip*lip*(3-2*lip))*k*k*(3-2*k)
   }
   const fl=lift(1.31,-1),fr=lift(1.31,1),rl=lift(-1.31,-1),rr=lift(-1.31,1)
   model.position.y+=(fl+fr+rl+rr)/4

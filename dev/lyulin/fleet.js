@@ -1,7 +1,7 @@
 // Local +Z points towards the front. Build each body as one shared mesh.
 // Body dimensions exclude mirrors, aerials and the taxi beacon. Ground is y=0.
 // Source sheets in README. These original meshes have fictional plates and liveries.
-import {models,streetCar} from './motorpool.js?v=real1'
+import {models,streetCar} from './motorpool.js?v=city20'
 const paint=-1,black=0x141d25,steel=0xadb6ba,white=0xffffff,carbon=0x2f373c
 const both=[-1,1]
 export const variants=['hatch','estate','sedan','tourer','saloon','suv','taxi']
@@ -35,7 +35,7 @@ function profile(style){
  const top=utility?.431:sport?.195:.274
  return {long,utility,taxi,sport,roof,belt,rear,tip,top}
 }
-const profiles=Object.fromEntries(variants.map(name=>[name,profile(name)]))
+export const profiles=Object.fromEntries(variants.map(name=>[name,profile(name)]))
 profiles.hatch={roof:1.545,belt:.96,rear:-1.89,tip:-1.52,top:.244}
 export function carSurface(car,x,z){
  const style=variant(car.batch??car.bodyNumber??(car.id??0)+1)

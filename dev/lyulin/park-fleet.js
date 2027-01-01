@@ -1,10 +1,17 @@
 import * as T from '../wreckshift/vendor/three.module.min.js'
-import {createVehicle} from './vehicles.js?v=real1'
-import {curbPose} from './parking.js'
+import {parkedBody} from './vehicles.js?v=city20'
+import {curbPose} from './parking.js?v=city20'
 
 // Share the shell, tyres and paint of stationary cars. Only a moving or
 // dented car needs independent geometry. The shadow batch follows the same
 // visibility test as the body; parked cars never take a shadow-map pass.
+// The player can interact with the full simulation at any distance.
+// Use hysteresis so standing on a radius never swaps the mesh every frame.
+export function parkedTier(d2,portable,last){
+ const near=(portable?9:13)+(last===2?2:0),mid=(portable?21:30)+(last===1?4:0)
+ return d2<near*near?2:d2<mid*mid?1:0
+}
+
 export function parkedFleet(scene,game,low,shadow,individual){
  const radius=low?86:135,groups=new Map(),moving=new Map()
  const dummy=new T.Object3D(),shade=new T.Object3D()
@@ -12,16 +19,15 @@ export function parkedFleet(scene,game,low,shadow,individual){
  shadows.frustumCulled=false;shadows.count=0
  scene.add(shadows)
  shade.rotation.x=-Math.PI/2
- function group(car){
-  const key=car.batch
+ const levels=new WeakMap()
+ function group(car,tier){
+  const key=car.batch*3+tier
   if(!groups.has(key)){
-   const template=createVehicle('car',car.color,key,true)
-   template.userData.setOccupied(false)
-   const {geometry,material}=template.children[0]
+   const {geometry,material,scale}=parkedBody(car.batch,car.color,tier)
    const body=new T.InstancedMesh(geometry,material,64)
    body.receiveShadow=true;body.frustumCulled=false;body.count=0
    scene.add(body)
-   groups.set(key,{body,scale:template.scale})
+   groups.set(key,{body,scale})
   }
   return groups.get(key)
  }
@@ -47,8 +53,8 @@ export function parkedFleet(scene,game,low,shadow,individual){
  function rebuild(){
   for(const {body} of groups.values())body.count=0
   shadows.count=0
-  for(const {car} of parked){
-   const {body,scale}=group(car)
+  for(const {car,tier} of parked){
+   const {body,scale}=group(car,tier)
    dummy.position.set(car.x,0,car.z);dummy.rotation.set(0,car.yaw,0,'YXZ')
    dummy.scale.copy(scale)
    if(car.curb)curbPose(car,dummy)
@@ -79,14 +85,17 @@ export function parkedFleet(scene,game,low,shadow,individual){
    }else draw(dt,p,brake)
   }
  }
- function submit(view){
+ function submit(view,p,lean=false){
   let count=0,dirty=false
   for(const car of candidates){
    // Includes the complete shadow plane, also for cars propped on kerbs.
    if(!view.includes(car.x,car.z,4.2))continue
+   const d2=(car.x-p.x)**2+(car.z-p.z)**2
+   const tier=parkedTier(d2,low||lean,levels.get(car))
+   levels.set(car,tier)
    const slot=parked[count]
-   if(!slot||slot.car!==car||slot.x!==car.x||slot.z!==car.z||slot.yaw!==car.yaw){
-    parked[count]={car,x:car.x,z:car.z,yaw:car.yaw}
+   if(!slot||slot.tier!==tier||slot.car!==car||slot.x!==car.x||slot.z!==car.z||slot.yaw!==car.yaw){
+    parked[count]={car,tier,x:car.x,z:car.z,yaw:car.yaw}
     dirty=true
    }
    count++

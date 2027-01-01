@@ -1,4 +1,4 @@
-import {metroRows} from './metro-parking.js?v=godech1'
+import {metroRows} from './metro-parking.js?v=city20'
 // The service lane beside Lyulin metro. OSM ways 88525240, 477866726
 // and 1241685528, public building description and references in README.
 import {walk,dist} from './world.js'
@@ -66,6 +66,17 @@ export function boulevardFace(g,s,e,fine,glass,storefront){
    for(const x of [m-1,m+.045])g.face(x,.14,x+.96,2.52,.087,0x88afbe,glass)
   }else{
    for(const x of [.15,step,2*step,4*step,5*step,w-.15])g.ledge(x-.15,x+.15,0,2.78,.197,stone)
+   // Recessed transom, dark glazing seals, stone joints and service grille.
+   g.face(m-1.11,2.13,m+1.11,2.19,.098,iron)
+   for(const side of [-1,1]){
+    const x=m+side*1.164
+    g.ledge(x-.034,x+.034,0,2.64,.134,0x6a7779)
+   }
+   for(let j=0;j<6;j++){
+    const x=step*(j+.5)
+    g.face(x-.69,2.4,x+.69,2.61,.051,iron)
+    for(const dy of [2.43,2.5,2.57])g.face(x-.63,dy,x+.63,dy+.021,.055,0x7d8786)
+   }
    for(const x of [m-.115,m+.115])g.ledge(x-.025,x+.025,.86,1.46,.17,0xe2d3ab)
   }
  }
@@ -94,6 +105,21 @@ export function boulevardFace(g,s,e,fine,glass,storefront){
     }
     if(!tower&&(j===0||j===3))g.face(l,y,l+.68,y+unit,.19,j===3?brick:stone)
    }
+   if(fine&&floor<5){
+    // Weathered sill undersides, angled blinds and offset mullions. All
+    // are part of the existing fine building cell, never separate meshes.
+    const bottom=y+(balcony?.14:.61)
+    g.ledge(l+.29,r-.29,bottom-.044,bottom,.194,0xa19d90)
+    g.face(l+.3,y+unit-.42,r-.3,y+unit-.27,.093,0x556064)
+    if((3*j+5*floor)%7<2){
+     const u=l+step*.54
+     const m=(floor+j)%2?[l+.36,u-.015]:[u+.09,r-.35]
+     const end=y+unit-.41
+     const drop=unit*(.14+.09*((3*j+floor)%4))
+     g.face(m[0],end-drop,m[1],end,.097,(floor+j)%3?0xbdb6a6:0x879ca5)
+     for(let k=1;k<6;k++)g.face(m[0],end-drop*k/6,m[1],end-drop*k/6+.021,.101,0x817e75)
+    }
+   }
    if(!balcony)continue
    const depth=tower?.45:1.04
    if(!fine){
@@ -102,6 +128,14 @@ export function boulevardFace(g,s,e,fine,glass,storefront){
    }else{
     g.ledge(l+.08,r-.08,y+1.02,y+1.076,depth,iron,depth-.09)
     for(const x of [l+.18,l+step*.5,r-.18])g.face(x,y+.13,x+.046,y+1.04,depth,iron)
+    if(floor<=4&&(j*5+floor*3)%6===1){
+     const x=l+step*.28
+     g.ledge(x,x+.76,.89+y,1.055+y,depth+.045,0x874838,depth-.18)
+     for(let k=0;k<6;k++){
+      const left=x+k*.123
+      g.face(left,y+1.052,left+.121,y+1.166+.056*Math.cos(k*11),depth-.029,k%3?0x536638:0x344c31)
+     }
+    }
     if((j+floor*3)%7===0){
      g.ledge(l+.22,l+1.01,y+.18,y+.7,depth-.09,0xd1cdc3)
      for(let k=0;k<4;k++)g.face(l+.28,y+.26+k*.078,l+.84,y+.293+k*.078,depth-.08,iron)
@@ -123,6 +157,20 @@ export function stairCover(box,depth){
  for(const s of [-1,1]){
   const u=s*1.625
   box(glass,u,1.689,mid,.037,1.31,depth,2)
+  // Sealed panes, warning stripe, rain channel and fixed handrail.
+  box(0x466389,u,1.373,mid,.048,.068,depth)
+  box(0xd5cfba,u,1.302,mid,.049,.024,depth)
+  box(0x565a58,u+s*.076,2.308,mid,.109,.111,depth+.18)
+  box(0x969790,u+s*.064,1.63,.036,.079,1.33,.081)
+  box(0x555a58,s*1.489,1.109,mid,.054,.043,depth)
+  for(const z of [.028,depth*.5,depth-.028]){
+   box(0x8b928f,s*1.531,1.083,z,.154,.038,.045)
+   box(metal,u,1.021,z,.172,.18,.151)
+  }
+  for(const z of [depth*.27,depth*.73]){
+   box(0x47535d,s*1.109,3.036,z,.14,.088,1.34)
+   box(0xffeed1,s*1.109,2.987,z,.087,.019,1.195,3)
+  }
   for(const y of [1.029,2.34])box(pale,u,y,mid,.086,.055,depth)
   box(metal,u,1.002,mid,.094,.069,depth)
   for(let j=0;j<=4;j++)box(pale,u,1.661,depth*j/4,.066,1.438,.062)

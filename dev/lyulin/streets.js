@@ -7,7 +7,7 @@ import {pavementDetails} from './pavement-details.js'
 import {paintYard} from './school56.js'
 import {paintTarnovo} from './tarnovo.js?v=street2'
 import {mappedCourts,paintCourts,paintPasteur} from './pasteur.js?v=skyline1'
-import {paintBays} from './metro-parking.js?v=godech1'
+import {paintBays} from './metro-parking.js?v=city20'
 import {paintForecourt} from './vladigerov.js'
 import {carriageway,paintCarriageway} from './lanes.js?v=skyline1'
 
@@ -1058,7 +1058,7 @@ export function streets(scene,city,low,reflection,clearView){
   if(!cells.has(key))cells.set(key,[])
   cells.get(key).push(part)
  }
- let last={x:Infinity,z:Infinity},phase=-1,revision=-1,lastWalk
+ let last={x:Infinity,z:Infinity},phase=-1,revision=-1,lastWalk,lastView,lastLean
  const bright=[0xff3820,0xffb521,0x56f78b].map(c=>new T.Color(c).multiplyScalar(3.55)),dark=new T.Color(0x282926)
  function updateSignal(seconds){
   const time=Math.floor(seconds)%24
@@ -1071,10 +1071,13 @@ export function streets(scene,city,low,reflection,clearView){
   }
   for(const id of [lens,...people])if(batches[id].count)batches[id].instanceColor.needsUpdate=true
  }
- return (x,z,time=0,snap=false,path)=>{
+ return (x,z,time=0,snap=false,path,view,lean=false)=>{
   ground(x,z,snap)
-  if(lastWalk===path&&revision===city.damage.revision&&dist(last,{x,z})<10){updateSignal(time);return}
-  lastWalk=path
+  // Keep the full circle of nearby shadow casters. Further away the main
+  // camera and its wet-road reflection share a padded visibility wedge.
+  const reuse=lastView===view||view&&lastView&&Math.cos(view.heading-lastView.heading)>.987&&Math.abs(view.angle-lastView.angle)<.056
+  if(reuse&&lean===lastLean&&lastWalk===path&&revision===city.damage.revision&&dist(last,{x,z})<9){updateSignal(time);return}
+  lastWalk=path;lastView=view;lastLean=lean
   const atHome=path&&Math.hypot(path.x-x,path.z-z)<130
   revision=city.damage.revision
   last={x,z};phase=-1;lights.length=0
@@ -1086,6 +1089,10 @@ export function streets(scene,city,low,reflection,clearView){
     for(const part of bucket){
      const distance2=(x-part.x)**2+(z-part.z)**2
      if(distance2>part.r**2||part.barrier?.broken)continue
+     if(distance2>42*42){
+      if(view&&!view.includes(part.x,part.z,18+Math.sqrt(distance2)*.24))continue
+      if(lean&&!part.grove&&!part.barrier&&distance2>Math.max(58,part.r*.78)**2)continue
+     }
      if(part.bed){
       const near=distance2<(low?35:53)**2
       if(atHome)plantBesideWalk(part,near,path,plant)

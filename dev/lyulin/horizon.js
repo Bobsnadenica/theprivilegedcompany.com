@@ -3,8 +3,8 @@ import {ridgeWindow} from './sight.js?v=fast1'
 
 // Align the sunlight to the bright spot in the CC0 sky. Only the sky is sampled.
 // The land silhouette and its parallax come from elevation samples around Lyulin.
-export const daylight=new T.Vector3(-.92,1.4,.42).normalize()
-export const sunset=new T.Vector3(-.73,.178,.69).normalize()
+export const daylight=new T.Vector3(.75,.52,-.4).normalize()
+export const sunset=new T.Vector3(.73,.178,.69).normalize()
 export function panorama(scene,relief,photo,low,sunPosition){
  const dome=new T.Group()
  scene.add(dome)
@@ -91,12 +91,23 @@ export function panorama(scene,relief,photo,low,sunPosition){
   mesh.setAttribute('position',new T.Float32BufferAttribute(pts,3))
   mesh.setIndex(index)
   mesh.computeVertexNormals()
-  mesh.setIndex(index.concat(index))
+  // An extra strip reuses the measured vertices and normals. On a
+  // constrained GPU skip intervening rows, retaining both skyline rims.
+  const sparse=[]
+  const jump=3
+  for(let j=0;j<columns;j++)for(let i=0;i<rows;){
+   const next=i?Math.min(rows,i+jump):1
+   const l=i*columns+j,k=i*columns+(j+1)%columns,d=(next-i)*columns
+   sparse.push(l,l+d,k,k,l+d,k+d)
+   i=next
+  }
+  mesh.setIndex(index.concat(index,sparse,sparse))
   const perColumn=6*rows
   mesh.setDrawRange(0,index.length)
-  select=view=>{
+  select=(view,lean)=>{
    const [start,count]=ridgeWindow(view,columns,rings[first])
-   mesh.setDrawRange(start*perColumn,count*perColumn)
+   const size=lean?sparse.length/columns:perColumn
+   mesh.setDrawRange((lean?2*index.length:0)+start*size,count*size)
   }
   const terrain=new T.Mesh(mesh,new T.ShaderMaterial({
    side:T.DoubleSide,depthWrite:true,
@@ -131,8 +142,8 @@ export function panorama(scene,relief,photo,low,sunPosition){
   terrain.renderOrder=100
   scene.add(terrain)
  }
- return (cam,time=0,night=0,view)=>{
-  select?.(view)
+ return (cam,time=0,night=0,view,lean=false)=>{
+  select?.(view,lean)
   dome.position.copy(cam.position)
   sky.material.uniforms.night.value=night
   sky.material.uniforms.elapsed.value=time

@@ -1,16 +1,18 @@
+import {loadFaces} from './faces.js?v=city20'
+import {loadFabric} from './tailoring.js?v=city20'
 import {viewport} from './hud.js?v=fast1'
 import {createCabin} from './cabin.js?v=skyline1'
-import {porch} from './residence-scene.js?v=real1'
-import {streetEffects} from './street-effects.js?v=real1'
+import {porch} from './residence-scene.js?v=city20'
+import {streetEffects} from './street-effects.js?v=city20'
 import {flock} from './park-birds.js'
 import {bikes} from './bike-model.js?v=city4'
 import {facades} from './facades.js?v=street1'
-import {underpass,followStairs} from './underpass.js?v=finish1'
+import {underpass,followStairs} from './underpass.js?v=city20'
 import * as T from '../wreckshift/vendor/three.module.min.js'
 import {roomLight} from './room-light.js?v=finish1'
 import {blueprint} from './planning.js?v=street2'
 import {tyreMarks} from './tyre-marks.js'
-import {parkScene} from './park-scene.js?v=park1'
+import {parkScene} from './park-scene.js?v=city20'
 import {playparks} from './playparks.js?v=parks1'
 import {beacons} from './beacons.js?v=fast1'
 import {fieldRadius} from './fieldwork.js?v=street1'
@@ -19,36 +21,49 @@ import {handset,streetPhoto} from './handset.js?v=morning1'
 import {ease} from './street-stories.js?v=pedal2'
 import {carShot} from './car-shot.js'
 import {glassBurst} from './glass.js'
-import {stationCars} from './yoanna.js?v=godech1'
-import {parked,curbPose,curbRows,slivnitsaParking,CarIndex} from './parking.js?v=street1'
-import {parkedFleet} from './park-fleet.js?v=real1'
+import {stationCars} from './yoanna.js?v=city20'
+import {parked,curbPose,curbRows,slivnitsaParking,CarIndex} from './parking.js?v=city20'
+import {parkedFleet} from './park-fleet.js?v=city20'
 import {streetView} from './sight.js?v=fast1'
 import {debris} from './car-debris.js'
 import {barriers} from './barriers.js?v=metro2'
 import {wreckage} from './wreckage.js?v=street1'
-import {architecture} from './streetscape.js?v=godech1'
+import {architecture} from './streetscape.js?v=city20'
 import {forecourts} from './forecourts.js'
 import {localShops} from './local-shops.js'
 import {shopfronts} from './shopfronts.js'
-import {createBuildings} from './buildings.js?v=finish1'
-import {createVehicle,busDisplay} from './vehicles.js?v=real1'
-import {createPerson,createDog} from './people.js?v=real1'
-import {createCrowd} from './crowd.js?v=real1'
-import {walker} from './indoor-kit.js?v=real1'
-import {tarnovoScene} from './tarnovo-scene.js?v=street2'
+import {createBuildings} from './buildings.js?v=city20'
+import {createVehicle,busDisplay} from './vehicles.js?v=city20'
+import {createPerson,createDog} from './people.js?v=city20'
+import {createCrowd} from './crowd.js?v=city20'
+import {walker} from './indoor-kit.js?v=city20'
+import {tarnovoScene} from './tarnovo-scene.js?v=city20'
 import {schoolParking} from './school-parking.js?v=street2'
-import {landmarks} from './landmarks.js?v=morning1'
-import {streets,softenForeground} from './streets.js?v=entry1'
+import {landmarks} from './landmarks.js?v=city20'
+import {streets,softenForeground} from './streets.js?v=city20'
 import {clamp,walk,dist,turn} from './world.js'
 
-import {effects} from './effects.js?v=fast1'
+import {effects} from './effects.js?v=city20'
 import {frameBudget,renderRatio,interiorRatio} from './quality.js?v=finish1'
-import {panorama,daylight,sunset} from './horizon.js?v=fast1'
+import {panorama,daylight,sunset} from './horizon.js?v=city20'
 
+// The underbody and four tyre patches share one decal and shadow draw.
+function undercarriage(){
+ const data=new Uint8Array(96*160*4)
+ for(let row=0;row<160;row++)for(let col=0;col<96;col++){
+  const x=Math.abs((col-47.5)/96)*3.45,z=Math.abs((row-79.5)/160)*6.7
+  const contact=Math.exp(-((x-.78)**2/.038+(z-1.31)**2/.08))
+  const floor=Math.exp(-((x/.98)**4+(z/2.09)**4))
+  data[4*(96*row+col)+3]=Math.min(241,169*floor+137*contact)
+ }
+ const map=new T.DataTexture(data,96,160)
+ map.magFilter=map.minFilter=T.LinearFilter;map.needsUpdate=true
+ return new T.MeshBasicMaterial({map,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1})
+}
 function shadeTexture(){
  const canvas=document.createElement('canvas');canvas.width=canvas.height=64
  const c=canvas.getContext('2d'),g=c.createRadialGradient(32,32,2,32,32,32)
- g.addColorStop(0,'rgba(24,16,30,.59)');g.addColorStop(.52,'rgba(24,16,30,.34)');g.addColorStop(1,'rgba(24,16,30,0)')
+ g.addColorStop(0,'rgba(14,17,21,.78)');g.addColorStop(.52,'rgba(14,17,21,.29)');g.addColorStop(1,'rgba(24,16,30,0)')
  c.fillStyle=g;c.fillRect(0,0,64,64)
  return new T.CanvasTexture(canvas)
 }
@@ -132,38 +147,39 @@ function goalPost(scene,reduced){
  }
 }
 export function graphics(canvas,game,low,photo=null){
+ loadFaces();loadFabric()
  const renderer=new T.WebGLRenderer({canvas,antialias:!low,powerPreference:'high-performance',alpha:false})
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(56,1,.06,850)
  // The mirror camera lives below street level. Its view must never include
  // the staircase or the back of a tunnel under the reflective pavement.
  camera.layers.enable(1)
  scene.add(camera)
- scene.fog=new T.FogExp2(0xcfdbe3,.00405)
+ scene.fog=new T.FogExp2(0xc0b8ad,.00405)
  const sunPosition=daylight.clone()
  const sky=panorama(scene,game.city.data.relief,photo,low,sunPosition)
  const dashboard=createCabin(camera)
  const passers={value:0},rainCover={value:0}
  const props=streetEffects(scene,game,low,mat=>softenForeground(mat,'umbrella-view',rainCover))
  const fx=effects(renderer,scene,camera,low,sunPosition)
- const sun=new T.DirectionalLight(0xfff1d8,2.12)
+ const sun=new T.DirectionalLight(0xffdeaf,3.05)
  sun.shadow.mapSize.setScalar(low?1024:2048)
- Object.assign(sun.shadow.camera,{left:-52,right:52,bottom:-52,top:52,near:1,far:240})
- sun.shadow.bias=-.0002;sun.shadow.normalBias=.032;sun.castShadow=true
+ Object.assign(sun.shadow.camera,{left:-29,right:29,bottom:-29,top:29,near:1,far:240})
+ sun.shadow.bias=-.00011;sun.shadow.normalBias=.016;sun.castShadow=true
  renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap
  renderer.shadowMap.autoUpdate=false
- const fill=new T.HemisphereLight(0xe1eeff,0xb6ab99,1.66)
+ const fill=new T.HemisphereLight(0xe1eeff,0x999289,1.14)
  const key=new T.DirectionalLight(0xffeddb,0)
- key.position.set(-2,3,-4)
+ key.position.set(1,.42,-1)
  scene.add(sun,sun.target,fill,key)
  function lighting(dusk){
   sunPosition.copy(dusk?sunset:daylight)
-  sun.color.setHex(dusk?0xffb263:0xfff1d8)
-  sun.intensity=dusk?2.65:2.12
+  sun.color.setHex(dusk?0xffb263:0xffdeaf)
+  sun.intensity=dusk?2.65:3.05
   fill.color.setHex(dusk?0xb0c3f4:0xe1eeff)
-  fill.groundColor.setHex(dusk?0xa38a83:0xb6ab99)
-  fill.intensity=dusk?.87:1.66
-  scene.environmentIntensity=dusk?.17:.4
-  scene.fog.color.setHex(dusk?0xb2817b:0xcfdbe3)
+  fill.groundColor.setHex(dusk?0xa38a83:0x999289)
+  fill.intensity=dusk?.87:1.14
+  scene.environmentIntensity=dusk?.17:.32
+  scene.fog.color.setHex(dusk?0xb2817b:0xc0b8ad)
   renderer.shadowMap.needsUpdate=true
  }
  const city=game.city,reduced=matchMedia('(prefers-reduced-motion:reduce)').matches
@@ -233,9 +249,10 @@ export function graphics(canvas,game,low,photo=null){
  let pins=[]
  const crowd=createCrowd(scene,city,low,game.encounter,mat=>softenForeground(mat,'passer-view',passers))
  const post=goalPost(scene,reduced)
+ const vehicleShade=undercarriage()
  const shadow=new T.MeshBasicMaterial({map:shadeTexture(),transparent:true,depthWrite:false})
  function add(obj,mesh,w,l){
-  const blob=new T.Mesh(new T.PlaneGeometry(w,l),shadow)
+  const blob=new T.Mesh(new T.PlaneGeometry(w,l),l===6.7?vehicleShade:shadow)
   blob.rotation.x=-Math.PI/2
   scene.add(mesh,blob)
   if(obj===game.person){
@@ -318,7 +335,7 @@ export function graphics(canvas,game,low,photo=null){
   return draw
  }
  const fleet=[...game.cars.filter(v=>!v.batch),game.tram,...game.traffic,...city.buses].map(individual)
- const parking=parkedFleet(scene,game,low,shadow,individual)
+ const parking=parkedFleet(scene,game,low,vehicleShade,individual)
  const budget=frameBudget(),roomBudget=frameBudget(),insideLight=roomLight(renderer)
  let level=0,quality='auto',inside=false,roomLevel=0
  function setResolution(){
@@ -346,6 +363,20 @@ export function graphics(canvas,game,low,photo=null){
   if(inside)setResolution()
  }
  resize()
+ // Lower the actual depth cost, preserving the density of contact shadows
+ // around the subject. Changing map type mid-drive would recompile materials.
+ function shadowBudget(){
+  const lean=quality==='light'||level>=2
+  const side=lean?(low?640:1024):low?1024:2048,radius=lean?19:29
+  if(sun.shadow.mapSize.x===side)return
+  sun.shadow.mapSize.setScalar(side)
+  sun.shadow.map?.dispose()
+  sun.shadow.map=null
+  const c=sun.shadow.camera
+  Object.assign(c,{left:-radius,right:radius,bottom:-radius,top:radius})
+  c.updateProjectionMatrix()
+  renderer.shadowMap.needsUpdate=true
+ }
  let lastShadow=-1,zoom=0,duel=0,surround=0,lens=0,orbit=0
  const target=new T.Vector3(),pos=new T.Vector3()
  function frame(time,dt,look,tilt,mode,braking,snap=false,highView=false,shutter=false,shotView){
@@ -359,9 +390,8 @@ export function graphics(canvas,game,low,photo=null){
   const step=onFoot&&!trip?city.data.school?.stairHeight(p)||city.data.park?.deckHeight(p.x,p.z)||0:0
   const floor=surface?.y??step
   const incline=trip?trip.path.sample(trip.s+Math.cos(p.yaw-surface.yaw)*.5).y-floor:0
-  key.intensity=trip?1.33:0
+  key.intensity=trip?1.33:.35*(1-(game.district?.night||0))
   const lean=quality==='light'||level>=2
-  ground(p.x,p.z,game.trafficTime,snap||shutter,homeWalk)
   buildings(p.x,p.z,lean)
   signs(p.x,p.z);stores(p.x,p.z);outlets(p.x,p.z);pumps(p.x,p.z)
   fences(p.x,p.z);parks(p.x,p.z);west(p,time);drawPlans(p,trip||game.nav?.field)
@@ -370,7 +400,7 @@ export function graphics(canvas,game,low,photo=null){
    revision=city.damage.revision;renderer.shadowMap.needsUpdate=true
   }
   // Hold the simulation while filming the opening from the block.
-  const hitSpeed=intro?0:crowd(dt,time,p,game.traffic,game.driverExit)
+  const hitSpeed=intro?0:crowd(dt,time,p,game.traffic,game.driverExit,lean)
   if(hitSpeed>0&&!trip)game.pedestrianContact(hitSpeed)
   const jolt=impactFX()
   fragments(p,game.time)
@@ -561,7 +591,7 @@ export function graphics(canvas,game,low,photo=null){
   camera.userData.wipe=p.wipe
   dashboard(driver?p.type:null,p.speed,p.steering||0,dt,camera.aspect)
   props({dt,time,p,low:low||lean,driver,cabin,trip,reduced,sun,sunPosition,daylight,sunset,fill,braking})
-  if(time-lastShadow>(lean?(low?.16:.11):low?.095:.043)||snap||time<lastShadow){
+  if(time-lastShadow>(lean?(low?.18:.14):low?.095:.043)||snap||time<lastShadow){
    sun.target.position.set(p.x,0,p.z)
    sun.position.copy(sunPosition).multiplyScalar(118).add(sun.target.position)
    lastShadow=time;renderer.shadowMap.needsUpdate=true
@@ -571,9 +601,11 @@ export function graphics(canvas,game,low,photo=null){
   const visibleSites=intro||trip||game.nav?.field||pose?[]:game.sites||[]
   funding.draw(visibleSites,p,time)
   pins=lights(visibleSites,p,camera,time,game.nav?.field&&game.nav)
+  camera.updateMatrixWorld()
   const view=streetView(camera)
-  sky(camera,time,district?.night||0,view)
-  parking.submit(view)
+  ground(p.x,p.z,game.trafficTime,snap||shutter,homeWalk,view,lean)
+  sky(camera,time,district?.night||0,view,lean)
+  parking.submit(view,p,lean)
   fx.reflect.storm.snow.value=!trip&&district?.weather===3?1:0
   // Deep in the concourse only the local travellers, player and passage
   // are visible. Draw at room resolution without the sky or street passes.
@@ -599,6 +631,7 @@ export function graphics(canvas,game,low,photo=null){
    if(next){
     const previous=level
     level=next
+    shadowBudget()
     fx.qualityMode(quality,level)
     if(previous<2)resize()
    }
@@ -613,6 +646,7 @@ export function graphics(canvas,game,low,photo=null){
   quality=mode
   insideLight.enabled=mode!=='light'
   level=0
+  shadowBudget()
   budget.reset();roomBudget.reset();roomLevel=0
   fx.qualityMode(mode)
   resize()

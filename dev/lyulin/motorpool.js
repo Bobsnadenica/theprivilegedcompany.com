@@ -88,16 +88,34 @@ function front(m,z,hatch,sport,cheap){
   }
   const inside=[edge,sport?.608:.59,.035,sport?.159:hatch?.189:.141]
   const outer=[.742,hatch?.598:.613,.051,hatch?.177:.151]
-  lens(inside,outer,0xe3f4ff,'light')
-  lens(outer,[.854,.636,.089,.129],sport?0xfca33f:0xc2cacc)
-  lens([.854,.636,.089,.129],[.918,.655,.193,.097],sport?0xdb7a34:0x9caab1)
-  m.side(s,.921,.655,z-.282,z-.193,.097,sport?0xf9aa4d:0xcedade,'plain',.001,.018,-.039)
+  lens(inside,outer,0x7f8b96,'light')
+  lens(outer,[.854,.636,.089,.129],sport?0xfca33f:0x83919a)
+  lens([.854,.636,.089,.129],[.918,.655,.193,.097],sport?0xdb7a34:0x65727a)
+  m.side(s,.921,.655,z-.282,z-.193,.097,sport?0xf9aa4d:0x85909b,'plain',.001,.018,-.039)
+  if(!cheap){
+   for(const a of [inside,outer]){
+    const [x,y,d,h]=a
+    m.beam([s*x,y,z-d+.003],[s*x,y+h,z-d-.034],.008,seal)
+   }
+   for(const h of [0,1]){
+    const corner=([x,y,d,t])=>[s*x,y+h*t,z-d-h*.039+.004]
+    m.beam(corner(inside),corner(outer),.009,h?seal:silver)
+   }
+   for(let j=0;j<5;j++){
+    const x=.772+j*.011,d=.058+j*.004
+    m.beam([s*x,.639,z-d],[s*x,.744,z-d-.029],.007,j%2?0xa45922:0xeb9543)
+   }
+  }
   for(const x of [edge+.089,.621]){
-   const y=hatch?.681:sport?.683:.677,depth=z-(x>.56?.066:.044)
+   const y=hatch?.681:sport?.683:.677,depth=z-(x>.56?.047:.036)
    const r=(hatch?.082:sport?.076:.063)*(x<.58?.87:1)
    oval(1,s*x,y,depth,r,r,seal,0,cheap?8:12)
    oval(1,s*x,y,depth+.003,r*.9,r*.9,silver,.62,cheap?8:12)
-   if(!cheap)oval(1,s*x,y,depth+.006,r*.41,r*.41,0x94b1c0)
+   if(!cheap){
+    oval(1,s*x,y,depth+.006,r*.57,r*.57,gunmetal)
+    oval(1,s*x,y,depth+.009,r*.46,r*.46,0x283740)
+    oval(1,s*x-.011,y+.013,depth+.013,r*.14,r*.09,white,0,8)
+   }
    end(1,s*x,y-r*.34,depth+.01,r*.53,r*.61,white,'light')
   }
   end(1,s*.604,.29,z-.067,.295,.118,black,'plain',.024,.04)
@@ -200,6 +218,11 @@ export function streetCar(m,style,cheap,arches,{roof,belt,tip,top,rear}){
   }
   box(s*.897,belt+.046,.714,.156,.057,.091,black)
   box(s*.968,belt+.079,.711,.157,.091,.13,paint)
+  if(!cheap){
+   box(s*.967,belt+.042,.711,.164,.03,.139,seal)
+   box(s*.976,belt+.064,.777,.134,.009,.009,0xb5b7af)
+   box(s*.98,belt+.124,.709,.113,.015,.083,paint)
+  }
   box(s*.966,belt+.077,.641,.137,.071,.016,silver)
   // Quarter lights and door shuts.
   beam([s*.914,.779,-1.276],[s*.868,belt,a],.011,gunmetal)

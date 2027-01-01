@@ -1,5 +1,5 @@
-import {swatch} from './finishes.js?v=finish1'
-import {boulevardFace} from './yoanna.js?v=godech1'
+import {swatch} from './finishes.js?v=city20'
+import {boulevardFace} from './yoanna.js?v=city20'
 import * as T from '../wreckshift/vendor/three.module.min.js'
 import {drawCorner,drawNeighbour} from './vladigerov.js'
 import {arcade96,roofSections} from '../public-money/landmarks.js'
@@ -1646,7 +1646,10 @@ function surface() {
         vec2 face=vec2(abs(n.x)>abs(n.z)?districtPoint.z:districtPoint.x,districtPoint.y);
         float chalk=texture2D(plaster,face*.34).r;
         float plinth=1.-smoothstep(.07,1.22,face.y);
-        float weather=clamp((chalk-.68)*1.1-.22*plinth,-.38,.22);
+        // Stretch the same plaster vertically for rain runoff under ledges.
+        float runoff=texture2D(plaster,face*vec2(1.34,.068)).r;
+        float streak=smoothstep(.57,.84,1.29-runoff);
+        float weather=clamp((chalk-.66)*1.14-.3*plinth-streak*(.076+.1*plinth),-.49,.2);
         outgoingLight*=1.+closeup*(1.-glass)*(1.-abs(n.y))*weather;
       }
       if(glass>.015){

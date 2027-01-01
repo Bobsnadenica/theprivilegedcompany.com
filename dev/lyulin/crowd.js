@@ -1,5 +1,7 @@
 import * as T from '../wreckshift/vendor/three.module.min.js'
-import {createPerson} from './people.js?v=real1'
+import {faceMaterial} from './faces.js?v=city20'
+import {tailored} from './tailoring.js?v=city20'
+import {createPerson} from './people.js?v=city20'
 import {rand,turn,clamp,dist} from './world.js'
 import {maxReserves} from './encounter.js?v=city4'
 import {footRoute,readyToCross} from './crosswalk.js'
@@ -42,7 +44,7 @@ function shadows(count){
   const pixels=new Uint8Array(32*32*4)
   for(let i=0;i<32*32;i++){
     const d=((i%32-15.5)**2+((i>>5)-15.5)**2)/256
-    pixels[i*4+3]=132*Math.max(0,1-d)**2
+    pixels[i*4+3]=179*Math.max(0,1-d)**2
   }
   const map=new T.DataTexture(pixels,32,32)
   map.minFilter=map.magFilter=T.LinearFilter
@@ -114,13 +116,18 @@ function shoppingRoute(shop,choices,safe){
 export function createCrowd(scene,city,low,encounter,soften){
   // Keep the player and named actors solid. Ordinary passers-by share
   // one material that clears the camera when someone walks in front.
-  let streetCloth
+  let streetCloth,streetFace
   function resident(seed,shopping,officer){
     const model=createPerson(seed,shopping,officer)
     if(soften&&!officer){
       const body=model.children.find(m=>m.isSkinnedMesh)
       if(body){
-        if(!streetCloth){streetCloth=body.material.clone();soften(streetCloth)}
+        if(!streetCloth){
+          streetCloth=tailored();soften(streetCloth)
+          streetFace=faceMaterial()
+          soften(streetFace)
+        }
+        model.userData.softFace=streetFace
         body.material=streetCloth
       }
     }
@@ -593,7 +600,7 @@ export function createCrowd(scene,city,low,encounter,soften){
       part.actor=a
     }
   }
-  return (dt,time,player,traffic=[],driverExit=null)=>{
+  return (dt,time,player,traffic=[],driverExit=null,lean=false)=>{
     if((player.x-lastX)**2+(player.z-lastZ)**2>21**2){
       choices=nearby(player)
       const distance=s=>(s.x-player.x)**2+(s.z-player.z)**2
@@ -678,6 +685,8 @@ export function createCrowd(scene,city,low,encounter,soften){
       }
       const {x,z,dx,dz}=g.lane
       for(const a of g.members){
+        const d2=(a.x-player.x)**2+(a.z-player.z)**2
+        a.model.userData.detail(d2<(low||lean?5.5:10)**2,d2>14*14)
         if(a.dead&&!a.hit){
           const fall=a.dead
           if(fall.age<1.2){

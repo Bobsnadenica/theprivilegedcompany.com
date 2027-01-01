@@ -1,10 +1,12 @@
+import {fitPortrait} from './faces.js?v=city20'
+import {tailored} from './tailoring.js?v=city20'
 import {vertices,triangles} from './portrait.js?v=real1'
 import {stride} from './gait.js'
 import * as T from '../wreckshift/vendor/three.module.min.js'
 
 // One vertex-coloured skin per character. The rig is modelled at rest with +Z
 // forward, so primitives can be described in the local space of each joint.
-const cloth = new T.MeshStandardMaterial({ vertexColors: true, roughness: .88 })
+const cloth=tailored()
 const {sin,cos,abs,sqrt,PI} = Math
 const TAU=2*PI
 const clip=(x,l=0,h=1)=>Math.max(l, Math.min(h,x))
@@ -16,9 +18,12 @@ const ink=0x202235, cream=0xffefcf, white=0xfffbf3, gold=0xffbc2c
 function rig(custom=false){
   const group=new T.Group(), bones=[], origins=[], xyz=[],rgb=[], boneIdx=[],weights=[],indices=[]
   const swatches=custom?new Map():null
-  let tint,swatch
+  let tint,swatch,skinColour,isSkin
+  const fabric=[]
+  function skinTone(c){skinColour=c}
+  const mark=()=>indices.length
   function paint(c){
-    tint=new T.Color(c)
+    tint=new T.Color(c);isSkin=c===skinColour
     if(!custom)return
     if(!swatches.has(c))swatches.set(c,[])
     swatch=swatches.get(c)
@@ -34,7 +39,13 @@ function rig(custom=false){
   }
   function point(j,x,y,z,shade=1,other=j,blend=0){
     const v=origins[j.i]
-    xyz.push(v.x+x,v.y+y,v.z+z)
+    const Y=v.y+y,X=v.x+x,Z=v.z+z
+    const fabricWeight=skinColour&&Y<1.447&&!isSkin&&j.i!==2?1:0
+    const pinch=fabricWeight&&clip(1-Math.min(abs(Y-.49),abs(Y-.2),abs(Y-1.024))/.128)
+    const crease=pinch&&pinch*.0038*sin(101*Y+6*X+19*Z+sin(31*X))
+    xyz.push(X+Math.sign(X)*crease,Y,Z+Math.sign(Z)*crease)
+    fabric.push(fabricWeight)
+    if(fabricWeight)shade*=1-.18*clip(1-abs(Y-1.4)/.09)-.14*clip(1-abs(Y-.843)/.087)
     if(swatch)swatch.push(rgb.length/3,shade)
     rgb.push(tint.r*shade,tint.g*shade,tint.b*shade)
     boneIdx.push(j.i,other.i,0,0)
@@ -124,6 +135,7 @@ function rig(custom=false){
   function finish(tick,name){
     const g=new T.BufferGeometry()
     g.setAttribute('position',new T.Float32BufferAttribute(xyz,3))
+    g.setAttribute('fabric',new T.Uint8BufferAttribute(fabric,1))
     g.setAttribute('color',new T.Float32BufferAttribute(rgb,3))
     g.setAttribute('skinIndex',new T.Uint16BufferAttribute(boneIdx,4))
     g.setAttribute('skinWeight',new T.Float32BufferAttribute(weights,4))
@@ -152,7 +164,7 @@ function rig(custom=false){
     tick(0,0)
     return group
   }
-  return {bone,form,oval,band,line,finish,portrait}
+  return {bone,form,oval,band,line,finish,portrait,mark,skinTone}
 }
 
 // Advance phase from elapsed time, preserving the stride when the speed
@@ -431,15 +443,20 @@ function recordingPhone(palm,side,material){
 // Neighbours share the player's skin builder, but have adult proportions,
 // individually tailored clothes and a weight-bearing, distance-driven gait.
 function resident(seed,shopping,officer,role){
-  const {bone,form,oval,band,line,finish,portrait}=rig()
+  const {bone,form,oval,band,line,finish,portrait,mark,skinTone}=rig()
   let s=(seed*1247+723)>>>0
   function pick(...options){
     s=(Math.imul(s,1664525)+1013904223)>>>0
     return options[Math.floor(options.length*s/4294967296)]
   }
   const shade=(c,k)=>new T.Color(c).multiplyScalar(k)
-  const skin=pick(0xffc19b,0xf1ad79,0xc17a52,0xa45d3f,0xebaa81)
+  const skinVariant=pick(0,1,2,3,4)
   const grandpa=role==='grandpa',mother=role==='mother',granny=role==='granny'
+  const cut=officer?5:granny?0:seed%7,style=officer||grandpa||granny?1:seed%5
+  const slight=granny||mother||(!grandpa&&!officer&&role!=='owner'&&(cut===2||cut===4||cut===6))
+  const appearance=granny?10:mother?8:slight?8+(seed%2):grandpa?7:role==='owner'?1:1+seed%6
+  const skin=appearance===6?0x9b624a:appearance===9?0xad775c:[0xdba788,0xd19675,0xc58a6e,0xc3886c,0xcf9674][skinVariant]
+  skinTone(skin)
   const hair=grandpa||granny?0xd4d0c3:mother?0x81706a:pick(0x51332a,0x29232a,0x763825,0x302320,0xc58b45,0x403436,0xb7b2ac)
   let coat=pick(0x326e6c,0xcc8b38,0x475573,0xbd4542,0xdfc79c,0x754764,0x30546c,0xab553d,0x647552)
   if(shopping)coat=[0xc48736,0x336d73,0x834354][Math.floor(seed/6)%3]
@@ -451,12 +468,10 @@ function resident(seed,shopping,officer,role){
   const denim=officer?0x182940:mother?0x38334a:pick(0x42617a,0x343546,0x443738,0x243144,0x4e5153,0x786952)
   const trim=officer?0x152744:pick(0xefe9dd,0x8c3641,0x213748,0xd3a255)
   const leather=pick(0x663b28,0x303743,0x463030)
-  const cut=officer?5:granny?0:seed%7,style=officer||grandpa||granny?1:seed%5
-  const slight=granny||mother||(!grandpa&&!officer&&role!=='owner'&&(cut===2||cut===4||cut===6))
   const width=slight ? .915 : pick(.98,1.05,1.09)
   const scale=grandpa?.986:slight?pick(.905,.93,.97,.99):pick(.959,.99,1.015,1.05)
   const shoulder=.196*width, hipWidth=slight ? .089 : .093
-  const shoes=officer?ink:style===0?leather:pick(white,ink,cream,leather)
+  const shoes=officer?ink:style===0?leather:pick(0xb7b5af,ink,0xb7a58d,leather)
   const root=bone(null,0,.903,0),chest=bone(root,0,.035),head=bone(chest,0,.534,.019)
   const eyes=bone(head,0,.12)
   const legs=[]
@@ -468,7 +483,7 @@ function resident(seed,shopping,officer,role){
   ].map(([h,x,...rest])=>[h,x*width,...rest])
   form(chest,coat,0,0,0,body,14,.91,root)
   form(root,denim,0,0,0,[[-.081,.147,.097,-.02],[-.016,.164,.114,-.013],[.111,.139,.09]],10)
-  form(chest,skin,0,0,0,[[.448,.072,.077],[.52,.053,.054,.001],[.588,.05,.058,.007]])
+  form(chest,skin,0,0,0,[[.448,.072,.077],[.52,.053,.054,.001],[.558,.049,.05,.007]])
   if(officer){
     // Navy duty uniform, fluorescent vest, reflective bands, radio and belt.
     form(chest,0xd4e749,0,0,0,[[.089,.192,.141],[.19,.175,.136],[.35,.206,.149],[.445,.182,.123],[.474,.136,.105]],12,.66)
@@ -496,7 +511,7 @@ function resident(seed,shopping,officer,role){
     line(chest,shade(coat,.66),.006,[[-.134,.099,.085],[-.076,.164,.108],[.076,.164,.108],[.134,.099,.085]])
   }else{
     band(chest,shade(coat,.76),0,-.006,-.003,.199*width,.021,.152,.88,14)
-    band(chest,shade(coat,.66),0,.487,0,.094,.015,.091,.87,12)
+    form(chest,shade(coat,.66),0,0,0,[[.448,.143,.091],[.48,.105,.094],[.502,.1,.093],[.519,.094,.085],[.523,.084,.082]],18)
     if(style===1){
       form(chest,shade(coat,.88),0,0,0,[[.207,.182*width,.127],[.256,.183*width,.131],[.329,.198*width,.14,.003]],14,.91)
       for(const y of [.253,.304])band(chest,trim,0,y,.003,(y>.27?.198:.187)*width,.003,y>.27?.142:.135,.91,14)
@@ -520,6 +535,8 @@ function resident(seed,shopping,officer,role){
     }
     for(const y of [.054,.074])line(chest,edge,.006,[[-.148,y,.143],[0,y,.178],[.148,y,.143]])
   }
+  const tiny=[]
+  const faceStart=mark()
   portrait(head,skin,hair,seed,slight,cut===1&&!grandpa)
   line(head,0x793f35,.0016,[[-.024,.055,.107],[-.012,.054,.115],[0,.053,.117],[.012,.054,.115],[.024,.055,.107]])
   const brows=shade(hair,.58),iris=seed%2?0x362622:0x355257
@@ -547,6 +564,7 @@ function resident(seed,shopping,officer,role){
         [k*.038,.211+d,.092-d/2],[part*.019,.24+d/2,.055-d]])
     }
   }
+  const faceEnd=mark()
   if(granny){
     oval(head,hair,0,.238,-.107,.078,.073,.08,12,6)
     oval(chest,0x38857e,0,.456,0,.167,.074,.15,12,6)
@@ -583,8 +601,6 @@ function resident(seed,shopping,officer,role){
     }else if(cut===4){
       for(const k of [-1,1])oval(head,hair,k*.085,.069,-.021,.034,.141,.077,6,5)
     }else oval(head,hair,0,.246,-.076,.067,.067,.059)
-  }else if(cut!==0){
-    oval(head,hair,.018*part,.209,.072,.062,.032,.037,12,5)
   }
   for(const side of [-1,1]){
     const hip=bone(root,side*hipWidth),knee=bone(hip,0,-.42),foot=bone(knee,0,-.42)
@@ -595,11 +611,14 @@ function resident(seed,shopping,officer,role){
       [-.361,.065,.072,.006],[-.323,.064,.074],[-.125,.086,.099,-.005],[.026,.088,.11,-.009]],10,.91,knee)
     form(knee,denim,0,0,0,[[-.397,.051,.056],[-.347,.058,.061,.003],[-.318,.05,.058,-.004],[-.301,.054,.059,-.006],[-.17,.064,.075,-.014],[-.079,.061,.066],[.008,.058,.065,.008]],10,.91)
     band(knee,shade(denim,1.23),0,-.374,0,.055,.013,.056)
-    band(foot,long?ink:cream,0,-.06,.046,.071,.016,.143,.57)
+    band(foot,long?ink:0x928e87,0,-.06,.046,.071,.016,.143,.57)
     form(foot,shoes,0,0,0,[[-.047,.07,.143,.046],[-.01,.066,.135,.04],[.026,.06,.077,.003],[.058,.053,.061]])
+    const lace=mark()
     line(foot,long?leather:trim,.006,[[side*.065,-.026,.119],[side*.062,.009,.03],[side*.057,-.009,-.058]])
+    for(let j=0;j<4;j++)line(foot,long?leather:trim,.0035,[[-.029,.026-.01*j,.068+.018*j],[0,.032-.01*j,.074+.018*j],[.029,.021-.01*j,.079+.018*j]],5)
+    tiny.push([lace,mark()])
     form(arm,coat,0,0,0,[[-.36,.056,.063,0,0,1],[-.314,.059,.065,-.004,0,.64],[-.295,.062,.07,.001,0,.46],[-.208,.058,.068],
-      [-.073,.073,.081],[.004,.07,.076],[.034,.052,.055,0,-side*.009],[.046,.029,.035,0,-side*.022]],10,.95,elbow)
+      [-.073,.073,.081],[-.014,.078,.084,0,-side*.008],[.011,.071,.077,0,-side*.016],[.034,.058,.061,0,-side*.023],[.048,.033,.039,0,-side*.035]],10,.95,elbow)
     form(elbow,coat,0,0,0,[[-.27,.039,.043],[-.227,.048,.052],[-.212,.044,.049,.003],[-.095,.059,.064],[-.055,.058,.063,-.004],[-.039,.06,.066],[.008,.054,.06]])
     band(elbow,athletic?trim:shade(coat,.71),0,-.258,0,.046,.017,.048)
     if(officer){
@@ -612,11 +631,16 @@ function resident(seed,shopping,officer,role){
     const palm=bone(elbow,0,-.335,.007)
     legs.at(-1).palm=palm
     form(palm,skin,0,0,0,[[-.035,.022,.032],[-.012,.024,.041],[.03,.024,.039],[.077,.026,.025]],8)
+    const fingers=mark()
     for(let i=0;i<4;i++){
-      const z=.028-i*.018
-      line(palm,skin,.0105,[[0,-.017,z],[-side*.007,-.048+i*.003,z],[-side*.023,-.059+i*.004,z]])
+      const z=.028-i*.018,r=.0096-i*.00047
+      // Arched fingers finish over the edge of the phone, in palm space.
+      const tip=[-side*.036,-.055+i*.0035,z+.013]
+      line(palm,skin,r,[[side*.004,-.018,z],[-side*.004,-.048+i*.002,z+.004],[-side*.021,-.063+i*.003,z+.009],tip],7)
+      oval(palm,skin,...tip,r*.92,r*.92,r*.92,6,3)
     }
     oval(palm,skin,-side*.018,.006,.033,.014,.028,.015)
+    tiny.push([fingers,mark()])
     if(bag){
       // A loaded fabric tote, held by both handles, with bread and fresh produce.
       const cloth=pick(0xe5cc98,0xb75d38,0x607a4e,0xe6dcc0)
@@ -631,7 +655,7 @@ function resident(seed,shopping,officer,role){
     }
   }
   if(!officer&&!shopping&&seed%3===0){
-    line(chest,leather,.015,[[-.137,.465,.053],[-.084,.373,.119],[.111,.132,.114],[.164,.082,.046],[.131,.16,-.079],[-.068,.392,-.118],[-.137,.457,-.062],[-.137,.465,.053]])
+    line(chest,leather,.016,[[-.137,.465,.074],[-.109,.395,.12],[-.068,.339,.15],[-.021,.271,.154],[.054,.185,.141],[.111,.132,.149],[.164,.082,.092],[.131,.16,-.079],[-.068,.392,-.118],[-.137,.457,-.062],[-.137,.465,.053]])
     band(chest,leather,.14,.054,.111,.094,.087,.054)
     band(chest,shade(leather,1.3),.14,.087,.119,.099,.044,.056)
     band(chest,0xe0ba69,.14,.045,.174,.017,.012,.007)
@@ -652,11 +676,12 @@ function resident(seed,shopping,officer,role){
     const p=phase*TAU,stride=cos(p),sway=sin(p),run=smooth((pace-1.6)/1.9)
     root.position.y=.902+.003*sin(2*t)+walk*(-.028-(.02+.013*run)*cos(2*p))
     root.position.x=.027*sway*walk+.016*sin(t*1.6)*(1-walk)
-    root.rotation.set(0,-.095*stride*walk,0)
+    root.rotation.set(0,-.095*stride*walk,-.015*sway*walk)
     chest.rotation.set(.025+(age?.076:0)+run*.157+.01*sin(2*t),.195*stride*walk,.032*sway*walk+(shopping?.022:0))
     head.rotation.set(-chest.rotation.x*.63+.019*sin(2*t)+talk*.053*sin(t*5),look-.076*stride*walk+.13*sin(.83*t),.023*sin(1.7*t))
     eyes.scale.y=1-.92*Math.max(0,1-abs(t%3.73-1.74)/.086)
-    for(const {side,hip,knee,foot,arm,elbow,bag} of legs){
+    for(const {side,hip,knee,foot,arm,elbow,bag,palm} of legs){
+      palm.rotation.set(-.065+walk*.095*sin(p-.32)*side,side*.074,side*.035*sin(t*1.41))
       // The planted half of each stride travels backwards at road speed.
       // Swing follows an eased arc with heel strike and rolling toe-off.
       const u=(phase+(side<0?.5:0))%1,f=clip(2*u-1),flight=sin(PI*f)
@@ -749,6 +774,7 @@ function resident(seed,shopping,officer,role){
     }
   }
   const model=finish(tick,officer?'Patrol':shopping?'Shopper':'Resident')
+  fitPortrait(model,head,eyes,[faceStart,faceEnd],appearance,false,tiny)
   model.userData.stopRecording=()=>{record=0;film?.(0,0)}
   model.scale.setScalar(scale)
   return model
@@ -756,8 +782,9 @@ function resident(seed,shopping,officer,role){
 
 export function createPerson(seed=0,shopping=false,officer=false,role=null){
   if(seed!==0)return resident(seed,shopping,officer,role)
-  const {bone,form,oval,band,line,finish}=rig(true)
+  const {bone,form,oval,band,line,finish,mark,skinTone}=rig(true)
   const skin=0xbc805f,ear=0x9d5a40,fade=0x49332b,hair=0x251d1c,stubble=0x594036
+  skinTone(skin)
   const jersey=0x253136,panel=0x1c242c,rib=0x141b20,piping=0xe6e1d7,leather=0x724532,edge=0x3f291f
   const root=bone(null,0,.926),spine=bone(root,0,.026),head=bone(spine,0,.554,.019)
   const eyes=bone(head,0,.146),joints=[]
@@ -769,7 +796,7 @@ export function createPerson(seed=0,shopping=false,officer=false,role=null){
     [.302,.197,.145,.004],[.368,.218,.153,.008],[.408,.228,.136,-.003],
     [.466,.209,.117],[.486,.183,.101],[.509,.11,.086]],24,.86,root)
   band(spine,rib,0,-.038,-.007,.182,.025,.13,.86,20)
-  form(spine,skin,0,0,0,[[.438,.085,.084],[.532,.064,.067,.007],[.629,.061,.063,.022]],18)
+  form(spine,skin,0,0,0,[[.438,.085,.084],[.532,.064,.067,.007],[.565,.057,.058,.012]],18)
   form(spine,rib,0,0,0,[[.457,.127,.106],[.5,.098,.094],[.557,.088,.085,.003]],20)
   line(spine,0x657277,.004,[[0,-.04,.134],[0,.028,.147],[0,.143,.13],[0,.357,.161],[0,.464,.119],[0,.554,.092]],6)
   band(spine,0xb7b5a9,0,.52,.103,.005,.021,.005)
@@ -799,6 +826,7 @@ export function createPerson(seed=0,shopping=false,officer=false,role=null){
     band(bag,0xc0a074,.077*k,.003,-.077,.014,.009,.006)
   }
   line(bag,0xb78964,.0018,[[-.106,.078,-.075],[-.106,-.002,-.075],[.106,-.002,-.075],[.106,.078,-.075]])
+  const faceStart=mark()
   // Adult head with a tapered jaw, shaded beard line and swept, cropped hair.
   form(head,skin,0,0,0,[[.027,.03,.046,.048],[.042,.055,.064,.034],[.073,.075,.078,.018],
     [.11,.079,.09,.009],[.131,.084,.093,.003],[.152,.081,.094],[.173,.084,.098],
@@ -826,6 +854,7 @@ export function createPerson(seed=0,shopping=false,officer=false,role=null){
     line(head,i%3===0?0x372623:0x2c2220,.014,[[x,.22,.094-i*i*.0011],[x-.012,h-.031,.106-i*i*.0013],
       [x-.016,h,.069-i*i*.001],[x+.009,h-.007,.018],[x+.013,h-.029,-.045],[x,.214,-.089+i*i*.00088]],8)
   }
+  const faceEnd=mark()
   for(const k of [-1,1]){
     const hip=bone(root,k*.094),knee=bone(hip,0,-.425),foot=bone(knee,0,-.425)
     const arm=bone(spine,k*.213,.433),elbow=bone(arm,0,-.309),hand=bone(elbow,0,-.244)
@@ -876,7 +905,7 @@ export function createPerson(seed=0,shopping=false,officer=false,role=null){
       oval(hand,0xb3b6b1,.032,-.006,0,.006,.02,.021,10,6)
     }
   }
-  const cap=bone(head,0,.209),glasses=bone(head,0,.146)
+  const cap=bone(head,0,.201),glasses=bone(head,0,.138)
   form(cap,panel,0,0,0,[[-.024,.103,.123],[.007,.105,.139],[.064,.101,.136],[.097,.083,.101],[.112,.048,.052],[.115,.015,.022]],24)
   oval(cap,jersey,0,-.013,.115,.101,.012,.08,18,6)
   line(cap,piping,.003,[[0,.116,.01],[0,.098,.103],[0,.063,.137],[0,.014,.14]],6)
@@ -1020,6 +1049,7 @@ export function createPerson(seed=0,shopping=false,officer=false,role=null){
     }
   }
   const model=finish(animate,'Investigator')
+  fitPortrait(model,head,eyes,[faceStart,faceEnd],0,true)
   // Bind at full scale. Hiding accessories before binding makes their inverse
   // bind matrices enlarge the hat and glasses a thousandfold when worn.
   cap.scale.setScalar(.001);glasses.scale.setScalar(.001)

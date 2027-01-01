@@ -69,7 +69,13 @@ void main(){
 }`
 
 const grade=`varying vec2 vUv;
-uniform sampler2D frame,lightMap;
+uniform sampler2D frame,lightMap,sceneZ;
+uniform mat4 invP;
+uniform float localShadows;
+vec3 viewPoint(vec2 uv){
+ vec4 p=invP*vec4(uv*2.-1.,texture2D(sceneZ,uv).r*2.-1.,1.);
+ return p.xyz/p.w;
+}
 uniform vec2 pixel;
 uniform float strength;
 uniform float wet;
@@ -89,14 +95,45 @@ void main(){
  vec3 fog=sun.y<.3?vec3(1.0,.485,.176):mix(vec3(1.,.823,.577),vec3(.69,.814,1.),wet);
  base*=mix(vec3(1.),sun.y<.3?vec3(.915,.964,1.056):vec3(.744,.822,.932),wet);
  vec3 c=base*(1.-min(.36,light.a)) + min(.55,light.a)*fog+light.rgb*(.34+.16*wet);
- // Cool shade, warm highlights, gradual shoulder to preserve detail on bright surfaces.
+ // Small contact shadows only for near objects. Use the same depth as
+ // the light shafts. Auto drops these extra taps before losing resolution.
+ float distanceFade=0.;
+ if(localShadows>0.){
+  vec3 p=viewPoint(vUv);
+  vec3 n=normalize(cross(dFdx(p),dFdy(p))+vec3(1.e-10));
+  distanceFade=smoothstep(8.,38.,-p.z);
+  // A small lens falloff for distant scenery only. In-world signs,
+  // nearby subjects, the dashboard and all DOM overlays stay sharp.
+  if(distanceFade>.0){
+   vec2 d=pixel*(.65+distanceFade);
+   vec3 farCol=texture2D(frame,vUv+vec2(.36,.86)*d).rgb
+              +texture2D(frame,vUv+vec2(-.86,.36)*d).rgb
+              +texture2D(frame,vUv-vec2(.36,.86)*d).rgb
+              +texture2D(frame,vUv-vec2(-.86,.36)*d).rgb;
+   c=mix(c,farCol*.25,distanceFade*.54);
+  }
+  if(p.z> -13.){
+   float radius=clamp(.17/(-p.z*invP[1][1]*pixel.y),2.,58.);
+   float occlusion=0.;
+   vec2 dir=vec2(.913,.408);
+   for(int i=0;i<10;i++){
+    vec3 dp=viewPoint(vUv+dir*pixel*max(1.4,radius*(.038+.091*float(i))))-p;
+    float len=max(.00001,length(dp));
+    occlusion+=max(0.,dot(n,dp)/len-.07)*(1.-smoothstep(.012,.43,len));
+    dir=mat2(-.73737,.67549,-.67549,-.73737)*dir;
+   }
+   c*=mix(exp(-.49*occlusion),1.,smoothstep(6.,13.,-p.z));
+  }
+ }
  float luma=brightness(c);
- c=mix(vec3(luma),c,1.065);
- c=max(vec3(0.),c*mix(vec3(.964,1.,1.048),vec3(1.055,1.017,.956),smoothstep(.03,.78,luma)));
- c=1.09*c-.004;
- c=mix(c,.68+.32*(1.-exp(-max(c-.68,vec3(0.))/.32)),step(.68,c));
+ // Preserve legibility at night. Keep bright lamps and mission colours.
+ float day=smoothstep(.22,.5,sun.y);
+ c=mix(vec3(luma),c,mix(.91,.78,day)-.18*distanceFade);
+ c*=mix(vec3(.884,.984,1.061),vec3(1.09,1.044,.92),smoothstep(.022,.52,luma));
+ c=1.18*max(vec3(0.),c-.004*day);
+ c=(c*(2.35*c+.2))/(c*(2.14*c+.95)+.19)+vec3(.004,.007,.012);
  vec2 q=vUv-.5;
- c*=1.-.145*dot(q,q);
+ c*=1.-.59*dot(q,q);
  gl_FragColor=vec4(max(c,vec3(0.)),1.);
  #include <colorspace_fragment>
 }`
@@ -143,7 +180,7 @@ export function effects(renderer,scene,camera,low,sunPosition){
   cameraWorld:camera.matrixWorld,worldToShadow:null,sun:sunPosition,pixel,threshold:hdr?1.02:.87
  })
  const filter=pass(blur,{lightMap:null,stepUv:new T.Vector2()})
- const finish=pass(grade,{frame:buffer.texture,lightMap:haze.texture,pixel,strength:1,sun:sunPosition})
+ const finish=pass(grade,{sceneZ:buffer.depthTexture,invP:camera.projectionMatrixInverse,localShadows:0,frame:buffer.texture,lightMap:haze.texture,pixel,strength:1,sun:sunPosition})
  source.uniforms.wet=finish.uniforms.wet=storm.wet
  let quality='auto',level=0,economy=false,previous=-Infinity
  const samples=buffer.samples
@@ -222,6 +259,7 @@ export function effects(renderer,scene,camera,low,sunPosition){
    filter.uniforms.stepUv.value.set(0,1.4/haze.height)
    filter.draw(haze)
   }
+  finish.uniforms.localShadows.value=quality==='high'||(!low&&level===0)?1:0
   finish.uniforms.strength.value=tex?1:0
   finish.draw(null)
  }
