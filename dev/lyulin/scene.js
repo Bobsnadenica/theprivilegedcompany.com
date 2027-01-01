@@ -1,3 +1,4 @@
+import {chaseArm} from './chase.js?v=film50'
 import {roadGuide} from './road-guide.js?v=guide41'
 import {boardPosition} from './boarding.js?v=ride40'
 import {loadRoadCars} from './road-cars.js?v=ride40'
@@ -27,7 +28,7 @@ import {carShot} from './car-shot.js'
 import {glassBurst} from './glass.js'
 import {stationCars} from './yoanna.js?v=ride40'
 import {parked,curbPose,curbRows,slivnitsaParking,CarIndex} from './parking.js?v=city20'
-import {parkedFleet} from './park-fleet.js?v=ride40'
+import {parkedFleet} from './park-fleet.js?v=film50'
 import {streetView} from './sight.js?v=fast1'
 import {debris} from './car-debris.js'
 import {barriers} from './barriers.js?v=motors21'
@@ -36,18 +37,18 @@ import {architecture} from './streetscape.js?v=halls42'
 import {forecourts} from './forecourts.js'
 import {localShops} from './local-shops.js?v=halls42'
 import {shopfronts} from './shopfronts.js'
-import {createBuildings} from './buildings.js?v=halls42'
-import {createVehicle,busDisplay,vehicleSkin} from './vehicles.js?v=ride40'
+import {createBuildings} from './buildings.js?v=film50'
+import {createVehicle,busDisplay,vehicleSkin} from './vehicles.js?v=film50'
 import {createPerson,createDog,footContact} from './people.js?v=ride40'
-import {createCrowd} from './crowd.js?v=ride40'
+import {createCrowd} from './crowd.js?v=film50'
 import {walker} from './indoor-kit.js?v=ride40'
 import {tarnovoScene} from './tarnovo-scene.js?v=ride40'
 import {schoolParking} from './school-parking.js?v=street2'
 import {landmarks} from './landmarks.js?v=ride40'
-import {streets,softenForeground} from './streets.js?v=halls42'
+import {streets,softenForeground} from './streets.js?v=film50'
 import {clamp,walk,dist,turn} from './world.js'
 
-import {effects} from './effects.js?v=ride40'
+import {effects} from './effects.js?v=film50'
 import {frameBudget,renderRatio,interiorRatio} from './quality.js?v=life22'
 import {panorama,daylight,sunset} from './horizon.js?v=street30'
 
@@ -150,8 +151,13 @@ function goalPost(scene,reduced){
   rim.scale.y=1+.38*Math.cos(time*3)
  }
 }
-export function graphics(canvas,game,low,photo=null,guidance=()=>null){
+// Start the optional models alongside the map downloads. Their caches are
+// shared across rigs, so the first street can already have its final cars.
+export function preloadModels(){
  loadFaces();loadFabric();loadRoadCars()
+}
+export function graphics(canvas,game,low,photo=null,guidance=()=>null){
+ preloadModels()
  const renderer=new T.WebGLRenderer({canvas,antialias:!low,powerPreference:'high-performance',alpha:false})
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(56,1,.06,850)
  // The mirror camera lives below street level. Its view must never include
@@ -310,7 +316,7 @@ export function graphics(canvas,game,low,photo=null,guidance=()=>null){
    const hinge=action&&action.kind!=='wipers'&&(action.hit||!action.strike)?action.side:v.brokenWindow||0
    const spec=vehicleSkin(v.type,v.bodyNumber??i+1)
    const detailed=v===game.ride||action||v.wipers||v.brokenWindow
-   const threshold=(quality==='high'?13:low?6:8)+(model&&!cheap?2:0)
+   const threshold=(quality==='high'?14:low?7:10)+(model&&!cheap?3:0)
    const far=low?25:37
    const simple=detailed?false:v.type!=='car'?cheap:
     d2>(far+(cheap===2?-4:0))**2&&!v.damage?2:d2>threshold*threshold
@@ -355,12 +361,15 @@ export function graphics(canvas,game,low,photo=null,guidance=()=>null){
  let level=0,quality='auto',inside=false,roomLevel=0
  function setResolution(){
   const w=innerWidth,h=innerHeight
-  const ratio=inside?interiorRatio(w,h,devicePixelRatio,low,quality,roomLevel):renderRatio(w,h,devicePixelRatio,low,quality,level)
-  renderer.setDrawingBufferSize(w,h,ratio)
+  // Auto varies the cost of the scene, never the size of the visible canvas.
+  const ratio=inside?interiorRatio(w,h,devicePixelRatio,low,quality,roomLevel):renderRatio(w,h,devicePixelRatio,low,quality,0)
+  if(renderer.getPixelRatio()!==ratio||canvas.width!==Math.floor(w*ratio)||canvas.height!==Math.floor(h*ratio))
+   renderer.setDrawingBufferSize(w,h,ratio)
  }
  function roomView(active,dt){
   if(active!==inside){
    inside=active
+   fx.reset()
    if(!active)insideLight.release()
    roomBudget.reset();roomLevel=0
    setResolution()
@@ -371,11 +380,10 @@ export function graphics(canvas,game,low,photo=null,guidance=()=>null){
  }
  function resize(){
   const w=innerWidth,h=innerHeight
-  // Keep the large street post-processing targets at the street resolution.
-  renderer.setDrawingBufferSize(w,h,renderRatio(w,h,devicePixelRatio,low,quality,level))
+  const ratio=renderRatio(w,h,devicePixelRatio,low,quality,level)
+  setResolution()
   camera.aspect=w/h;camera.updateProjectionMatrix()
-  fx.resize()
-  if(inside)setResolution()
+  fx.resize(Math.max(1,Math.floor(w*ratio)),Math.max(1,Math.floor(h*ratio)))
  }
  resize()
  // Lower the actual depth cost, preserving the density of contact shadows
@@ -406,11 +414,23 @@ export function graphics(canvas,game,low,photo=null,guidance=()=>null){
  }
  if(window.requestIdleCallback)window.requestIdleCallback(prepare,{timeout:750})
  else setTimeout(prepare,0)
+ const arm=chaseArm()
  const target=new T.Vector3(),pos=new T.Vector3()
  function frame(time,dt,look,tilt,mode,braking,snap=false,highView=false,shutter=false,shotView){
   if(mode==='menu')return
   const intro=mode==='prologue'
   const p=game.player,tram=p===game.tram||p.type==='bus',onFoot=!game.ride,portrait=camera.aspect<.95
+  // Resizing after WebGL draws clears the back buffer before presentation.
+  // Change *all* budgets together, before selecting LODs and drawing the frame.
+  if(quality==='auto'&&!inside&&!intro&&!snap){
+   const next=budget.sample(dt)
+   if(next!==undefined){
+    level=next
+    shadowBudget()
+    fx.qualityMode(quality,level)
+    resize()
+   }
+  }
   const trip=game.passage
   const homeWalk=homeEntrance(game.life?.home,shotView?.actor||p,!!trip||intro&&!shotView?.actor)
   drawTarnovo(p.x,p.z)
@@ -420,7 +440,7 @@ export function graphics(canvas,game,low,photo=null,guidance=()=>null){
   const incline=trip?trip.path.sample(trip.s+Math.cos(p.yaw-surface.yaw)*.5).y-floor:0
   key.intensity=trip?1.33:.35*(1-(game.district?.night||0))
   const lean=quality==='light'||level>=1
-  buildings(p.x,p.z,lean,game.ride)
+  buildings(p.x,p.z,lean,game.ride,snap||shutter)
   stores(p.x,p.z);outlets(p.x,p.z);pumps(p.x,p.z)
   parks(p.x,p.z);west(p,time);drawPlans(p,trip||game.nav?.field)
   damage.update(p,game.time)
@@ -550,10 +570,25 @@ export function graphics(canvas,game,low,photo=null,guidance=()=>null){
   // Glass doors and their frames project beyond the mapped wall. Keep the
   // lens in front of this trim when looking away from a shop on the pavement.
   const clearance=onFoot&&!trip&&city.nearShop(p.x,p.z,7.8)?1.37:.22
-  for(let j=.6;j<length;j+=.36){
-   const t=walk(focus,heading,-j,side*j/length)
-   if(city.blocks(t.x,t.z,clearance,height+(y-height)*j/length)){length=Math.max(.4,j-.38);break}
+  const wanted=length
+  const blockedAt=j=>{
+   const t=walk(focus,heading,-j,side*j/wanted)
+   return city.blocks(t.x,t.z,clearance,height+(y-height)*j/wanted)
   }
+  for(let j=.6;j<wanted;j+=.36){
+   if(!blockedAt(j))continue
+   let lo=j-.36,hi=j
+   for(let n=0;n<3;n++){
+    const mid=(lo+hi)/2
+    if(blockedAt(mid))hi=mid
+    else lo=mid
+   }
+   length=Math.max(.4,lo-.075)
+   break
+  }
+  const chasing=!onFoot&&!tram&&!intro&&!trip&&!highView&&!reduced&&!district?.cockpit&&!game.lens
+  const chase=arm(chasing?p:null,heading,wanted,length,dt,snap)
+  if(chase)length=chase.length
   const fraction=length/(Math.cos(angle)*distance)
   const eye=walk(focus,heading,-length,side*fraction)
   // Near a facade swing up, rather than pushing the camera through the avatar.
@@ -601,8 +636,11 @@ export function graphics(canvas,game,low,photo=null,guidance=()=>null){
   const following=onFoot&&!trip&&!intro&&!highView&&!game.lens?.deck
   passers.value=following?Math.max(0,clearView.value-1.6):0
   rainCover.value=following?clearView.value:0
+  if(chase)camera.rotateZ(chase.bank)
   if(jolt)camera.rotateZ(.023*jolt)
   camera.fov+=(fov-camera.fov)*(snap||intro?1:1-Math.exp(-dt*5))
+  // Spread depth precision over markings, curb edges and distant facades.
+  camera.near=driver||intro||trip||deck||length<1 ? .06 : onFoot ? .105 : .21
   camera.updateProjectionMatrix()
   camera.userData.wipe=p.wipe
   dashboard(driver?p.type:null,p.speed,p.steering||0,dt,camera.aspect)
@@ -625,7 +663,7 @@ export function graphics(canvas,game,low,photo=null,guidance=()=>null){
   camera.updateMatrixWorld()
   const view=streetView(camera)
   fences(p.x,p.z,view);signs(p.x,p.z,view)
-  ground(p.x,p.z,game.trafficTime,snap||shutter,homeWalk,view,lean,quality==='light'?3:level,onFoot?0:speed)
+  ground(p.x,p.z,game.trafficTime,snap||shutter,homeWalk,view,lean,quality==='light'?3:level,onFoot?0:speed,game.ride)
   sky(camera,time,district?.night||0,view,lean||quality!=='high')
   hero.userData.detail(true,false,quality!=='high'&&!snap&&camera.position.distanceToSquared(hero.position)>3.15**2)
   parking.submit(view,p,lean,quality==='high')
@@ -641,7 +679,7 @@ export function graphics(canvas,game,low,photo=null,guidance=()=>null){
    try{insideLight(scene,camera)}finally{camera.layers.mask=mask}
   }else{
    field.update(renderer,city,p,fx.reflect.storm.wet.value)
-   fx.draw(sun,time,snap,floor<-.52,game,p,braking)
+   fx.draw(sun,time,snap,floor<-.52,game,p,braking,reduced||shutter||story?.capture||game.captureRequest||intro||!!trip||driver)
   }
   if(story?.capture||game.captureRequest){
    if(story)story.capture=false
@@ -651,16 +689,6 @@ export function graphics(canvas,game,low,photo=null,guidance=()=>null){
   }
   if(shutter&&game.nav?.field){
    try{game.nav.photo=fieldPhoto(canvas)}catch{ /* Continue with the record on low-memory devices. */ }
-  }
-  if(quality==='auto'&&!inside&&!intro&&!snap){
-   const next=budget.sample(dt)
-   if(next!==undefined){
-    const previous=level
-    level=next
-    shadowBudget()
-    fx.qualityMode(quality,level)
-    if(low||Math.min(previous,level)<2)resize()
-   }
   }
  }
  const temp=new T.Vector3()

@@ -3,7 +3,7 @@ import * as T from '../wreckshift/vendor/three.module.min.js'
 import {dist,walk,rand,start,signalAt} from './world.js'
 import {walkLight} from './crosswalk.js'
 import {verge} from './verge.js?v=street30'
-import {paving} from './paving.js?v=street30'
+import {paving} from './paving.js?v=film50'
 import {sidewalkPlan,stampWalks,crossingEdges,tileIndex} from './sidewalks.js?v=metro2'
 import {pavementDetails} from './pavement-details.js?v=motors21'
 import {paintYard} from './school56.js'
@@ -293,9 +293,24 @@ function terrain(scene,city,low,points,reflection,wind){
   tiles.push({mesh,map,index,c:canvas.getContext('2d',{alpha:false})})
  }
 
- const far=new T.Mesh(new T.PlaneGeometry(6950,6500),new T.MeshLambertMaterial({color:0x9aaa79}))
+ // Leave a continuous road surface beyond the streaming window. Straight
+ // boulevards used to end at a moving line of grass seven metres below them.
+ // Use the district's own paths, with no lane paint or extra network reads.
+ const horizon=document.createElement('canvas')
+ horizon.width=horizon.height=low?1024:1536
+ const c=horizon.getContext('2d',{alpha:false})
+ c.setTransform(horizon.width/6950,0,0,horizon.height/6500,horizon.width/2,horizon.height/2)
+ c.fillStyle='#828e58';c.fillRect(-3475,-3250,6950,6500)
+ c.lineJoin=c.lineCap='round'
+ for(const f of features){
+  if(f.fill&&(f.r-f.l)>46&&(f.b-f.t)>46){c.fillStyle=f.fill;c.fill(f.p)}
+  if(f.width>=4&&f.stroke&&!f.dash.length){c.lineWidth=f.width;c.strokeStyle=f.stroke;c.stroke(f.p)}
+ }
+ const overview=new T.CanvasTexture(horizon)
+ overview.colorSpace=T.SRGBColorSpace
+ const far=new T.Mesh(new T.PlaneGeometry(6950,6500),new T.MeshLambertMaterial({map:overview}))
  reflection?.ground?.push(far)
- far.position.y=-7;far.rotation.x=-Math.PI/2;far.receiveShadow=true;scene.add(far)
+ far.position.y=-.44;far.rotation.x=-Math.PI/2;far.receiveShadow=true;scene.add(far)
  const atTile=tileIndex(features,walks.bands,size,m)
  // Reuse the same vector paths in the overhead view, without reading the
  // GPU or allocating another set of tiles. The game already retains these.
@@ -317,8 +332,8 @@ function terrain(scene,city,low,points,reflection,wind){
  }
  const page=terrainWindow(tiles,size,paint,true)
  const grass=verge(scene,tiles,size,reflection.field,city.apertures,wind,reflection.storm.snow,low)
- return (x,z,snap,path,tier,time)=>{
-  page(x,z,snap)
+ return (x,z,snap,path,tier,time,vehicle)=>{
+  page(x,z,snap,vehicle)
   grass(x,z,path,tier,time)
  }
 }
@@ -329,8 +344,17 @@ function terrain(scene,city,low,points,reflection,wind){
 export function terrainWindow(tiles,size,paint,low){
  let a,b
  const pending=[]
- return (x,z,snap=false)=>{
-  const l=Math.floor(x/size),r=Math.floor(z/size)
+ // Keep a small dead band when a car brakes on a seam. The lead is less
+ // than one third of a tile even in reverse, so sharp turns retain coverage.
+ function centre(value,old,hold){
+  if(hold&&value>old*size-9&&value<(old+1)*size+9)return old
+  return Math.floor(value/size)
+ }
+ return (x,z,snap=false,vehicle)=>{
+  const hold=!!vehicle&&!snap
+  const lead=Math.max(-size*.28,Math.min(size*.28,(vehicle?.speed||0)*1.65))
+  const yaw=vehicle?.yaw||0
+  const l=centre(x+Math.sin(yaw)*lead,a,hold),r=centre(z+Math.cos(yaw)*lead,b,hold)
   if(a!==l||b!==r){
    pending.length=0
    a=l;b=r
@@ -421,13 +445,17 @@ function foliageMap(grass=false,spruce=false){
  })
 }
 function leaves(wind,sun,grass=false,low=false,spruce=false){
- const rng=rand(5521),pos=[],normals=[],uv=[],rgb=[],ix=[]
+ const rng=rand(5521),pos=[],normals=[],uv=[],rgb=[],ix=[],spray=[]
  function card(x,y,z,w,h,angle,lean,shade){
   const first=pos.length/3,dx=Math.cos(angle),dz=Math.sin(angle)
   for(const [u,v] of [[0,0],[1,0],[1,1],[0,1]]){
    const a=(u-.5)*w,b=(v-.5)*h
    const px=x+dx*a-dz*b*lean,pz=z+dz*a+dx*b*lean
    pos.push(px,y+b,pz)
+   // Every third card remains in outerCrown. Fold the others into their
+   // branch centre before the batch changes. No alpha dithering on leaves.
+   if(grass||first%12===0)spray.push(0,0,0)
+   else spray.push(px-x,b,pz-z)
    const s=shade*(grass?.96:(v?.99:.67))
    rgb.push(s,s,s);uv.push(u,v)
    const n=new T.Vector3(px,(grass?.72:.24)+.23*v,pz).normalize()
@@ -464,12 +492,15 @@ function leaves(wind,sun,grass=false,low=false,spruce=false){
  const g=new T.BufferGeometry()
  for(const [key,data,n] of [['position',pos,3],['color',rgb,3],['normal',normals,3],['uv',uv,2]])g.setAttribute(key,new T.Float32BufferAttribute(data,n))
  g.setIndex(ix)
+ g.setAttribute('spray',new T.Float32BufferAttribute(spray,3))
  const mat=new T.MeshLambertMaterial({vertexColors:true,map:foliageMap(grass,spruce),alphaTest:grass?.32:.38,side:T.DoubleSide})
  mat.onBeforeCompile=shader=>{
   shader.uniforms.wind=wind
   shader.uniforms.sunDirection=sun
-  shader.vertexShader='uniform float wind;\n'+shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+  shader.vertexShader='attribute vec3 spray; uniform float wind;\n'+shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
    vec2 anchor=instanceMatrix[3].xz;
+   float rangeToTree=length(cameraPosition.xz-anchor);
+   transformed-=spray*smoothstep(21.,37.,rangeToTree);
    float gust=wind*1.92+anchor.x*.76+sin(anchor.y*.78);
    float lift=position.y*position.y;
    transformed.xz+=lift*vec2(.0076,.0036)*(sin(gust)+.45*sin(2.31*gust+position.z*6.));
@@ -481,6 +512,9 @@ function leaves(wind,sun,grass=false,low=false,spruce=false){
    .replace('#include <opaque_fragment>',`
     vec3 dir=inverseTransformDirection(normalize(-vViewPosition),viewMatrix);
     float forward=pow(max(0.,dot(dir,sunDirection)),5.);
+    // The thin perimeter transmits a little more sunlight than the core.
+    float transmission=1.-smoothstep(.38,.93,diffuseColor.a);
+    outgoingLight+=diffuseColor.rgb*vec3(.76,1.,.47)*transmission*(.032+.13*forward)*directionalLights[0].color;
     outgoingLight+=diffuseColor.rgb*vec3(1.,.86,.34)*forward*directionalLights[0].color*.26;
     #include <opaque_fragment>`)
  }
@@ -1164,15 +1198,15 @@ export function streets(scene,city,low,reflection,clearView,reduced=false,warm){
   }
   for(const id of [lens,...people])if(batches[id].count)batches[id].instanceColor.needsUpdate=true
  }
- return (x,z,time=0,snap=false,path,view,lean=false,tier=0,speed=0)=>{
+ return (x,z,time=0,snap=false,path,view,lean=false,tier=0,speed=0,vehicle)=>{
   wind.value=reduced?0:time
-  ground(x,z,snap,path,tier,time)
+  ground(x,z,snap,path,tier,time,vehicle)
   // Keep the full circle of nearby shadow casters. Further away the main
   // camera and its wet-road reflection share a padded visibility wedge.
   const reuse=lastView===view||view&&lastView&&Math.cos(view.heading-lastView.heading)>.987&&Math.abs(view.angle-lastView.angle)<.056
   // Refresh detail in shorter strides when driving. A single long
   // stride otherwise skips most of the closest curb and tree meshes.
-  const stride=speed>8?(lean?5.4:3.8):9
+  const stride=speed>8?(lean?3.9:2.8):vehicle?4.6:6
   if(!snap&&reuse&&lean===lastLean&&lastWalk===path&&revision===city.damage.revision&&dist(last,{x,z})<stride){updateSignal(time);return}
   lastWalk=path;lastView=view;lastLean=lean
   const atHome=path&&Math.hypot(path.x-x,path.z-z)<130

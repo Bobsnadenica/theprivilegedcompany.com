@@ -1,6 +1,6 @@
 import {seatFit} from './boarding.js?v=ride40'
 import {roadModel,roadScale,fitRoadCar,skin} from './road-cars.js?v=ride40'
-import {backgroundCar,carFinish} from './body-finish.js?v=street30'
+import {backgroundCar,carFinish} from './body-finish.js?v=film50'
 import {collisionShell} from './bodywork.js?v=motors21'
 import {doorway,blade} from './coachwork.js?v=real1'
 import * as T from '../wreckshift/vendor/three.module.min.js'

@@ -1,4 +1,5 @@
 import * as T from '../wreckshift/vendor/three.module.min.js'
+import {temporal,accumulation} from './temporal.js?v=film50'
 import {nightShader,nightDrive} from './night-drive.js?v=street30'
 import {weather} from './weather.js?v=city4'
 
@@ -82,8 +83,9 @@ uniform float strength;
 uniform float wet;
 uniform vec3 sun;
 ${nightShader}
+${accumulation}
 float brightness(vec3 c){return dot(c,vec3(.2126,.7152,.0722));}
-vec3 antialias(){
+vec3 antialias(out vec3 contrast){
  vec3 c=texture2D(frame,vUv).rgb;
  // Resolve stair steps along the edge, never across it. Reuse the
  // same four neighbours for a bounded microcontrast boost in texture.
@@ -95,9 +97,13 @@ vec3 antialias(){
  float span=max(abs(grad.x),abs(grad.y));
  vec3 mean=(a+b+d+e)*.25;
  float scale=max(.055,l+brightness(mean));
+ contrast=max(max(abs(a-c),abs(b-c)),max(abs(d-c),abs(e-c)))/scale;
  vec3 limit=.088*c+.003;
  vec3 fine=c+clamp(.32*(c-mean),-limit,limit);
  float edge=smoothstep(.15,.55,span/scale);
+ // Parallel lines narrower than a pixel have opposing gradients. Suppress
+ // these isolated pixels gently instead of sharpening their sparkle.
+ fine=mix(fine,mean,.19*smoothstep(.22,.72,abs(l-brightness(mean))/scale)*(1.-edge));
  if(edge<.01)return fine;
  vec2 dir=vec2(grad.x-grad.y,-grad.x-grad.y);
  dir*=.79*pixel/max(.001,max(abs(dir.x),abs(dir.y)));
@@ -109,7 +115,8 @@ vec3 antialias(){
  return mix(fine,along,.69*edge);
 }
 void main(){
- vec3 base=strength>0.?antialias():texture2D(frame,vUv).rgb;
+ vec3 contrast;
+ vec3 base=antialias(contrast);
  vec4 light=strength>0.?texture2D(lightMap,vUv):vec4(0.);
  // Silver overcast, with a warmer glow on the sunset horizon and lamps.
  vec3 fog=sun.y<.3?vec3(1.0,.485,.176):mix(vec3(1.,.823,.577),vec3(.69,.814,1.),wet);
@@ -117,11 +124,10 @@ void main(){
  fog=mix(fog,vec3(.158,.264,.51),midnight);
  base*=mix(vec3(1.),sun.y<.3?vec3(.915,.964,1.056):vec3(.744,.822,.932),wet);
  vec3 c=base*(1.-min(.36,light.a)) + min(.55,light.a)*fog+light.rgb*(.34+.16*wet);
- // Small contact shadows only for near objects. Use the same depth as
- // the light shafts. Auto drops these extra taps before losing resolution.
+ // Reconstruct nearby geometry for contact shade. Stable sample directions
+ // keep creases around wheels and recessed doors from boiling in motion.
  float distanceFade=0.;
- vec3 p;
- if(localShadows>0.||vehicles>0)p=viewPoint(vUv);
+ vec3 p=viewPoint(vUv);
  if(vehicles>0&&p.z> -55.){
   vec3 world=(streetCamera*vec4(p,1.)).xyz;
   c+=beams(world)*(.28+clamp(base*3.1,vec3(.019),vec3(.84)));
@@ -139,20 +145,35 @@ void main(){
               +texture2D(frame,vUv-vec2(-.86,.36)*d).rgb;
    c=mix(c,farCol*.25,distanceFade*.27);
   }
-  if(p.z> -13.){
-   float radius=clamp(.17/(-p.z*invP[1][1]*pixel.y),2.,58.);
+  if(p.z> -26.){
+   float radius=clamp(.26/(-p.z*invP[1][1]*pixel.y),2.,60.);
    float occlusion=0.;
    vec2 dir=vec2(.913,.408);
    float taps=localShadows>.9?10.:5.;
    for(int i=0;i<10;i++){
     if(float(i)>=taps)break;
-    vec3 dp=viewPoint(vUv+dir*pixel*max(1.4,radius*(.038+.91*float(i)/taps)))-p;
+    float stepSize=(float(i)+.5)/taps;
+    vec3 dp=viewPoint(vUv+dir*pixel*max(1.35,radius*(.061+.93*stepSize*stepSize)))-p;
     float len=max(.00001,length(dp));
-    occlusion+=max(0.,dot(n,dp)/len-.07)*(1.-smoothstep(.012,.43,len));
+    occlusion+=max(0.,dot(n,dp)/len-.095)*(1.-smoothstep(.035,.67,len));
     dir=mat2(-.73737,.67549,-.67549,-.73737)*dir;
    }
-   c*=mix(max(.33,exp(-4.9*occlusion/taps)),1.,smoothstep(6.,13.,-p.z));
+   float cavity=(1.-exp(-4.35*occlusion/taps))*(1.-smoothstep(9.,26.,-p.z));
+   c*=1.-vec3(.72,.67,.59)*cavity;
   }
+ }
+ // Daylight falls in broad pools between clouds. Project world positions
+ // along the sun vector so a roof, its windows and the street stay in the
+ // same light while the camera turns. Leave the photographed sky alone.
+ float noon=smoothstep(.25,.50,sun.y)*(1.-midnight);
+ if(noon>0.&&p.z> -405.){
+  vec3 world=(streetCamera*vec4(p,1.)).xyz;
+  vec2 ground=world.xz-world.y*sun.xz/max(.25,sun.y);
+  vec2 cloud=ground*vec2(.021,.017);
+  float cover=.5+.24*sin(cloud.x+sin(1.63*cloud.y))+.18*cos(cloud.y+cloud.x*.64)
+               +.11*sin(cloud.x*2.39-cloud.y*1.78);
+  float shade=smoothstep(.43,.79,cover)*(1.-smoothstep(180.,405.,-p.z));
+  c*=mix(vec3(1.03,1.014,.99),vec3(.71,.81,.94),shade*noon*(1.-.77*wet));
  }
  float luma=brightness(c);
  // Preserve legibility at night. Keep bright lamps and mission colours.
@@ -161,10 +182,14 @@ void main(){
  c*=mix(vec3(.926,.985,1.068),vec3(1.06,1.026,.976),smoothstep(.022,.52,luma));
  // Cooler open shadows, warm sun and a softer shoulder on pale concrete.
  c*=mix(vec3(1.),mix(vec3(.883,.959,1.06),vec3(1.024,1.006,.995),smoothstep(.056,.41,luma)),day);
- c=1.081*max(vec3(0.),c-.008*day);
- c=(c*(2.38*c+.176))/(c*(2.156*c+.941)+.19)+vec3(.004,.007,.012);
+ c=1.07*max(vec3(0.),c-.0095*day);
+ c=(c*(2.31*c+.157))/(c*(2.18*c+.936)+.193)+vec3(.004,.007,.012);
  vec2 q=vUv-.5;
  c*=1.-.59*dot(q,q);
+ if(retention>=0.){
+  gl_FragColor=accumulate(c,contrast);
+  return;
+ }
  gl_FragColor=vec4(max(c,vec3(0.)),1.);
  #include <colorspace_fragment>
 }`
@@ -212,13 +237,13 @@ export function effects(renderer,scene,camera,low,sunPosition){
  })
  const filter=pass(blur,{lightMap:null,stepUv:new T.Vector2()})
  const beams=nightDrive(low)
- const finish=pass(grade,{streetCamera:camera.matrixWorld,vehicles:0,poses:beams.pose,bulbs:beams.lamps,
+ const resolve=temporal(pass,camera,pixel)
+ const finish=pass(grade,{...resolve.uniforms,streetCamera:camera.matrixWorld,vehicles:0,poses:beams.pose,bulbs:beams.lamps,
   timeOfNight:0,sceneZ:buffer.depthTexture,invP:camera.projectionMatrixInverse,localShadows:0,frame:buffer.texture,lightMap:haze.texture,pixel,strength:1,sun:sunPosition})
  source.uniforms.wet=finish.uniforms.wet=storm.wet
  let quality='auto',level=0,economy=false,previous=-Infinity
  const samples=buffer.samples
- function resize(){
-  const {width:w,height:h}=renderer.domElement
+ function resize(w,h){
   // The final pass already antialiases the image. Four more samples per
   // pixel in the HDR target are reserved for High. Auto keeps full resolution.
   const count=quality==='high'?samples:0
@@ -226,6 +251,7 @@ export function effects(renderer,scene,camera,low,sunPosition){
    buffer.dispose()
    buffer.samples=count
   }
+  resolve.resize(w,h)
   buffer.setSize(w,h)
   pixel.set(1/w,1/h)
   const k=quality==='high'?4:low?6:5
@@ -264,8 +290,8 @@ export function effects(renderer,scene,camera,low,sunPosition){
   }
   previous=time
  }
- function draw(sun,time,snap,sheltered,game,p,brake){
-  storm.frame(time,renderer.domElement.height,economy,sheltered)
+ function draw(sun,time,snap,sheltered,game,p,brake,singleFrame){
+  storm.frame(time,buffer.height,economy,sheltered)
   for(const child of scene.children)if(child.visible)child.updateMatrixWorld()
   const interval=quality==='high'?0:Math.min(level>0?.12:.082,(level>0?2.36:1.65)/Math.max(1,Math.abs(p.speed)))
   // The pavement shader has a sky reflection. Use it on phones in Auto
@@ -278,29 +304,34 @@ export function effects(renderer,scene,camera,low,sunPosition){
    renderer.render(scene,camera)
    return
   }
-  renderer.setRenderTarget(buffer)
-  renderer.render(scene,camera)
-  // Keep the same linear colour target when Auto scales down. Switching
-  // to direct sRGB mid-drive would recompile every street shader at once.
-  const tex=!economy&&sun.shadow.map?.depthTexture
-  if(tex){
-   source.uniforms.shadow.value=tex
-   source.uniforms.worldToShadow.value=sun.shadow.matrix
-   source.draw(haze)
-   filter.uniforms.lightMap.value=haze.texture
-   filter.uniforms.stepUv.value.set(1.4/haze.width,0)
-   filter.draw(ping)
-   filter.uniforms.lightMap.value=ping.texture
-   filter.uniforms.stepUv.value.set(0,1.4/haze.height)
-   filter.draw(haze)
+  const accumulate=level<2&&!singleFrame&&!snap&&!sheltered
+  resolve.render(drawStreet,finish,time,p,accumulate)
+
+  function drawStreet(){
+   renderer.setRenderTarget(buffer)
+   renderer.render(scene,camera)
+   // Keep the same linear colour target when Auto scales down. Switching
+   // to direct sRGB mid-drive would recompile every street shader at once.
+   const tex=!economy&&sun.shadow.map?.depthTexture
+   if(tex){
+    source.uniforms.shadow.value=tex
+    source.uniforms.worldToShadow.value=sun.shadow.matrix
+    source.draw(haze)
+    filter.uniforms.lightMap.value=haze.texture
+    filter.uniforms.stepUv.value.set(1.4/haze.width,0)
+    filter.draw(ping)
+    filter.uniforms.lightMap.value=ping.texture
+    filter.uniforms.stepUv.value.set(0,1.4/haze.height)
+    filter.draw(haze)
+   }
+   finish.uniforms.localShadows.value=quality==='high'||(!low&&level===0)?1:level===0?.5:0
+   finish.uniforms.vehicles.value=beams.pick(game,p,brake,game.district?.night||0,sheltered)
+   finish.uniforms.timeOfNight.value=scene.userData.streetLight||0
+   finish.uniforms.strength.value=tex?1:0
   }
-  finish.uniforms.localShadows.value=quality==='high'||(!low&&level===0)?1:level===0?.5:0
-  finish.uniforms.vehicles.value=beams.pick(game,p,brake,game.district?.night||0,sheltered)
-  finish.uniforms.timeOfNight.value=scene.userData.streetLight||0
-  finish.uniforms.strength.value=tex?1:0
-  finish.draw(null)
  }
  function rain(enabled){
+  resolve.reset()
   storm.wet.value=enabled?1:0
   previous=-Infinity
  }
@@ -313,5 +344,6 @@ export function effects(renderer,scene,camera,low,sunPosition){
    renderer.setRenderTarget(before)
   }
  }
- return {reflect,resize,draw,qualityMode,rain,prepare}
+ function reset(){previous=-Infinity;resolve.reset()}
+ return {reflect,resize,draw,qualityMode,rain,prepare,reset}
 }

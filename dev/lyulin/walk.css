@@ -181,8 +181,13 @@ body[data-ride=foot] #job #advice {display:none}
 #start .pill:hover{background:#285368}
 #start .primary{color:#1d170d;background:#ffca33;min-width:145px;border-radius:12px;box-shadow:0 3px 0 #c88221;font-weight:900}
 #start .primary:hover{background:#ffe17f}
-#reportStart:disabled{background:linear-gradient(105deg,#ffbd24 24%,#fff5b4 44%,#ffbd24 66%) 100%/250%;animation:waiting 1.65s linear infinite}
-@keyframes waiting{to{background-position:-80%}}
+#reportStart:disabled{position:relative;overflow:hidden;opacity:.94}
+#reportStart:disabled::after{
+ content:"";position:absolute;inset:auto 0 0;height:4px;
+ background:#03555b;transform-origin:left;transform:scaleX(var(--loaded,0));
+ transition:transform .19s ease-out
+}
+
 #error,#languageError{grid-column:1/-1;color:#ffda8b}
 #error:empty,#languageError:empty{display:none}
 @media(min-aspect-ratio:19/10){
@@ -218,7 +223,7 @@ body[data-ride=foot] #job #advice {display:none}
  #start .intro{gap:4px;padding-top:0}
  #start .intro .actions{gap:6px}
 }
-@media(prefers-reduced-motion:reduce){#reportStart:disabled{animation:none}}
+@media(prefers-reduced-motion:reduce){#reportStart:disabled::after{transition:none}}
 body[data-passage] :is(#aim,#receipt,#beacons,#jump,#inspect,#camera,#limit){display:none!important}
 #panel .funding-list{margin:2px 0 15px;border-color:#ffc843a8;color:#ffe599;background:#213449}
 body[data-passage] #job,body[data-metro-door] #job{height:auto;min-height:var(--head)}

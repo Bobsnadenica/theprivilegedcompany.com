@@ -74,8 +74,11 @@ export function carFinish(mat){
      outgoingLight=mix(vec3(.006,.009,.012)*cityLight,outgoingLight,seal);
     }else if(paint){
      outgoingLight=outgoingLight*vec3(.82,.74,.68)+sky*(.059+.425*rim+.03*districtWet);
-     vec2 grit=floor(vec2(panelPosition.x+panelPosition.z,panelPosition.y)*215.);
-     float chalk=fract(52.982*fract(dot(grit,vec2(.06711,.00584))));
+     // Fade subpixel dust to its mean before it starts sparkling in motion.
+     vec2 grain=vec2(panelPosition.x+panelPosition.z,panelPosition.y)*215.;
+     float coverage=max(length(dFdx(grain)),length(dFdy(grain)));
+     float chalk=fract(52.982*fract(dot(floor(grain),vec2(.06711,.00584))));
+     chalk=mix(chalk,.5,smoothstep(.48,1.7,coverage));
      float roadDust=1.-smoothstep(.07,.81,panelPosition.y+.24*(chalk-.5));
      outgoingLight=mix(outgoingLight,vec3(.092,.077,.063)*cityLight*(1.-.88*fade),roadDust*(.06+.35*chalk));
     }else outgoingLight=outgoingLight*.35+sky*.57;

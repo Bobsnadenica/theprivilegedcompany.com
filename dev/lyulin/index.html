@@ -26,13 +26,15 @@
 <meta name="twitter:description" content="Избери светещ обект в Люлин и провери договорите и плащанията.">
 <meta name="twitter:image" content="https://www.theprivilegedcompany.com/share/lyulin/lyulin-city.jpg">
 <meta name="twitter:image:alt" content="Люлин City · Проследи парите. Репортер с папка, трамвай №8 и метрото на фона на софийския залез.">
+<link rel="modulepreload" href="./main.js?v=film50">
+<link rel="preload" as="fetch" crossorigin href="./district.json">
 <script type="module" src="./language.js?v=morning1"></script>
 <link rel="icon" href="./icon.svg">
 <link rel="stylesheet" href="/assets/fonts/site.css">
 <link rel="stylesheet" href="./style.css?v=halls42">
 <link rel="stylesheet" href="./spending.css">
 <link rel="stylesheet" href="./finance-detail.css">
-<link rel="stylesheet" href="./walk.css?v=life22">
+<link rel="stylesheet" href="./walk.css?v=film50">
 <link rel="stylesheet" href="/dev/public-money/vendor/leaflet.css">
 <link rel="stylesheet" href="/dev/public-money/pulse.css">
 <link rel="stylesheet" href="./records.css?v=guide41">
@@ -57,11 +59,11 @@
   <button id="numbers" class="pill" disabled>Пари и карти</button>
  </div>
  <div class="intro">
-  <div class="eyebrow"><svg viewBox="0 0 40 20" aria-hidden="true"><path fill="#fff" d="M0 0h40v7H0z"/><path fill="#00966e" d="M0 7h40v6H0z"/><path fill="#e84632" d="M0 13h40v7H0z"/></svg> <span id="headline">София · Район „Люлин“</span><b class="edition">4.2</b></div>
+  <div class="eyebrow"><svg viewBox="0 0 40 20" aria-hidden="true"><path fill="#fff" d="M0 0h40v7H0z"/><path fill="#00966e" d="M0 7h40v6H0z"/><path fill="#e84632" d="M0 13h40v7H0z"/></svg> <span id="headline">София · Район „Люлин“</span><b class="edition">5.0</b></div>
   <h1 aria-label="Люлин City"><span>Люлин</span><strong>City</strong></h1>
   <p id="lead">Влез в ролята на репортер. Отиди до обекта, заснеми го и провери обществената поръчка по документи.</p>
   <div class="actions">
-   <button id="reportStart" class="primary" disabled>Зареждане…</button>
+   <button id="reportStart" class="primary" aria-live="polite" disabled>Зареждане…</button>
    <button id="play" class="pill" disabled>Разходка</button>
    <button id="missions" class="pill" disabled><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 1v5m0 12v5M1 12h5m12 0h5"/></svg>Мисии</button>
    <button id="projectStart" class="pill" disabled>Обекти</button>
@@ -237,5 +239,5 @@
 </dialog>
 <a id="osm" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© Сътрудници на OpenStreetMap</a>
 <noscript>За играта е нужен JavaScript.</noscript>
-<script type="module" src="./main.js?v=halls42"></script>
+<script type="module" src="./main.js?v=film50"></script>
 </body></html>

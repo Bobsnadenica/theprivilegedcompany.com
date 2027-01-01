@@ -139,7 +139,7 @@ export function createCrowd(scene,city,low,encounter,soften){
     a.chatUntil=a.grudge=a.filming=0
     a.model.userData.stopRecording()
     a.model.visible=false;a.fight=null;a.hit=null;a.dead=null;a.health=100
-    a.alert=0;a.cooldown=0;a.nextPose=0;a.notice=a.heardUntil=0;a.pace=0;a.yieldSide=0
+    a.alert=0;a.cooldown=0;a.travel=a.poseTime=a.nextPose=0;a.notice=a.heardUntil=0;a.pace=0;a.yieldSide=0
   }
   const random=rand(82415),nearby=paths(city.data.roads.concat((city.data.park?.trails||[]).map(([,,w,...xy])=>[Math.min(3,w),0,0,...xy])),city.data.metroLanes)
   const parties=[],actors=[],count=low?10:19
@@ -554,7 +554,7 @@ export function createCrowd(scene,city,low,encounter,soften){
     }
     Object.assign(g,path,{active:true,dir:path.s<path.lane.len/2?1:-1,pace:1.55,
       wait:1.65,until:7,reverse:false,reacting:true})
-    Object.assign(a,{x:p.x,z:p.z,hit:null,health:100,fight:null,cooldown:0,alert:0,nextPose:0,rejoining:true})
+    Object.assign(a,{x:p.x,z:p.z,hit:null,health:100,fight:null,cooldown:0,alert:0,travel:0,poseTime:0,nextPose:0,rejoining:true})
     a.model.rotation.y=p.yaw
     a.model.visible=true
     if(p.parked){
@@ -595,7 +595,7 @@ export function createCrowd(scene,city,low,encounter,soften){
       const dx=(start.x-end.x)/length,dz=(start.z-end.z)/length
       const lane={x:end.x-dx,z:end.z-dz,dx,dz,len:length+2}
       Object.assign(g,{part,story,active:true,lane,s:1,pace:1.55,dir:1,wait:0,until:7,reverse:false})
-      Object.assign(a,{x:start.x,z:start.z,health:100,cooldown:0,alert:0,nextPose:0})
+      Object.assign(a,{x:start.x,z:start.z,health:100,cooldown:0,alert:0,travel:0,poseTime:0,nextPose:0})
       a.model.visible=true
       part.actor=a
     }
@@ -803,7 +803,11 @@ export function createCrowd(scene,city,low,encounter,soften){
         const deck=city.data.park?.deckHeight(a.x,a.z)||0
         model.position.set(a.x,deck,a.z)
         const near=(a.x-player.x)**2+(a.z-player.z)**2
-        if(filming||near<(low?22:34)**2||time>=(a.nextPose||0)){
+        // Keep strides continuous even when a far rig is drawn less often.
+        // Accumulate actual travel through stops and turns between poses.
+        a.travel=(a.travel||0)+speed*dt
+        a.poseTime=(a.poseTime||0)+dt
+        if(filming||near<(low?24:36)**2||time>=(a.nextPose||0)){
           const talking=watching||g.reacting||g.pair&&g.wait>0&&!(a.notice>time)&&Math.sin(2*time+g.members[0].noise)*a.lateral>0
           let gaze=g.pair&&!g.wait?Math.sign(a.lateral)*g.dir*.54*Math.max(0,Math.sin(time*.72+a.noise)):0
           if(a.notice>time||near<4.2**2&&!g.wait){
@@ -811,8 +815,9 @@ export function createCrowd(scene,city,low,encounter,soften){
             if(a.notice>time)gaze=clamp(glance,-1.04,1.04)
             else if(Math.abs(glance)<1.53)gaze=glance*.63
           }
-          model.userData.tick(time,speed,false,talking,gaze,null,null,null,filming)
-          a.nextPose=time+.071
+          model.userData.tick(time,a.travel/(a.poseTime||1),false,talking,gaze,null,null,null,filming)
+          a.travel=a.poseTime=0
+          a.nextPose=time+(near<(low?49:67)**2 ? .032 : .055)
         }
         matrix.makeRotationY(model.rotation.y).setPosition(a.x,deck+.025,a.z)
         shade.setMatrixAt(shade.count++,matrix)

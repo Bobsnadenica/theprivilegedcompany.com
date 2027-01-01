@@ -5,7 +5,7 @@ import {roomAtHome} from './flat.js?v=ride40'
 import {residence,moveHome,guideOut,walkingHome,approachHome,zone,homeHint,homeAction,talkAtHome} from './residence.js?v=real1'
 import {materialRevision} from './finishes.js?v=ride40'
 import {homeScene} from './residence-scene.js?v=ride40'
-import {newsroom} from './pocket.js?v=halls42'
+import {newsroom} from './pocket.js?v=film50'
 import {pedalSite} from './street-stories.js?v=pedal2'
 import {linkFunding} from './funding.js?v=street1'
 import {linkPassages,fromPlatform,nearStall,passageGuide} from './passage.js?v=morning1'
@@ -21,6 +21,7 @@ import {retailScene} from './retail-scene.js?v=halls42'
 import {locateSites,lookup,colors} from './sites.js'
 import {nearbySite,streetCard} from './walk-money.js?v=morning1'
 import {spending,siteLabels,atlasURL} from './spending.js?v=morning1'
+import {followRoad} from './chase.js?v=film50'
 import {simulationSteps,frameCounter} from './quality.js?v=life22'
 import {world,dist,turn,clamp,walk} from './world.js?v=life22'
 import {planting} from './woodland.js'
@@ -34,7 +35,7 @@ import {makeIndex,metroViews,shopTerms,shopMatcher,categoryOf,categories,streetV
 import {Game} from './game.js?v=guide41'
 import {castLife} from './life.js?v=morning1'
 import {departureShot,windowView,leavingView,duration} from './departure.js?v=real1'
-import {graphics,loadSky} from './scene.js?v=halls42'
+import {graphics,loadSky,preloadModels} from './scene.js?v=film50'
 import {navigator as mapUI} from './map.js?v=halls42'
 import {createSound} from './sound.js?v=city4'
 import {connect,board} from './service.js'
@@ -2032,6 +2033,7 @@ function animate(now){
  orbit-=dt
  const passenger=game.ride?.type==='bus',priorRide=game.ride
  if(game.lens?.deck)phone.panorama(dt,key,look)
+ const beforeTurn=game.player.yaw
  const steps=game.lens?0:simulationSteps(dt)
  for(let i=0;i<steps;i++){
   game.step(dt/steps,key,look)
@@ -2064,9 +2066,9 @@ function animate(now){
  if(priorRide!==game.ride&&(priorRide?.type==='car'||game.ride?.type==='car')){clear();align()}
  if(passenger&&!game.ride){align();markProject(null)}
  if(!game.lens&&(game.ride||game.bike)&&!drag&&orbit<=0){
-  // Shorten the chase camera's response as steering speed rises.
-  const follow=5.7+((p.type==='car'||p.type==='van')?3.5*clamp((Math.abs(p.speed)-6)/22,0,1):0)
-  look+=turn(look,p.yaw)*(1-Math.exp(-dt*follow))
+  if(priorRide===game.ride&&(p.type==='car'||p.type==='van')){
+   look=followRoad(look,beforeTurn,p.yaw,p.speed,dt)
+  }else look+=turn(look,p.yaw)*-Math.expm1(-dt*5.7)
   tilt*=Math.exp(-dt*2.1)
  }
  sound.update(dt,game.bike?'bike':p.type,Math.abs(p.speed),Math.abs(key.go),0,rainy&&!game.passage,game.person.gait,p.rpm,game,look)
@@ -2084,18 +2086,35 @@ function announce(t){
  clearTimeout(toastTimer)
  toastTimer=setTimeout(()=>$('message').classList.remove('on'),3600)
 }
+// Allow the browser to present the menu between CPU-heavy stages. A hidden
+// tab should still finish starting even when animation frames are suspended.
+function stage(label){
+ text('reportStart',label)
+ return new Promise(ok=>{
+  if(document.hidden)setTimeout(ok,0)
+  else requestAnimationFrame(()=>setTimeout(ok,0))
+ })
+}
 async function boot(){
+ const start=$('reportStart')
+ let loaded=0
+ function progress(){start.style.setProperty('--loaded',++loaded/10)}
+ preloadModels()
+ text('reportStart',bg?'Карта на Люлин…':'Loading map…')
  const finance=loadFinance().catch(err=>{financeError=true;console.error('Spending register',err);return []})
  const mobilityData=extra('mobility').catch(()=>null)
  const services=extra('services').catch(()=>null)
  const groves=fetch('./groves.json').then(r=>r.ok?r.json():null).catch(()=>null)
  const permits=fetch('./permits.json').then(r=>r.ok?r.json():null).catch(()=>null)
  const greenery=fetch('./greenery.json?v=parks1').then(r=>r.ok?r.json():null).catch(()=>null)
- const [photo,district,features,relief,shops,detail,park]=await Promise.all([loadSky(),...['district','features','relief','shops','streetscape','west-park'].map(async name=>{
+ const [photo,district,features,relief,shops,detail,park]=await Promise.all([loadSky().then(photo=>{progress();return photo}),...['district','features','relief','shops','streetscape','west-park'].map(async name=>{
   const response=await fetch('./'+name+'.json'+(name==='streetscape'?'?v=godech1':''))
   if(!response.ok)throw Error('Missing '+name)
-  return response.json()
+  const data=await response.json()
+  progress()
+  return data
  })])
+ await stage(bg?'Улици и сгради…':'Building streets…')
  const raw=withPark(cityData(district,features,relief,shops,detail),park)
  const plantingPlan=await greenery
  if(plantingPlan?.timestamp===district.timestamp)raw.greenery=plantingPlan
@@ -2107,6 +2126,8 @@ async function boot(){
  city.plans=plans(city,await permits)
  game=new Game(city,notify,event=>sound.play(event))
  retail=retailDirectory(city.data)
+ progress()
+ await stage(bg?'Подготовка на града…':'Preparing city…')
  map=mapUI(game,$('radar').firstElementChild)
  view=graphics(canvas,game,matchMedia('(pointer:coarse)').matches||innerWidth<750,photo,map.guidance)
  destination=castLife(game).home
@@ -2117,6 +2138,8 @@ async function boot(){
  if(city.data.pasteur)walks.push(city.data.pasteur.visit)
  if(city.data.corner)walks.push(city.data.corner.visit)
  if(quality!=='auto')view.qualityMode(quality)
+ progress()
+ await stage(bg?'Данни за обектите…':'Loading records…')
  game.sites=locateSites(game,await finance)
  phone=newsroom(game,{panel,resume,store,align,canvas,dusk,rainy,insideScene,say:announce,look:()=>look,active:()=>active,project:view.project,openSite,atSite,routeSite,
   goHome:()=>startWalk(game.life.home,false),face(a){look=a;tilt=.12},
@@ -2134,6 +2157,7 @@ async function boot(){
  stations=metroLine(city)
  city.passages=linkPassages(stations)
  metroDossier=game.sites.flatMap(s=>s.items).find(r=>r.kind==='metroLand')
+ progress()
  $('records').disabled=$('missions').disabled=$('projectStart').disabled=false
  view.rain(rainy)
  if(dusk)view.lighting(true)

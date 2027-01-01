@@ -1736,7 +1736,13 @@ function surface(field) {
         float runoff=texture2D(plaster,face*vec2(1.34,.068)).r;
         float streak=smoothstep(.57,.84,1.29-runoff);
         float weather=clamp((chalk-.66)*1.14-.3*plinth-streak*(.076+.1*plinth),-.49,.2);
-        outgoingLight*=1.+closeup*(1.-glass)*(1.-abs(n.y))*weather;
+        // Broad stains stay aligned with the actual wall. Use filtered
+        // plaster in deep shade, too, without adding grit to window glass.
+        float weathering=texture2D(plaster,face*vec2(.093,.047)).r;
+        float mineral=smoothstep(.43,.75,weathering)*smoothstep(.0,.56,plinth+streak*.56);
+        float plasterWeight=closeup*(1.-glass)*(1.-abs(n.y));
+        outgoingLight*=1.+plasterWeight*weather;
+        outgoingLight*=mix(vec3(1.),vec3(.80,.737,.643),mineral*plasterWeight*.51);
       }
       // The base of a facade meets the pavement. Lamps and shop fronts
       // light up the lower floors, including behind the parked vehicles.
@@ -1791,7 +1797,9 @@ function surface(field) {
           interior=mix(interior,folds*(colour*livedIn*.57+vec3(.043)),curtain);
           outgoingLight=mix(outgoingLight,interior,glass*(.96-.96*smoothstep(42.,84.,rangeToWall)));
         }
-        outgoingLight=mix(outgoingLight,reflection,glass*(.12+.48*rim+.053*id+.07*districtWet));
+        // A thin sky catch on upper panes, subdued on the ground floor.
+        float openSky=smoothstep(1.7,18.,districtPoint.y)*(1.-districtNight);
+        outgoingLight=mix(outgoingLight,reflection,glass*(.14+.52*rim+.066*id+.073*districtWet+.068*openSky));
       }
       #include <opaque_fragment>`)
   }
@@ -1865,12 +1873,12 @@ export function buildingWindow(entries,make,append,finish,dispose) {
   function range(cell,x,z){
     return Math.max(0,cell.x0-x,x-cell.x1)**2+Math.max(0,cell.z0-z,z-cell.z1)**2
   }
-  return function updateBuildings(x,z,lean=false,vehicle){
+  return function updateBuildings(x,z,lean=false,vehicle,snap=false){
     const speed=vehicle?.speed||0
     const moving=Math.abs(speed)>(lastRun?5:7)
     const distance=(px-x)**2+(pz-z)**2
     const yaw=vehicle?.yaw||0
-    if(distance>=9||lastLean!==lean||moving!==lastRun||moving&&Math.cos(yaw-lastYaw)<.97){
+    if(snap||distance>=9||lastLean!==lean||moving!==lastRun||moving&&Math.cos(yaw-lastYaw)<.97){
       px=x;pz=z;lastLean=lean;lastRun=moving;lastYaw=yaw
       pending.length=0
       // Predict both forward and reverse travel. Keep the current window
@@ -1881,9 +1889,11 @@ export function buildingWindow(entries,make,append,finish,dispose) {
       for(const cell of cells){
         const r2=range(cell,x,z)
         cell.body.visible=r2<(lean?360:440)**2
-        const near=r2<(radius+(moving&&cell.fine?.visible?14:0))**2
+        const near=r2<(radius+(vehicle&&cell.fine?.visible?18:0))**2
         if(cell.fine===undefined){
-          if(near&&(!moving||distance>120**2))advance(cell,true)
+          // Starting or teleporting needs a complete view. Braking at
+          // a junction must never flush the entire construction queue.
+          if(near&&(!vehicle||snap||distance>120**2))advance(cell,true)
           else{
             const ahead=moving?range(cell,aheadX,aheadZ):r2
             if(Math.min(r2,ahead)<outer){
@@ -1906,14 +1916,14 @@ export function buildingWindow(entries,make,append,finish,dispose) {
     // Spread a dense block over several frames. Submit at most one new
     // mesh for upload per frame, even on a long straight road.
     const cell=pending[pending.length-1]
-    const end=moving?performance.now()+(lean?.72:1.04):0
+    const end=performance.now()+(lean ? .7 : 1)
     for(let i=0;i<4;i++){
       if(advance(cell,false)){
         pending.pop()
         if(cell.fine)cell.fine.visible=range(cell,x,z)<(lean?94:135)**2
         break
       }
-      if(!moving||performance.now()>=end)break
+      if(!vehicle||performance.now()>=end)break
     }
   }
 }

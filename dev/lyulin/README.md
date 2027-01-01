@@ -235,6 +235,15 @@ The fence follows the [school grounds](https://www.openstreetmap.org/way/1734057
 
 When updating the OSM export, check the plot and wing keys in `school56.js`. The collision model and map share the same fence segments. Test the direct approach, all three gates and the stairs with `node --test dev/lyulin/game.test.mjs`.
 
+### Lyulin City 5.0 · driving and street rendering
+
+- Auto now keeps the street canvas at a stable display resolution. Changes to the internal scene, shadows and effects happen before drawing. The lowest Auto setting retains spatial edge smoothing. Light still renders directly.
+- [Temporal smoothing](./temporal.js) uses the last street view and depth to resolve fine details. It rejects mismatched surfaces, limits blending near vehicles and resets across camera cuts, photographs, interior changes, size changes and weather switches. Auto uses the two extra RGBA8 surfaces only in its top two tiers. Reduced motion skips the sampling offsets and the banking effect.
+- A continuous road layer sits behind the nine detailed terrain tiles. The tile window anticipates up to 1.65 seconds of vehicle travel, capped at 28% of a tile. The same logic handles reverse. Braking preserves the facade queue, and overlapping foliage folds away with distance. Road materials blend two orientations of the existing scan. The light and weather are artistic simulations.
+- [Camera follow](./chase.js) integrates turns over the frame interval. A wall constrains the camera immediately and the missing distance eases back after clearance. Distant walkers retain the distance they travelled while their poses were skipped.
+- Optional car and character files start loading with the map. The menu shows completed loads and preparation stages. Existing fallback models remain usable on slow links.
+- With a local server at the repo root, run `node --test dev/lyulin/motion.test.mjs` and `SITE=http://127.0.0.1:5393 node dev/lyulin/tools/streaming.cjs`. The latter drives the field van using the public controls, varies frame intervals, and checks for a cleared display through automatic quality changes. Its simulated clock is for reproducing the regression. Use `tools/performance.cjs` for frame timing.
+
 ### Lyulin City 4.2 · Godech Street and the arcade
 
 - [See the station end of Godech](https://www.theprivilegedcompany.com/share/lyulin/?lang=bg&place=godech-metro). Three adjacent apartment footprints at [1](https://www.openstreetmap.org/way/88525250), [3](https://www.openstreetmap.org/way/415219268) and [7](https://www.openstreetmap.org/way/88525245) previously shared a two-storey fallback. Three apartment centroids in [SofiaPlan 397](https://urbandata.sofia.bg/dataset/buildings-gross-floor-area-800-m) lie about 10 m west and 7 m north of this row, in the same order. Their 5, 7 and 5 storeys are visual estimates here. See [godech.js](./godech.js) for the guarded overrides. The existing outlines and shop entrance stay in place.

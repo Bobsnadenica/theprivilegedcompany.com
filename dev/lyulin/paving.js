@@ -67,7 +67,10 @@ const surface=`
  #include <map_fragment>
  vec2 pos=mat2(.808,.589,.589,-.808)*groundXZ;
  vec2 tiled=pos*.105;
- vec3 grain=texture2D(streetDetail,tiled).rgb;
+ // Distort the repeating patch pattern only, keeping surveyed edges,
+ // drains and footpath joints locked to their actual world coordinates.
+ vec2 warp=texture2D(wetAreas,pos/54.+vec2(.13,.57)).rg;
+ vec3 grain=texture2D(streetDetail,tiled+.21*(warp-.5)).rgb;
  // Blue-green hydrography survives the canvas colour conversion and mipmaps.
  float water=smoothstep(.068,.135,diffuseColor.g-diffuseColor.r)*smoothstep(.007,.036,diffuseColor.b-diffuseColor.g);
  float green=smoothstep(.009,.049,diffuseColor.g-diffuseColor.r)*(1.-water);
@@ -217,8 +220,19 @@ const surface=`
      vec3 stone=textureGrad(asphaltColor,uv,dx/3.,dy/3.).rgb;
      vec3 relief=textureGrad(asphaltNormal,uv,dx/3.,dy/3.).rgb*2.-1.;
      float rough=textureGrad(asphaltRough,uv,dx/3.,dy/3.).g;
-     diffuseColor.rgb*=mix(vec3(1.),clamp(stone/vec3(.112,.107,.095),.29,1.96),.78*asphalt*closeDetail);
-     grainN.xy=relief.xy*asphalt*.84*closeDetail;
+     // Overlap two differently oriented stretches of the same PBR scan.
+     // Use explicit gradients to avoid sparkling as the road recedes.
+     mat2 turn=mat2(-.8,.6,-.6,-.8);
+     float asphaltBlend=smoothstep(.35,.68,.59*age+.41*basin);
+     vec2 offset=turn*uv*.73+vec2(.36,.29);
+     vec2 u=turn*dx*(.73/3.),v=turn*dy*(.73/3.);
+     stone=mix(stone,textureGrad(asphaltColor,offset,u,v).rgb,asphaltBlend);
+     vec2 rotated=textureGrad(asphaltNormal,offset,u,v).xy*2.-1.;
+     relief.xy=mix(relief.xy,rotated*turn,asphaltBlend);
+     rough=mix(rough,textureGrad(asphaltRough,offset,u,v).g,asphaltBlend);
+     diffuseColor.rgb*=mix(vec3(1.),clamp(stone/vec3(.112,.107,.095),.29,1.96),.81*asphalt*closeDetail);
+     diffuseColor.rgb*=1.+(.5-dirt)*.13*asphalt;
+     grainN.xy=relief.xy*asphalt*.87*closeDetail*(1.-.73*smoothstep(.018,.105,pixel));
      groundRoughness=mix(.88,clamp(rough,.53,.98),asphalt*closeDetail);
    }else if(paving>.035){
      vec2 uv=pos*.5;
@@ -279,7 +293,7 @@ const puddles=`
  vec4 district=neighbourhood(groundXZ);
  float buildingShade=district.a*smoothstep(14.,29.,length(vViewPosition));
  outgoingLight*=mix(vec3(1.),vec3(.34,.44,.60),buildingShade*(1.-.52*districtNight));
- outgoingLight*=1.-district.g*.68;
+ outgoingLight*=1.-district.g*.71;
  float poolLight=pow(district.b,1.58)*districtNight;
  if(pool>.001){
    float facing=clamp(dot(normal,normalize(vViewPosition)),0.,1.);
