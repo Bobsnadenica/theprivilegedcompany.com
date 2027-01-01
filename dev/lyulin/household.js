@@ -1,7 +1,7 @@
 import * as T from '../wreckshift/vendor/three.module.min.js'
 import {texture,batch} from './indoor-kit.js?v=finish1'
 import {rand} from './world.js'
-import {TOP} from './residence.js?v=morning1'
+import {TOP} from './residence.js?v=playhome1'
 import {finish,swatch} from './finishes.js?v=finish1'
 
 // Woven runner with stepped diamonds, rows of hooked leaves and a wool nap.
@@ -327,4 +327,119 @@ export function library({wood,box},x,z,w,d,rng){
    left+=width
   }
  }
+}
+
+// Small props stay batched. The screen is a local illustration, drawn once.
+export function television(parent,bg){
+ const map=texture(768,432,(c,w,h)=>{
+  const sky=c.createLinearGradient(0,0,0,h)
+  sky.addColorStop(0,'#1c539b');sky.addColorStop(.79,'#ffb071')
+  c.fillStyle=sky;c.fillRect(0,0,w,h)
+  c.fillStyle='#ffdc96';c.beginPath();c.arc(595,194,61,0,Math.PI*2);c.fill()
+  const rng=rand(5521)
+  for(const [offset,color] of [[0,'#53658b'],[52,'#233c59']]){
+   for(let x=-offset;x<w;x+=105){
+    const y=114+Math.floor(rng()*140)+offset
+    c.fillStyle=color;c.fillRect(x,y,98,h-y)
+    c.fillRect(x+12,y-8,43,9)
+    for(let i=8;i<95;i+=17)for(let j=y+10;j<h;j+=21){
+     c.fillStyle=rng()>.72?'#fdd693':'#8197a8'
+     c.fillRect(x+i,j,10,12)
+    }
+   }
+  }
+  c.fillStyle='#102536';c.fillRect(0,300,w,132)
+  c.fillStyle='#f8b51f';c.fillRect(0,300,w,8)
+  c.fillStyle='#fff9ed';c.font='900 72px system-ui';c.fillText(bg?'ЛЮЛИН ДНЕС':'LYULIN TODAY',34,395)
+ })
+ const screen=new T.Mesh(new T.PlaneGeometry(2.42,1.35),new T.MeshBasicMaterial({map}))
+ parent.add(screen)
+ return screen
+}
+export function controller(parent){
+ const remote=new T.Group(),part=batch(remote)
+ part(0x171f28,0,.026,0,.112,.05,.304)
+ part(0x404f5b,0,.046,0,.105,.017,.293)
+ part(0xef433a,-.031,.057,-.116,.028,.012,.024)
+ for(let row=0;row<5;row++)for(let col=-1;col<=1;col++){
+  part(row===3?0xffbd30:0xf9f3da,.031*col,.057,row*.041-.072,.022,.012,.018)
+ }
+ part.end()
+ remote.rotation.y=-.32
+ parent.add(remote)
+ return remote
+}
+
+// The side rooms share the flat's instanced materials and window light.
+export function kitchen({box,steel,wood,enamel,tube,lit},x,z,w,d){
+ const y=TOP
+ wood(0x364c43,x,y+.48,z,w-.025,.90,d)
+ enamel(0xece0ca,x,y+.95,z,w+.055,.087,d+.04)
+ wood(0x715031,x+.19,y+2.35,z,.662,1.02,d)
+ const pitch=d/10
+ for(let i=0;i<10;i++){
+  const u=z+(i-4.5)*pitch
+  const side=i%2?-.29:.29
+  enamel(0x62887d,x-.52,y+.516,u,.047,.773,pitch-.015)
+  steel(0xbda993,x-.557,y+.779,u+side,.035,.15,.033)
+  wood(0xdac29f,x-.153,y+2.36,u,.046,1,pitch-.018)
+  steel(0x615744,x-.196,y+2.04,u+side,.038,.127,.039)
+ }
+ // Glazed backsplash, under-cabinet strip, sink and mixer tap.
+ enamel(0xddd4bd,x+.494,y+1.41,z,.034,.84,d)
+ for(let row=0;row<3;row++)for(let i=0;i<20;i++){
+  enamel((i+row)%4?0xf9f4dc:0xb7d2ca,x+.464,y+1.134+row*.278,z+(i-9.5)*pitch/2,.03,.268,pitch/2-.009)
+ }
+ lit(0xffedb5,x-.105,y+1.821,z,.042,.026,d-.09)
+ const sink=z+2.29
+ steel(0xc0caca,x,y+1,sink,.697,.023,1.18)
+ box(0x485a61,x,y+1.014,sink,.605,.009,1.08)
+ tube(0xb8c6c1,x,y+1.021,sink,.107,.008,.107)
+ steel(0xb6b8ad,x+.364,y+1.178,sink,.056,.365,.059)
+ steel(0xc1cdc6,x+.204,y+1.351,sink,.38,.044,.058)
+ steel(0x8c938b,x+.029,y+1.291,sink,.047,.118,.053)
+ for(let j=0;j<7;j++)steel(0xa6b5b3,x,y+.999,sink+.71+j*.065,.537,.015,.029)
+ // Stove, oven window, lidded pot.
+ enamel(0x282f30,x,y+1.002,z,.873,.018,1.02)
+ for(const a of [-.203,.203])for(const c of [-.24,.24])tube(0x686966,x+a,y+1.015,z+c,.35,.01,.35)
+ steel(0x384043,x-.558,y+.48,z,.04,.751,.91)
+ box(0x151f26,x-.582,y+.458,z,.011,.44,.74)
+ steel(0xc3b7a3,x-.629,y+.715,z,.071,.049,.79)
+ for(const c of [-.31,-.11,.11,.31])steel(0xb9c3bc,x-.597,y+.803,z+c,.064,.068,.071)
+ tube(0xa43022,x+.193,y+1.158,z-.237,.372,.273,.372)
+ tube(0xd8d1b3,x+.193,y+1.302,z-.237,.394,.033,.394)
+ tube(0x333333,x+.193,y+1.345,z-.237,.083,.061,.083)
+ for(const s of [-1,1])box(0x313539,x+.193,y+1.245,z-.237+s*.211,.118,.041,.09)
+}
+export function bedroom({scene,wood,cloth},x,z,w,d,trim){
+ const y=TOP
+ wood(0x72482d,x,y+.326,z,w,.44,d)
+ wood(0x472f25,x,y+.11,z,w-.17,.17,d-.19)
+ cloth(0xe7dabe,x,y+.64,z,w,.24,d)
+ cloth(0x426576,x,y+.79,z-.41,w+.06,.111,d-.8)
+ for(const s of [-1,1]){
+  cloth(0x436174,x+s*w/2,y+.656,z-.41,.066,.329,d-.8)
+  cloth(0xfaf0d4,x+s*.61,y+.86,z+1.228,1.11,.25,.6)
+ }
+ cloth(0xebe7cf,x,y+.86,z+.76,w+.041,.06,.24)
+ cloth(trim,x,y+.866,z-.76,w+.088,.062,.64)
+ for(const s of [-1,1])for(const a of [.184,.236])cloth(0xeadcbb,x,y+.9,z-.76+a*s,w+.076,.012,.026)
+ // Framed landscape on the wall across from the bedroom doorway.
+ const map=texture(768,416,(c,W,H)=>{
+  c.fillStyle='#ffdcac';c.fillRect(0,0,W,H)
+  c.fillStyle='#df7948';c.beginPath();c.arc(455,142,76,0,Math.PI*2);c.fill()
+  const rng=rand(301)
+  for(const [j,color] of ['#bf7758','#786164','#39555b','#193941'].entries()){
+   c.fillStyle=color;c.beginPath();c.moveTo(0,H)
+   for(let i=0;i<=W;i+=4){
+    const hill=Math.sin(i/129+j*3)*58+Math.sin(i/38+j)*12
+    c.lineTo(i,191+j*52+hill-rng()*(j>1?24:5))
+   }
+   c.lineTo(W,H);c.fill()
+  }
+ })
+ wood(0x533624,-8.868,y+1.817,15,.082,1.28,2.218)
+ wood(0xe6ddc9,-8.82,y+1.817,15,.017,1.209,2.147)
+ const print=new T.Mesh(new T.PlaneGeometry(1.927,1.042),new T.MeshBasicMaterial({map}))
+ print.rotation.y=Math.PI/2;print.position.set(-8.803,y+1.817,15);scene.add(print)
 }

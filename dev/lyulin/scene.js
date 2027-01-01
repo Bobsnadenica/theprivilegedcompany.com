@@ -1,6 +1,6 @@
 import {viewport} from './hud.js?v=fast1'
 import {createCabin} from './cabin.js?v=skyline1'
-import {porch} from './residence-scene.js?v=finish2'
+import {porch} from './residence-scene.js?v=playhome1'
 import {streetEffects} from './street-effects.js?v=civic5'
 import {flock} from './park-birds.js'
 import {bikes} from './bike-model.js?v=city4'

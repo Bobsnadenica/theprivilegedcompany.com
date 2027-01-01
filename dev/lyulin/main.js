@@ -2,9 +2,9 @@ import {setHidden,viewport} from './hud.js?v=fast1'
 import {bg,t,latin,homeAddress,streetName} from './language.js?v=morning1'
 import {arcade} from './market.js?v=city4'
 import {roomAtHome} from './flat.js?v=city4'
-import {residence,moveHome,walkingHome,approachHome,zone,homeHint,homeAction,talkAtHome} from './residence.js?v=morning1'
+import {residence,moveHome,guideOut,walkingHome,approachHome,zone,homeHint,homeAction,talkAtHome} from './residence.js?v=playhome1'
 import {materialRevision} from './finishes.js?v=finish1'
-import {homeScene} from './residence-scene.js?v=finish2'
+import {homeScene} from './residence-scene.js?v=playhome1'
 import {newsroom} from './pocket.js?v=finish1'
 import {pedalSite} from './street-stories.js?v=pedal2'
 import {linkFunding} from './funding.js?v=street1'
@@ -33,8 +33,8 @@ import {cityData,approach} from './streetscape.js?v=godech1'
 import {makeIndex,metroViews,shopTerms,shopMatcher,categoryOf,categories,streetView,satellite} from './places.js?v=godech1'
 import {Game} from './game.js?v=morning1'
 import {castLife} from './life.js?v=morning1'
-import {departureShot,windowView,leavingView,duration} from './departure.js?v=finish1'
-import {graphics,loadSky} from './scene.js?v=finish2'
+import {departureShot,windowView,leavingView,duration} from './departure.js?v=playhome1'
+import {graphics,loadSky} from './scene.js?v=playhome1'
 import {navigator as mapUI} from './map.js?v=morning1'
 import {createSound} from './sound.js?v=city4'
 import {connect,board} from './service.js'
@@ -95,14 +95,15 @@ let highView=store.get('highView')==='1'
 let walks=[],destination=null
 let stations=[],hall=null,drawMetro,metroDossier
 let retail,indoor=null,drawShop,streetDoor,drawHome
-function enterHome(){
+function enterHome(first=false){
  game.resetWalk()
  game.nav=null
  active=destination=null
- indoor=residence(game.life)
+ indoor=residence(game.life,first)
  streetHUD()
  document.body.dataset.ride='shop'
- document.body.dataset.residence='lobby'
+ document.body.dataset.residence=zone(indoor)
+ $('atFlat').hidden=$('homeRoute').hidden=!first
  document.body.removeAttribute('data-metro-door')
  $('retail').hidden=false
  $('targetCue').hidden=$('action').hidden=$('directory').hidden=$('retailExit').hidden=true
@@ -111,18 +112,43 @@ function enterHome(){
  text('storeInfo',homeHint(indoor))
  text('hint','WASD  Разходка　 Q / C  Оглед　 E  Взаимодействие　 Esc  Пауза')
  previousAction=''
- drawHome??=homeScene(view.renderer,game.person)
+ drawHome??=homeScene(view.renderer,game.person,bg)
  sound.play('enter')
+}
+function guide(){
+ if(!indoor?.first||closed)return
+ $('atFlat').hidden=true
+ guideOut(indoor)
+}
+$('homeRoute').onclick=guide
+function flatHint(p,where){
+ if(p.route)return bg?'Вървиш към изхода':'Walking to the door'
+ if(p.household.remote==='found')return bg?'Занеси го на мама':'Take it to Mum'
+ if(p.household.asked&&p.household.remote==='lost'){
+  const rooms=bg?{flat:'масичката',bedroom:'леглото',kitchen:'кухнята'}:{flat:'coffee table',bedroom:'bed',kitchen:'kitchen'}
+  return (bg?'Виж ':'Look by the ')+rooms[p.remote.room]
+ }
+ if(where==='flat')return bg?'Дневна · плъзни за оглед':'Living room · drag to look'
+ return homeHint(p)
 }
 function homeFrame(key,dt){
  const lift=indoor.lift.trip
- if(moveHome(indoor,key,dt))return leaveShop()
+ const crossed=moveHome(indoor,key,dt)
+ if(crossed==='departure')return departHome()
+ if(crossed)return leaveShop()
  if(lift&&!indoor.lift.trip)sound.play('bell')
  const where=zone(indoor)
  if(document.body.dataset.residence!==where)document.body.dataset.residence=where
- text('storeInfo',homeHint(indoor))
- const what=homeAction(indoor)
- const names={mother:phone.book.info.bread?'Дай хляба на мама':'Говори с мама',sleep:'Почини до сутринта',desk:'Моите разследвания'}
+ if(indoor.first){
+  if(indoor.time>8||indoor.speed>.1||down('KeyQ','KeyC'))setHidden($('atFlat'),true)
+  text('routeName',indoor.route?(bg?'Спри':'Stop'):(bg?'Към изхода':'Walk to exit'))
+  text('storeInfo',flatHint(indoor,where))
+ }else text('storeInfo',homeHint(indoor))
+ const what=indoor.route?null:homeAction(indoor)
+ const {remote,tv}=indoor.household
+ const names={mother:phone.book.info.bread?'Дай хляба на мама':remote==='found'?(bg?'Дай на мама':'Give to Mum'):'Говори с мама',
+  sleep:'Почини до сутринта',desk:'Моите разследвания',remote:bg?'Вземи дистанционното':'Take remote',
+  tv:tv?(bg?'Изключи телевизора':'Turn TV off'):(bg?'Включи телевизора':'Turn TV on')}
  insideAction(names[what]||'')
  sound.update(dt,'foot',indoor.speed,0,0,false)
  drawHome(indoor,tick,null,shot=>{
@@ -273,6 +299,7 @@ function useGate(gate){
  else leaveShop()
 }
 function retailFrame(key,dt){
+ if(indoor.route&&down('KeyQ','KeyC'))indoor.route=null
  indoor.look+=dt*2.35*(down('KeyQ')-down('KeyC'))
  if(indoor.kind==='residence')return homeFrame(key,dt)
  const crossed=moveInside(indoor,key,dt)
@@ -743,7 +770,12 @@ function panel(which,page={}){
  }else if(which==='pause'&&indoor){
   text('heading',indoor.place.name)
   if(indoor.kind==='residence'){
-   html.innerHTML='<p>Мама те чака на третия етаж. Влез в асансьора и застани в средата или поеми по стълбите вляво от входа. За връщане слез до партера и излез през двойната врата.</p><div class="actions">'+cancel+'</div>'
+   indoor.route=null
+   if(indoor.first){
+    const help=bg?'Разгледай стаите. Плъзни по екрана за оглед. Говори с мама, погледни разследванията на бюрото или си почини в спалнята. Когато си готов, мини през кафявата входна врата или избери „Към изхода“ (F). Движението спира автоматичното ходене.':
+     'Explore the rooms. Drag to look around. Talk to Mum, review your investigations at the desk or rest in the bedroom. Walk through the brown front door when ready, or choose “Walk to exit” (F). Move to take back control.'
+    html.innerHTML='<p>'+help+'</p><div class="actions">'+cancel+'</div>'
+   }else html.innerHTML='<p>Мама те чака на третия етаж. Влез в асансьора и застани в средата или поеми по стълбите вляво от входа. За връщане слез до партера и излез през двойната врата.</p><div class="actions">'+cancel+'</div>'
    graphicsSettings(html)
   }else html.innerHTML='<p>Движи се със стрелките или джойстика. За изход мини през вратите или използвай бутона. Интериорите са игрова възстановка.</p><div class="actions">'+cancel+
    ($('directory').hidden?'':button('tenants',$('directory').textContent))+button('outside','Изход')+'</div>'
@@ -1157,7 +1189,7 @@ $('sheet').onclick=e=>{
   if(game.ride===game.tram){game.tram.speed=0;game.leave()}
  }else if(key==='restart'){
   game.restart()
-  prologue('restart')
+  startLife('restart')
   return
  }
  else game.travel(key)
@@ -1171,7 +1203,7 @@ $('numbers').onclick=()=>{enterCity();panel('spending')}
 $('projectStart').onclick=()=>{enterCity();panel('spending',{list:true})}
 $('records').onclick=()=>{enterCity();panel('records')}
 $('missions').onclick=()=>{enterCity();panel('records',{missions:true})}
-$('reportStart').onclick=()=>prologue('report')
+$('reportStart').onclick=()=>startLife('report')
 $('job').onclick=()=>game.nav?.field?panel('records',{task:game.nav.field}):panel('spending')
 $('inspect').onclick=()=>openSite(nearest)
 $('pause').onclick=()=>panel('pause')
@@ -1183,22 +1215,17 @@ function enterCity(){
  align();tilt=destination?.tilt??0
  audio();lastTime=performance.now()
 }
-$('play').onclick=()=>prologue('walk')
+$('play').onclick=()=>startLife('walk')
 let chapter,sceneTime=0,opening
-function prologue(reason){
+function startLife(reason){
  if(!view||mode==='prologue')return
  clear()
  const fresh=reason==='death'||reason==='restart'
  const life=fresh?castLife(game):game.life
- destination=life.home
+ chapter=reason
  active=nearest=preferredRecord=viewingFacade=null
- mode=document.body.dataset.mode='prologue'
- chapter=reason;sceneTime=0
- opening=residence(life)
- drawHome??=homeScene(view.renderer,game.person)
- $('prologue').dataset.stage='mum'
- $('prologue').style.setProperty('--played','0')
- $('start').hidden=$('hud').hidden=true
+ enterCity()
+ enterHome(true)
  fightHUD()
  document.body.removeAttribute('data-story')
  if(fresh){
@@ -1207,21 +1234,37 @@ function prologue(reason){
   $('lastShot').querySelector('canvas')?.remove()
  }
  sound.dialogue(null)
- sound.enable(false)
- audio()
  text('lifeCount','Живот '+String(life.number).padStart(2,'0'))
  text('lifeIntro',fresh?'Сега си':'Ти си')
  text('lifeName',bg?life.name:latin(life.name))
  $('lifeTitle').classList.toggle('long',life.name.length>7)
  text('lifeAge',life.age)
  text('lifeBlock',homeAddress(life,game.city))
- text('lifeFlat',bg?'Етаж 3, ап. '+opening.plan.unit+' · Още живееш с мама.':'Floor 3, flat '+opening.plan.unit+' · Still living with Mum.')
+ text('lifeFlat',bg?'Етаж 3, ап. '+indoor.plan.unit+' · Още живееш с мама.':'Floor 3, flat '+indoor.plan.unit+' · Still living with Mum.')
  text('lifeMessage',life.message)
  $('beginLife').firstElementChild.textContent=bg?'Тръгни от бл. '+life.home.brand:'Start at block '+latin(String(life.home.brand))
- $('prologue').hidden=false
- $('prologue').scrollTop=0
  $('lifeTitle').focus({preventScroll:true})
- align()
+ lastTime=performance.now()
+}
+function departHome(){
+ opening=indoor
+ indoor=null
+ destination=game.life.home
+ mode=document.body.dataset.mode='prologue'
+ sceneTime=0
+ clear();align()
+ $('retailExit').hidden=false
+ $('atFlat').hidden=$('homeRoute').hidden=$('retail').hidden=$('action').hidden=$('hud').hidden=true
+ $('message').classList.remove('on')
+ delete document.body.dataset.residence
+ document.body.dataset.ride='foot'
+ const screen=$('prologue')
+ screen.dataset.stage='landing'
+ screen.style.setProperty('--played','0')
+ screen.style.setProperty('--fade','0')
+ screen.hidden=false
+ $('beginLife').focus({preventScroll:true})
+ sound.play('exit')
  lastTime=performance.now()
 }
 function beginLife(){
@@ -1246,7 +1289,7 @@ function openingFrame(dt){
  if(changed){
   screen.dataset.stage=shot.stage
   if(shot.stage==='board'||shot.stage==='lobby')sound.play('bell')
-  if(shot.stage==='door'||shot.stage==='street')sound.play('exit')
+  if(shot.stage==='street')sound.play('exit')
  }
  if(shot.stage==='lift')text('floorDial','↓  '+(shot.floor||(bg?'П':'G')))
  if(shot.stage==='street')screen.style.setProperty('--fade',clamp((shot.exitProgress-.8)*5,0,1))
@@ -1307,7 +1350,8 @@ function interact(code){
  if(game.carAction)return
  if((indoor||hall)&&code&&code!=='KeyE')return
  if(indoor?.kind==='residence'){
-  const action=talkAtHome(indoor,phone.book)
+  $('atFlat').hidden=true
+  const action=talkAtHome(indoor,phone.book,bg)
   if(action==='desk')return panel('phone',{tab:'board'})
   if(action==='sleep'){phone.local.energy=100;phone.local.setHour(7)}
   if(action)announce(indoor.reply)
@@ -1383,6 +1427,7 @@ function press(code){
  }
  if(code==='KeyE'||code==='KeyZ'||code==='Enter'){interact(code);return}
  if(indoor){
+  if(code==='KeyF')guide()
   if(code==='Escape'||code==='KeyP')panel('pause')
   if((code==='KeyM'||code==='KeyB')&&!$('directory').hidden)panel('tenants')
   return
@@ -1472,6 +1517,11 @@ canvas.onpointerdown=e=>{
 canvas.onpointermove=e=>{
  if(drag?.id!==e.pointerId)return
  if(hall||indoor){
+  if(indoor?.kind==='residence'){
+   indoor.route=null
+   $('atFlat').hidden=true
+   indoor.tilt=clamp(indoor.tilt+(e.clientY-drag.y)*.004,-.55,.65)
+  }
   if(indoor)indoor.look-=(e.clientX-drag.x)*.006
   else if(!hall.ride)hall.look-=(e.clientX-drag.x)*.006
   drag.x=e.clientX;drag.y=e.clientY
@@ -1881,7 +1931,7 @@ function animate(now){
   if(game.encounter.returning){
    const died=game.encounter.returning==='death'
    clear();markProject(null)
-   if(died){prologue('death');return}
+   if(died){startLife('death');return}
    startWalk(game.life.home,false);notify('released')
    break
   }

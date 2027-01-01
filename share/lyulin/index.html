@@ -39,7 +39,7 @@
 <link rel="stylesheet" href="./phone.css?v=street1">
 <link rel="stylesheet" href="/dev/public-money/trace.css">
 <link rel="stylesheet" href="./street-camera.css?v=pedal1">
-<link rel="stylesheet" href="./prologue.css?v=morning1">
+<link rel="stylesheet" href="./prologue.css?v=playhome1">
 <link rel="stylesheet" href="./bmx.css?v=park2">
 <link rel="stylesheet" href="/dev/public-money/site-view.css">
 </head>
@@ -72,18 +72,9 @@
   <div id="languageError" role="alert"></div>
  </div>
 </main>
-<section id="prologue" aria-labelledby="lifeTitle" hidden>
- <div class="chapter">
-  <div class="chapter-label"><i></i>Люлин City <b id="lifeCount"></b></div>
-  <h2 id="lifeTitle" tabindex="-1"><small id="lifeIntro">Ти си</small> <span id="lifeName"></span><em>.</em></h2>
-  <p class="birth">На <b id="lifeAge"></b> години си. Роден си в Люлин, <b id="lifeBlock"></b>.</p>
-  <p id="lifeFlat"></p>
- </div>
- <aside class="from-home" role="status">
-  <b>Мама</b><p id="lifeMessage"></p>
- </aside>
+<section id="prologue" aria-labelledby="assignmentTitle" hidden>
  <div class="assignment">
-  <b>Твоята мисия</b>
+  <b id="assignmentTitle">Твоята мисия</b>
   <p>Проследи парите на общината. Разбери кой колко получава и за какво. Търси следи от корупция.</p>
  </div>
  <div class="salute"><b lang="en">Welcome to <strong>Lulin.</strong></b><span>Много съжаляваме.</span></div>
@@ -95,6 +86,20 @@
  <i class="film-time" aria-hidden="true"></i>
 </section>
 <section id="hud" hidden>
+ <section id="atFlat" aria-labelledby="lifeTitle" hidden>
+ <div class="chapter">
+  <div class="chapter-label"><i></i>Люлин City <b id="lifeCount"></b></div>
+  <h2 id="lifeTitle" tabindex="-1"><small id="lifeIntro">Ти си</small> <span id="lifeName"></span><em>.</em></h2>
+  <p class="birth">На <b id="lifeAge"></b> години си. Роден си в Люлин, <b id="lifeBlock"></b>.</p>
+  <p id="lifeFlat"></p>
+ </div>
+ <aside class="from-home" role="status">
+  <b>Мама</b><p id="lifeMessage"></p>
+ </aside>
+ </section>
+ <button class="pill" id="homeRoute" aria-keyshortcuts="F" hidden>
+  <kbd>F</kbd><span id="routeName"></span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 4H4v16h6M9 12h12m-5-5 5 5-5 5"/></svg>
+ </button>
  <div id="briefing" hidden><span id="byline"></span><strong id="leadQuestion"></strong><small id="instruction"></small></div>
  <div id="finder" aria-hidden="true" hidden></div>
  <div id="beacons"></div>
@@ -224,5 +229,5 @@
 </dialog>
 <a id="osm" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© Сътрудници на OpenStreetMap</a>
 <noscript>За играта е нужен JavaScript.</noscript>
-<script type="module" src="./main.js?v=finish2"></script>
+<script type="module" src="./main.js?v=playhome1"></script>
 </body></html>

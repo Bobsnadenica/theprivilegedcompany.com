@@ -5,15 +5,14 @@
  background:linear-gradient(#041325e6,transparent 35%,transparent 55%,#040e1ced 100%);
  text-shadow:0 2px 6px #041225a6;
 }
-#prologue p{margin:0;text-wrap:pretty;line-height:1.35}
-#prologue .chapter,#prologue .from-home,#prologue .assignment,#prologue .salute,#floorDial{position:absolute;display:none}
-#prologue[data-stage=mum] :is(.chapter,.from-home),
-#prologue:is([data-stage=door],[data-stage=landing]) .assignment,
+#atFlat p,#prologue p{margin:0;text-wrap:pretty;line-height:1.35}
+#prologue .assignment,#prologue .salute,#floorDial{position:absolute;display:none}
+#prologue[data-stage=landing] .assignment,
 #prologue[data-stage=window] .salute,
 #prologue[data-stage=lift] #floorDial{display:block}
-#prologue .chapter{
- top:calc(var(--top) + 3svh);left:var(--gutter);right:var(--gutter);
- font-size:clamp(14px,1.3vw,20px);font-weight:600;
+#atFlat .chapter{
+ position:absolute;top:var(--top);left:var(--gutter);max-width:calc(100% - 155px);
+ font-size:clamp(13px,1.15vw,18px);font-weight:600;
 }
 .chapter-label,.from-home b,.assignment b{
  text-transform:uppercase;letter-spacing:.15em;font-size:.73em;font-weight:900;color:var(--gold)
@@ -27,13 +26,13 @@
 #lifeTitle small{font-size:.39em;color:var(--gold);letter-spacing:0}
 #lifeTitle em,#lifeFlat{color:var(--gold)}
 #lifeFlat{font-size:.86em;margin-top:.3em!important;text-shadow:0 1px 5px #000,0 1px 9px #000}
-#prologue[data-stage=mum]{background:linear-gradient(125deg,#041325d9,transparent 45%),linear-gradient(transparent 55%,#040e1ced)}
-#prologue .from-home,#prologue .assignment{
- left:50%;transform:translateX(-50%);bottom:calc(var(--bottom) + max(14svh,85px));
+#atFlat{--gold:#ffda5c;--gutter:var(--edge);position:absolute;inset:0;text-shadow:0 2px 6px #041225;background:linear-gradient(125deg,#041325db,transparent 49%),linear-gradient(transparent 58%,#040e1cce)}
+#atFlat .from-home,#prologue .assignment{
+ position:absolute;left:50%;transform:translateX(-50%);bottom:calc(var(--bottom) + max(14svh,85px));
  width:min(91vw,680px);text-align:center;line-height:1.38;
  font-size:clamp(17px,2.1vw,29px);font-weight:800;text-shadow:0 2px 5px #000,0 1px 14px #000d
 }
-#prologue .from-home b,#prologue .assignment b{font-size:.66em}
+#atFlat .from-home b,#prologue .assignment b{font-size:.66em}
 #prologue .assignment{font-size:clamp(16px,1.7vw,23px)}
 #prologue .salute{
  bottom:calc(var(--bottom) + max(16svh,94px));right:var(--gutter);text-align:right;
@@ -60,9 +59,8 @@
  #prologue footer{font-size:11px}
 }
 @media(max-height:520px){
- #prologue .chapter{top:var(--top);font-size:12px}
  #lifeTitle,#lifeTitle.long{font-size:7.7svh}
- #prologue .from-home,#prologue .assignment{bottom:calc(var(--bottom) + 50px);font-size:15px}
+ #prologue .assignment{bottom:calc(var(--bottom) + 50px);font-size:15px}
  #prologue footer{bottom:var(--bottom)}
 }
 @media(prefers-reduced-motion:no-preference){
@@ -72,3 +70,29 @@
  #prologue[data-stage=street]::after{content:'';position:absolute;inset:0;background:#06101a;opacity:var(--fade,0);pointer-events:none}
 }
 @keyframes roll-in{from{opacity:0;translate:0 10px}}
+
+/* Keep the middle of the apartment clear for looking around. */
+#atFlat .from-home{bottom:calc(var(--bottom) + 145px);font-size:clamp(15px,1.52vw,22px)}
+#atFlat:not([hidden])~#retail .station-title{display:none}
+#homeRoute{position:absolute;right:var(--edge);bottom:var(--bottom);border-color:#ffe0978a}
+#homeRoute svg{color:#ffda5c}
+body[data-residence] #message{max-width:min(87vw,550px);top:calc(var(--top) + 94px);pointer-events:none}
+@media (pointer:coarse),(max-width:800px){
+ #homeRoute kbd{display:none}
+ #homeRoute,#hud:has(#homeRoute:not([hidden])) #action{
+  left:auto;right:var(--edge);transform:none;padding:10px 14px;min-height:45px;
+  max-width:min(52vw,270px);font-size:clamp(13px,3.8vw,16px);white-space:normal
+ }
+ #hud:has(#homeRoute:not([hidden])) #action{bottom:calc(var(--bottom) + 58px)}
+ #atFlat .chapter{max-width:calc(100% - 84px)}
+ #atFlat .chapter-label{font-size:10px;letter-spacing:.08em}
+ #lifeTitle{font-size:min(7.5vw,5.1svh)}
+ #lifeTitle.long{font-size:min(6.6vw,5.1svh)}
+ #atFlat .from-home{bottom:calc(var(--bottom) + 154px);width:min(88vw,530px)}
+}
+@media(max-height:520px){
+ #atFlat .chapter{max-width:48vw;font-size:12px}
+ #atFlat .from-home{bottom:calc(var(--bottom) + 8px);width:40vw;font-size:13px}
+ #hud:has(#homeRoute:not([hidden])) #action,#homeRoute{max-width:26vw;font-size:13px}
+ body[data-residence] #message{top:calc(var(--top) + 57px);font-size:13px}
+}

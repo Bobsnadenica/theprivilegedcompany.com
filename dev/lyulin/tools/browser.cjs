@@ -112,6 +112,7 @@ async function visit(browser,width,height,lang,touch){
   await ride('foot')
   await click('#pause')
   await click('[data-do=restart]')
+  await click('#homeRoute')
   await click('#beginLife')
   await require('./home.cjs').checkHome(page,click,await page.textContent('#lifeBlock'))
   await click('#pause')

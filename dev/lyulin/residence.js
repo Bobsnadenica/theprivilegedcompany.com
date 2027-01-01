@@ -5,18 +5,20 @@ export const H=3.36,TOP=3*H,FRONT=4.5,BACK=7.6,DOOR=9.6
 export const furniture=[
  ['sofa',-3.98,17.12,1.52,4.52],['table',-2.27,17.3,1.09,2.38],
  ['tv',4.49,17.28,.8,3.38],['desk',0,20.12,3.45,1.04],
- ['bed',-7,18.64,2.72,3.77],['wardrobe',-7,10.36,3.38,1.08],
- ['stove',8.37,16,1.04,8.35],['fridge',6.73,19.93,1.4,1.41],
- ['dining',6.33,16.9,1.5,1.78],['books',-3.49,10.2,2.67,.88]
+ ['bed',-7,18.4,2.72,3.34],['wardrobe',-7,10.36,3.38,1.08],
+ ['stove',8.37,15.93,1.04,8.2],['fridge',6.38,10.43,1.4,1.41],
+ ['dining',6.33,16.9,1.5,1.78],['books',-3.49,10.2,2.67,.88],
+ ['cabinet',3.13,10.12,2.13,.72]
 ]
 // One fictional home per life. Leave the central path, doors and work desk
 // clear. Both the renderer and the walk/camera collision tests use this plan.
 export function apartmentPlan(seed=1105){
  const rng=rand(seed),mirror=rng()<.5?-1:1
- const lounge=rng()*1.28-.7
+ // Leave a walkable gap between the coffee table and desk in every layout.
+ const lounge=rng()*1.03-.7
  const layout=furniture.map(([item,x,z,w,d])=>{
   if(['sofa','table','tv'].includes(item)){x*=mirror;z+=lounge}
-  if(item==='books')x*=mirror
+  if(item==='books'||item==='cabinet')x*=mirror
   if(item==='bed')x+=rng()*.52-.26
   if(item==='dining')z+=rng()*.75-.25
   if(item==='wardrobe')z+=rng()*.47
@@ -39,10 +41,22 @@ export function walkingHome(p,home,key,look){
   Math.hypot(key.go,key.steer)>.08&&Math.cos(look+Math.atan2(key.steer,key.go)-yaw)>.25
 }
 
-export function residence(life){
- return {kind:'residence',place:{name:'Дом · бл. '+life.home.brand},personal:true,plan:apartmentPlan(life.flatSeed),
-  x:0,z:.83,y:0,yaw:0,look:0,speed:0,time:0,speech:0,reply:'',visits:0,
-  mother:{x:6.92,z:14.15,yaw:1.6,speed:0},lift:{y:0,door:0,locked:false,trip:null}}
+// The remote sits on a real piece of furniture in the current layout.
+// Keep its state when the player goes out, but not across different lives.
+function remotePlace(plan){
+ const places=[['table',.627,.72,'flat'],['bed',.846,-1.32,'bedroom'],['dining',.897,-.61,'kitchen']]
+ const [item,y,offset,room]=places[(plan.seed>>>0)%places.length]
+ const [,x,z]=plan.layout.find(([name])=>name===item)
+ return {x,z:z+offset,y,room}
+}
+export function residence(life,first=false){
+ const plan=apartmentPlan(life.flatSeed),y=first?TOP:0
+ const household=life.household??={remote:'lost',tv:false}
+ return {kind:'residence',place:{name:'Дом · бл. '+life.home.brand},personal:true,plan,
+  first,route:null,household,remote:remotePlace(plan),tilt:0,
+  x:0,z:first?14.12:.83,y,yaw:first?.78:0,look:0,speed:0,time:0,speech:first?5:0,reply:'',visits:0,
+  mother:first?{x:1.2,z:15.24,yaw:-2.32,speed:0}:{x:6.92,z:14.15,yaw:1.6,speed:0},
+  lift:{y,door:0,locked:false,trip:null}}
 }
 const floor=y=>Math.round(y/H)
 export function zone(p){
@@ -67,13 +81,20 @@ export function homeHint(p){
 
 // Each return flight meets the other on a half-landing. Pick the nearest
 // continuous surface, so crossing beneath a higher flight can't change floors.
-export function footing(p,x,z,camera=false){
+export function footing(p,x,z,camera=false,pad=0){
  if(z>DOOR-.29){
-  if(p.y!==TOP||Math.abs(x)>8.62||z>20.67)return
-  if(z<DOOR+.3&&Math.abs(x)>1.03)return
-  if(Math.abs(Math.abs(x)-5)<.37&&(z<13.02||z>15.37))return
-  if(p.plan.layout.some(([,a,b,w,d])=>Math.abs(a-x)<w/2+.24&&Math.abs(b-z)<d/2+.24))return
-  if(!camera&&Math.hypot(x-p.mother.x,z-p.mother.z)<.64)return
+  if(p.y!==TOP||Math.abs(x)>8.62||z>20.06)return
+  if(z<DOOR+.3+pad&&Math.abs(x)>1.03-pad)return
+  // The space behind the wardrobe is narrower than a person.
+  if(x< -5&&z<10.36)return
+  // The door opens inwards along the right jamb.
+  if(z<DOOR+2.55+pad&&Math.abs(x-1.11)<.33+pad)return
+  if(Math.abs(Math.abs(x)-5)<.37+pad&&(z<13.02+pad||z>15.37-pad))return
+  if(p.plan.layout.some(([item,a,b,w,d])=>{
+   if(camera&&(item==='bed'||item==='table'||item==='dining'||item==='desk'||item==='cabinet'||item==='sofa'))return false
+   return Math.abs(a-x)<w/2+.24+pad&&Math.abs(b-z)<d/2+.24+pad
+  }))return
+  if(!camera&&Math.hypot(x-p.mother.x,z-p.mother.z)<.64+pad)return
   return TOP
  }
  if(x< -4.46||x>8.06||z<.16||z<.35&&(p.y!==0||Math.abs(x)>1.04))return
@@ -87,7 +108,7 @@ export function footing(p,x,z,camera=false){
  }
  if(z>FRONT-.24&&z<BACK+.24&&Math.abs(x)<1.86){
   if(Math.abs(x)>1.14||p.lift.y!==p.y)return
-  if(!camera&&p.lift.door<.87)return
+  if(p.lift.door<.87)return
  }
  return floor(p.y)*H
 }
@@ -118,7 +139,7 @@ function elevator(p,dt){
 }
 function mother(p,dt){
  const m=p.mother,guest=p.z>=DOOR-.4&&Math.abs(p.x)<5
- const target=guest?1.38:4.7+2.42*Math.cos(p.time*.37)
+ const target=p.first?m.x:guest?1.38:4.7+2.42*Math.cos(p.time*.37)
  const dx=clamp(target-m.x,-1.23*dt,1.23*dt)
  const gap=Math.hypot(p.x-m.x-dx,p.z-m.z)
  const step=p.speech>0||gap<.81?0:dx
@@ -127,41 +148,113 @@ function mother(p,dt){
  const face=p.z>DOOR&&dist(p,m)<4?Math.atan2(p.x-m.x,p.z-m.z):step?Math.sign(step)*Math.PI/2:Math.PI
  m.yaw+=turn(m.yaw,face)*Math.min(1,dt*6)
 }
+// One short path search per request. Test the same furniture, jambs and
+// people as manual walking, then cut out redundant grid steps in open rooms.
+function clearPath(p,a,b){
+ const n=Math.ceil(dist(a,b)/.05)
+ // Half a sample of extra clearance prevents a diagonal grazing a corner
+ // differently at 30 and 60 fps. Short cardinal grid moves need no padding.
+ for(let i=1;i<n;i++){
+  if(footing(p,a.x+(b.x-a.x)*i/n,a.z+(b.z-a.z)*i/n,false,.026)!==TOP)return false
+ }
+ return true
+}
+export function guideOut(p){
+ if(!p.first||p.route){p.route=null;return}
+ const door={x:0,z:DOOR-.12}
+ const queue=[{x:p.x,z:p.z,i:0,j:0}],seen=new Set([0])
+ for(let k=0;k<queue.length;k++){
+  const at=queue[k]
+  if(at.z<DOOR+3&&Math.abs(at.x)<.65&&clearPath(p,at,door)){
+   const route=[door]
+   for(let v=at;v.prev;v=v.prev){
+    if(!clearPath(p,v.prev,route[0]))route.unshift(v)
+   }
+   p.route=route
+   return
+  }
+  for(const [di,dj] of [[0,-1],[1,0],[-1,0],[0,1]]){
+   const i=at.i+di,j=at.j+dj,id=i+200*j
+   if(seen.has(id))continue
+   const x=p.x+i*.2,z=p.z+j*.2
+   if(z>=DOOR&&footing(p,x,z)===TOP){
+    if(Math.hypot(x-p.mother.x,z-p.mother.z)<.85&&
+       Math.hypot((x+at.x)*.5-p.mother.x,(z+at.z)*.5-p.mother.z)<.642)continue
+    queue.push({x,z,i,j,prev:at})
+   }
+   seen.add(id)
+  }
+ }
+}
 export function moveHome(p,key,dt){
  if(dt<=0)return
  p.time+=dt;p.speech=Math.max(0,p.speech-dt)
  mother(p,dt)
- if(elevator(p,dt))return
- const move=Math.min(1,Math.hypot(key.go,key.steer)),a=p.look+Math.atan2(key.steer,key.go)
+ if(!p.first&&elevator(p,dt))return
+ let move=Math.min(1,Math.hypot(key.go,key.steer)),a=p.look+Math.atan2(key.steer,key.go)
+ if(move>.01)p.route=null
+ const target=p.route?.[0]
+ if(target){
+  a=Math.atan2(target.x-p.x,target.z-p.z)
+  p.look+=clamp(turn(p.look,a)*(1-Math.exp(-7*dt)),-dt*4.8,dt*4.8)
+  p.tilt*=Math.max(0,1-dt*7)
+  move=Math.min(1,dist(p,target)/(2.68*dt))
+ }
  if(move>.01)p.yaw+=turn(p.yaw,a)*Math.min(1,dt*15)
- const q=walk(p,a,move*(key.run?4.7:2.68)*dt),{x,z}=p
+ const q=walk(p,a,move*(key.run&&!target?4.7:2.68)*dt),{x,z}=p
  const steps=Math.max(1,Math.ceil(dist(q,p)/.074))
  const attempt=(a,b)=>{
   const y=footing(p,a,b)
   if(y!==undefined&&Math.abs(y-p.y)<.16){p.x=a;p.z=b;p.y=y}
  }
  for(let i=0;i<steps;i++){
-  attempt(p.x+(q.x-x)/steps,p.z)
-  attempt(p.x,p.z+(q.z-z)/steps)
+  if(target)attempt(p.x+(q.x-x)/steps,p.z+(q.z-z)/steps)
+  else{
+   attempt(p.x+(q.x-x)/steps,p.z)
+   attempt(p.x,p.z+(q.z-z)/steps)
+  }
+  if(p.first&&p.z<=DOOR){p.z=DOOR;p.route=null;p.speech=0;return 'departure'}
   if(!p.lift.locked&&Math.abs(p.x)<1.15&&Math.abs(p.z-(FRONT+BACK)/2)<.11)break
  }
  p.speed=Math.hypot(p.x-x,p.z-z)/dt
+ if(target){
+  if(dist(p,target)<.001)p.route.shift()
+  else if(p.speed<.01)p.route=null
+ }
  return p.y===0&&p.z<.48&&q.z<z&&Math.abs(p.x)<1.04
 }
 export function homeAction(p){
  if(p.z<=DOOR)return
+ if(p.household.remote==='lost'&&zone(p)===p.remote.room&&dist(p,p.remote)<1.43)return 'remote'
+ if(p.household.remote==='home'&&Math.abs(p.x-4.49*p.plan.mirror)<1.74&&Math.abs(p.x)<5&&
+  Math.abs(p.z-17.28-p.plan.lounge)<1.65)return 'tv'
  if(dist(p,p.mother)<2.57)return 'mother'
  if(p.x< -5.23&&p.z>14.94)return 'sleep'
  if(Math.abs(p.x)<2.23&&p.z>18.13)return 'desk'
 }
-export function talkAtHome(p,book){
+export function talkAtHome(p,book,bg=true){
+ p.route=null
  const action=homeAction(p)
- if(action==='mother'){
+ const h=p.household
+ if(action==='remote'){
+  h.remote='found'
+  p.reply=bg?'Намери дистанционното! Занеси го на мама.':'You found the remote! Take it to Mum.'
+ }else if(action==='tv'){
+  h.tv=!h.tv
+  p.reply=h.tv?(bg?'Люлин днес':'Lyulin Today'):(bg?'Телевизорът е изключен.':'TV off.')
+ }else if(action==='mother'){
   if(book.info.bread){
    book.info.bread=false
    book.award('bread','И един хляб на връщане',25,5)
    book.save()
    p.reply='Мама · „Браво, донесе хляб! А кисело мляко?“'
+  }else if(h.remote==='found'){
+   h.remote='home'
+   h.tv=true
+   p.reply=bg?'Мама · „Браво, Шерлок! А сега да видим новините.“':'Mum · “Well done, Sherlock! Now let’s watch the news.”'
+  }else if(p.first&&h.remote==='lost'&&!h.asked){
+   h.asked=true
+   p.reply=bg?'Мама · „Преди да намериш милионите, намери ми дистанционното.“':'Mum · “Before you find the missing millions, find my remote.”'
   }else{
    const lines=['Сядай да ядеш, че и супата чака обществена поръчка.','Провери кой ни ремонтира входа. На хартия е чуден.','Сине, намери ли парите? Аз намерих чорапа.']
    p.reply='Мама · „'+lines[p.visits++%lines.length]+'“'

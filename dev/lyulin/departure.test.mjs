@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {TOP,FRONT,BACK,footing,residence,apartmentPlan,homeAction,moveHome} from './residence.js'
+import {TOP,DOOR,FRONT,BACK,footing,residence,apartmentPlan,homeAction,moveHome} from './residence.js'
 import {duration,departureShot,windowView,leavingView} from './departure.js'
 import {dist,rand} from './world.js'
 
@@ -22,13 +22,19 @@ test('a visit and a new life use their own home layout for furniture and collisi
 })
 test('walk from the flat to the landing, look out, ride down and leave the same block',()=>{
  for(const aspect of [.46,1.8]){
-  const p=residence({home,flatSeed:33407})
+  const p=residence({home,flatSeed:33407},true)
+  p.x=aspect<1?-.82:.67
+  for(let n=0;n<120;n++){
+   if(moveHome(p,{go:-1,steer:0},1/40)==='departure')break
+  }
+  assert.equal(p.z,DOOR)
+  const crossing={x:p.x,yaw:p.yaw}
   const stages=new Set(),floors=new Set()
   let prev
   for(let i=0;i<=duration*60;i++){
    const shot=departureShot(p,i/60,aspect)
    stages.add(shot.stage)
-   if(shot.stage==='mum'&&i<245)assert.equal(homeAction(p),'mother')
+   if(!i){assert.equal(p.x,crossing.x);assert.equal(p.yaw,crossing.yaw)}
    if(shot.stage==='street'){
     const view=leavingView(home,shot.exitProgress,aspect<1)
     assert.equal(view.actor.x,home.x)
@@ -50,7 +56,7 @@ test('walk from the flat to the landing, look out, ride down and leave the same 
     assert.equal(lens.eye[1],shot.eye[1]+p.y)
    }
   }
-  assert.deepEqual([...stages],['mum','door','landing','window','board','lift','lobby','street'])
+  assert.deepEqual([...stages],['landing','window','board','lift','lobby','street'])
   assert.deepEqual([...floors],[3,2,1,0])
  }
 })

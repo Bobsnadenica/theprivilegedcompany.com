@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {residence,moveHome,homeAction,talkAtHome,zone,approachHome,walkingHome,TOP,H} from './residence.js'
+import {residence,moveHome,homeAction,talkAtHome,zone,approachHome,walkingHome,footing,guideOut,TOP,H,DOOR} from './residence.js'
+import {dist,rand} from './world.js'
 
 const life={home:{brand:'123',x:10,z:-10,door:[20,0]}}
 const start=()=>residence(life)
@@ -79,4 +80,100 @@ test('no flight swapping midway and no shortcut through the ground-floor wall',(
  assert.equal(p.y,0)
  assert.ok(p.z<9.5)
  assert.equal(homeAction(p),undefined)
+})
+
+test('free play lasts until crossing the front threshold, even after waiting and using the desk',()=>{
+ const p=residence({...life,flatSeed:1},true)
+ assert.equal(zone(p),'flat')
+ assert.equal(homeAction(p),'mother')
+ for(let i=0;i<2400;i++)assert.equal(step(p,0,0),false)
+ assert.ok(p.time>59)
+ assert.equal(p.y,TOP)
+ goTo(p,'z',18.57)
+ assert.equal(homeAction(p),'desk')
+ goTo(p,'z',14.1)
+ goTo(p,'x',-6.6)
+ assert.equal(zone(p),'bedroom')
+ goTo(p,'x',6.44)
+ assert.equal(zone(p),'kitchen')
+ goTo(p,'x',0)
+ goTo(p,'z',DOOR+.21)
+ assert.equal(zone(p),'flat')
+ assert.equal(step(p,0,0),false)
+ assert.equal(step(p,-1,0,.1),'departure')
+ assert.equal(p.z,DOOR)
+ assert.equal(zone(p),'floor-3')
+})
+test('automatic walking is optional and can be interrupted without crossing the door',()=>{
+ const p=residence({...life},true)
+ guideOut(p)
+ assert.ok(p.route)
+ step(p,0,0)
+ assert.ok(p.z<14.12)
+ guideOut(p)
+ assert.equal(p.route,null)
+ guideOut(p);step(p,0,.5)
+ assert.equal(p.route,null)
+ const visit=residence(life)
+ guideOut(visit)
+ assert.equal(visit.route,null)
+})
+test('routes from all three rooms respect furniture, door jambs and mum at variable frame rates',()=>{
+ const rng=rand(2171),rooms=new Set()
+ for(let n=0;n<360;n++){
+  const p=residence({...life,flatSeed:Math.floor(rng()*0x100000000)},true)
+  do{p.x=rng()*17.24-8.62;p.z=DOOR+rng()*11.07}while(footing(p,p.x,p.z)!==TOP)
+  rooms.add(zone(p))
+  guideOut(p)
+  assert.ok(p.route)
+  let crossing=false
+  for(let i=0;i<300&&!crossing;i++){
+   const prev={x:p.x,z:p.z},dt=.008+.092*rng()
+   crossing=step(p,0,0,dt)
+   assert.ok(dist(p,prev)<=2.68*dt+.00001)
+   assert.equal(footing(p,p.x,p.z),TOP)
+  }
+  assert.equal(crossing,'departure','layout '+p.plan.seed)
+  assert.equal(p.z,DOOR)
+ }
+ assert.deepEqual([...rooms].sort(),['bedroom','flat','kitchen'])
+})
+test('the camera cannot back into the closed lift during manual departure',()=>{
+ const p=residence({home:life.home},true)
+ assert.equal(footing(p,0,7.44,true),undefined)
+ p.lift.door=1
+ assert.equal(footing(p,0,7.44,true),TOP)
+})
+test('a remote can be picked up at each of its surfaces, returned to mum and used on later visits',()=>{
+ const rooms=new Set()
+ for(const flatSeed of [1,2,3,43612,44309,44310]){
+  const cast={home:life.home,flatSeed},p=residence(cast,true),book={info:{}}
+  assert.equal(talkAtHome(p,book),'mother')
+  assert.match(p.reply,/дистанционното/)
+  const r=p.remote
+  rooms.add(r.room)
+  if(r.room==='flat'){
+   goTo(p,'z',r.z)
+   goTo(p,'x',Math.sign(r.x)*1.3)
+  }else{
+   goTo(p,'x',r.x)
+   goTo(p,'z',r.z-.89)
+  }
+  assert.equal(zone(p),r.room)
+  assert.equal(talkAtHome(p,book),'remote')
+  assert.notEqual(homeAction(p),'remote')
+  if(r.room==='flat')goTo(p,'x',0)
+  goTo(p,'z',14.12)
+  goTo(p,'x',0)
+  assert.equal(talkAtHome(p,book,false),'mother')
+  assert.match(p.reply,/Sherlock/)
+  assert.equal(p.household.tv,true)
+  const back=residence(cast)
+  assert.equal(back.household.remote,'home')
+  assert.equal(back.household.tv,true)
+  Object.assign(back,{x:3.26*p.plan.mirror,z:17.28,y:TOP})
+  assert.equal(talkAtHome(back,book),'tv')
+  assert.equal(back.household.tv,false)
+ }
+ assert.deepEqual([...rooms].sort(),['bedroom','flat','kitchen'])
 })

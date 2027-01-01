@@ -15,7 +15,7 @@ async function check(browser,touch){
  const visible=s=>page.waitForSelector(s+':visible')
  const snap=async label=>{if(process.env.SHOTS)await page.screenshot({path:process.env.SHOTS+'/'+(touch?'phone-':'desktop-')+label+'.png'})}
  const read=async()=>{
-  await visible('#prologue')
+  await visible('body[data-residence=flat] #atFlat')
   const rows=await page.locator('#lifeName,#lifeAge,#lifeBlock,#lifeMessage').allTextContents()
   const [name,age,address,note]=rows
   assert.match(name,/^[А-Я][а-я]+$/)
@@ -25,10 +25,11 @@ async function check(browser,touch){
   assert.ok((await page.textContent('#beginLife')).includes(address.match(/\s([^,]+)/)[1]))
   assert.match(address,/^бл.\s\S+.*, до /)
   assert.ok((await page.textContent('#prologue')).includes('Документите са истински'))
-  assert.ok(await page.locator('#prologue').evaluate(p=>p.scrollWidth<=p.clientWidth&&p.scrollHeight<=p.clientHeight+1))
-  assert.equal(await page.isVisible('#hud'),false)
+  assert.ok(await page.isVisible('#hud'))
+  assert.ok(await page.isVisible('#homeRoute'))
+  assert.equal(await page.isVisible('#prologue'),false)
   assert.match(await page.textContent('#lifeFlat'),/Етаж 3, ап\. (9|1[012]) · Още живееш с мама\./)
-  assert.equal(await page.getAttribute('#prologue','data-stage'),'mum')
+  await visible('#action:has-text("Говори с мама")')
   return rows
  }
  try{
@@ -37,11 +38,20 @@ async function check(browser,touch){
   const first=await read()
   await page.waitForTimeout(touch?1100:3500)
   await snap('intro')
-  if(touch)await click('#beginLife')
-  else{
+  await click('#action')
+  await visible('#message.on')
+  assert.match(await page.textContent('#message'),/дистанционното/)
+  assert.ok(!await page.isVisible('#prologue'))
+  if(touch){
+   await click('#homeRoute')
+   await visible('#prologue[data-stage=landing]')
+   await click('#beginLife')
+  }else{
+   await page.keyboard.down('s')
+   try{await visible('#prologue')}finally{await page.keyboard.up('s')}
    // Let one whole life run without shortcuts. Follow the visible stages,
    // including the view from the same real block, all the way to the HUD.
-   for(const stage of ['door','landing','window','board','lift','lobby','street']){
+   for(const stage of ['landing','window','board','lift','lobby','street']){
     await visible('#prologue[data-stage="'+stage+'"]')
     if(stage==='window'){
      assert.equal(await page.textContent('.salute b'),'Welcome to Lulin.')
@@ -65,6 +75,9 @@ async function check(browser,touch){
   assert.ok(second.every((s,i)=>s!==first[i]))
   assert.equal(await page.textContent('#lifeCount'),'Живот 02')
   await snap('next')
+  if(touch)await click('#homeRoute')
+  else await page.keyboard.press('f')
+  await visible('#prologue')
   if(touch)await click('#beginLife')
   else await page.keyboard.press('Enter')
   await checkHome(page,click,second[2])
@@ -132,6 +145,7 @@ async function check(browser,touch){
   await click('#reportStart:enabled')
   const third=await read()
   assert.ok(third.every((s,i)=>s!==second[i]))
+  await click('#homeRoute')
   await click('#beginLife')
   await visible('#briefing')
   assert.match(page.url(),/missions=/)

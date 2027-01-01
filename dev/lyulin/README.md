@@ -61,11 +61,13 @@ The [finance panel](https://www.theprivilegedcompany.com/share/lyulin/?stats=ove
 
 ## A new neighbour
 
-**Разходка** and **Започни проверка** start with a 21-second 3D scene. Mum sees you off in a fictional third-floor apartment. Walk past the stairwell window, ride the lift down and step out into the district. The camera looks out from the selected block in the running street scene. The game continues automatically. **Тръгни от бл. …**, Enter, Escape or E skip to the same playable address. Direct links still open their destination. Pause to check the address or return to the block during free exploration.
+**Разходка** and **Започни проверка** start with free play inside the character’s third-floor apartment. There is no timer. Walk with WASD, arrows or the stick, drag to look around, and use **E** or the action button. Talk to Mum, search the bedroom, coffee table or kitchen for her remote, switch the TV on and off, rest in the bedroom or inspect saved investigations at the desk. These activities are optional.
+
+Walk through the brown front door when ready. **Към изхода** or **F** starts a guided walk using the same collision checks. Move, look around, pause or press **F** again to stop. Crossing the threshold starts the departure scene on the landing. The camera looks out of the selected block’s stairwell window before the lift ride down. **Тръгни от бл. …**, Enter, Escape or E skip the scene. Returning to the flat lets you use the stairs and lift normally. Direct links still open their destination.
 
 **Обекти** lists spending records by distance from the character. **Мисии** offers a route from the current position. Only an explicit visit, a teleport or a shared destination link moves the character to another location.
 
-Each new game, city reset or death assigns a Bulgarian first name, age 25–45 inclusive, block, outfit, apartment seed and send-off line. Arrest keeps the character. The furniture layout, colours and fictional door number persist for that life, including return visits. The nearby street is a landmark. The game uses no resident data. The last random selections stay in session storage to prevent immediate repeats. Completed investigations remain in their separate local progress store. Reduced Motion holds a still scene with Mum until the player continues.
+Each new game, city reset or death assigns a Bulgarian first name, age 25–45 inclusive, block, outfit, apartment seed and send-off line. Arrest keeps the character. The furniture layout, colours and fictional door number persist for that life, including return visits. The nearby street is a landmark. The game uses no resident data. The last random selections stay in session storage to prevent immediate repeats. Completed investigations remain in their separate local progress store. Reduced Motion keeps the apartment interactive and holds a still landing view after departure until the player continues.
 
 ## Controls
 

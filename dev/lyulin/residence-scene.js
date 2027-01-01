@@ -3,8 +3,8 @@ import {roomLight} from './room-light.js?v=finish1'
 import {clamp,dist,walk,rand} from './world.js'
 import {interior,interiorKit,walker,follow,batch} from './indoor-kit.js?v=finish1'
 import {decorate,paving,finish} from './finishes.js?v=finish1'
-import {kilim,windows,landings,study,entryway,library} from './household.js?v=finish2'
-import {H,TOP,FRONT,BACK,DOOR,frontDoor,footing} from './residence.js?v=morning1'
+import {kilim,windows,landings,study,entryway,library,controller,television,kitchen,bedroom} from './household.js?v=playhome1'
+import {H,TOP,FRONT,BACK,DOOR,frontDoor,footing} from './residence.js?v=playhome1'
 
 const pi=Math.PI,teal=0x608580,cream=0xf2e5ce,iron=0x42494b,brass=0xc89555,oak=0x9a613d
 function domestic(group){return decorate(interiorKit(group),true)}
@@ -248,6 +248,7 @@ function apartment(kit,plan){
   lit(0xffefc3,x,y+2.56,15,.32,.045,.31)
  }
  for(const [item,x,z,w,d] of layout){
+  if(item==='cabinet')continue // built in entryway()
   const block=(color,h,height,width=w,depth=d,finish=wood)=>finish(color,x,y+h,z,width,height,depth)
   if(item==='sofa'){
    cloth(0x334a43,x,y+.31,z,w,.48,d)
@@ -273,29 +274,34 @@ function apartment(kit,plan){
     fruit(0xd3a24b,x,y+h+.34,z,.183,.156,.162)
    }
   }else if(item==='bed'){
-   block(oak,.33,.51);cloth(cream,x,y+.64,z,w,.24,d)
-   cloth(0x426576,x,y+.79,z-.41,w+.06,.111,d-.8)
-   for(const s of [-1,1])cloth(0xfaf0d4,x+s*.61,y+.86,z+1.29,1.11,.25,.6)
+   bedroom(kit,x,z,w,d,trim)
   }else if(item==='stove'){
-   block(0x62887d,.46,.91);block(cream,.95,.084);block(0xe3c6a0,2.33,1.02,.71)
-   for(let i=0;i<8;i++)b(0x957857,x-.53,y+.51,z-3.49+i,.015,.83,.03)
-   for(const a of [-.21,.21])for(const c of [-.24,.24])tube(iron,x+a,y+1,z+c,.384,.027,.384)
-   tube(0xcf4627,x,y+1.16,z-1.3,.45,.32,.45)
+   kitchen(kit,x,z,w,d)
   }else if(item==='tv'){
    block(oak,.33,.63)
    b(iron,x,y+1.52,z,.17,1.5,2.58)
    b(0x213337,x-.092*mirror,y+1.53,z,.04,1.37,2.44)
   }else if(item==='books'){
    library(kit,x,z,w,d,rng)
-  }else{
-   block(item==='fridge'?0xafbdb6:oak,1.21,2.42)
-   b(brass,x,y+1.25,z+(item==='fridge'?-1:1)*d/2,.095,.48,.11)
+  }else if(item==='fridge'){
+   kit.enamel(0xcfd5ce,x,y+1.21,z,w,2.42,d)
+   kit.steel(0x374348,x,y+.86,z+d/2,w,.026,.018)
+   for(const h of [.61,1.16])kit.steel(iron,x-.52,y+h,z+d/2+.03,.045,.36,.065)
+   b(cream,x+.18,y+1.82,z+d/2+.013,.256,.33,.014)
+   b(0xce3b25,x+.16,y+1.965,z+d/2+.033,.063,.045,.03)
+   for(let i=0;i<4;i++)b(iron,x+.16,y+1.88-i*.044,z+d/2+.024,.15,.008,.006)
+  }else if(item==='wardrobe'){
+   block(0x563925,1.21,2.42)
+   for(const s of [-1,1]){
+    wood(oak,x+s*w/4,y+1.23,z+d/2,w/2-.022,2.33,.047)
+    kit.steel(brass,x+s*.095,y+1.25,z+d/2+.053,.047,.34,.065)
+   }
   }
  }
  fruit.end();rim.end();vessel.end()
 }
 
-export function homeScene(renderer,person){
+export function homeScene(renderer,person,bg){
  const kit=decorate(interior(0xffe6c6),true),{scene}=kit
  stairs(kit);landings(kit,H);kit.end()
  const room=new T.Group(),glass=new T.Group(),exit=new T.Group(),door=new T.Group()
@@ -331,6 +337,7 @@ export function homeScene(renderer,person){
   leaf.wood(0xaf784e,x,h,0,.944,.045,.147)
  }
  leaf.end()
+ const remote=controller(scene),screen=television(scene,bg)
  let seed
  function furnish(plan){
   if(plan.seed===seed)return
@@ -341,6 +348,9 @@ export function homeScene(renderer,person){
   room.clear()
   const furniture=domestic(room)
   apartment(furniture,plan);furniture.end()
+  const [,x,z]=plan.layout.find(([item])=>item==='tv')
+  screen.position.set(x-.116*plan.mirror,TOP+1.53,z)
+  screen.rotation.y=-plan.mirror*pi/2
   seed=plan.seed
  }
  const lift=elevator(scene),camera=new T.PerspectiveCamera(65,1,.038,62)
@@ -352,8 +362,12 @@ export function homeScene(renderer,person){
  }
  return (p,time,shot,exterior)=>{
   furnish(p.plan)
+  remote.visible=p.household.remote==='lost'
+  remote.position.set(p.remote.x,TOP+p.remote.y,p.remote.z)
+  screen.visible=p.household.tv
   for(const {panel,s} of streetDoors)panel.rotation.y=-s*1.52*clamp((4.3-p.z)/2.64,0,1)
-  door.rotation.y=1.53*clamp((3.45-Math.abs(p.z-DOOR))/1.76,0,1)
+  const doorOpen=clamp((3.82-Math.hypot(p.z-DOOR,p.x))/1.17,0,1)
+  door.rotation.y=1.53*doorOpen
   glass.visible=!(shot?.outside&&p.y===TOP)
   exit.visible=shot?.stage!=='lobby'
   const m=p.mother
@@ -371,6 +385,7 @@ export function homeScene(renderer,person){
   const confined=p.lift.trip?.rider||Math.abs(p.x)<1.17&&p.z>=FRONT&&p.z<=BACK
   follow(camera,p,(x,z)=>{
    if(confined)return Math.abs(x)>1.34||z<FRONT+.1||z>BACK-.1
+   if(p.y===TOP&&doorOpen<1&&Math.abs(z-DOOR)<.26)return true
    const y=footing(p,x,z,true)
    return y===undefined||p.y-y>1.23||y-p.y>1.3
   },p.y)
@@ -381,8 +396,10 @@ export function homeScene(renderer,person){
    focus.x+=(m.x-p.x)*weight
   }
   const ground=footing(p,camera.position.x,camera.position.z,true)??p.y
-  camera.position.y=Math.min(camera.position.y,p.y+(confined?2.45:2.86),ground+H-.44)
-  camera.lookAt(focus.x,p.y+1.22,focus.z)
+  const underFrame=p.y===TOP&&(Math.abs(camera.position.z-DOOR)<.3||
+   Math.abs(Math.abs(camera.position.x)-5)<.3)
+  camera.position.y=Math.min(camera.position.y,p.y+(underFrame?2.31:confined?2.45:2.86),ground+H-.44)
+  camera.lookAt(focus.x,p.y+1.22-p.tilt,focus.z)
   // On later visits only draw the district at the window or street door.
   const livingRoom=p.y===TOP&&p.z>=DOOR&&Math.cos(p.look)>-.09
   const outside=exterior&&(livingRoom||(p.y===TOP||!p.y)&&p.z<4.2&&Math.abs(p.x)<2.5&&Math.cos(p.look)<-.46)
@@ -390,7 +407,7 @@ export function homeScene(renderer,person){
    const {x,y,z}=camera.position
    glass.visible=p.y!==TOP
    exit.visible=!!p.y
-   exterior({stage:livingRoom?'mum':p.y?'window':'lobby',eye:[x,y-p.y,z],aim:[focus.x,1.22,focus.z],fov:camera.fov})
+   exterior({stage:livingRoom?'mum':p.y?'window':'lobby',eye:[x,y-p.y,z],aim:[focus.x,1.22-p.tilt,focus.z],fov:camera.fov})
   }
   render(outside)
  }
