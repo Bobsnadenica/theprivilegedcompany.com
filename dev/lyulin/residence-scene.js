@@ -17,8 +17,10 @@ export function porch(scene,city){
  kit.chips(0x9d9583,0,3.11,-.87,4.2,.2,2.4)
  for(let i=0;i<5;i++)kit.chips(0x969388,1.617, .314+i*.601,-.486,.53,.589,.044)
  for(const s of [-1,1])kit.steel(0x666762,1.79*s,1.56,-.564,.035,3.15,.058)
- b(iron,0,3.174,-2.066,4.26,.162,.065)
- b(0x79766d,0,3.196,-2.104,4.27,.079,.014)
+ // Mount the home sign on the front fascia. Some surveyed entrances
+ // already have a block number on the shorter canopy over their doors.
+ b(iron,0,3.107,-2.066,4.26,.405,.065)
+ b(0x79766d,0,3.286,-2.104,4.27,.055,.014)
  b(iron,0,1.34,-.51,2.52,2.68,.22)
  lit(0xfbc776,0,2.98,-1.34,1.94,.04,.3)
  // Recessed glimpse of the lobby while the exterior doors swing open.
@@ -46,7 +48,7 @@ export function porch(scene,city){
  }
  b(iron,-1.51,1.38,-.55,.29,.61,.12)
  for(let row=0;row<5;row++)for(let col=-1;col<=1;col++)lit(cream,-1.51+col*.068,1.54-row*.09,-.62,.043,.039,.025)
- sign('↑   У ДОМА   ·   ЕТ. 3',0,2.75,-.78,2.81,.44,pi,'#105952')
+ sign('↑   У ДОМА   ·   ЕТ. 3',0,3.082,-2.112,2.23,.338,pi,'#105952')
  kit.end()
  // One instanced draw for weathered concrete panels, joints and edging.
  // The path shares the door transform, including on oblique facades.
