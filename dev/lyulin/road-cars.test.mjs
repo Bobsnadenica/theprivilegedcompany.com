@@ -3,9 +3,11 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import * as T from '../wreckshift/vendor/three.module.min.js'
-import {loadRoadCars,roadModel,decodeCar,skin} from './road-cars.js?v=motors21'
+import {loadRoadCars,roadModel,decodeCar,skin,roadScale} from './road-cars.js?v=ride40'
 import {damagedBody} from './bodywork.js'
 import {frameBudget,frameCounter} from './quality.js'
+import {createPerson} from './people.js'
+import {boardPosition,seatFit} from './boarding.js'
 import {variants,carSurface,variant} from './fleet.js'
 
 const read=file=>readFileSync(new URL('./models/'+file,import.meta.url))
@@ -30,6 +32,12 @@ test('The five licensed bodies have credits, lightweight road meshes, lamps and 
   }
   for(const side of [16,32]){
    assert.ok(close.surface.includes(side+1)&&close.surface.includes(side+2),name+' active door '+side)
+   // Each breakable pane includes its curved upper edge. A vertical cut
+   // used to leave a strip of fixed glass just above the driver's eyes.
+   const crown={avant:1.35,e34:1.28,golf:1.47,q7:1.44,passat:1.31}
+   let top=0
+   close.surface.forEach((s,i)=>{if(s===side+2)top=Math.max(top,close.position[3*i+1])})
+   assert.ok(top>=crown[name],name+' roof channel '+side)
   }
  }
  assert.ok(bytesTotal<850000)
@@ -99,4 +107,33 @@ test('The optional FPS display uses browser timestamps and ignores pauses',()=>{
  fps.reset()
  for(let n=0;n<25;n++)assert.equal(fps.sample(30000+n*40),undefined)
  assert.equal(fps.sample(31000),25)
+})
+
+test('either door ends at the driver seat, including tilt and a pitched or moving chassis',()=>{
+ const hero=createPerson(),cabin=new T.Group()
+ const shoe=new T.Vector3(),world=new T.Vector3()
+ const person={x:0,z:0,yaw:0}
+ for(const style of [...variants,'fallback']){
+  const fit=cabin.userData.seatFit=seatFit(style,style!=='fallback')
+  cabin.scale.set(...(roadScale[style]||[1,1,1]))
+  cabin.rotation.set(.039,.63,-.064,'YXZ')
+  cabin.position.set(121,.118,-85)
+  for(const side of [-1,1]){
+   const action={kind:'steal',side,seat:1,slide:1,door:0}
+   boardPosition(hero,cabin,action,person,false)
+   world.copy(hero.position)
+   boardPosition(hero,cabin,action,person,true)
+   assert.ok(world.distanceTo(hero.position)<1e-6,'continuous boarding '+style)
+   hero.userData.tick(0,0,false,false,0,0,{},null,action)
+   hero.updateMatrixWorld(true)
+   for(const foot of hero.userData.soles){
+    for(const z of [-.045,.08,.157]){
+     shoe.set(0,-.093,z).applyMatrix4(foot.matrixWorld)
+     cabin.worldToLocal(shoe)
+     assert.ok(shoe.x>.13&&shoe.x<.66&&shoe.z>.42&&shoe.z<.98,style+' footwell')
+     assert.ok(shoe.y>fit[1]-.29,style+' heel above floor pan')
+    }
+   }
+  }
+ }
 })

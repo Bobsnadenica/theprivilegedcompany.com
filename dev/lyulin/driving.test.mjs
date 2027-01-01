@@ -285,3 +285,42 @@ test('a nearby pedestrian notices the horn once and turns without snapping',()=>
  }
  assert.ok(a.notice>.7&&a.heardUntil>2&&a.heardUntil<2.8)
 })
+
+test('a standing jump peaks below 60 cm and lasts the same time at different refresh rates',()=>{
+ for(const fps of [20,30,60,120]){
+  const g=road()
+  let high=0,ticks=0
+  g.jump()
+  while(g.airborne&&ticks<fps){
+   g.foot(1/fps,idle,0)
+   high=Math.max(high,g.jumped);ticks++
+   if(g.airborne)g.jump() // A second press must not reset vertical speed.
+  }
+  assert.ok(high>.55&&high<.56,high)
+  assert.ok(Math.abs(ticks/fps-.591)<1/fps)
+  assert.equal(g.jumped,0)
+ }
+})
+
+test('climbing needs direction and a parked car, and cancels if the car leaves or the player resets',()=>{
+ const g=road(),v=g.cars[0],p=g.person,side=Math.PI/2
+ const jump=(key,speed=0)=>{
+  g.resetWalk()
+  Object.assign(p,{x:-1.42,z:0,yaw:side})
+  v.speed=speed
+  g.jump()
+  for(let i=0;i<8;i++)g.foot(1/60,key,side)
+ }
+ jump(idle)
+ assert.ok(!g.climb&&g.jumped<.56)
+ jump(forward,6)
+ assert.ok(!g.climb&&g.jumped<.56)
+ jump(forward)
+ assert.equal(g.climb?.car,v)
+ v.speed=3
+ g.foot(1/60,forward,side)
+ assert.equal(g.climb,null)
+ jump(forward)
+ g.resetWalk()
+ assert.ok(!g.jumped&&!g.climb&&!g.support)
+})

@@ -369,7 +369,10 @@ function cyclePose(root,spine,head,joints,b,air,landing){
 function atCar(root,spine,head,joints,action){
   const {side,tug=0,drag=0,reach=0,load=0,blow=0,pull=0,seat=0,slide=0,door=0}=action
   const duck=sin(PI*seat)
-  root.position.y-=.14*tug+.10*load+.035*blow+.08*pull+.405*seat+.045*duck
+  root.position.y-=.14*tug+.10*load+.035*blow+.08*pull
+  root.position.y=mix(root.position.y,.518,seat)-.054*duck
+  root.position.x*=1-seat
+  root.rotation.y*=1-seat;root.rotation.z*=1-seat
   spine.rotation.x+=tug*(.88-1.28*drag)+.53*reach+.12*load+.22*blow+.48*pull+.88*duck+.045*seat
   spine.rotation.y+=side*(.42*blow-.52*load+.11*reach-.17*pull)
   spine.rotation.z+=side*(.28*duck-.09*pull)
@@ -378,13 +381,22 @@ function atCar(root,spine,head,joints,action){
   const bend=2*Math.acos(clip((root.position.y-.091)/.85))
   for(const {k,hip,knee,foot,arm,elbow,hand,fingers,tips} of joints){
     const near=k===-side
-    const step=near?smooth((seat-.32)/.64):smooth((seat+.12*door)/.6)
+    // The leg nearest the centre console swings in first. Keep both
+    // ankles forward in the footwell with the heels above the floor pan.
+    const outer=k===side
+    const step=outer?smooth((seat-.264)/.56):smooth((seat+.053*door)/.47)
     const folding=sin(PI*step)
     const weight=clip(load+blow+pull+door+seat)
-    hip.rotation.x=mix(mix(hip.rotation.x,-bend*.5,weight),-1.62,step)-.35*folding
-    hip.rotation.z+=k*(.23*folding+.066*seat)
-    knee.rotation.x=mix(mix(knee.rotation.x,bend,weight),1.39,step)+.4*folding
-    foot.rotation.x=mix(mix(foot.rotation.x,-bend*.5,weight),.22,step)
+    const bendWeight=weight*(1-step)
+    const thigh=mix(hip.rotation.x,-bend*.5,bendWeight)
+    const shin=mix(knee.rotation.x,bend,bendWeight)
+    hip.rotation.set(mix(thigh,-1.855,step)-.44*folding,
+      mix(hip.rotation.y,0,weight)+side*(outer?.32:-.24)*folding,
+      mix(hip.rotation.z,k*.061,weight)+k*.13*folding,'YXZ')
+    knee.rotation.x=mix(shin,.93,step)+(outer?1.06:.45)*folding
+    const flat=mix(mix(foot.rotation.x,-bend*.5,bendWeight),.701,step)
+    foot.rotation.set(mix(flat,-hip.rotation.x-knee.rotation.x,.81*folding),
+      mix(foot.rotation.y,k*.034,weight),foot.rotation.z*(1-weight))
     const lift=reach*(near?.85:1)
     if(lift)arm.rotation.x=mix(arm.rotation.x,-1.36-.4*smooth((action.t-.29)/.42),lift)
     arm.rotation.z+=k*(.16*lift+.37*duck)
@@ -405,6 +417,11 @@ function atCar(root,spine,head,joints,action){
       arm.rotation.z=mix(arm.rotation.z,k*.23,tug)
       elbow.rotation.x=mix(elbow.rotation.x,-.18-1.15*drag,tug)
       hip.rotation.x+=k*side*.23*tug
+    }
+    if(near){
+      // Bend the leading arm to brace on the dash as the pelvis turns.
+      arm.rotation.x=mix(arm.rotation.x,-.92,duck)
+      elbow.rotation.x=mix(elbow.rotation.x,-1.33,duck)
     }
     arm.rotation.x=mix(arm.rotation.x,-.89,slide)
     arm.rotation.z=mix(arm.rotation.z,-k*.078,slide)
@@ -1152,7 +1169,7 @@ export function createPerson(seed=0,shopping=false,officer=false,role=null){
     if(fight?.down){
       stumble(fight.down,model,root,spine,head,joints,1)
       eyes.scale.y=1-smooth(fight.down.age/.37)
-    }else if(story?.kind==='vault')overFence(root,spine,head,joints,story.t)
+    }else if(story?.kind==='vault'||story?.kind==='climb')overFence(root,spine,head,joints,story.t)
     else if(story?.kind==='bike'){
       if(story.variant===1){
         root.position.y=1.106

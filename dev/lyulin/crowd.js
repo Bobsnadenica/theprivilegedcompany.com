@@ -1,7 +1,7 @@
 import * as T from '../wreckshift/vendor/three.module.min.js'
 import {faceMaterial} from './faces.js?v=human23'
 import {tailored} from './tailoring.js?v=human23'
-import {createPerson} from './people.js?v=human23'
+import {createPerson} from './people.js?v=ride40'
 import {rand,turn,clamp,dist} from './world.js'
 import {maxReserves} from './encounter.js?v=city4'
 import {footRoute,readyToCross} from './crosswalk.js'
@@ -413,7 +413,7 @@ export function createCrowd(scene,city,low,encounter,soften){
   }
   // Sweep the vehicle footprint between rendered frames. Physics may have
   // taken several substeps since our last pose. Ignore player teleports.
-  let previous=null
+  let previous=null,passing=false
   function vehicleMotion(player,dt){
     const from=previous
     previous={body:player,x:player.x,z:player.z,yaw:player.yaw}
@@ -612,6 +612,10 @@ export function createCrowd(scene,city,low,encounter,soften){
       }
       lastX=player.x;lastZ=player.z
     }
+    // A passing face can occupy the near zone for less than a quarter
+    // of a second. Avoid allocating and uploading its morph targets on
+    // that frame. Keep the existing rig, walk and collision simulation.
+    passing=(player.type==='car'||player.type==='van')&&Math.abs(player.speed)>(passing?7:10)
     const vehicle=vehicleMotion(player,dt)
     // Give cyclists the path, including when a rider comes from behind.
     // They ring to warn walkers and never use a car's impact animation.
@@ -686,7 +690,7 @@ export function createCrowd(scene,city,low,encounter,soften){
       const {x,z,dx,dz}=g.lane
       for(const a of g.members){
         const d2=(a.x-player.x)**2+(a.z-player.z)**2
-        a.model.userData.detail(d2<(low||lean?5.5:8)**2,d2>13*13,d2>3.6**2)
+        a.model.userData.detail(!passing&&d2<(low||lean?5.5:8)**2,d2>13*13,d2>3.6**2)
         if(a.dead&&!a.hit){
           const fall=a.dead
           if(fall.age<1.2){

@@ -2,7 +2,7 @@
 // and parked vehicles are staged scenery, not surveyed or live parking data.
 import {walk,rand,dist,project,grid} from './world.js'
 import {separation} from './transit-traffic.js'
-import {variant} from './fleet.js?v=motors21'
+import {variant} from './fleet.js?v=ride40'
 
 // Starting vertices identify the mapped road, even after reordering the
 // extract. A section uses the same end vertex index as the road mesh.

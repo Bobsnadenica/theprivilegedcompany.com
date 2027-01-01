@@ -1,5 +1,5 @@
 import * as T from '../wreckshift/vendor/three.module.min.js'
-import {parkedBody,vehicleSkin} from './vehicles.js?v=street30'
+import {parkedBody,vehicleSkin} from './vehicles.js?v=ride40'
 import {curbPose} from './parking.js?v=city20'
 
 // Share the shell, tyres and paint of stationary cars. Only a moving or
@@ -76,6 +76,7 @@ export function parkedFleet(scene,game,low,shadow,individual){
  // Moving cars have to pose before the driver and camera. Defer the
  // stationary batches until this frame's look direction is known.
  const candidates=[]
+ let passing=false
  function animate(dt,p,brake){
   candidates.length=0
   for(const car of game.nearCars(p,radius)){
@@ -93,7 +94,9 @@ export function parkedFleet(scene,game,low,shadow,individual){
   }
  }
  function submit(view,p,lean=false,high=false){
-  let count=0,dirty=false
+  let count=0,dirty=false,warm
+  passing=!high&&!!game.ride&&Math.abs(p.speed)>(passing?8:11)
+  const ahead=passing?Math.sign(p.speed):0,dx=Math.sin(p.yaw)*ahead,dz=Math.cos(p.yaw)*ahead
   for(const car of candidates){
    // Includes the complete shadow plane, also for cars propped on kerbs.
    if(!view.includes(car.x,car.z,4.2))continue
@@ -102,7 +105,11 @@ export function parkedFleet(scene,game,low,shadow,individual){
    // Reserve full interiors and alloys for the cars you can walk up to.
    // Keep the longer sight line when High is selected.
    const near=(low||lean?4.8:6)+(last===2?1.1:0)
-   const tier=high?parkedTier(d2,low,last):d2<near*near?2:Math.min(1,parkedTier(d2,low||lean,last))
+   const tier=high?parkedTier(d2,low,last):!passing&&d2<near*near?2:Math.min(1,parkedTier(d2,low||lean,last))
+   // Warm one approaching model at a time. Avoid constructing a detailed
+   // interior in the few frames that a parked car passes the side mirror.
+   if(passing&&!warm&&!tier&&d2<48*48&&(car.x-p.x)*dx+(car.z-p.z)*dz>0&&
+      !groups.has(car.batch*3+1)&&vehicleSkin('car',car.batch))warm=car
    levels.set(car,tier)
    const slot=parked[count],skin=tier&&vehicleSkin('car',car.batch)
    if(!slot||slot.skin!==skin||slot.tier!==tier||slot.car!==car||slot.x!==car.x||slot.z!==car.z||slot.yaw!==car.yaw){
@@ -114,6 +121,8 @@ export function parkedFleet(scene,game,low,shadow,individual){
   if(dirty||count!==parked.length){
    parked.length=count
    rebuild()
+  }else if(warm){
+   group(warm,1,vehicleSkin('car',warm.batch)).body.visible=false
   }
  }
  return {animate,submit}

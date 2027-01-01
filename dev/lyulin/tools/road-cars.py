@@ -13,15 +13,16 @@ TARGET = Path(__file__).resolve().parents[1] / "models"
 # Numbers are mesh parts in each source GLB. Omit stock wheels and plates.
 # All cars are fitted in a common 4.5 unit bay, nose along +Z, then fitted
 # to their gameplay envelope at runtime. door = back, hinge, sill, belt,
-# window slope, top and lateral cut. Wheels and wipers use this same space.
+# window slope, top, lower and upper lateral cuts. Wheels and wipers
+# use this same space. The inboard edge follows the window up to the roof.
 CARS = {
-    "avant": ("2f6aea", [0, 9, 10, 11, 12], (-.31, .87, .27, .92, 1.21, 1.34, .608)),
+    "avant": ("2f6aea", [0, 9, 10, 11, 12], (-.31, .87, .27, .92, 1.21, 1.362, .608, .507)),
     "e34": ("1baa01", [i for i in range(3, 36) if i not in (20, 21, 29)],
-            (-.285, .79, .29, .89, 1.12, 1.292, .602)),
-    "golf": ("d576cd", [1, 2, 3, 5, 6, 8, 11, 13], (-.421, .922, .32, .997, 1.36, 1.478, .656)),
-    "q7": ("65917c", [*range(15), *range(39, 54)], (-.288, .859, .36, 1.062, 1.2, 1.462, .637)),
+            (-.285, .79, .29, .89, 1.12, 1.296, .602, .535)),
+    "golf": ("d576cd", [1, 2, 3, 5, 6, 8, 11, 13], (-.421, .922, .32, .997, 1.36, 1.485, .656, .607)),
+    "q7": ("65917c", [*range(15), *range(39, 54)], (-.288, .859, .36, 1.062, 1.2, 1.462, .637, .566)),
     "passat": ("480c07", [1, 2, 3, 4, 6, 8, 11, 12, 13, 14, 17, 19, 20],
-               (-.265, .89, .26, .895, 1.49, 1.324, .61)),
+               (-.265, .89, .26, .895, 1.49, 1.324, .61, .545)),
 }
 # Surface keys refer to the shared vehicle atlas in road-cars.js.
 INK, PAINT, WINDOW, SILVER, BRAKE, LIGHT, AMBER, TRIM, CLOTH, RUBBER, ALLOY = range(11)
@@ -155,12 +156,25 @@ def lod(triangles, size):
 
 def doors(triangles, measurements):
     """Cut side panels once, offline. Points on the seam are shared in space."""
-    back, hinge, sill, belt, slope, top, width = measurements
+    back, hinge, sill, belt, slope, top, width, crown = measurements
+    inset = (width - crown) / (top - sill)
     out = []
     x, y, z = triangles[:, :, :3].transpose(2, 0, 1)
-    # Reject interior surfaces before cutting. Door glass slopes in at the top.
-    candidates = ((abs(x).max(1) > width) & (y.max(1) > sill) & (y.min(1) < top)
-                  & (z.max(1) > back) & (z.min(1) < hinge) & (triangles[:, 0, 6] != CLOTH))
+    # The previous vertical clip left a strip of the front window on
+    # the fixed body even when the door was open or glass was broken.
+    # A tapered cut includes that strip while preserving the headliner.
+    candidates = ((abs(x).max(1) > crown) & (y.max(1) > sill) & (y.min(1) < top)
+                  & (z.max(1) > back) & (z.min(1) < hinge))
+    # The armrest and trim are tagged as upholstery too. Move the outer
+    # lining with the panel, leaving the seat upholstery in the cabin.
+    candidates &= (triangles[:, 0, 6] != CLOTH) | (abs(x).min(1) > width + .018)
+
+    # Keep the fixed windscreen in place where the pillars meet. Some of
+    # the licensed shells use a single glass material for all four sides.
+    glass = triangles[:, 0, 6] == WINDOW
+    facet = np.cross(triangles[:, 1, :3]-triangles[:, 0, :3],
+                     triangles[:, 2, :3]-triangles[:, 0, :3])
+    candidates &= ~glass | (abs(facet[:, 0]) > .64 * np.linalg.norm(facet, axis=1)) | (y.max(1) < belt + .068)
 
     def store(poly, side):
         for j in range(2, len(poly)):
@@ -169,7 +183,12 @@ def doors(triangles, measurements):
     for face in triangles[candidates]:
         side = 1 if face[:, 0].mean() > 0 else -1
         poly = list(face)
-        for dist in (lambda p: side*p[0]-width, lambda p: p[1]-sill, lambda p: top-p[1],
+        # Keep the roof and windscreen pillars on the chassis. The inner
+        # window channel moves with the door, as does the outboard mirror.
+        mirror = abs(face[:, 0]).max() > width + .171 and face[:, 2].mean() > .31
+        upper = top if face[0, 6] == WINDOW or mirror else belt + .053
+        for dist in (lambda p: side*p[0]-width+inset*(p[1]-sill),
+                     lambda p: p[1]-sill, lambda p: upper-p[1],
                      lambda p: p[2]-back, lambda p: hinge-p[2], lambda p: hinge-p[2]-slope*(p[1]-belt)):
             inside, outside = [], []
             a, da = poly[-1], dist(poly[-1])
@@ -188,7 +207,26 @@ def doors(triangles, measurements):
         store(poly, side)
     sliced = np.array([face[:3] for face in out])
     sliced[:, :, 6] += np.array([face[3] % 3 for face in out])[:, None]*16
-    return np.concatenate([triangles[~candidates], sliced])
+    # Close exposed edge cuts. The outer skin is normally single-sided,
+    # so opening a door would leave the ends of the trim floating in air.
+    jambs = []
+    skins = sliced[((sliced[:, 0, 6].astype(int) & 15) == PAINT) &
+                   (sliced[:, 0, 6] >= 16)]
+    for face in skins:
+        side = 1 if face[0, 6] < 32 else -1
+        for a, b in zip(face, np.roll(face, 1, axis=0)):
+            for axis, plane, direction in ((2, back, -1), (2, hinge, 1), (1, sill, -1)):
+                if abs(a[axis]-plane) + abs(b[axis]-plane) > 1e-6:
+                    continue
+                edge = np.array([a, b, b, a])
+                edge[2:, 0] = side * (width + .038)
+                edge[:, 3:6] = 0
+                edge[:, 3+axis] = direction
+                edge[:, 6] = INK + (side % 3)*16
+                if np.cross(b[:3]-a[:3], edge[2, :3]-a[:3])[axis] * direction < 0:
+                    edge = edge[::-1]
+                jambs.extend((edge[[0, 1, 2]], edge[[0, 2, 3]]))
+    return np.concatenate([triangles[~candidates], sliced, np.array(jambs).reshape(-1, 3, 7)])
 
 
 def pack(triangles):

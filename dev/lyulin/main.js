@@ -1,11 +1,11 @@
 import {setHidden,viewport} from './hud.js?v=fast1'
 import {bg,t,latin,homeAddress,streetName} from './language.js?v=morning1'
-import {arcade} from './market.js?v=human23'
-import {roomAtHome} from './flat.js?v=human23'
+import {arcade} from './market.js?v=ride40'
+import {roomAtHome} from './flat.js?v=ride40'
 import {residence,moveHome,guideOut,walkingHome,approachHome,zone,homeHint,homeAction,talkAtHome} from './residence.js?v=real1'
-import {materialRevision} from './finishes.js?v=human23'
-import {homeScene} from './residence-scene.js?v=street30'
-import {newsroom} from './pocket.js?v=street30'
+import {materialRevision} from './finishes.js?v=ride40'
+import {homeScene} from './residence-scene.js?v=ride40'
+import {newsroom} from './pocket.js?v=ride40'
 import {pedalSite} from './street-stories.js?v=pedal2'
 import {linkFunding} from './funding.js?v=street1'
 import {linkPassages,fromPlatform,nearStall,passageGuide} from './passage.js?v=morning1'
@@ -15,9 +15,9 @@ import {extra,mountPulse} from '../public-money/pulse.js'
 import {ids} from '../public-money/model.js'
 import {loadFinance,renderFinance} from './finance.js?v=parks1'
 import {metroLine,nearEntrance,enterMetro,metroZone,onIsland,axis,platformEnd,platformGuide,moveMetro,boardMetro,stationMenu,trainFrame} from './metro.js?v=morning1'
-import {underground} from './platform.js?v=street30'
+import {underground} from './platform.js?v=ride40'
 import {retailDirectory,nearStore,walkingIn,roomFor,moveInside,nearGate,directoryPanel} from './interiors.js'
-import {retailScene} from './retail-scene.js?v=human23'
+import {retailScene} from './retail-scene.js?v=ride40'
 import {locateSites,lookup,colors} from './sites.js'
 import {nearbySite,streetCard} from './walk-money.js?v=morning1'
 import {spending,siteLabels,atlasURL} from './spending.js?v=morning1'
@@ -28,13 +28,13 @@ import {Pedals} from './pedals.js'
 import {nearbyBike,toggleBike} from './bmx.js?v=city4'
 import {taxiToggle} from './rides.js'
 import {withPark,startSprint,canSprint,gates} from './west-park.js?v=park1'
-import {laneVisits} from './metro-parking.js?v=motors21'
-import {cityData,approach} from './streetscape.js?v=motors21'
+import {laneVisits} from './metro-parking.js?v=ride40'
+import {cityData,approach} from './streetscape.js?v=ride40'
 import {makeIndex,metroViews,shopTerms,shopMatcher,categoryOf,categories,streetView,satellite} from './places.js?v=godech1'
-import {Game} from './game.js?v=motors21'
+import {Game} from './game.js?v=ride40'
 import {castLife} from './life.js?v=morning1'
 import {departureShot,windowView,leavingView,duration} from './departure.js?v=real1'
-import {graphics,loadSky} from './scene.js?v=street30'
+import {graphics,loadSky} from './scene.js?v=ride40'
 import {navigator as mapUI} from './map.js?v=morning1'
 import {createSound} from './sound.js?v=city4'
 import {connect,board} from './service.js'
@@ -1977,7 +1977,9 @@ function animate(now){
  if(priorRide!==game.ride&&(priorRide?.type==='car'||game.ride?.type==='car')){clear();align()}
  if(passenger&&!game.ride){align();markProject(null)}
  if(!game.lens&&(game.ride||game.bike)&&!drag&&orbit<=0){
-  look+=turn(look,p.yaw)*(1-Math.exp(-dt*5.7))
+  // Shorten the chase camera's response as steering speed rises.
+  const follow=5.7+((p.type==='car'||p.type==='van')?3.5*clamp((Math.abs(p.speed)-6)/22,0,1):0)
+  look+=turn(look,p.yaw)*(1-Math.exp(-dt*follow))
   tilt*=Math.exp(-dt*2.1)
  }
  sound.update(dt,game.bike?'bike':p.type,Math.abs(p.speed),Math.abs(key.go),0,rainy&&!game.passage,game.person.gait,p.rpm,game,look)

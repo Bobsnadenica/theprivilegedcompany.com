@@ -235,6 +235,14 @@ The fence follows the [school grounds](https://www.openstreetmap.org/way/1734057
 
 When updating the OSM export, check the plot and wing keys in `school56.js`. The collision model and map share the same fence segments. Test the direct approach, all three gates and the stairs with `node --test dev/lyulin/game.test.mjs`.
 
+### Lyulin City 4.0 · getting behind the wheel
+
+- [Boarding](./boarding.js) uses a seated hip offset for each passenger body. Both front doors lead to the driver’s seat. The driver follows suspension and kerb tilt. The shoe test covers the seven passenger variants and the lightweight fallback.
+- [Bodywork](./road-cars.js) keeps the window seal, glass remnants and interior door panel on a single hinge. The hinge pivots around a panel kept in chassis coordinates so side damage lines up across the seam. A footwell and seats close the otherwise hollow view through the opening.
+- A standing jump rises about 56 cm. Hold a direction towards a stopped car as you jump to [climb](./vault.js) onto it. An in-place jump stays on the ground side of the door. Fences retain their own vault.
+- While driving, [facades](./buildings.js) prepare details up to 2.6 seconds ahead, capped at 90 metres. One detail mesh can finish per frame. The camera, pavement, reflections and shadows follow speed. Common materials for crossings, route boards, playgrounds and spending markers compile before the first fast pass. Nearby parked cars keep intermediate geometry in motion in Auto and Light modes. Full detail returns at low speed. Pedestrians retain their walk and collisions while their close facial expressions wait for the vehicle to slow down.
+- To check the changes, try entry from each side, steering, braking, exit and re-entry at [Lyulin metro](https://www.theprivilegedcompany.com/share/lyulin/?place=metro-Lyulin). A mobile browser viewport on a workstation cannot predict frame times on a physical phone.
+
 ### Lyulin City 3.0 · light in the neighbourhood
 
 Walk from [Lyulin metro](https://www.theprivilegedcompany.com/share/lyulin/?place=metro-Lyulin) towards the shops. Look across the parked cars and move sideways past a window. The reflections follow the surrounding block silhouettes. The rooms behind the glass and the lighting are visual interpretations. They say nothing about real residents or the status of any project.

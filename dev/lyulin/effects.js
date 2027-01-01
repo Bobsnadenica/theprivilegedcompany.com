@@ -267,7 +267,7 @@ export function effects(renderer,scene,camera,low,sunPosition){
  function draw(sun,time,snap,sheltered,game,p,brake){
   storm.frame(time,renderer.domElement.height,economy,sheltered)
   for(const child of scene.children)if(child.visible)child.updateMatrixWorld()
-  const interval=quality==='high'?0:level>0?.12:.082
+  const interval=quality==='high'?0:Math.min(level>0?.12:.082,(level>0?2.36:1.65)/Math.max(1,Math.abs(p.speed)))
   // The pavement shader has a sky reflection. Use it on phones in Auto
   // instead of rendering the whole district a second time for puddles.
   const wet=storm.wet.value>0&&(!low||quality==='high')&&level<2&&!economy&&!sheltered&&reflect.ground.length>0
@@ -304,5 +304,14 @@ export function effects(renderer,scene,camera,low,sunPosition){
   storm.wet.value=enabled?1:0
   previous=-Infinity
  }
- return {reflect,resize,draw,qualityMode,rain}
+ function prepare(objects){
+  const before=renderer.getRenderTarget()
+  try{
+   renderer.setRenderTarget(quality==='light'?null:buffer)
+   for(const obj of objects)renderer.compile(obj,camera,scene)
+  }finally{
+   renderer.setRenderTarget(before)
+  }
+ }
+ return {reflect,resize,draw,qualityMode,rain,prepare}
 }

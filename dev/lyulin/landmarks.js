@@ -3,7 +3,7 @@ import * as T from '../wreckshift/vendor/three.module.min.js'
 import {dist,walk,start} from './world.js'
 import {stairApron} from './sidewalks.js'
 import {pasteurProps} from './pasteur.js'
-import {stairCover} from './yoanna.js?v=motors21'
+import {stairCover} from './yoanna.js?v=ride40'
 
 // Keep the mapped Cyrillic name. Use mapped Latin names where available.
 const letters={а:'a',б:'b',в:'v',г:'g',д:'d',е:'e',ж:'zh',з:'z',и:'i',й:'y',к:'k',л:'l',м:'m',н:'n',о:'o',п:'p',р:'r',с:'s',т:'t',у:'u',ф:'f',х:'h',ц:'ts',ч:'ch',ш:'sh',щ:'sht',ъ:'a',ь:'y',ю:'yu',я:'ya'}

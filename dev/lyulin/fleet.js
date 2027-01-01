@@ -1,4 +1,4 @@
-import {roadModel,importedRoof} from './road-cars.js?v=motors21'
+import {roadModel,importedRoof} from './road-cars.js?v=ride40'
 // Local +Z points towards the front. Build each body as one shared mesh.
 // Body dimensions exclude mirrors, aerials and the taxi beacon. Ground is y=0.
 // Source sheets in README. These original meshes have fictional plates and liveries.

@@ -1,11 +1,12 @@
-import {roadModel,roadScale,fitRoadCar,skin} from './road-cars.js?v=motors21'
+import {seatFit} from './boarding.js?v=ride40'
+import {roadModel,roadScale,fitRoadCar,skin} from './road-cars.js?v=ride40'
 import {backgroundCar,carFinish} from './body-finish.js?v=street30'
 import {collisionShell} from './bodywork.js?v=motors21'
 import {doorway,blade} from './coachwork.js?v=real1'
 import * as T from '../wreckshift/vendor/three.module.min.js'
 
 import {models} from './motorpool.js?v=city20'
-import {fitBody,cityBus,passengerCar,variant,profiles} from './fleet.js?v=motors21'
+import {fitBody,cityBus,passengerCar,variant,profiles} from './fleet.js?v=ride40'
 
 // Metres, ground pivot, nose towards local +Z. One shared atlas for the fleet.
 const paint = -1, ivory = 0xfff0cc, trim = 0x243344, tyre = 0x171f2a, chrome = 0xb9c6c7
@@ -624,7 +625,7 @@ function template(type,cheap,broken,raised,swing,stationary=false){
   else if(type==='tram')tram(m,cheap)
   else if(type==='van')van(m,cheap)
   else{
-   if(spec)fitRoadCar(m,door,spec,type,swing)
+   if(spec)fitRoadCar(m,door,spec,type,swing,broken,seatFit(type,spec))
    else passengerCar(m,type,cheap,wheelArch)
    const {y,z,slope}=m.windshield
    if(cheap){
@@ -673,7 +674,6 @@ function template(type,cheap,broken,raised,swing,stationary=false){
    frame=skin(frame,cheap?spec.middle:spec.close,art,swing,broken)
    if(flap)flap=skin(flap,spec.close,art,swing,broken,true)
   }
-  if(flap)flap.g.translate(...m.hinge.map(n=>-n))
   templates.set(key,{...frame,radius,axles,wheel,front,flap,hinge:m.hinge,pane:m.pane,pivots,arm})
  }
  return templates.get(key)
@@ -757,6 +757,7 @@ export function createVehicle(type,color,number=1,cheap=false,broken=0,raised=fa
  const root=new T.Group(),base=template(type,cheap,broken,raised,swing)
  const spec=cheap!==2&&roadModel(type)
  fit(root,type,spec)
+ root.userData.seatFit=seatFit(type,spec)
  function add(g){
   const mesh=new T.Mesh(g,body)
   mesh.castShadow=!cheap;mesh.receiveShadow=true
@@ -771,13 +772,22 @@ export function createVehicle(type,color,number=1,cheap=false,broken=0,raised=fa
   return finishes.get(key)
  }
  const frame=add(chassis(true))
+ let flap,reshapeDoor
  if(base.flap){
-  const key=['door',!!spec,type,tint,broken,swing].join(':')
+  const key=['door',!!spec,type,cheap,tint,broken,swing].join(':')
   if(!finishes.has(key))finishes.set(key,finish(base.flap,tint,n,true))
-  const flap=add(finishes.get(key))
-  flap.position.set(...base.hinge)
+  // Evaluate dents in the same coordinates on both sides of the seam.
+  // Only the hinge transform moves the door out of the closed position.
+  const hinge=new T.Group(),panel=finishes.get(key)
+  hinge.position.set(...base.hinge)
+  root.add(hinge)
+  flap=add(panel)
+  hinge.add(flap)
+  flap.position.copy(hinge.position).negate()
+  const dent=collisionShell(flap,base.flap,type)
+  reshapeDoor=marks=>dent(panel,marks)
   root.userData.pane=base.pane
-  root.userData.door=angle=>{flap.rotation.y=-swing*angle}
+  root.userData.door=angle=>{hinge.rotation.y=-swing*angle}
  }
  if(base.arm){
   const arms=base.pivots.map((p,i)=>{
@@ -800,6 +810,7 @@ export function createVehicle(type,color,number=1,cheap=false,broken=0,raised=fa
   if(lastMarks===marks)return
   lastMarks=marks
   reshape(chassis(running),marks)
+  reshapeDoor?.(marks)
  }
  let running=true
  root.userData.setOccupied=occupied=>{
@@ -831,6 +842,7 @@ export function createVehicle(type,color,number=1,cheap=false,broken=0,raised=fa
    axle.rotation.x=(axle.rotation.x+distanceDelta/base.radius)%(2*Math.PI)
   }
   frame.material=running?(braking?brake:v?.lights===false?parked:body):parked
+  if(flap)flap.material=frame.material
  }
  return root
 }

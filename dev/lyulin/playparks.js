@@ -174,7 +174,7 @@ function model(type,low){
  return geometry
 }
 
-export function playparks(scene,city,low){
+export function playparks(scene,city,low,warm){
  const material=new T.MeshLambertMaterial({vertexColors:true})
  // Rotate the powder-coat palette as a unit. Keep steel and timber intact.
  material.onBeforeCompile=shader=>{
@@ -197,6 +197,7 @@ export function playparks(scene,city,low){
   const paint=new T.InstancedBufferAttribute(new Float32Array(capacity),1)
   mesh.geometry.setAttribute('paintScheme',paint)
   mesh.name=name
+  if(!kind)warm?.push(mesh)
   mesh.receiveShadow=mesh.castShadow=true
   mesh.count=0
   scene.add(mesh)

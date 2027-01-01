@@ -1,5 +1,5 @@
 import {blockedTransit,givePriority,obstructed,separation,yieldToService} from './transit-traffic.js?v=street1'
-import {carSurface} from './fleet.js?v=motors21'
+import {carSurface} from './fleet.js?v=ride40'
 import {curbPose} from './parking.js?v=city20'
 import {Encounter} from './encounter.js?v=city4'
 import {crumple} from './bodywork.js?v=motors21'
@@ -9,7 +9,7 @@ import {rideHeight,handling} from './ride-dynamics.js?v=city4'
 import {taxiStep} from './rides.js'
 import {raceStep} from './west-park.js?v=park1'
 import {bikeStands,pedal,hop} from './bmx.js?v=city4'
-import {vaultAhead,advanceVault} from './vault.js'
+import {vaultAhead,advanceVault,climbAhead,advanceClimb} from './vault.js?v=ride40'
 import {stride} from './gait.js'
 import {advancePassage,stairEntry} from './passage.js?v=morning1'
 import {planStop,parkingPose} from './kerbside.js?v=city4'
@@ -59,7 +59,7 @@ export class Game{
   this.localVehicles=[]
   this.distanceWalked=0;this.time=0;this.trafficTime=0;this.support=null;this.jumped=0;this.vy=0;this.petTime=0;this.hits=0
   this.driverExit=null;this.station=null;this.taken=new Set()
-  this.vault=null;this.carAction=null;this.glass=null
+  this.vault=this.climb=null;this.carAction=null;this.glass=null
   this.loose=new Set();this.shock=null
   this.nav=null;this.lastImpact=-10;this.toot=0
   const dog=(p,yaw)=>this.dogs.push({...city.clear(p,1),yaw,index:this.dogs.length,met:false})
@@ -122,7 +122,7 @@ export class Game{
  }
  // Prefer the closest door over the nose of a different car in a tight row.
  get nearbyCar(){
-  if(this.bike||this.ride||this.passage||this.jumped>.05||this.petTime>0||this.encounter.locked)return
+  if(this.bike||this.ride||this.passage||this.airborne||this.jumped>.05||this.petTime>0||this.encounter.locked)return
   const p=this.person
   let best,score=Infinity
   const check=v=>{
@@ -139,7 +139,7 @@ export class Game{
   return best
  }
  get action(){
-  if(this.bike||this.passage||this.encounter.over||this.carAction||this.jumped||this.vault)return
+  if(this.bike||this.passage||this.encounter.over||this.carAction||this.jumped||this.vy||this.vault)return
   if(this.ride?.type==='bus')return {key:this.ride.dwell?'leave':this.ride.exit?'requested':'request',item:this.ride}
   if(this.ride)return {key:'leave',item:this.ride}
   let choice=null,score=Infinity
@@ -260,7 +260,7 @@ export class Game{
   if(this.encounter.locked||this.passage||this.ride||this.airborne||this.petTime>0)return
   this.vault=this.support?null:vaultAhead(this,this.person.yaw)
   this.support=null
-  this.vy=this.vault?0:7.6;this.sound('jump')
+  this.vy=this.vault?0:3.78;this.sound('jump')
  }
  horn(){
   if(this.bike){this.toot=.52;this.sound('bell');return}
@@ -535,7 +535,7 @@ export class Game{
  resetWalk(){
   if(this.district)Object.assign(this.district,{low:false,roll:0,rest:0,block:0,push:0,seat:null,pose:null,jumpHeight:0,swim:false,gaze:0})
   this.bike=null
-  this.support=this.vault=null;this.jumped=this.vy=0
+  this.support=this.vault=this.climb=null;this.jumped=this.vy=0
   this.carAction=null
   this.stories.reset()
   this.passage=null;this.crossed=null;this.cameraTurn=0
@@ -576,6 +576,7 @@ export class Game{
   }else this.support=null
  }
  foot(dt,key,look){
+  if(this.climb)return advanceClimb(this,dt)
   const p=this.person,previous=this.jumped
   p.landing=(p.landing||0)*Math.exp(-dt*12)
   if(this.support){
@@ -586,7 +587,9 @@ export class Game{
    }else this.support=null
   }
   if(!this.support&&this.airborne){
-   this.jumped+=this.vy*dt;this.vy-=15*dt
+   // Integrate a 56 cm jump independently of the display frame rate.
+   const gravity=12.8
+   this.jumped+=dt*(this.vy-.5*gravity*dt);this.vy-=gravity*dt
   }
   const busy=this.petTime>0||this.encounter.locked
   const move=busy?0:Math.min(1,Math.hypot(key.go,key.steer))
@@ -620,6 +623,10 @@ export class Game{
   if(this.jumped>0&&this.vy>0&&step>.001&&!this.passage){
    this.vault=vaultAhead(this,yaw)
    if(this.vault){this.vy=0;return}
+   if(this.jumped<.56&&move>.15&&angle<.81){
+    this.climb=climbAhead(this,yaw)
+    if(this.climb)return advanceClimb(this,dt)
+   }
   }
   if(this.passage){
    const {delta,exit}=advancePassage(this.passage,p,yaw,step)
@@ -809,7 +816,7 @@ export class Game{
   settle(this,dt)
   this.flow(dt)
   this.encounter.step(dt,key.punchHeld)
-  if((this.bike||this.carAction)&&this.encounter.over)this.resetWalk()
+  if((this.bike||this.carAction||this.climb)&&this.encounter.over)this.resetWalk()
   this.stories.step(dt)
   if(this.nav?.taxi)taxiStep(this)
   else if(this.nav?.course)raceStep(this)

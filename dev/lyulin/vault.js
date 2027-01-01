@@ -54,3 +54,56 @@ export function advanceVault(g,dt){
   g.vault=null;g.jumped=0;p.landing=.85
  }
 }
+
+// A normal jump cannot clear a roof. Grab a stationary car only while
+// pushing towards it on the way up. Do not cross a wall or a second car.
+export function climbAhead(g,yaw){
+ const p=g.person,reach=walk(p,yaw,.84)
+ let car,gap=.68
+ for(const v of [...g.nearCars(p),...g.traffic]){
+  if(v.type!=='car'||Math.abs(v.speed)>.45||dist(p,v)>3)continue
+  const d=g.vehicleGap(v,p)
+  if(d<0||d>=gap||g.vehicleGap(v,reach)>-.07)continue
+  car=v;gap=d
+ }
+ if(!car)return
+ const dir=Math.atan2(car.x-p.x,car.z-p.z)
+ if(Math.abs(turn(yaw,dir))>1.17)return
+ // Stay on the near half of the vehicle. Step up onto the bonnet
+ // instead of sliding across the entire length to the roof.
+ const c=Math.cos(car.yaw),s=Math.sin(car.yaw)
+ const along=(p.x-car.x)*s+(p.z-car.z)*c
+ const end=walk(car,car.yaw,clamp(along,-1.62,1.58))
+ const h=g.surface(car,end.x,end.z)
+ if(!(h>.45))return
+ const others=[g.tram,...g.traffic,...g.nearCars(p),...(g.city.buses||[])].filter(v=>v!==car&&dist(v,p)<10)
+ for(let i=1;i<=8;i++){
+  const x=p.x+(end.x-p.x)*i/8,z=p.z+(end.z-p.z)*i/8
+  if(!g.city.inside({x,z},1)||g.city.blocks(x,z,.29)||g.city.obstacle(x,z,.29)||
+     others.some(v=>g.vehicleGap(v,{x,z})<.29))return
+ }
+ return {kind:'climb',t:0,car,x:car.x,z:car.z,yaw:car.yaw,end,from:{x:p.x,z:p.z},
+  dir:Math.atan2(end.x-p.x,end.z-p.z),launch:g.jumped,h,duration:.56+.21*h}
+}
+
+export function advanceClimb(g,dt){
+ const a=g.climb,v=a.car,p=g.person
+ if(Math.abs(v.speed)>.65||dist(a,v)>.18||Math.abs(turn(a.yaw,v.yaw))>.12||g.encounter.locked){
+  g.climb=null;g.vy=0
+  return
+ }
+ const t=a.t=Math.min(1,a.t+dt/a.duration)
+ const pull=ease((t-.35)/.65)
+ const x=a.from.x+(a.end.x-a.from.x)*pull,z=a.from.z+(a.end.z-a.from.z)*pull
+ g.distanceWalked+=Math.hypot(p.x-x,p.z-z)
+ p.x=x;p.z=z;p.yaw+=turn(p.yaw,a.dir)*Math.min(1,dt*17)
+ p.strideYaw=p.yaw;p.speed=p.bank=p.landing=p.pivot=p.pace=p.run=0
+ g.jumped=a.launch+(a.h-a.launch)*ease(t/.64)+.07*Math.sin(Math.PI*t)
+ g.vy=0
+ if(t===1){
+  g.climb=null
+  g.jumped=g.surface(v,x,z)
+  g.land(g.jumped+.04)
+  p.landing=.28
+ }
+}

@@ -95,3 +95,21 @@ test('Unchanged controls do not trigger repeated hidden attribute writes',()=>{
  assert.equal(writes,1)
  assert.equal(state,false)
 })
+
+test('travel preloads the next facades in both directions without building the whole row on one frame',()=>{
+ const cell=x=>({x0:x,x1:x+5,z0:-1,z1:1,body:{},blocks:Array.from({length:13},(_,i)=>i)})
+ const a=cell(202),b=cell(-215)
+ const update=buildingWindow([a,b],()=>[],(v,i)=>v.push(i),ids=>({ids,visible:false}),()=>{})
+ const vehicle={speed:28,yaw:Math.PI/2}
+ update(0,0,false,vehicle)
+ assert.ok(a.buffer.length>0&&a.buffer.length<=4)
+ assert.ok(!b.buffer)
+ for(let i=0;i<16;i++)update(i,0,false,vehicle)
+ assert.ok(a.fine&&!a.fine.visible)
+ update(70,0,false,vehicle)
+ assert.equal(a.fine.visible,true)
+ vehicle.speed=-24
+ for(let i=0;i<16;i++)update(-i,0,false,vehicle)
+ assert.equal(b.fine.ids.length,13)
+ assert.equal(b.fine.visible,false)
+})

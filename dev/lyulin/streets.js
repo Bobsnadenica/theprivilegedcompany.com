@@ -9,7 +9,7 @@ import {pavementDetails} from './pavement-details.js?v=motors21'
 import {paintYard} from './school56.js'
 import {paintTarnovo} from './tarnovo.js?v=street2'
 import {mappedCourts,paintCourts,paintPasteur} from './pasteur.js?v=skyline1'
-import {paintBays} from './metro-parking.js?v=motors21'
+import {paintBays} from './metro-parking.js?v=ride40'
 import {paintForecourt} from './vladigerov.js'
 import {carriageway,paintCarriageway} from './lanes.js?v=skyline1'
 
@@ -638,7 +638,7 @@ export function softenForeground(mat,key,clearView){
   mat.customProgramCacheKey=()=>key
  }
 
-export function streets(scene,city,low,reflection,clearView,reduced=false){
+export function streets(scene,city,low,reflection,clearView,reduced=false,warm){
  const wind={value:0},sun=reflection.field.uniforms.districtSun
  const points=city.junctions,ground=terrain(scene,city,low,points,reflection,wind),random=rand(123)
  const group=new T.Group();scene.add(group)
@@ -706,6 +706,12 @@ export function streets(scene,city,low,reflection,clearView,reduced=false){
   })
   return batch(new T.PlaneGeometry(),96,false,new T.MeshBasicMaterial({map,alphaTest:.35}))
  })
+ // The instanced colour attribute changes the shader variant, even before
+ // the first junction enters view.
+ if(warm)for(const id of [sign,people[0]]){
+  batches[id].setColorAt(0,new T.Color(0xffffff))
+  warm.push(batches[id])
+ }
  const lamps=batch(new T.PlaneGeometry(1,1),low?174:300,false,sodium(reflection?.storm))
  function object(x,z,r=160){
   const part={x,z,r,instances:[]};parts.push(part)
@@ -1158,13 +1164,16 @@ export function streets(scene,city,low,reflection,clearView,reduced=false){
   }
   for(const id of [lens,...people])if(batches[id].count)batches[id].instanceColor.needsUpdate=true
  }
- return (x,z,time=0,snap=false,path,view,lean=false,tier=0)=>{
+ return (x,z,time=0,snap=false,path,view,lean=false,tier=0,speed=0)=>{
   wind.value=reduced?0:time
   ground(x,z,snap,path,tier,time)
   // Keep the full circle of nearby shadow casters. Further away the main
   // camera and its wet-road reflection share a padded visibility wedge.
   const reuse=lastView===view||view&&lastView&&Math.cos(view.heading-lastView.heading)>.987&&Math.abs(view.angle-lastView.angle)<.056
-  if(reuse&&lean===lastLean&&lastWalk===path&&revision===city.damage.revision&&dist(last,{x,z})<9){updateSignal(time);return}
+  // Refresh detail in shorter strides when driving. A single long
+  // stride otherwise skips most of the closest curb and tree meshes.
+  const stride=speed>8?(lean?5.4:3.8):9
+  if(!snap&&reuse&&lean===lastLean&&lastWalk===path&&revision===city.damage.revision&&dist(last,{x,z})<stride){updateSignal(time);return}
   lastWalk=path;lastView=view;lastLean=lean
   const atHome=path&&Math.hypot(path.x-x,path.z-z)<130
   revision=city.damage.revision

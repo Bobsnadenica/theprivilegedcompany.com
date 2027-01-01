@@ -1,4 +1,4 @@
-import {metroRows} from './metro-parking.js?v=motors21'
+import {metroRows} from './metro-parking.js?v=ride40'
 // The service lane beside Lyulin metro. OSM ways 88525240, 477866726
 // and 1241685528, public building description and references in README.
 import {walk,dist} from './world.js'

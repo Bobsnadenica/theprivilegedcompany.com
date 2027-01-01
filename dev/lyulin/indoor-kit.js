@@ -1,6 +1,6 @@
 import * as T from '../wreckshift/vendor/three.module.min.js'
 import {clamp,walk,rand} from './world.js'
-import {createPerson,footContact} from './people.js?v=human23'
+import {createPerson,footContact} from './people.js?v=ride40'
 
 export function texture(w,h,draw){
  const canvas=document.createElement('canvas')

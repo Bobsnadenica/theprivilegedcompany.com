@@ -1,51 +1,52 @@
-import {loadRoadCars} from './road-cars.js?v=motors21'
+import {boardPosition} from './boarding.js?v=ride40'
+import {loadRoadCars} from './road-cars.js?v=ride40'
 import {lightField,shadowAnchor} from './district-light.js?v=street30'
 import {loadFaces} from './faces.js?v=human23'
 import {loadFabric} from './tailoring.js?v=human23'
 import {viewport} from './hud.js?v=fast1'
 import {createCabin} from './cabin.js?v=skyline1'
-import {porch} from './residence-scene.js?v=street30'
+import {porch} from './residence-scene.js?v=ride40'
 import {streetEffects} from './street-effects.js?v=street30'
 import {flock} from './park-birds.js'
 import {bikes} from './bike-model.js?v=city4'
 import {facades} from './facades.js?v=street1'
-import {underpass,followStairs} from './underpass.js?v=human23'
+import {underpass,followStairs} from './underpass.js?v=ride40'
 import * as T from '../wreckshift/vendor/three.module.min.js'
 import {roomLight} from './room-light.js?v=street30'
 import {blueprint} from './planning.js?v=street2'
 import {tyreMarks} from './tyre-marks.js'
-import {parkScene} from './park-scene.js?v=human23'
-import {playparks} from './playparks.js?v=parks1'
-import {beacons} from './beacons.js?v=fast1'
+import {parkScene} from './park-scene.js?v=ride40'
+import {playparks} from './playparks.js?v=ride40'
+import {beacons} from './beacons.js?v=ride40'
 import {fieldRadius} from './fieldwork.js?v=street1'
 import {fieldPhoto} from './dispatch.js?v=morning1'
 import {handset,streetPhoto} from './handset.js?v=morning1'
 import {ease} from './street-stories.js?v=pedal2'
 import {carShot} from './car-shot.js'
 import {glassBurst} from './glass.js'
-import {stationCars} from './yoanna.js?v=motors21'
+import {stationCars} from './yoanna.js?v=ride40'
 import {parked,curbPose,curbRows,slivnitsaParking,CarIndex} from './parking.js?v=city20'
-import {parkedFleet} from './park-fleet.js?v=street30'
+import {parkedFleet} from './park-fleet.js?v=ride40'
 import {streetView} from './sight.js?v=fast1'
 import {debris} from './car-debris.js'
 import {barriers} from './barriers.js?v=motors21'
 import {wreckage} from './wreckage.js?v=street1'
-import {architecture} from './streetscape.js?v=motors21'
+import {architecture} from './streetscape.js?v=ride40'
 import {forecourts} from './forecourts.js'
 import {localShops} from './local-shops.js'
 import {shopfronts} from './shopfronts.js'
-import {createBuildings} from './buildings.js?v=street30'
-import {createVehicle,busDisplay,vehicleSkin} from './vehicles.js?v=street30'
-import {createPerson,createDog,footContact} from './people.js?v=human23'
-import {createCrowd} from './crowd.js?v=human23'
-import {walker} from './indoor-kit.js?v=human23'
-import {tarnovoScene} from './tarnovo-scene.js?v=human23'
+import {createBuildings} from './buildings.js?v=ride40'
+import {createVehicle,busDisplay,vehicleSkin} from './vehicles.js?v=ride40'
+import {createPerson,createDog,footContact} from './people.js?v=ride40'
+import {createCrowd} from './crowd.js?v=ride40'
+import {walker} from './indoor-kit.js?v=ride40'
+import {tarnovoScene} from './tarnovo-scene.js?v=ride40'
 import {schoolParking} from './school-parking.js?v=street2'
-import {landmarks} from './landmarks.js?v=motors21'
-import {streets,softenForeground} from './streets.js?v=street30'
+import {landmarks} from './landmarks.js?v=ride40'
+import {streets,softenForeground} from './streets.js?v=ride40'
 import {clamp,walk,dist,turn} from './world.js'
 
-import {effects} from './effects.js?v=street30'
+import {effects} from './effects.js?v=ride40'
 import {frameBudget,renderRatio,interiorRatio} from './quality.js?v=life22'
 import {panorama,daylight,sunset} from './horizon.js?v=street30'
 
@@ -194,7 +195,8 @@ export function graphics(canvas,game,low,photo=null){
  const pumps=forecourts(scene,city)
  const stores=shopfronts(scene,city,low,damage.cut)
  const clearView={value:0}
- const ground=streets(scene,city,low,fx.reflect,clearView,reduced)
+ const warm=[]
+ const ground=streets(scene,city,low,fx.reflect,clearView,reduced,warm)
  const signs=landmarks(scene,city,low)
  const drawTarnovo=tarnovoScene(scene,city)
  const homeEntrance=porch(scene,city)
@@ -202,7 +204,7 @@ export function graphics(canvas,game,low,photo=null){
  let talking
  const tunnels=underpass(scene,city,low,reduced)
  const fences=barriers(scene,city,low)
- const parks=playparks(scene,city,low),west=parkScene(scene,city,low)
+ const parks=playparks(scene,city,low,warm),west=parkScene(scene,city,low)
  const drawPlans=blueprint(scene,city)
  game.park(schoolParking(city,game.cars.concat(game.traffic)))
  game.park(parked(city,game.cars,1120).map((v,i)=>({...v,batch:i%22+1})))
@@ -248,7 +250,7 @@ export function graphics(canvas,game,low,photo=null){
   return !hit||age>.52||reduced?0:Math.sin(age*56)*Math.exp(-age*8)*hit.force
  }
  const funding=facades(scene,city,reduced)
- const lights=beacons(scene,low,reduced)
+ const lights=beacons(scene,low,reduced,warm)
  let pins=[]
  const crowd=createCrowd(scene,city,low,game.encounter,mat=>softenForeground(mat,'passer-view',passers))
  const post=goalPost(scene,reduced)
@@ -303,7 +305,7 @@ export function graphics(canvas,game,low,photo=null){
    const occupied=bus||traffic&&!v.taken||game.ride===v
    // Only the car being used needs a movable door, blades and wheel hubs.
    const action=game.carAction?.car===v?game.carAction:null
-   const hinge=action&&(action.kind==='enter'||action.kind==='exit')?action.side:v.brokenWindow||0
+   const hinge=action&&action.kind!=='wipers'&&(action.hit||!action.strike)?action.side:v.brokenWindow||0
    const spec=vehicleSkin(v.type,v.bodyNumber??i+1)
    const detailed=v===game.ride||action||v.wipers||v.brokenWindow
    const threshold=(quality==='high'?13:low?6:8)+(model&&!cheap?2:0)
@@ -390,7 +392,18 @@ export function graphics(canvas,game,low,photo=null){
   c.updateProjectionMatrix()
   renderer.shadowMap.needsUpdate=true
  }
- let lastShadow=-1,zoom=0,duel=0,surround=0,lens=0,orbit=0
+ let shadowX=0,shadowZ=0,lastShadow=-1,zoom=0,duel=0,surround=0,lens=0,orbit=0
+ // The first park or spending marker may appear at motorway speed.
+ // Compile representative materials once while the opening is loading.
+ const prepare=()=>{
+  if(renderer.getContext().isContextLost())return
+  const signs=new T.Group()
+  if(city.buses?.length)busDisplay(signs,city.buses[0].route)
+  fx.prepare([...warm,signs])
+  for(const label of signs.children)label.geometry.dispose()
+ }
+ if(window.requestIdleCallback)window.requestIdleCallback(prepare,{timeout:750})
+ else setTimeout(prepare,0)
  const target=new T.Vector3(),pos=new T.Vector3()
  function frame(time,dt,look,tilt,mode,braking,snap=false,highView=false,shutter=false,shotView){
   if(mode==='menu')return
@@ -405,7 +418,7 @@ export function graphics(canvas,game,low,photo=null){
   const incline=trip?trip.path.sample(trip.s+Math.cos(p.yaw-surface.yaw)*.5).y-floor:0
   key.intensity=trip?1.33:.35*(1-(game.district?.night||0))
   const lean=quality==='light'||level>=1
-  buildings(p.x,p.z,lean)
+  buildings(p.x,p.z,lean,game.ride)
   stores(p.x,p.z);outlets(p.x,p.z);pumps(p.x,p.z)
   parks(p.x,p.z);west(p,time);drawPlans(p,trip||game.nav?.field)
   damage.update(p,game.time)
@@ -434,31 +447,11 @@ export function graphics(canvas,game,low,photo=null){
   showHero(outside&&(onFoot||driving||!!action),floor+game.jumped,floor+(game.support?game.jumped:0),outside&&onFoot&&!deck,shotView?.actor)
   hero.userData.dress(game.life)
   const story=intro?null:
-   action||game.vault||game.bike||(driving?seated:onFoot&&!trip?game.stories.active:null)
+   action||game.vault||game.climb||game.bike||(driving?seated:onFoot&&!trip?game.stories.active:null)
   hero.rotation.x=hero.rotation.z=0
   hero.scale.setScalar(1)
   if(story===seated||action&&action.kind!=='wipers'){
-   const {side,door=0,seat,slide}=story
-   // Step back with the moving door, lead with one knee and rotate the
-   // pelvis into the cabin. Continue drawing this skeleton at the wheel.
-   const seatX=side>0?.42:-.42+.84*ease((seat-.58)/.42)
-   const at=cabin.localToWorld(temp.set(seatX,0,-.055))
-   if(story===seated){
-    hero.position.copy(at)
-    hero.rotation.copy(cabin.rotation)
-   }else{
-    const {tug=0,drag=0,end}=story
-    const outside=walk(end||p,cabin.rotation.y,-.55*door-.44*tug*drag,-side*(.08*door+.46*tug*drag))
-    if(end){
-     const face=cabin.rotation.y-side*Math.PI*.5
-     hero.rotation.y=face+turn(face,story.heading)*ease((story.t-1.11)/.27)
-    }
-    else hero.rotation.y+=side*tug*(.44-.97*drag)
-    hero.position.set(outside.x,floor,outside.z).lerp(at,slide)
-    hero.rotation.y+=turn(hero.rotation.y,cabin.rotation.y)*seat
-    hero.rotation.x=cabin.rotation.x*seat;hero.rotation.z=cabin.rotation.z*seat
-   }
-   hero.scale.setScalar(1-.055*seat)
+   boardPosition(hero,cabin,story,game.person,story===seated)
   }
   showBike(hero)
   birds(p,time)
@@ -605,11 +598,14 @@ export function graphics(canvas,game,low,photo=null){
   dashboard(driver?p.type:null,p.speed,p.steering||0,dt,camera.aspect)
   props({dt,time,p,low:low||lean,driver,cabin,trip,reduced,sun,sunPosition,daylight,sunset,fill,braking})
   const shadowInterval=lean?(low?.145:.11):low?.095:quality==='high'?.043:.064
-  if(time-lastShadow>shadowInterval||snap||time<lastShadow){
+  // Do not let the car drive several metres beyond its own shadow.
+  const span=lean?1.95:low?1.46:1.12
+  const travelled=game.ride&&(p.x-shadowX)**2+(p.z-shadowZ)**2>span*span
+  if(travelled||time-lastShadow>shadowInterval||snap||time<lastShadow){
    const c=sun.shadow.camera
    shadowAnchor(sun.target.position,p.x,p.z,sunPosition,(c.right-c.left)/sun.shadow.mapSize.x)
    sun.position.copy(sunPosition).multiplyScalar(118).add(sun.target.position)
-   lastShadow=time;renderer.shadowMap.needsUpdate=true
+   shadowX=p.x;shadowZ=p.z;lastShadow=time;renderer.shadowMap.needsUpdate=true
   }
   // A building may have unrelated documents with different statuses. Keep
   // their coloured highlights out of the selected contract's photograph.
@@ -619,7 +615,7 @@ export function graphics(canvas,game,low,photo=null){
   camera.updateMatrixWorld()
   const view=streetView(camera)
   fences(p.x,p.z,view);signs(p.x,p.z,view)
-  ground(p.x,p.z,game.trafficTime,snap||shutter,homeWalk,view,lean,quality==='light'?3:level)
+  ground(p.x,p.z,game.trafficTime,snap||shutter,homeWalk,view,lean,quality==='light'?3:level,onFoot?0:speed)
   sky(camera,time,district?.night||0,view,lean||quality!=='high')
   hero.userData.detail(true,false,quality!=='high'&&!snap&&camera.position.distanceToSquared(hero.position)>3.15**2)
   parking.submit(view,p,lean,quality==='high')

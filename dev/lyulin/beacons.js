@@ -27,7 +27,7 @@ function plan(scene,ring){
 }
 
 // Reuse a handful of markers as the player travels across the district.
-export function beacons(scene,low,reduced){
+export function beacons(scene,low,reduced,warm){
  const coin=document.createElement('canvas')
  coin.width=coin.height=256
  const ctx=coin.getContext('2d')
@@ -61,7 +61,7 @@ export function beacons(scene,low,reduced){
   const shader=fragmentShader=>new T.ShaderMaterial({vertexShader:vertical,fragmentShader,uniforms,
     side:T.DoubleSide,transparent:true,depthWrite:false,blending:T.AdditiveBlending})
   const base=new T.MeshBasicMaterial({side:T.DoubleSide,depthWrite:false,fog:false})
-  const face=new T.MeshBasicMaterial({map:symbol,alphaTest:.3,side:T.DoubleSide,fog:false})
+  const face=new T.MeshBasicMaterial({map:symbol,alphaTest:.3,side:T.DoubleSide,fog:false,transparent:true})
   function mesh(geo,mat,y,horizontal=false){
    const m=new T.Mesh(geo,mat)
    m.position.y=y
@@ -86,13 +86,14 @@ export function beacons(scene,low,reduced){
    token.position.y=shine.position.y=s.elevation
    token.quaternion.copy(camera.quaternion)
    // The glyph stays legible in the luminous shaft.
-   token.renderOrder=5;face.transparent=true
+   token.renderOrder=5
    shine.quaternion.copy(camera.quaternion)
    uniforms.t.value=t
    sweep.rotation.z=t*.85
    r.scale.setScalar(.85+.21*Math.sin(t*2.35))
   }}
  })
+ warm?.push(pool[0].group)
  const vector=new T.Vector3()
  const outlines=new Map()
  const shown=[]

@@ -1,6 +1,6 @@
 import {fieldShader} from './district-light.js?v=street30'
-import {swatch} from './finishes.js?v=human23'
-import {boulevardFace} from './yoanna.js?v=motors21'
+import {swatch} from './finishes.js?v=ride40'
+import {boulevardFace} from './yoanna.js?v=ride40'
 import * as T from '../wreckshift/vendor/three.module.min.js'
 import {drawCorner,drawNeighbour} from './vladigerov.js'
 import {arcade96,roofSections} from '../public-money/landmarks.js'
@@ -1784,7 +1784,7 @@ export function createBuildings(scene,blocks,facts={},shops=[],shells,cut) {
 // a street ahead, yielding between buildings. Never add a partial batch.
 export function buildingWindow(entries,make,append,finish,dispose) {
   const cells=Array.from(entries),pending=[]
-  let px=Infinity,pz=Infinity,lastLean
+  let px=Infinity,pz=Infinity,lastLean,lastRun=false,lastYaw=0
   function advance(cell,immediate){
     if(!cell.buffer){cell.buffer=make();cell.cursor=0}
     while(cell.cursor<cell.blocks.length){
@@ -1795,20 +1795,35 @@ export function buildingWindow(entries,make,append,finish,dispose) {
     cell.buffer=null
     return true
   }
-  return function updateBuildings(x,z,lean=false){
-    if((px-x)**2+(pz-z)**2>=9||lastLean!==lean){
-      px=x;pz=z;lastLean=lean
+  function range(cell,x,z){
+    return Math.max(0,cell.x0-x,x-cell.x1)**2+Math.max(0,cell.z0-z,z-cell.z1)**2
+  }
+  return function updateBuildings(x,z,lean=false,vehicle){
+    const speed=vehicle?.speed||0
+    const moving=Math.abs(speed)>(lastRun?5:7)
+    const distance=(px-x)**2+(pz-z)**2
+    const yaw=vehicle?.yaw||0
+    if(distance>=9||lastLean!==lean||moving!==lastRun||moving&&Math.cos(yaw-lastYaw)<.97){
+      px=x;pz=z;lastLean=lean;lastRun=moving;lastYaw=yaw
       pending.length=0
+      // Predict both forward and reverse travel. Keep the current window
+      // populated on turns. Only detail geometry needs to be built here.
+      const offset=moving?Math.max(-90,Math.min(90,speed*2.6)):0
+      const aheadX=x+Math.sin(yaw)*offset,aheadZ=z+Math.cos(yaw)*offset
+      const radius=lean?94:135,outer=(radius+50)**2
       for(const cell of cells){
-        const r2=Math.max(0,cell.x0-x,x-cell.x1)**2+Math.max(0,cell.z0-z,z-cell.z1)**2
+        const r2=range(cell,x,z)
         cell.body.visible=r2<(lean?360:440)**2
-        const near=r2<(lean?94:135)**2
+        const near=r2<(radius+(moving&&cell.fine?.visible?14:0))**2
         if(cell.fine===undefined){
-          if(near)advance(cell,true)
-          else if(r2<(lean?144:185)**2){
-            cell.priority=r2
-            pending.push(cell)
-          }else cell.buffer=null
+          if(near&&(!moving||distance>120**2))advance(cell,true)
+          else{
+            const ahead=moving?range(cell,aheadX,aheadZ):r2
+            if(Math.min(r2,ahead)<outer){
+              cell.priority=near?r2:outer+Math.min(r2,ahead)
+              pending.push(cell)
+            }else cell.buffer=null
+          }
         }
         if(cell.fine){
           cell.fine.visible=near
@@ -1821,7 +1836,17 @@ export function buildingWindow(entries,make,append,finish,dispose) {
       pending.sort((a,b)=>b.priority-a.priority)
     }
     if(!pending.length)return
+    // Spread a dense block over several frames. Submit at most one new
+    // mesh for upload per frame, even on a long straight road.
     const cell=pending[pending.length-1]
-    if(advance(cell,false))pending.pop()
+    const end=moving?performance.now()+(lean?.72:1.04):0
+    for(let i=0;i<4;i++){
+      if(advance(cell,false)){
+        pending.pop()
+        if(cell.fine)cell.fine.visible=range(cell,x,z)<(lean?94:135)**2
+        break
+      }
+      if(!moving||performance.now()>=end)break
+    }
   }
 }
