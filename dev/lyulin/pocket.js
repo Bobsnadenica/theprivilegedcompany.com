@@ -1,5 +1,7 @@
+import {t} from './language.js?v=parks1'
+import {setHidden} from './hud.js?v=fast1'
 import {terrace,pace} from './rooftop.js?v=city4'
-import {roofStructure} from './buildings.js?v=parks1'
+import {roofStructure} from './buildings.js?v=fast1'
 import {neighbour} from './street-leads.js?v=city4'
 import {cityWatch} from './city-watch.js?v=city4'
 import {speakers} from './street-speaker.js?v=street1'
@@ -161,12 +163,12 @@ export function newsroom(game,api){
   const v=game.ride
   if(game.lens&&game.captureRequest===false){game.captureRequest=null;say('Кадърът е в телефона.')}
   const power=Math.round(local.energy)
-  meter.hidden=!!(v||power>96||game.passage||game.bike)
-  if(!meter.hidden){meter.value=power;meter.title='Сили · '+power+'%'}
+  setHidden(meter,!!(v||power>96||game.passage||game.bike))
+  if(!meter.hidden&&meter.value!==power){meter.value=power;meter.title=t('Сили · '+power+'%')}
   if(game.investigating&&game.time>=nextChat){nextChat=game.time+.32;passer=neighbour(game)}
   const resident=local.speaker
   const active=local.event??(game.investigating&&passer&&!game.encounter.wanted&&!v?'talk':null)
-  hint.hidden=active==null||!!(game.passage||game.nav||game.encounter.over||game.stories.active||game.bike)
+  setHidden(hint,active==null||!!(game.passage||game.nav||game.encounter.over||game.stories.active||game.bike))
   const speaking=resident&&active===resident.i
   if(speaking){
    const point=api.project(resident,2.1)
@@ -179,11 +181,12 @@ export function newsroom(game,api){
    prior=active;hint.textContent=speaking?speakers[active][1]+'  ›':prior==='talk'?'Питай минувач  ›':'✉  '+local.events[prior][0]+'  ›'
   }
   const car=el('nd-dash')
-  car.hidden=!(v&&local.cockpit)
+  setHidden(car,!(v&&local.cockpit))
   if(!car.hidden){
-   car.textContent=clockText(local.hour)+'  ·  '+drives[chassis(v)]+'   '+(v.gear===-1?'R':v.gear||1)+'  /  '+Math.round(Math.abs(v.speed)*3.6)+' км/ч   ·  '+Math.round((v.rpm||0)/100)*100+' об/мин'+(v.flat?'  ⚠ Гума':'')
+   const label=clockText(local.hour)+'  ·  '+drives[chassis(v)]+'   '+(v.gear===-1?'R':v.gear||1)+'  /  '+Math.round(Math.abs(v.speed)*3.6)+' км/ч   ·  '+Math.round((v.rpm||0)/100)*100+' об/мин'+(v.flat?'  ⚠ Гума':'')
+   if(car.textContent!==t(label))car.textContent=t(label)
   }
-  lookout.hidden=!game.investigating||!!(game.passage||game.encounter.wanted||game.encounter.over||game.nav?.field)
+  setHidden(lookout,!game.investigating||!!(game.passage||game.encounter.wanted||game.encounter.over||game.nav?.field))
   if(document.body.hasAttribute("data-investigating")===lookout.hidden)document.body.toggleAttribute("data-investigating",!lookout.hidden)
   if(!lookout.hidden&&game.time>scanTime){
    scanTime=game.time+.24

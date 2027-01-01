@@ -313,11 +313,11 @@ function terrain(scene,city,low,points,reflection){
   stampWalks(local.bands,index.image.data,m,size,x,z)
   index.needsUpdate=map.needsUpdate=true
  }
- return terrainWindow(tiles,size,paint,low)
+ return terrainWindow(tiles,size,paint,true)
 }
 
 // Keep a 3 × 3 ring. A normal crossing needs three (diagonal, five)
-// distant canvases and walk masks. On phones paint the closest one first
+// distant canvases and walk masks. Paint the closest one first
 // and spread the rest over frames. Jumps and photos need a full view now.
 export function terrainWindow(tiles,size,paint,low){
  let a,b
@@ -598,7 +598,7 @@ export function streets(scene,city,low,reflection,clearView){
  const trunk=batch(branches(),low?300:545,true,new T.MeshLambertMaterial({vertexColors:true}))
  // The canopy hides the fine twigs from across the street. Keep the two
  // main trunk segments in the same position, without a second shadow pass.
- const distantTrunk=low?batch(branches(true),300,false,batches[trunk].material):trunk
+ const distantTrunk=batch(branches(true),low?300:545,false,batches[trunk].material)
  for(const i of [canopy,conifer,trunk])softenForeground(batches[i].material,i===trunk?'trunk-view':'foliage-view',clearView)
  const shade=batch(new T.PlaneGeometry(1,1).rotateX(-Math.PI/2),low?480:920,false,new T.MeshBasicMaterial({map:shadeMap(),transparent:true,depthWrite:false}))
  const poles=batch(new T.CylinderGeometry(.41,.5,1,8),low?620:990)
@@ -1087,7 +1087,7 @@ export function streets(scene,city,low,reflection,clearView){
      if(part.bed){plant(part,distance2<(low?35:53)**2);continue}
      if(part.grove){woods.draw(part.x,part.z,part.seed,distance2);continue}
      for(const [id,m,c,d,k] of part.instances){
-      const mesh=batches[id===trunk&&distance2>48**2?distantTrunk:id]
+      const mesh=batches[id===trunk&&distance2>(low?48:68)**2?distantTrunk:id]
       if(mesh.count>=mesh.instanceMatrix.count)continue
       if(d!==undefined)lights.push([mesh,mesh.count,d,k])
       mesh.setMatrixAt(mesh.count,m);mesh.setColorAt(mesh.count++,c)

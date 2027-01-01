@@ -1,9 +1,10 @@
+import {setHidden,viewport} from './hud.js?v=fast1'
 import {bg,t,latin,homeAddress,streetName} from './language.js?v=parks1'
 import {arcade} from './market.js?v=city4'
 import {roomAtHome} from './flat.js?v=city4'
 import {residence,moveHome,walkingHome,approachHome,zone,homeHint,homeAction,talkAtHome} from './residence.js?v=inside1'
 import {homeScene} from './residence-scene.js?v=inside1'
-import {newsroom} from './pocket.js?v=parks1'
+import {newsroom} from './pocket.js?v=fast1'
 import {pedalSite} from './street-stories.js?v=pedal2'
 import {linkFunding} from './funding.js?v=street1'
 import {linkPassages,fromPlatform,nearStall,passageGuide} from './passage.js?v=inside1'
@@ -18,7 +19,8 @@ import {retailDirectory,nearStore,walkingIn,roomFor,moveInside,nearGate,director
 import {retailScene} from './retail-scene.js?v=city4'
 import {locateSites,lookup,colors} from './sites.js'
 import {nearbySite,streetCard} from './walk-money.js?v=parks1'
-import {spending,siteLabels,atlasURL} from './spending.js?v=parks1'
+import {spending,siteLabels,atlasURL} from './spending.js?v=fast1'
+import {simulationSteps} from './quality.js?v=fast1'
 import {world,dist,turn,clamp,walk} from './world.js?v=skyline1'
 import {planting} from './woodland.js'
 import {Pedals} from './pedals.js'
@@ -28,10 +30,10 @@ import {withPark,startSprint,canSprint,gates} from './west-park.js?v=park1'
 import {laneVisits} from './metro-parking.js'
 import {cityData,approach} from './streetscape.js?v=skyline1'
 import {makeIndex,metroViews,shopTerms,shopMatcher,categoryOf,categories,streetView,satellite} from './places.js'
-import {Game} from './game.js?v=street1'
+import {Game} from './game.js?v=fast1'
 import {castLife} from './life.js?v=inside1'
-import {graphics,loadSky} from './scene.js?v=parks1'
-import {navigator as mapUI} from './map.js?v=parks1'
+import {graphics,loadSky} from './scene.js?v=fast1'
+import {navigator as mapUI} from './map.js?v=fast1'
 import {createSound} from './sound.js?v=city4'
 import {connect,board} from './service.js'
 import {plans,approachPlan,planCard,nearbyPlan} from './planning.js?v=street2'
@@ -1454,7 +1456,7 @@ function fightHUD(){
  $('punch').classList.toggle('ready',!!target&&!f.locked)
  const hp=Math.ceil(f.health)
  const health=$('health')
- health.hidden=f.over||!(hp<100||f.wanted||f.guardTime>0||target||f.displayTime)
+ setHidden(health,f.over||!(hp<100||f.wanted||f.guardTime>0||target||f.displayTime))
  if($('hitPoints').textContent!==String(hp)){
   text('hitPoints',String(hp))
   health.style.setProperty('--life',hp+'%')
@@ -1462,13 +1464,13 @@ function fightHUD(){
   $('radar').ariaDescription='Здраве '+hp+' от 100'
  }
  const hurt=$('wound')
- hurt.hidden=f.over||!f.impact||reduced
+ setHidden(hurt,f.over||!f.impact||reduced)
  if(!hurt.hidden)hurt.style.opacity=String(Math.min(1,f.impact*2.7))
  const last=f.displayTime>0&&f.lastTarget
  const other=target||(!game.ride&&!game.passage&&last?.model?.visible&&dist(game.person,last)<8?last:null)
  const fallen=other?.dead||other?.fight?.down?.age>.38
  const mark=other&&view.project(other,fallen ? .77 : 2.08)
- cue.hidden=!mark?.visible||f.over
+ setHidden(cue,!mark?.visible||f.over)
  if(!cue.hidden){
   const remaining=other.health??100
   const mayHit=target&&!f.locked
@@ -1479,11 +1481,11 @@ function fightHUD(){
   cue.style.setProperty('--life',remaining+'%')
   cue.classList.toggle('danger',!!incoming||!!other.dead)
   const pad=other.officer?94:63
-  cue.style.left=clamp(mark.x,pad,innerWidth-pad)+'px';cue.style.top=clamp(mark.y,65,innerHeight-35)+'px'
+  cue.style.left=clamp(mark.x,pad,viewport.width-pad)+'px';cue.style.top=clamp(mark.y,65,viewport.height-35)+'px'
  }
  const badge=$('pursuit')
- badge.hidden=!f.wanted||!!f.death
- $('defeat').hidden=!f.death
+ setHidden(badge,!f.wanted||!!f.death)
+ setHidden($('defeat'),!f.death)
  if(f.death)text('respawn','Следващият съсед поема случая след '+Math.ceil(f.death)+' с')
  const status=f.death?'death':f.arrest?'arrest':f.pin>0?'hold':f.lost>.25||!Number.isFinite(f.range)?'search':f.wanted?'chase':''
  if((document.body.dataset.pursuit||'')!==status){
@@ -1526,15 +1528,15 @@ function wiperCue(car,primary){
   camera.setAttribute('aria-label',label)
   camera.title=label+' (X)'
  }
- button.hidden=!car||primary
+ setHidden(button,!car||primary)
  if(!button.hidden){
   const label=say(car.wipers?'lowerWipers':'wipers')
   if(button.lastElementChild.textContent!==t(label))button.lastElementChild.textContent=t(label)
  }
- if(!car){arrow.hidden=true;return}
+ if(!car){setHidden(arrow,true);return}
  // Mark the windscreen, especially in densely parked rows.
  const point=view.project(walk(car,car.yaw,.92),1.55)
- arrow.hidden=!point.visible||point.x<11||point.x>innerWidth-11||point.y<74||point.y>innerHeight*.83
+ setHidden(arrow,!point.visible||point.x<11||point.x>viewport.width-11||point.y<74||point.y>viewport.height*.83)
  if(!arrow.hidden)arrow.style.transform='translate3d('+Math.round(point.x-12)+'px,'+Math.round(point.y-12)+'px,0)'
 }
 function doorCue(p,act){
@@ -1542,11 +1544,11 @@ function doorCue(p,act){
  const selected=game.nav?game.nav.place:destination
  const door=retail.places.get(selected?.id)?.door
  if(!door||game.ride||game.passage||game.encounter.wanted||act==='shop'||dist(p,door)>50){
-  cue.hidden=true;return
+  setHidden(cue,true);return
  }
  const front=(p.x-door.x)*door.nx+(p.z-door.z)*door.nz
  const point=view.project(door,3.55)
- cue.hidden=front<.25||!point.visible||point.x<44||point.x>innerWidth-44||point.y<95||point.y>innerHeight*.72
+ setHidden(cue,front<.25||!point.visible||point.x<44||point.x>viewport.width-44||point.y<95||point.y>viewport.height*.72)
  if(!cue.hidden){
   cue.style.left=point.x+'px';cue.style.top=point.y+'px'
  }
@@ -1561,24 +1563,24 @@ function streetHUD(){
  const {active,line,photo,available}=game.stories
  const scene=!!active?.lines.length&&dist(game.person,active.origin)<1.9
  if(document.body.hasAttribute('data-story')!==scene)document.body.toggleAttribute('data-story',scene)
- $('snap').hidden=!available||!!active
+ setHidden($('snap'),!available||!!active)
  const show=active?.kind==='photo'&&active.age<.79
- $('shutter').hidden=!show
+ setHidden($('shutter'),!show)
  $('shutter').classList.toggle('exposed',!!show&&active.shot)
  const latest=$('lastShot')
- latest.hidden=!photo||!available
+ setHidden(latest,!photo||!available)
  const credit=$('pedalSaved')
  if(photo&&latest.firstElementChild!==photo){
   latest.replaceChildren(photo,latest.querySelector('svg'))
   creditUntil=photo.dataset.pedal?game.time+2.9:0
   credit.lastElementChild.textContent=pedalSite
  }
- credit.hidden=latest.hidden||game.time>=creditUntil
+ setHidden(credit,latest.hidden||game.time>=creditUntil)
  sound.dialogue(line)
  if(line===subtitle)return
  subtitle=line
  const caption=$('dialogue')
- caption.hidden=!line
+ setHidden(caption,!line)
  if(!line)return
  caption.firstElementChild.textContent=line[1]
  caption.lastElementChild.textContent=line[2]
@@ -1609,9 +1611,9 @@ function hud(shop){
  const stationDoor=!ride&&!trip&&!bike&&nearEntrance(stations,p)
  document.body.toggleAttribute('data-metro-door',!!stationDoor)
  wiperCue(parked,key==='KeyZ')
- control.hidden=!showBike
+ setHidden(control,!showBike)
  const take=$('takeCar')
- take.hidden=!alternate
+ setHidden(take,!alternate)
  if(alternate){
   const prompt=say(alternate.claimed?'car':'steal')
   if(take.lastElementChild.textContent!==t(prompt))take.lastElementChild.textContent=t(prompt)
@@ -1625,7 +1627,7 @@ function hud(shop){
   $('action').classList.toggle('sprint',act==='sprint'||act==='bikeRace')
   $('action').classList.toggle('lift-wipers',key==='KeyZ')
   previousAction=label
-  $('action').hidden=!act
+  setHidden($('action'),!act)
   if(act){
    $('action').innerHTML='<kbd>'+shortcut+'</kbd>'
    $('action').append(label)
@@ -1645,16 +1647,16 @@ function hud(shop){
  const wear=ride&&['car','van'].includes(p.type)?Math.round((p.wear||0)*100):0
  text('wear',bike?.lift>.24?metres(bike.manual):wear?'Щети '+wear+'%':'')
  const taxi=game.nav?.taxi
- $('taxi').hidden=p.type!=='car'||!!game.encounter.wanted||!!game.nav&&!taxi
- $('rear').hidden=!['car','van'].includes(p.type)
+ setHidden($('taxi'),p.type!=='car'||!!game.encounter.wanted||!!game.nav&&!taxi)
+ setHidden($('rear'),!['car','van'].includes(p.type))
  text('taxi',taxi?'Отказ':'Стани максимче')
  const title=t(taxi?'Откажи курса (T)':'Вземи пътник (T)')
  if($('taxi').title!==title)$('taxi').title=title
  const race=game.nav?.course
  const mission=game.nav?.field
  const framing=mission&&!game.nav.scanned&&game.nav.progress>0
- $('finder').hidden=!framing
- $('briefing').hidden=!mission||!!trip||!!game.encounter.wanted||!!ride||!!bike
+ setHidden($('finder'),!framing)
+ setHidden($('briefing'),!mission||!!trip||!!game.encounter.wanted||!!ride||!!bike)
  if(!$('briefing').hidden){
   text('byline',mission.name+'  /  '+mission.topic)
   text('leadQuestion',mission.lead)
@@ -1698,14 +1700,14 @@ function hud(shop){
   }
   if((active===nearest&&!ride)||game.nav?.site!==active)preferredRecord=null
  }
- tags(mission||viewingFacade?[]:game.sites,view,bg,ride?null:nearest)
+ tags(mission||viewingFacade?[]:view.pins,view,bg,ride?null:nearest)
  const inspect=$('inspect')
- inspect.hidden=!!mission||!ride||!nearest||dist(p,nearest.pin)>48||nearest.shown&&Array.from($('beacons').children).some(b=>b.site===nearest&&!b.hidden)
+ setHidden(inspect,!!mission||!ride||!nearest||dist(p,nearest.pin)>48||nearest.shown&&Array.from($('beacons').children).some(b=>b.site===nearest&&!b.hidden))
  if(!inspect.hidden){
   text('inspect','€  Провери · '+nearest.place)
   inspect.style.setProperty('--pin',colors[nearest.level])
  }
- let caption=innerWidth<365?'€  Разходи  ›':'Публични финанси  ›'
+ let caption=viewport.width<365?'€  Разходи  ›':'Публични финанси  ›'
  let hint='Разгледай записите · '+visited.size+' / '+game.sites.length
  let name=nearest?nearest.place:'Регистър на разходите'
  let progress=visited.size/Math.max(1,game.sites.length)
@@ -1753,7 +1755,7 @@ function hud(shop){
  }
  if(mission){
   const distance=dist(p,goal)
-  const place=!bg&&innerWidth<600?'':' · '+mission.name
+  const place=!bg&&viewport.width<600?'':' · '+mission.name
   caption='Мисия '+(tours.indexOf(mission)+1)+'/'+tours.length+place+'  ›'
   name=goal.scanned?'Отвори въпроса  ›':distance>fieldRadius?'До кръга · '+Math.ceil(distance)+' м':
    ride||bike?'Слез и спри в кръга':game.encounter.wanted?'Изчакай края на гонитбата':
@@ -1765,12 +1767,12 @@ function hud(shop){
  const width=(progress*100)+'%'
  if($('meter').style.width!==width)$('meter').style.width=width
  const aim=$('aim')
- aim.hidden=!goal||!!mission&&dist(p,goal)<=fieldRadius
+ setHidden(aim,!goal||!!mission&&dist(p,goal)<=fieldRadius)
  if(!aim.hidden){
   const screen=view.project(goal,mission?3.7:rail?4:6.5)
   const angle=turn(look,Math.atan2(goal.x-p.x,goal.z-p.z))
   const visible=screen.visible&&Math.abs(angle)<1.56
-  const w=innerWidth,h=innerHeight
+  const w=viewport.width,h=viewport.height
   const x=visible?screen.x:angle>0?58:w-58,y=visible?screen.y:h*.47
   aim.style.left=clamp(x,68,w-68)+'px'
   const belowToast=touch.matches&&h>500&&$('message').classList.contains('on')
@@ -1787,7 +1789,7 @@ function hud(shop){
   const street=game.city.street(p.x,p.z,true)
   const road=ride&&!rail?game.city.street(p.x,p.z):null
   const limit=road&&road.d<=road.w/2?road.limit:0
-  $('limit').hidden=!limit
+  setHidden($('limit'),!limit)
   if(limit)text('limit',String(limit))
   text('street',game.city.data.park.contains(p.x,p.z)?'Западен парк':streetName(street))
  }
@@ -1822,7 +1824,7 @@ function animate(now){
  orbit-=dt
  const passenger=game.ride?.type==='bus',priorRide=game.ride
  if(game.lens?.deck)phone.panorama(dt,key,look)
- const steps=game.lens?0:Math.ceil(dt*60)
+ const steps=game.lens?0:simulationSteps(dt)
  for(let i=0;i<steps;i++){
   game.step(dt/steps,key,look)
   if(game.encounter.returning){

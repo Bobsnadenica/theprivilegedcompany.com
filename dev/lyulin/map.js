@@ -71,10 +71,17 @@ export function navigator(game,mini){
   c.translate(large?X*scale:w*.5,large?Z*scale:h*.5)
   c.scale(scale,scale)
   if(!large)c.translate(-p.x,-p.z)
-  c.drawImage(base,-bx,-bz,width,height)
+  if(large)c.drawImage(base,-bx,-bz,width,height)
+  else{
+   // Blit the visible window under the radar. The extra margin protects
+   // texture filtering at the edges of the circle.
+   const dx=w/(2*scale)+1,dz=h/(2*scale)+1,sx=base.width/width,sz=base.height/height
+   c.drawImage(base,(p.x+bx-dx)*sx,(p.z+bz-dz)*sz,2*dx*sx,2*dz*sz,p.x-dx,p.z-dz,2*dx,2*dz)
+  }
   c.lineCap=c.lineJoin='round'
   const unit=(large?2.45:1)/scale
   function spot(q,fill,r,label){
+   if(!large&&(Math.abs(q.x-p.x)*scale>w/2+r+14||Math.abs(q.z-p.z)*scale>h/2+r+14))return
    c.fillStyle=fill;c.strokeStyle='#0e223c';c.lineWidth=unit*2.7
    c.beginPath();c.arc(q.x,q.z,r*unit,0,Math.PI*2);c.fill();c.stroke()
    if(label){

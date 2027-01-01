@@ -1,4 +1,5 @@
 import * as T from '../wreckshift/vendor/three.module.min.js'
+import {ridgeWindow} from './sight.js?v=fast1'
 
 // Align the sunlight to the bright spot in the CC0 sky. Only the sky is sampled.
 // The land silhouette and its parallax come from elevation samples around Lyulin.
@@ -57,8 +58,10 @@ export function panorama(scene,relief,photo,low,sunPosition){
    #include <colorspace_fragment>
   }`
  }))
- sky.renderOrder=-12
+ // Fill only the sky left visible behind the opaque street and mountains.
+ dome.renderOrder=101
  dome.add(sky)
+ let select
  if(relief){
   const {base,rings,steps,heights}=relief
   const mesh=new T.BufferGeometry()
@@ -77,14 +80,24 @@ export function panorama(scene,relief,photo,low,sunPosition){
     const a=2*Math.PI*j/columns,r=rings[row]
     const y=i===0?-1200:heights[row*steps+j*stride]-base
     pts.push(Math.sin(a)*r,y,Math.cos(a)*r)
-    if(i===0)continue
-    const l=(i-1)*columns+j,k=(i-1)*columns+(j+1)%columns
-    index.push(l,l+columns,k,k,l+columns,k+columns)
    }
+  }
+  // Keep the full set of measured points and normals. A second copy of
+  // just the indices lets a single draw cross the north seam.
+  for(let j=0;j<columns;j++)for(let i=0;i<rows;i++){
+   const l=i*columns+j,k=i*columns+(j+1)%columns
+   index.push(l,l+columns,k,k,l+columns,k+columns)
   }
   mesh.setAttribute('position',new T.Float32BufferAttribute(pts,3))
   mesh.setIndex(index)
   mesh.computeVertexNormals()
+  mesh.setIndex(index.concat(index))
+  const perColumn=6*rows
+  mesh.setDrawRange(0,index.length)
+  select=view=>{
+   const [start,count]=ridgeWindow(view,columns,rings[first])
+   mesh.setDrawRange(start*perColumn,count*perColumn)
+  }
   const terrain=new T.Mesh(mesh,new T.ShaderMaterial({
    side:T.DoubleSide,depthWrite:true,
    uniforms:{sun:{value:sunPosition},fogTint:{value:scene.fog.color}},
@@ -115,10 +128,11 @@ export function panorama(scene,relief,photo,low,sunPosition){
    }`
   }))
   terrain.frustumCulled=false
-  terrain.renderOrder=-10
+  terrain.renderOrder=100
   scene.add(terrain)
  }
- return (cam,time=0,night=0)=>{
+ return (cam,time=0,night=0,view)=>{
+  select?.(view)
   dome.position.copy(cam.position)
   sky.material.uniforms.night.value=night
   sky.material.uniforms.elapsed.value=time

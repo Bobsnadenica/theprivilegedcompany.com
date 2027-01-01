@@ -1,3 +1,10 @@
+// A 60 Hz clock reports both 16.6 and 16.7 ms. Allow sub-millisecond
+// rounding at each boundary, otherwise a normal frame simulates traffic
+// twice. Always integrate the entire frame, subdividing genuine long steps.
+export function simulationSteps(dt){
+ return Math.max(1,Math.ceil(dt*60-.03))
+}
+
 // Only scale the WebGL canvas. Text, controls and the map keep their CSS size.
 export function renderRatio(width,height,dpr,portable,quality,level){
  const lean=portable&&quality!=='high'

@@ -1,3 +1,4 @@
+import {viewport} from './hud.js?v=fast1'
 import {createCabin} from './cabin.js?v=skyline1'
 import {porch} from './residence-scene.js?v=inside1'
 import {streetEffects} from './street-effects.js?v=civic5'
@@ -10,7 +11,7 @@ import {blueprint} from './planning.js?v=street2'
 import {tyreMarks} from './tyre-marks.js'
 import {parkScene} from './park-scene.js?v=park1'
 import {playparks} from './playparks.js?v=parks1'
-import {beacons} from './beacons.js'
+import {beacons} from './beacons.js?v=fast1'
 import {fieldRadius} from './fieldwork.js?v=street1'
 import {fieldPhoto} from './dispatch.js?v=parks1'
 import {handset,streetPhoto} from './handset.js?v=parks1'
@@ -19,7 +20,8 @@ import {carShot} from './car-shot.js'
 import {glassBurst} from './glass.js'
 import {stationCars} from './yoanna.js?v=metro2'
 import {parked,curbPose,curbRows,slivnitsaParking,CarIndex} from './parking.js?v=street1'
-import {parkedFleet} from './park-fleet.js?v=civic5'
+import {parkedFleet} from './park-fleet.js?v=fast1'
+import {streetView} from './sight.js?v=fast1'
 import {debris} from './car-debris.js'
 import {barriers} from './barriers.js?v=metro2'
 import {wreckage} from './wreckage.js?v=street1'
@@ -27,7 +29,7 @@ import {architecture} from './streetscape.js?v=skyline1'
 import {forecourts} from './forecourts.js'
 import {localShops} from './local-shops.js'
 import {shopfronts} from './shopfronts.js'
-import {createBuildings} from './buildings.js?v=parks1'
+import {createBuildings} from './buildings.js?v=fast1'
 import {createVehicle,busDisplay} from './vehicles.js?v=civic5'
 import {createPerson,createDog} from './people.js?v=street1'
 import {createCrowd} from './crowd.js?v=civic5'
@@ -35,12 +37,12 @@ import {walker} from './indoor-kit.js?v=street1'
 import {tarnovoScene} from './tarnovo-scene.js?v=street2'
 import {schoolParking} from './school-parking.js?v=street2'
 import {landmarks} from './landmarks.js?v=street1'
-import {streets,softenForeground} from './streets.js?v=parks1'
+import {streets,softenForeground} from './streets.js?v=fast1'
 import {clamp,walk,dist,turn} from './world.js'
 
-import {effects} from './effects.js?v=city4'
-import {frameBudget,renderRatio} from './quality.js'
-import {panorama,daylight,sunset} from './horizon.js?v=city4'
+import {effects} from './effects.js?v=fast1'
+import {frameBudget,renderRatio} from './quality.js?v=fast1'
+import {panorama,daylight,sunset} from './horizon.js?v=fast1'
 
 function shadeTexture(){
  const canvas=document.createElement('canvas');canvas.width=canvas.height=64
@@ -227,6 +229,7 @@ export function graphics(canvas,game,low,photo=null){
  }
  const funding=facades(scene,city,reduced)
  const lights=beacons(scene,low,reduced)
+ let pins=[]
  const crowd=createCrowd(scene,city,low,game.encounter,mat=>softenForeground(mat,'passer-view',passers))
  const post=goalPost(scene,reduced)
  const shadow=new T.MeshBasicMaterial({map:shadeTexture(),transparent:true,depthWrite:false})
@@ -309,7 +312,7 @@ export function graphics(canvas,game,low,photo=null){
   return draw
  }
  const fleet=[...game.cars.filter(v=>!v.batch),game.tram,...game.traffic,...city.buses].map(individual)
- fleet.push(parkedFleet(scene,game,low,shadow,individual))
+ const parking=parkedFleet(scene,game,low,shadow,individual)
  const budget=frameBudget()
  let level=0,quality='auto'
  function resize(){
@@ -333,7 +336,10 @@ export function graphics(canvas,game,low,photo=null){
   const floor=surface?.y??step
   const incline=trip?trip.path.sample(trip.s+Math.cos(p.yaw-surface.yaw)*.5).y-floor:0
   key.intensity=trip?1.33:0
-  ground(p.x,p.z,game.trafficTime,snap||shutter);buildings(p.x,p.z);signs(p.x,p.z);stores(p.x,p.z);outlets(p.x,p.z);pumps(p.x,p.z)
+  const lean=quality==='light'||level>=2
+  ground(p.x,p.z,game.trafficTime,snap||shutter)
+  buildings(p.x,p.z,lean)
+  signs(p.x,p.z);stores(p.x,p.z);outlets(p.x,p.z);pumps(p.x,p.z)
   fences(p.x,p.z);parks(p.x,p.z);west(p,time);drawPlans(p,trip||game.nav?.field)
   damage.update(p,game.time)
   if(revision!==city.damage.revision){
@@ -346,6 +352,7 @@ export function graphics(canvas,game,low,photo=null){
   const jolt=impactFX()
   fragments(p,game.time)
   for(const set of fleet)set(dt,p,braking)
+  parking.animate(dt,p,braking)
   shards(game.glass,game.time,cabin)
   marks(braking)
   const pickup=game.nav?.taxi==='pickup'&&dist(p,game.nav)<96
@@ -543,9 +550,8 @@ export function graphics(canvas,game,low,photo=null){
   camera.updateProjectionMatrix()
   camera.userData.wipe=p.wipe
   dashboard(driver?p.type:null,p.speed,p.steering||0,dt,camera.aspect)
-  props({dt,time,p,low:low||quality==='light'||level>=2,driver,cabin,trip,reduced,sun,sunPosition,daylight,sunset,fill,braking})
-  sky(camera,time,district?.night||0)
-  if(time-lastShadow>(low?.095:.043)||snap){
+  props({dt,time,p,low:low||lean,driver,cabin,trip,reduced,sun,sunPosition,daylight,sunset,fill,braking})
+  if(time-lastShadow>(lean?(low?.16:.11):low?.095:.043)||snap||time<lastShadow){
    sun.target.position.set(p.x,0,p.z)
    sun.position.copy(sunPosition).multiplyScalar(118).add(sun.target.position)
    lastShadow=time;renderer.shadowMap.needsUpdate=true
@@ -554,7 +560,10 @@ export function graphics(canvas,game,low,photo=null){
   // their coloured highlights out of the selected contract's photograph.
   const visibleSites=intro||trip||game.nav?.field||pose?[]:game.sites||[]
   funding.draw(visibleSites,p,time)
-  lights(visibleSites,p,camera,time,game.nav?.field&&game.nav)
+  pins=lights(visibleSites,p,camera,time,game.nav?.field&&game.nav)
+  const view=streetView(camera)
+  sky(camera,time,district?.night||0,view)
+  parking.submit(view)
   fx.reflect.storm.snow.value=!trip&&district?.weather===3?1:0
   fx.draw(sun,time,snap,floor<-.52)
   if(story?.capture||game.captureRequest){
@@ -571,7 +580,7 @@ export function graphics(canvas,game,low,photo=null){
    if(next){
     const previous=level
     level=next
-    if(level===3)fx.qualityMode(quality,true)
+    fx.qualityMode(quality,level)
     if(previous<2)resize()
    }
   }
@@ -579,7 +588,7 @@ export function graphics(canvas,game,low,photo=null){
  const temp=new T.Vector3()
  function project(p,height=0){
   temp.set(p.x,height,p.z).project(camera)
-  return {x:(.5+.5*temp.x)*innerWidth,y:(.5-.5*temp.y)*innerHeight,visible:temp.z<1&&temp.z>-1&&Math.abs(temp.x)<1&&Math.abs(temp.y)<1}
+  return {x:(.5+.5*temp.x)*viewport.width,y:(.5-.5*temp.y)*viewport.height,visible:temp.z<1&&temp.z>-1&&Math.abs(temp.x)<1&&Math.abs(temp.y)<1}
  }
  function qualityMode(mode){
   quality=mode
@@ -588,7 +597,7 @@ export function graphics(canvas,game,low,photo=null){
   fx.qualityMode(mode)
   resize()
  }
- return {resize,frame,project,pick:(x,y)=>funding.pick(camera,x,y),renderer,qualityMode,lighting,rain:fx.rain}
+ return {resize,frame,project,get pins(){return pins},pick:(x,y)=>funding.pick(camera,x,y),renderer,qualityMode,lighting,rain:fx.rain}
 }
 
 export async function loadSky(){

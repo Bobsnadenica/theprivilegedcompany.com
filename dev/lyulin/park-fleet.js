@@ -35,7 +35,11 @@ export function parkedFleet(scene,game,low,shadow,individual){
  }
  function upload(mesh){
   mesh.visible=mesh.count>0
-  if(mesh.visible)mesh.instanceMatrix.needsUpdate=true
+  if(!mesh.visible)return
+  const buffer=mesh.instanceMatrix
+  buffer.clearUpdateRanges()
+  buffer.addUpdateRange(0,mesh.count*buffer.itemSize)
+  buffer.needsUpdate=true
  }
  // The camera moves much more often than the set of visible parked cars.
  // Keep their GPU buffers until a slot, pose or ownership actually changes.
@@ -56,14 +60,30 @@ export function parkedFleet(scene,game,low,shadow,individual){
   for(const {body} of groups.values())upload(body)
   upload(shadows)
  }
- return (dt,p,brake)=>{
-  let count=0,dirty=false
+ // Moving cars have to pose before the driver and camera. Defer the
+ // stationary batches until this frame's look direction is known.
+ const candidates=[]
+ function animate(dt,p,brake){
+  candidates.length=0
   for(const car of game.nearCars(p,radius)){
    if(!car.batch||(car.x-p.x)**2+(car.z-p.z)**2>radius*radius)continue
    if(game.ride===car||car.damage||car.wipers||car.brokenWindow||game.carAction?.car===car||game.loose.has(car)||moving.has(car)){
     if(!moving.has(car))moving.set(car,individual(car,car.batch-1))
     continue
    }
+   candidates.push(car)
+  }
+  for(const [v,draw] of moving){
+   if(game.ride!==v&&!game.loose.has(v)&&(v.x-p.x)**2+(v.z-p.z)**2>radius*radius){
+    draw.remove();moving.delete(v)
+   }else draw(dt,p,brake)
+  }
+ }
+ function submit(view){
+  let count=0,dirty=false
+  for(const car of candidates){
+   // Includes the complete shadow plane, also for cars propped on kerbs.
+   if(!view.includes(car.x,car.z,4.2))continue
    const slot=parked[count]
    if(!slot||slot.car!==car||slot.x!==car.x||slot.z!==car.z||slot.yaw!==car.yaw){
     parked[count]={car,x:car.x,z:car.z,yaw:car.yaw}
@@ -75,10 +95,6 @@ export function parkedFleet(scene,game,low,shadow,individual){
    parked.length=count
    rebuild()
   }
-  for(const [v,draw] of moving){
-   if(game.ride!==v&&!game.loose.has(v)&&(v.x-p.x)**2+(v.z-p.z)**2>radius*radius){
-    draw.remove();moving.delete(v)
-   }else draw(dt,p,brake)
-  }
  }
+ return {animate,submit}
 }

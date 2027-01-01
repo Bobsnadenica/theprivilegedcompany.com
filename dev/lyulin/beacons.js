@@ -95,14 +95,16 @@ export function beacons(scene,low,reduced){
  })
  const vector=new T.Vector3()
  const outlines=new Map()
+ const shown=[]
  return (sites,p,camera,time,scanner)=>{
   let n=0
   for(const [site,graphic] of outlines)graphic.visible=sites.length>0&&dist(site,p)<245
   const t=reduced?0:time
   camera.updateMatrixWorld()
   const near=[]
+  for(const s of shown)s.shown=false
+  shown.length=0
   for(const s of sites){
-   s.shown=false
    if(!s.pin||scanner&&dist(s.pin,scanner)<8)continue
    const d=dist(s.pin,p)
    if(d>210)continue
@@ -113,10 +115,13 @@ export function beacons(scene,low,reduced){
    if(vector.z<1&&vector.z>-1&&Math.abs(vector.x)<1.25&&Math.abs(vector.y)<1.4)near.push(s)
   }
   near.sort((a,b)=>a.meters-b.meters)
-  for(const s of near.slice(0,pool.length)){
+  for(const s of near){
+   if(n===pool.length)break
    s.shown=true
+   shown.push(s)
    pool[n++].update(s,s.meters,t,camera)
   }
   for(;n<pool.length;n++)pool[n].group.visible=false
+  return shown
  }
 }

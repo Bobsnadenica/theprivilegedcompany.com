@@ -1,3 +1,4 @@
+import {viewport} from './hud.js?v=fast1'
 import {headline,spendingLines} from './walk-money.js?v=parks1'
 import {t} from './language.js?v=parks1'
 import {residentLabel} from './resident.js'
@@ -216,27 +217,28 @@ export function siteLabels(container,open,receipt){
   return b
  })
  return (sites,view,bg,focused)=>{
-  const mobile=innerWidth<660,used=[],w=mobile?156:196
-  for(const s of sites.filter(s=>s.shown).sort((a,b)=>a.meters-b.meters)){
+  const mobile=viewport.width<660,used=[],w=mobile?156:196
+  // The beacon renderer already selected and sorted the visible sites.
+  for(const s of sites){
    if(used.length>=(mobile?2:5))break
    const pt=view.project(s.pin,s.elevation)
-   if(!pt.visible||pt.y>innerHeight*.8||pt.y<85||pt.x<24||pt.x>innerWidth-24)continue
-   let x=Math.round(Math.min(innerWidth-w/2-9,Math.max(w/2+9,pt.x)))
-   let y=Math.round(pt.y-Math.max(20,Math.min(innerHeight*.12,innerHeight*.98/Math.max(1,s.meters))))
+   if(!pt.visible||pt.y>viewport.height*.8||pt.y<85||pt.x<24||pt.x>viewport.width-24)continue
+   let x=Math.round(Math.min(viewport.width-w/2-9,Math.max(w/2+9,pt.x)))
+   let y=Math.round(pt.y-Math.max(20,Math.min(viewport.height*.12,viewport.height*.98/Math.max(1,s.meters))))
    // Keep the address accessible beside the coin, away from the avatar,
    // when the open dossier would cover the full label.
    const compact=bottom>0&&x-w/2<edge+6&&y-82<bottom+6
    if(compact){
-    const shift=innerWidth<380?82:94
-    x=Math.round(pt.x+(pt.x+shift+53<innerWidth?shift:-shift))
+    const shift=viewport.width<380?82:94
+    x=Math.round(pt.x+(pt.x+shift+53<viewport.width?shift:-shift))
     y=Math.round(pt.y+20)
     // Keep the focused shortcut just below a taller receipt on phones.
     // Hide distant pins instead of detaching their labels from the coin.
     if(mobile&&focused===s&&x-55<edge+5&&bottom-pt.y<50)y=Math.max(y,Math.ceil(bottom)+48)
-    if(x<55||x+55>innerWidth||x-55<edge+5&&y-42<bottom+4)continue
+    if(x<55||x+55>viewport.width||x-55<edge+5&&y-42<bottom+4)continue
    }
    const blocked=x-w/2<edge+6&&y<176
-   if((blocked&&receipt.classList.contains('folded'))||y<=(innerHeight<480?86:s.funding&&!blocked?98:135)||used.some(r=>Math.abs(x-r.x)<w+12&&Math.abs(y-r.y)<98))continue
+   if((blocked&&receipt.classList.contains('folded'))||y<=(viewport.height<480?86:s.funding&&!blocked?98:135)||used.some(r=>Math.abs(x-r.x)<w+12&&Math.abs(y-r.y)<98))continue
    const b=pool[used.length]
    const same=bottom>0&&focused===s
    if(b.site!==s||b.bg!==bg||b.compact!==compact||b.same!==same){
@@ -256,10 +258,15 @@ export function siteLabels(container,open,receipt){
     b.classList.toggle('funded',!!primary)
    }
    const sub=(s.funding&&s.level!=='check'?(s.funding.area?'Терен':'Сграда')+' · '+s.funding.primary.item.year:s.outline?'Контур по проект':s.level==='planned'?(bg?'Непотвърдено':'Unverified'):levels[s.level][bg?1:0])+' · '+Math.round(s.meters)+(bg?' м':' m')
-   if(b.children[1].textContent!==t(sub))b.children[1].textContent=t(sub)
-   b.style.transform=`translate3d(${x}px,${y}px,0) translate(-50%,-100%)`
-   b.hidden=false;used.push({x,y})
+   const label=t(sub)
+   if(b.children[1].textContent!==label)b.children[1].textContent=label
+   if(b.xPos!==x||b.yPos!==y){
+    b.xPos=x;b.yPos=y
+    b.style.transform=`translate3d(${x}px,${y}px,0) translate(-50%,-100%)`
+   }
+   if(b.hidden)b.hidden=false
+   used.push({x,y})
   }
-  for(let i=used.length;i<pool.length;i++)pool[i].hidden=true
+  for(let i=used.length;i<pool.length;i++)if(!pool[i].hidden)pool[i].hidden=true
  }
 }

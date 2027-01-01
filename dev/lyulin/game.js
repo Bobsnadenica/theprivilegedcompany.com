@@ -55,6 +55,8 @@ export class Game{
   this.placeTram(rail.s-12,1)
   this.water=city.data.ground.filter(r=>r[0]===1)
   this.traffic=[];this.ride=null
+  this.localServices=[]
+  this.localVehicles=[]
   this.distanceWalked=0;this.time=0;this.trafficTime=0;this.support=null;this.jumped=0;this.vy=0;this.petTime=0;this.hits=0
   this.driverExit=null;this.station=null;this.taken=new Set()
   this.vault=null;this.carAction=null;this.glass=null
@@ -438,6 +440,13 @@ export class Game{
   const visit=this.district&&this.time>(this.nextStop||25)&&!this.encounter.wanted&&!this.carAction&&
    !this.stories.active&&this.district.night<.6&&this.taken.size<4
   if(visit)this.nextStop=this.time+2.6
+  // The longest priority test reaches 31 m. Keep every service that can
+  // affect a car in the 285 m simulation radius, in the original order.
+  const services=this.localServices,near=this.localVehicles,viewer=this.player
+  services.length=0
+  if(this.city.buses)for(const bus of this.city.buses){
+   if(Math.abs(bus.x-viewer.x)<=320&&Math.abs(bus.z-viewer.z)<=320)services.push(bus)
+  }
   for(const t of this.traffic){
    if(t===this.carAction?.car||this.loose.has(t)||t.retry>this.trafficTime)continue
    if(t.crashed!=null){
@@ -447,7 +456,7 @@ export class Game{
    if(this.district?.night>.72&&t.bodyNumber>16&&dist(t,this.player)>145&&!t.service)continue
    if(dist(t,this.player)>285){this.relocate(t);continue}
    if(t.manoeuvre){turnStep(this,t,dt);continue}
-   if(yieldToService(this,t,this.tram,dt)||this.city.buses?.some(bus=>yieldToService(this,t,bus,dt)))continue
+   if(yieldToService(this,t,this.tram,dt)||services.some(bus=>yieldToService(this,t,bus,dt)))continue
    const e=t.edge
    const end=!t.parking&&e.to&&!e.to.out.some(a=>a.to!==e.from&&this.city.inside(a.to))
    if(!end&&visit&&this.nextStop-this.time<3&&!t.parking&&!t.service&&dist(t,this.player)<84){
@@ -467,7 +476,12 @@ export class Game{
    // Include the pedestrian's immediate crossing path, even when approaching from the side.
    const cross=!this.ride&&!this.passage&& dist(t,this.player)<4.3+t.speed*.45
    const red=this.city.redAhead(t,this.trafficTime)
-   const brake=red||cross||this.crossingPriority?.(t)||!this.passage&&blocked(this.player)||this.traffic.some(o=>o!==t&&blocked(o))||this.nearCars(t).some(blocked)||blocked(this.tram)||!!this.city.buses?.some(blocked)
+   // Share the short list between braking and overlap checks. Rebuild per
+   // car so the second driver sees the first driver's move in this step.
+   near.length=0
+   for(const v of this.traffic)if(v!==t&&Math.abs(t.x-v.x)<=20&&Math.abs(t.z-v.z)<=20)near.push(v)
+   for(const v of this.nearCars(t))if(Math.abs(t.x-v.x)<=20&&Math.abs(t.z-v.z)<=20)near.push(v)
+   const brake=red||cross||this.crossingPriority?.(t)||!this.passage&&blocked(viewer)||near.some(blocked)||blocked(this.tram)||services.some(blocked)
    const stop=brake||t.hold>this.time
    let demand=t.parking?Math.min(4.75,.7+(t.parking.end-t.offset)*.81):t.limit*(this.district?.weather===3?.79:1)
    const stopLine=end?Math.max(.05,e.len-(e.one||e.len<7.2?2.45:6.45)):Infinity
@@ -491,7 +505,7 @@ export class Game{
    const m=error>limit?limit/error:1
    const next={type:'car',yaw,x:t.x+(p.x-t.x)*m,z:t.z+(p.z-t.z)*m}
    const conflict=v=>obstructed(t,next,v)
-   if(t.parking&&!this.space(next,yaw)||conflict(this.tram)||this.city.buses?.some(conflict)||this.traffic.some(conflict)||this.nearCars(t).some(conflict)||
+   if(t.parking&&!this.space(next,yaw)||conflict(this.tram)||services.some(conflict)||near.some(conflict)||
       !this.passage&&dist(next,this.player)<(this.ride?4.6:3.1)&&dist(next,this.player)<dist(t,this.player)){
     t.speed=0;t.offset=before;t.braking=true
     continue

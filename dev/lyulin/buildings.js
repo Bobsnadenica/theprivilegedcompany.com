@@ -1682,9 +1682,7 @@ export function createBuildings(scene,blocks,facts={},shops=[],shells,cut) {
     if(!cells.has(key))cells.set(key,{blocks:[]})
     cells.get(key).blocks.push(id)
   }
-  function build(cell,fine) {
-    const buf=batch()
-    for(const id of cell.blocks)building(buf,structures[id],fine)
+  function finish(buf,fine) {
     const result=buf.finish(mat)
     if(result) {
       result.name=fine?'Lyulin architectural details':'Lyulin buildings'
@@ -1694,26 +1692,58 @@ export function createBuildings(scene,blocks,facts={},shops=[],shells,cut) {
     return result
   }
   for(const cell of cells.values()) {
-    cell.body=build(cell,false)
+    const buf=batch()
+    for(const id of cell.blocks)building(buf,structures[id],false)
+    cell.body=finish(buf,false)
     const box=new T.Box3().setFromBufferAttribute(cell.body.geometry.attributes.position)
     cell.x0=box.min.x;cell.z0=box.min.z;cell.x1=box.max.x;cell.z1=box.max.z
   }
-  let px=Infinity,pz=Infinity
-  return function updateBuildings(x,z) {
-    if((px-x)**2+(pz-z)**2<9)return
-    px=x;pz=z
-    for(const cell of cells.values()) {
-      const r2=Math.max(0,cell.x0-x,x-cell.x1)**2+Math.max(0,cell.z0-z,z-cell.z1)**2
-      cell.body.visible=r2<440**2
-      if(r2<151**2&&cell.fine===undefined)cell.fine=build(cell,true)
-      if(cell.fine){
-        cell.fine.visible=r2<135**2
-        if(r2>345**2){
-          scene.remove(cell.fine)
-          cell.fine.geometry.dispose()
-          cell.fine=undefined
+  return buildingWindow(cells.values(),batch,(buf,id)=>building(buf,structures[id],true),
+    buf=>finish(buf,true),mesh=>{scene.remove(mesh);mesh.geometry.dispose()})
+}
+
+// Keep the full silhouette in memory. Prepare balcony and facade detail
+// a street ahead, yielding between buildings. Never add a partial batch.
+export function buildingWindow(entries,make,append,finish,dispose) {
+  const cells=Array.from(entries),pending=[]
+  let px=Infinity,pz=Infinity,lastLean
+  function advance(cell,immediate){
+    if(!cell.buffer){cell.buffer=make();cell.cursor=0}
+    while(cell.cursor<cell.blocks.length){
+      append(cell.buffer,cell.blocks[cell.cursor++])
+      if(!immediate)return false
+    }
+    cell.fine=finish(cell.buffer)
+    cell.buffer=null
+    return true
+  }
+  return function updateBuildings(x,z,lean=false){
+    if((px-x)**2+(pz-z)**2>=9||lastLean!==lean){
+      px=x;pz=z;lastLean=lean
+      pending.length=0
+      for(const cell of cells){
+        const r2=Math.max(0,cell.x0-x,x-cell.x1)**2+Math.max(0,cell.z0-z,z-cell.z1)**2
+        cell.body.visible=r2<(lean?360:440)**2
+        const near=r2<(lean?94:135)**2
+        if(cell.fine===undefined){
+          if(near)advance(cell,true)
+          else if(r2<(lean?144:185)**2){
+            cell.priority=r2
+            pending.push(cell)
+          }else cell.buffer=null
+        }
+        if(cell.fine){
+          cell.fine.visible=near
+          if(r2>345**2){
+            dispose(cell.fine)
+            cell.fine=undefined
+          }
         }
       }
+      pending.sort((a,b)=>b.priority-a.priority)
     }
+    if(!pending.length)return
+    const cell=pending[pending.length-1]
+    if(advance(cell,false))pending.pop()
   }
 }

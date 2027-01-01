@@ -83,8 +83,8 @@ vec3 antialias(){
  return mix(c,(a+b+d+e)*.25,smoothstep(.058,.37,diff)*.46);
 }
 void main(){
- vec3 base=antialias();
- vec4 light=texture2D(lightMap,vUv)*strength;
+ vec3 base=strength>0.?antialias():texture2D(frame,vUv).rgb;
+ vec4 light=strength>0.?texture2D(lightMap,vUv):vec4(0.);
  // Silver overcast, with a warmer glow on the sunset horizon and lamps.
  vec3 fog=sun.y<.3?vec3(1.0,.485,.176):mix(vec3(1.,.823,.577),vec3(.69,.814,1.),wet);
  base*=mix(vec3(1.),sun.y<.3?vec3(.915,.964,1.056):vec3(.744,.822,.932),wet);
@@ -113,6 +113,10 @@ export function effects(renderer,scene,camera,low,sunPosition){
   pmrem.dispose()
  }
 
+ // This scene has an identity root. Update its visible branches once,
+ // even on wet frames rendered by both the street and mirror cameras.
+ // Keep normal recursive updates inside visible rigs (including bones).
+ scene.matrixWorldAutoUpdate=false
  const storm=weather(camera,scene,low,sunPosition)
  const mirror=new T.PerspectiveCamera()
  const mirrorTarget=new T.WebGLRenderTarget(1,1,{type})
@@ -141,9 +145,15 @@ export function effects(renderer,scene,camera,low,sunPosition){
  const filter=pass(blur,{lightMap:null,stepUv:new T.Vector2()})
  const finish=pass(grade,{frame:buffer.texture,lightMap:haze.texture,pixel,strength:1,sun:sunPosition})
  source.uniforms.wet=finish.uniforms.wet=storm.wet
- let quality='auto',economy=false,previous=-Infinity
+ let quality='auto',level=0,economy=false,previous=-Infinity
+ const samples=buffer.samples
  function resize(){
   const {width:w,height:h}=renderer.domElement
+  const count=level>0?0:samples
+  if(buffer.samples!==count){
+   buffer.dispose()
+   buffer.samples=count
+  }
   buffer.setSize(w,h)
   pixel.set(1/w,1/h)
   const k=low?5:4
@@ -153,9 +163,10 @@ export function effects(renderer,scene,camera,low,sunPosition){
   mirrorTarget.setSize(Math.ceil(w*ratio),Math.ceil(h*ratio))
   previous=-Infinity
  }
- function qualityMode(mode,slow=false){
+ function qualityMode(mode,step=0){
   quality=mode
-  economy=mode==='light'||(mode==='auto'&&slow)
+  level=step
+  economy=mode==='light'||level>=3
   previous=-Infinity
  }
  function drawReflection(time){
@@ -183,20 +194,23 @@ export function effects(renderer,scene,camera,low,sunPosition){
  }
  function draw(sun,time,snap,sheltered=false){
   storm.frame(time,renderer.domElement.height,economy,sheltered)
-  const interval=quality==='high'?0:low?.098:.032
+  for(const child of scene.children)if(child.visible)child.updateMatrixWorld()
+  const interval=quality==='high'?0:level>0?.098:.05
   // The pavement shader has a sky reflection. Use it on phones in Auto
   // instead of rendering the whole district a second time for puddles.
-  const wet=storm.wet.value>0&&(!low||quality==='high')&&!economy&&!sheltered&&reflect.ground.length>0
+  const wet=storm.wet.value>0&&(!low||quality==='high')&&level<2&&!economy&&!sheltered&&reflect.ground.length>0
   reflect.enabled.value=wet?1:0
   if(wet&&(snap||time-previous>=interval))drawReflection(time)
-  if(economy){
+  if(quality==='light'){
    renderer.setRenderTarget(null)
    renderer.render(scene,camera)
    return
   }
   renderer.setRenderTarget(buffer)
   renderer.render(scene,camera)
-  const tex=sun.shadow.map?.depthTexture
+  // Keep the same linear colour target when Auto scales down. Switching
+  // to direct sRGB mid-drive would recompile every street shader at once.
+  const tex=!economy&&sun.shadow.map?.depthTexture
   if(tex){
    source.uniforms.shadow.value=tex
    source.uniforms.worldToShadow.value=sun.shadow.matrix
